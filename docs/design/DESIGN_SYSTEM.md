@@ -2,6 +2,8 @@
 
 Status: implementation contract; visual acceptance pending.
 
+**Recovery notice (2026-11-28):** [DFR color system audit and migration plan](DFR_COLOR_SYSTEM_AUDIT.md) supersedes older navigation and radius planning guidance where inconsistent. Balanced 3/6/10/14 px is the owner-approved provisional scale for Palette Lab, not yet applied to CSS. Two-zone Sidebar is the current navigation contract; no decorative glow in working UI. Existing DF implementation notes below are retained as historical implementation evidence.
+
 ## Principles
 
 Use the owner-provided Design System and Navigation Language reference images, with later owner decisions taking precedence. Flat matte surfaces, restrained violet accents, quiet dividers, compact controls. No decorative glow, glossy icons or background gradients. Preserve modal backdrop blur. Preserve the approved Upload Center; shared changes must not regress its appearance or behavior.
