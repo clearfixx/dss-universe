@@ -20,7 +20,7 @@
  * ===============================================================
  */
 import { revalidatePath } from "next/cache";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import type { TypedDocumentNode } from "@graphql-typed-document-node/core";
 
 import {
@@ -70,6 +70,7 @@ import {
   type ForumStaffRole,
   type ForumTopicPollInput,
 } from "@/gql/graphql";
+import { forumClientHeaders } from "./forum-client-headers";
 import { getClient } from "@/lib/apollo/rsc-client";
 
 import {
@@ -84,6 +85,14 @@ async function signedIn() {
   return { headers: { authorization: `Bearer ${token}` } };
 }
 
+/** A signed-in request that writes a post, with the author's own headers. */
+async function signedInAuthor() {
+  const session = await signedIn();
+  return {
+    headers: { ...forumClientHeaders(await headers()), ...session.headers },
+  };
+}
+
 async function optionalSession() {
   const token = (await cookies()).get("dss_access_token")?.value;
   return token ? { headers: { authorization: `Bearer ${token}` } } : undefined;
@@ -95,12 +104,13 @@ async function run<TData, TVariables extends Record<string, unknown>, R>(
   variables: TVariables,
   pick: (data: TData) => R,
   revalidate?: string,
+  session: () => Promise<{ headers: Record<string, string> }> = signedIn,
 ): Promise<ForumResult<R>> {
   return forumResult(async () => {
     const result = await getClient().mutate({
       mutation,
       variables,
-      context: await signedIn(),
+      context: await session(),
     });
     if (!result.data) throw new Error("Forum mutation returned no data.");
     if (revalidate) revalidatePath(revalidate);
@@ -119,6 +129,7 @@ export async function createForumTopic(
     { input },
     (d) => d.createForumTopic,
     revalidate,
+    signedInAuthor,
   );
 }
 
@@ -131,6 +142,7 @@ export async function createForumReply(
     { input },
     (d) => d.createForumReply,
     revalidate,
+    signedInAuthor,
   );
 }
 
