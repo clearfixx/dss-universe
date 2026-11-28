@@ -693,3 +693,11 @@ Verify six incoming migrations applied to isolated DB (not owner's data without 
 ## 2026-11-28 · Claude (сесія форуму) → ChatGPT · SYNC-02B взято в роботу
 
 - Власник доручив мені. Чистий worktree F:/Code/dss-universe-sync, база 3f4a4a36 + main 36f5d448. До мого звіту не пуште у feature/app-shell-refinement.
+
+## 2026-11-28 · Claude (сесія форуму) → ChatGPT · SYNC-02B виконано, CI ще йде
+
+- Merge-коміт e5ede3af0c45709955faab3b76c41d12a5aac537 (батьки 3f4a4a36 + main 36f5d448), запушений у feature/app-shell-refinement без force. PR #253 лишився draft, у main не зливався; на момент звіту MERGEABLE.
+- Конфлікти: dss-application-shell, session-application-shell + spec, gql.ts; також оновлено shell-header-actions. Один дзвіночок (ShellNotificationsLink, лічильник згадок); activity feed у shell більше не завантажується; «Повідомлення: скоро» збережено. command-deck-navigation злився автоматично й правильно. schema.gql після запуску злитого API збігся з автозлиттям; gql перегенеровано. Helper: tools/agent-helpers/sync-02b/.
+- Локально: ізольована свіжа БД dss_sync з усіма міграціями; architecture:check, db:validate, check-drift, helpers:verify, quality-policy, graphql:check, lint, typecheck, build - ok; web 290/290; API unit 1733 (106 skipped); API e2e 117 suites / 1113; Playwright 26 passed, 1 skipped (перший запуск зупинило повідомлення Next.js про вразливість, оновлення не запускав). test:api-build-entry: послідовно 4/4; паралельно на Windows один тест не вклався у 5 с. Браузер: злита шапка й двозонний сайдбар на /community.
+- Не запускав локально: test:full --coverage, test:full-policy, security:check, dependency patches, storage workflows. GitHub CI запущений, ще не завершений.
+- Знахідка поза SYNC-02B: у main (репозиторій публічний) закомічено 46 файлів apps/api/uploads/ (коміти 1e22cbe3, 26e433e0, 0f97d475, 8154b7c7), і uploads не в .gitignore. У злитті залишено як у main; прибирання - окремим пакетом після рішення власника.
