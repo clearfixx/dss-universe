@@ -89,6 +89,7 @@ import { ProfileAssetCompositionModule } from './composition/profile-assets/prof
 import { ContentIntegrationModule } from './composition/content/content-integration.module';
 import { ContentTargetCompositionModule } from './composition/content-targets/content-target-composition.module';
 import { InteractionPolicyCompositionModule } from './composition/interaction-policies/interaction-policy-composition.module';
+import { MentionNotificationsModule } from './composition/mention-notifications/mention-notifications.module';
 import { ContentReadIntegrationModule } from './composition/content-reads/content-read-integration.module';
 import { NewsDeliveryCompositionModule } from './composition/news-delivery/news-delivery-composition.module';
 import { CommentWriteCompositionModule } from './composition/comment-writes/comment-write-composition.module';
@@ -148,6 +149,7 @@ import { UsersModule } from './modules/users/users.module';
     ContentTargetCompositionModule,
     InteractionPolicyCompositionModule,
     ContentReadIntegrationModule,
+    MentionNotificationsModule,
     NewsDeliveryCompositionModule,
     CommentWriteCompositionModule,
     IdentityPresentationModule,

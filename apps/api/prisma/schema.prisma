@@ -427,6 +427,8 @@ model User {
   commentsDeleted         Comment[]                    @relation("CommentDeletedBy")
   mentionsAuthored        Mention[]                    @relation("MentionActor")
   mentionsReceived        Mention[]                    @relation("MentionRecipient")
+  mentionNotifications      MentionNotification[]       @relation("MentionNotificationRecipient")
+  sentMentionNotifications  MentionNotification[]       @relation("MentionNotificationActor")
   reactions               Reaction[]
   bookmarks               Bookmark[]
   interactionViews        InteractionView[]
@@ -530,6 +532,28 @@ model UserNotificationPreferences {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("user_notification_preferences")
+}
+
+/// A member's mention inbox (first slice of the Phase 15 notification inbox).
+model MentionNotification {
+  id          String    @id @default(uuid())
+  recipientId String
+  actorId     String
+  /// Kind and ID of the place that mentions the member, e.g. ForumPost.
+  sourceType  String
+  sourceId    String
+  createdAt   DateTime  @default(now())
+  readAt      DateTime?
+  /// Set while the source no longer mentions the member.
+  retractedAt DateTime?
+
+  recipient User @relation("MentionNotificationRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
+  actor     User @relation("MentionNotificationActor", fields: [actorId], references: [id], onDelete: Cascade)
+
+  @@unique([recipientId, sourceType, sourceId])
+  @@index([recipientId, retractedAt, createdAt])
+  @@index([sourceType, sourceId])
+  @@map("mention_notifications")
 }
 
 model UserPrivacySettings {

@@ -65,6 +65,7 @@ import { cn } from "@/lib/utils";
 
 import { viewerDisplayName } from "./personal-hub-presentation";
 import { isDrawerOpenForPath } from "./shell-drawer-state";
+import { ShellNotificationsLink } from "./shell-notifications-link";
 
 import {
   COMING_SOON_MODULES,
@@ -335,6 +336,7 @@ export function DssApplicationShell({
   variant = DEFAULT_SHELL_VARIANT,
   toolbar,
   canAccessAdminDeck = false,
+  unreadNotifications = 0,
   pageTitle,
   breadcrumbs,
 }: PropsWithChildren<{
@@ -342,6 +344,7 @@ export function DssApplicationShell({
   variant?: ShellVariant;
   toolbar?: ReactNode;
   canAccessAdminDeck?: boolean;
+  unreadNotifications?: number;
   pageTitle?: TrustedPageTitle;
   breadcrumbs?: readonly TrustedBreadcrumb[];
 }>) {
@@ -413,6 +416,7 @@ export function DssApplicationShell({
             <ShellSearch />
             {viewer ? (
               <>
+                <ShellNotificationsLink unread={unreadNotifications} />
                 <Button
                   asChild
                   variant="ghost"
