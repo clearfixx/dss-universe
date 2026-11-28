@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from "react";
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { DesignScope } from "@/components/ui/design-scope";
+import { DesignScope, type DesignRevision } from "@/components/ui/design-scope";
 import { Separator } from "@/components/ui/separator";
 
 import { FoundationSamples } from "./foundation-samples";
@@ -32,15 +32,24 @@ function Section({ id, title, children }: { id: string; title: string; children:
 
 export function DesignUiKit() {
   const [revision, setRevision] = useState(0);
+  const [theme, setTheme] = useState<DesignRevision>("kanagawa");
 
   return (
-    <DesignScope>
+    <DesignScope revision={theme}>
       <div className="mx-auto max-w-[1500px] space-y-8 p-4 sm:p-6">
         <header className="space-y-2">
-          <p className="text-xs font-medium text-link">DSS Universe / Design Foundation v1</p>
+          <p className="text-xs font-medium text-link">DSS Universe / Palette Lab</p>
           <h1 className="font-heading text-[length:var(--dss-text-h1)] font-semibold leading-tight">DSS UI Kit</h1>
           <p className="max-w-2xl text-sm text-muted-foreground">Internal component reference. All values are examples; interactions stay in this preview and never write platform data.</p>
+          <div className="flex flex-wrap items-center gap-3">
+            <label className="flex items-center gap-2 text-sm">Preview palette
+              <select value={theme} onChange={(event) => setTheme(event.target.value === "v1" ? "v1" : "kanagawa")} className="rounded-lg border border-input bg-field px-3 py-2 text-foreground focus-visible:outline-2 focus-visible:outline-ring">
+                <option value="kanagawa">Kanagawa Hybrid · Balanced</option>
+                <option value="v1">Previous v1</option>
+              </select>
+            </label>
           <button type="button" onClick={() => setRevision((value) => value + 1)} className="text-sm text-link underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring">Reset preview</button>
+          </div>
         </header>
         <nav aria-label="UI Kit sections" className="flex flex-wrap gap-x-4 gap-y-2 border-b border-border pb-4 text-sm">
           {sections.map(([id, label]) => <a key={id} href={`#${id}`} className="text-link hover:underline focus-visible:outline-2 focus-visible:outline-ring">{label}</a>)}

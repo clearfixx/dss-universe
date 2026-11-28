@@ -98,11 +98,11 @@
 }
 
 /* Retain the legacy cascade outside the preview; scoped utilities own border states. */
-*:not([data-dss-design="v1"], [data-dss-design="v1"] *) {
+*:not([data-dss-design="v1"], [data-dss-design="v1"] *, [data-dss-design="kanagawa"], [data-dss-design="kanagawa"] *) {
   border-color: var(--border);
 }
 @layer base {
-  :where([data-dss-design="v1"], [data-dss-design="v1"] *) {
+  :where([data-dss-design="v1"], [data-dss-design="v1"] *, [data-dss-design="kanagawa"], [data-dss-design="kanagawa"] *) {
     border-color: var(--border);
   }
 }
@@ -132,7 +132,8 @@ body {
 
 /* Opt-in preview baseline. Keep legacy surfaces intact until visual acceptance.
    Portal content must receive the same scope when rendered outside the preview. */
-[data-dss-design="v1"] {
+[data-dss-design="v1"],
+[data-dss-design="kanagawa"] {
   --radius: 0.25rem;
   --dss-link: var(--accent);
   --dss-dialog-footer: var(--popover);
@@ -188,14 +189,14 @@ body {
 }
 
 @layer base {
-  :where([data-dss-design="v1"]) {
+  :where([data-dss-design="v1"], [data-dss-design="kanagawa"]) {
     font-family: var(--dss-font-body);
   }
 }
 
 /* A scope wrapper paints the page; portal surfaces retain their own utilities. */
 @layer components {
-  [data-dss-design="v1"]:not([data-slot]) {
+  :is([data-dss-design="v1"], [data-dss-design="kanagawa"]):not([data-slot]) {
     background: var(--background);
     color: var(--foreground);
   }
@@ -203,3 +204,39 @@ body {
 
 /* Primitive utilities own their defaults and states. No unlayered slot
    overrides: caller className, disabled states and invalid states must win. */
+
+/* DFR Palette Lab only. Do not activate at the application root. */
+[data-dss-design="kanagawa"] {
+  --radius: 6px;
+  --dss-radius-xs: 3px;
+  --dss-radius-sm: 3px;
+  --dss-radius-md: 6px;
+  --dss-radius-card: 10px;
+  --dss-radius-menu: 6px;
+  --dss-radius-badge: 3px;
+  --dss-radius-large: 14px;
+  --background: #16161d;
+  --foreground: #e6e1df;
+  --card: #1f1f28;
+  --card-foreground: var(--foreground);
+  --popover: #2a2a37;
+  --popover-foreground: var(--foreground);
+  --primary: #957fb8;
+  --primary-foreground: #121219;
+  --secondary: #363646;
+  --secondary-foreground: var(--foreground);
+  --muted: #30303c;
+  --muted-foreground: #a6a3ad;
+  --accent: #b5a2d4;
+  --accent-foreground: #121219;
+  --destructive: #ed8490;
+  --border: #363646;
+  --input: #78768a;
+  --ring: #b5a2d4;
+  --brand-cyan: #7fb4ca;
+  --success: #98bb6c;
+  --warning: #e6c384;
+  --shell-surface: #1f1f28;
+  --shell-divider: var(--border);
+  --dss-field: #121219;
+}

@@ -1,11 +1,12 @@
+import { useDesignScope } from "@/components/ui/design-scope";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
 const palette = [
-  ["Background", "--background"], ["Shell", "--shell-surface"], ["Card", "--card"],
+  ["Background", "--background"], ["Inset", "--dss-field"], ["Overlay", "--popover"], ["Shell", "--shell-surface"], ["Card", "--card"],
   ["Foreground", "--foreground"], ["Primary", "--primary"], ["Secondary", "--secondary"],
   ["Muted", "--muted"], ["Muted foreground", "--muted-foreground"], ["Accent", "--accent"],
   ["Border", "--border"], ["Input", "--input"], ["Ring", "--ring"],
-  ["Cyan", "--brand-cyan"], ["Success", "--success"], ["Warning", "--warning"], ["Destructive", "--destructive"],
+  ["Info", "--brand-cyan"], ["Success", "--success"], ["Warning", "--warning"], ["Destructive", "--destructive"],
 ] as const;
 
 const typography = [
@@ -15,6 +16,7 @@ const typography = [
 ] as const;
 
 export function FoundationSamples() {
+  const radii = useDesignScope() === "kanagawa" ? ["3px", "6px", "10px", "14px", "9999px"] : ["2px", "4px", "8px", "12px", "9999px"];
   return (
     <div className="grid gap-4 lg:grid-cols-2">
       <Card>
@@ -32,7 +34,7 @@ export function FoundationSamples() {
       <Card>
         <CardHeader><CardTitle>Radius</CardTitle></CardHeader>
         <CardContent className="flex flex-wrap gap-4">
-          {["2px", "4px", "8px", "12px", "9999px"].map((radius) => <div key={radius} className="space-y-1"><div className="size-12 border border-border bg-secondary" style={{ borderRadius: radius }} /><p className="text-xs text-muted-foreground">{radius === "9999px" ? "Full" : radius}</p></div>)}
+          {radii.map((radius) => <div key={radius} className="space-y-1"><div className="size-12 border border-border bg-secondary" style={{ borderRadius: radius }} /><p className="text-xs text-muted-foreground">{radius === "9999px" ? "Full" : radius}</p></div>)}
         </CardContent>
       </Card>
       <Card>

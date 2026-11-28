@@ -6,11 +6,20 @@ import { DesignUiKit } from "./design-ui-kit";
 describe("DSS UI Kit", () => {
   it("renders the real scoped reference sections", () => {
     const { container } = render(<DesignUiKit />);
-    expect(container.querySelector('[data-dss-design="v1"]')).toBeInTheDocument();
+    expect(container.querySelector('[data-dss-design="kanagawa"]')).toBeInTheDocument();
     for (const title of ["Foundations", "Controls", "Data display", "Overlays", "Navigation", "Feedback", "Patterns"]) {
       expect(screen.getByRole("heading", { name: title })).toBeInTheDocument();
     }
     expect(screen.getByRole("table", { name: "Illustrative service states — not live telemetry." })).toBeInTheDocument();
+  });
+
+  it("switches only the local preview palette", () => {
+    const { container } = render(<DesignUiKit />);
+    fireEvent.change(screen.getByRole("combobox", { name: "Preview palette" }), { target: { value: "v1" } });
+    expect(container.querySelector('[data-dss-design="v1"]')).toBeInTheDocument();
+    expect(document.documentElement).not.toHaveAttribute("data-dss-design");
+    fireEvent.change(screen.getByRole("combobox", { name: "Preview palette" }), { target: { value: "kanagawa" } });
+    expect(container.querySelector('[data-dss-design="kanagawa"]')).toBeInTheDocument();
   });
 
   it("updates local demo state and resets it", () => {
@@ -28,7 +37,7 @@ describe("DSS UI Kit", () => {
     render(<DesignUiKit />);
     fireEvent.click(screen.getByRole("button", { name: "Open dialog" }));
     const dialog = await screen.findByRole("dialog", { name: "Demo dialog" });
-    expect(dialog).toHaveAttribute("data-dss-design", "v1");
+    expect(dialog).toHaveAttribute("data-dss-design", "kanagawa");
     fireEvent.click(within(dialog).getByRole("button", { name: "Close preview" }));
   });
 });
