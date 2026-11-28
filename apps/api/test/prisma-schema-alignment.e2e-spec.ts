@@ -42,6 +42,7 @@ describe('Prisma and historical migration alignment (e2e)', () => {
       'achievement_definitions',
       'achievement_rules',
       'comments',
+      'community_rules',
       'community_point_rules',
       'custom_title_settings',
       'custom_titles',
@@ -50,6 +51,7 @@ describe('Prisma and historical migration alignment (e2e)', () => {
       'reaction_aggregates',
       'reactions',
       'reputation_policy',
+      'static_pages',
       'user_title_selections',
     ].map((table_name) => ({
       table_name,

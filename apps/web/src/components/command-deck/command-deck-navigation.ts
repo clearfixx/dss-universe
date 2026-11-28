@@ -86,14 +86,19 @@ export const COMMAND_DECK_GROUPS: readonly CommandDeckGroup[] = [
       { label: "Academy", icon: GraduationCap },
       { label: "Downloads", icon: Download },
       { label: "Media Platform", icon: ImageIcon },
-      { label: "CMS Builder", icon: FileStack },
+      { label: "CMS Builder", icon: FileStack, href: "/command-deck/pages" },
     ],
   },
   {
     label: "Community",
     entries: [
       { label: "Users", icon: Users },
-      { label: "Moderation", icon: ShieldAlert },
+      {
+        label: "Moderation",
+        icon: ShieldAlert,
+        href: "/command-deck/moderation/appeals",
+        matches: ["/command-deck/moderation"],
+      },
       { label: "Support Center", icon: LifeBuoy },
     ],
   },

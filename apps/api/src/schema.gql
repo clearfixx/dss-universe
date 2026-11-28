@@ -2,6 +2,68 @@
 # THIS FILE WAS AUTOMATICALLY GENERATED (DO NOT MODIFY)
 # ------------------------------------------------------
 
+type AccountBan {
+  comment: String!
+  contextPath: String
+  id: ID!
+  issuedAt: DateTime!
+  issuerId: ID!
+  liftReason: String
+  liftedAt: DateTime
+  liftedById: ID
+  reference: String!
+  ruleCode: String!
+  ruleText: String!
+  subjectId: ID!
+}
+
+input AccountBanContextInput {
+  id: String!
+  path: String
+  type: String!
+}
+
+type AccountBanList {
+  items: [AccountBanListItem!]!
+  total: Int!
+}
+
+type AccountBanListItem {
+  comment: String!
+  contextPath: String
+  id: ID!
+  issuedAt: DateTime!
+  issuedByName: String
+  issuerId: ID!
+  liftReason: String
+  liftedAt: DateTime
+  liftedById: ID
+  reference: String!
+  ruleCode: String!
+  ruleText: String!
+  subjectId: ID!
+  subjectName: String
+}
+
+"""What a banned person sees about their own ban."""
+type AccountBanNotice {
+  comment: String!
+
+  """Where the violation happened."""
+  contextPath: String
+  issuedAt: DateTime!
+  issuedByName: String
+  reference: String!
+  ruleCode: String!
+  ruleText: String!
+}
+
+type AccountBanRule {
+  code: String!
+  id: ID!
+  text: String!
+}
+
 type Achievement {
   badge: String!
   color: String!
@@ -99,6 +161,18 @@ type ActivityFeedVisit {
   visitedAt: String!
 }
 
+type AdminStaticPage {
+  description: String!
+  documentJson: String!
+  hasUnpublishedChanges: Boolean!
+  id: ID!
+  publishedAt: DateTime
+  revision: Int!
+  slug: String!
+  title: String!
+  updatedAt: DateTime!
+}
+
 type ApiInfo {
   name: String!
   status: String!
@@ -129,6 +203,49 @@ type AuthSession {
 type AuthTokensModel {
   accessToken: String!
   refreshToken: String!
+}
+
+type BanAppeal {
+  decidedAt: DateTime
+  decisionReason: String
+  id: ID!
+  status: BanAppealStatus!
+  submittedAt: DateTime!
+  text: String!
+}
+
+type BanAppealFile {
+  filename: String!
+  id: ID!
+  size: Int!
+  status: BanAppealFileStatus!
+}
+
+type BanAppealFileAccess {
+  expiresAt: DateTime!
+  url: String!
+}
+
+enum BanAppealFileStatus {
+  CHECKING
+  READY
+  REJECTED
+}
+
+type BanAppealQueue {
+  items: [ReviewedBanAppeal!]!
+  total: Int!
+}
+
+type BanAppealState {
+  appeal: BanAppeal
+  files: [BanAppealFile!]!
+}
+
+enum BanAppealStatus {
+  ACCEPTED
+  PENDING
+  REJECTED
 }
 
 type Bookmark {
@@ -330,6 +447,21 @@ type CommunityPointRule {
 input CommunityPointsPageInput {
   limit: Int! = 20
   page: Int! = 1
+}
+
+type CommunityRule {
+  active: Boolean!
+
+  """Rule number, e.g. 2.3."""
+  code: String!
+  id: ID!
+  text: String!
+}
+
+input CommunityRuleInput {
+  active: Boolean!
+  code: String!
+  text: String!
 }
 
 input ConfirmTwoFactorInput {
@@ -581,6 +713,9 @@ type Forum {
   gateViewRole: ForumAccessRole!
   id: ID!
   listed: Boolean!
+
+  """Moderators assigned to this forum itself."""
+  moderators: [ForumMember!]!
   parentId: ID
   pinnedLimit: Int
   position: Int!
@@ -635,6 +770,9 @@ enum ForumAccessSource {
 type ForumActivityStats {
   lastActivity: ForumLastActivity
   postCount: Int!
+
+  """Posts without the topic openers."""
+  replyCount: Int!
   topicCount: Int!
 }
 
@@ -646,6 +784,9 @@ type ForumCategory {
   description: String
   forums: [Forum!]!
   id: ID!
+
+  """Moderators assigned to the whole category."""
+  moderators: [ForumMember!]!
   position: Int!
   slug: String!
   title: String!
@@ -1019,6 +1160,9 @@ type ForumSubforum {
   gateViewRole: ForumAccessRole!
   id: ID!
   listed: Boolean!
+
+  """Moderators assigned to this forum itself."""
+  moderators: [ForumMember!]!
   parentId: ID
   pinnedLimit: Int
   position: Int!
@@ -1293,6 +1437,13 @@ type InteractionTarget {
   ownerType: String!
   status: String!
   updatedAt: String!
+}
+
+input IssueAccountBanInput {
+  comment: String!
+  context: AccountBanContextInput
+  ruleId: ID!
+  subjectId: ID!
 }
 
 input IssueModerationReadOnlyInput {
@@ -1570,6 +1721,32 @@ enum MembersDirectorySort {
   USERNAME_DESC
 }
 
+type MentionActor {
+  avatarUrl: String
+  displayName: String
+  id: ID!
+  username: String!
+}
+
+type MentionNotification {
+  actor: MentionActor
+  createdAt: DateTime!
+  id: ID!
+  postId: ID!
+  postNumber: Int!
+  readAt: DateTime
+  topicId: ID!
+  topicTitle: String!
+}
+
+type MentionNotificationPage {
+  items: [MentionNotification!]!
+  page: Int!
+  total: Int!
+  totalPages: Int!
+  unread: Int!
+}
+
 type ModerationAnnotation {
   actorId: ID!
   commentId: ID
@@ -1677,6 +1854,7 @@ type Mutation {
   createComment(input: CreateCommentInput!): Comment!
   createCommunityEvent(input: CommunityEventInput!): CommunityEvent!
   createCommunityMission(input: CommunityMissionInput!): CommunityMission!
+  createCommunityRule(input: CommunityRuleInput!): CommunityRule!
   createContentGate(input: CreateContentGateInput!): ContentGateModel!
   createCustomTitle(input: CreateCustomTitleInput!): CustomTitle!
   createForum(input: ForumInput!): Forum!
@@ -1687,8 +1865,11 @@ type Mutation {
   createModerationAnnotation(input: CreateModerationAnnotationInput!): ModerationAnnotation!
   createNewsDraft(input: CreateNewsDraftInput!): NewsEditorialArticle!
   createProfileWallPost(input: CreateWallPostInput!): ProfileWallPost!
+  createResearchCategory(input: ResearchCreateCategoryInput!): ResearchCategoryEntry!
   createResearchDraft(input: ResearchDraftInput!): ResearchDraftReceipt!
+  createStaticPage(input: StaticPageInput!): AdminStaticPage!
   deactivateAccount(input: DeactivateAccountInput!): LogoutResultModel!
+  decideBanAppeal(accept: Boolean!, appealId: ID!, reason: String!): BanAppeal!
   deleteCommunityEvent(id: ID!): Boolean!
   deleteCommunityMission(id: ID!): Boolean!
   deleteForumPost(postId: ID!, reason: String!): ForumPostModerationResult!
@@ -1713,18 +1894,27 @@ type Mutation {
   grantCustomTitle(input: GrantCustomTitleInput!): UserTitleGrant!
   hideForumPost(postId: ID!, reason: String!): ForumPostModerationResult!
   initiateMediaUpload(input: InitiateMediaUploadInput!): MediaUploadSession!
+  issueAccountBan(input: IssueAccountBanInput!): AccountBan!
   issueModerationReadOnly(input: IssueModerationReadOnlyInput!): ModerationSanctionReceipt!
   issueModerationWarning(input: IssueModerationWarningInput!): ModerationSanctionReceipt!
+  liftAccountBan(banId: ID!, reason: String!): AccountBan!
   linkNewsDiscussion(articleId: ID!, topicId: ID!): ForumTopic!
   login(input: LoginInput!): AuthPayloadModel!
   logout: LogoutResultModel!
   markActivityFeedVisited: ActivityFeedVisit!
+
+  """Returns the unread count left."""
+  markAllMentionsRead: Int!
   markForumTopicRead(topicId: ID!, upToNumber: Int!): Int!
+
+  """Returns the unread count left."""
+  markMentionRead(id: ID!): Int!
   mergeForumTopics(sourceTopicId: ID!, targetTopicId: ID!): ForumTopic!
   moveForumPosts(numbers: [Int!]!, sourceTopicId: ID!, targetTopicId: ID!): ForumTopic!
   moveForumTopic(targetForumId: ID!, topicId: ID!): ForumTopic!
   publishNews(input: PublishNewsInput!): NewsEditorialTransition!
   publishResearchRevision(input: ResearchDecisionInput!): ResearchRevisionReceipt!
+  publishStaticPage(expectedRevision: Int!, id: ID!): AdminStaticPage!
   purgeForumPost(postId: ID!, reason: String!): ForumPurgeResult!
   reactivateAccount(input: LoginInput!): AuthPayloadModel!
   recordForumTopicView(topicId: ID!): Boolean!
@@ -1734,6 +1924,7 @@ type Mutation {
   register(input: RegisterInput!): AuthPayloadModel!
   rejectQuarantinedMedia(mediaId: ID!): MediaQuarantineItem!
   rejectResearchRevision(input: ResearchDecisionInput!): ResearchRevisionReceipt!
+  removeBanAppealFile(fileId: ID!, ticket: String!): Boolean!
   removeBookmark(interactionTargetId: ID!): BookmarkMutationPayload!
   removeComment(commentId: ID!, reason: String): Comment!
   removeForumStaffNote(noteId: ID!): Boolean!
@@ -1779,6 +1970,7 @@ type Mutation {
   saveForumSettings(input: SaveForumSettingsInput!): [ForumCategory!]!
   saveNewsDraft(input: SaveNewsDraftInput!): NewsEditorialArticle!
   saveResearchDraft(input: ResearchSaveDraftInput!): ResearchDraftReceipt!
+  saveStaticPage(expectedRevision: Int!, id: ID!, input: StaticPageInput!): AdminStaticPage!
   scheduleNews(input: ScheduleNewsInput!): NewsEditorialTransition!
   selectCustomTitle(grantId: ID!): UserTitleGrant!
   selfPublishResearchDraft(input: ResearchSubmitInput!): ResearchRevisionReceipt!
@@ -1795,6 +1987,7 @@ type Mutation {
   setViewerCover(mediaId: ID!): Viewer!
   splitForumTopic(numbers: [Int!]!, sourceTopicId: ID!, title: String!): ForumTopic!
   startResearchDraft(pageId: ID!): ResearchDraftReceipt!
+  submitBanAppeal(text: String!, ticket: String!): BanAppeal!
   submitNewsForReview(articleId: ID!): NewsEditorialTransition!
   submitResearchDraft(input: ResearchSubmitInput!): ResearchRevisionReceipt!
   subscribeForumTopic(topicId: ID!): Boolean!
@@ -1805,10 +1998,12 @@ type Mutation {
   unfollowForum(forumId: ID!): Boolean!
   unfollowUser(userId: ID!): UserSocialGraphSummary!
   unlinkNewsDiscussion(articleId: ID!): Boolean!
+  unpublishStaticPage(id: ID!): AdminStaticPage!
   unsubscribeForumTopic(topicId: ID!): Boolean!
   updateCommunityEvent(id: ID!, input: CommunityEventInput!): CommunityEvent!
   updateCommunityMission(id: ID!, input: CommunityMissionInput!): CommunityMission!
   updateCommunityPointRule(input: UpdateCommunityPointRuleInput!): CommunityPointRule!
+  updateCommunityRule(id: ID!, input: CommunityRuleInput!): CommunityRule!
   updateCustomTitle(input: UpdateCustomTitleInput!): CustomTitle!
   updateCustomTitleSettings(input: UpdateCustomTitleSettingsInput!): CustomTitleSettings!
   updateForum(forumId: ID!, input: ForumInput!): Forum!
@@ -1820,6 +2015,7 @@ type Mutation {
   updateNewsSettings(input: UpdateNewsSettingsInput!): NewsSettings!
   updatePlatformAppearance(activeShellVariant: ShellVariant!): PlatformAppearance!
   updateReputationPolicy(input: UpdateReputationPolicyInput!): ReputationPolicy!
+  updateResearchCategory(input: ResearchUpdateCategoryInput!): ResearchCategoryEntry!
   updateViewerNotificationPreferences(input: UpdateNotificationPreferencesInput!): NotificationPreferences!
   updateViewerPrivacy(input: UpdateUserPrivacyInput!): UserPrivacySettings!
   updateViewerProfile(input: UpdateViewerProfileInput!): Viewer!
@@ -2241,12 +2437,23 @@ input PublishNewsInput {
 }
 
 type Query {
+  accountBanNotice(ticket: String!): AccountBanNotice!
+
+  """Rules in force; only for those who may ban accounts."""
+  accountBanRules: [AccountBanRule!]!
+  accountBans(limit: Int! = 20, page: Int! = 1): AccountBanList!
   achievementRules: [AchievementRule!]!
   achievements: [Achievement!]!
   achievementsAdmin: [Achievement!]!
+  activeAccountBan(subjectId: ID!): AccountBan
   adminCommandDeckAccess: Boolean!
   adminPlatformAppearance: PlatformAppearance!
+  adminStaticPage(id: ID!): AdminStaticPage!
+  adminStaticPages: [AdminStaticPage!]!
   apiInfo: ApiInfo!
+  banAppealFileAccess(appealId: ID!, fileId: ID!): BanAppealFileAccess!
+  banAppealState(ticket: String!): BanAppealState!
+  banAppeals(limit: Int! = 20, page: Int! = 1, status: BanAppealStatus!): BanAppealQueue!
   blockedUsers(pagination: UsersPageInput): UsersPageModel!
   commentDraft(interactionTargetId: ID!, parentId: ID): CommentDraft
   commentRevisions(commentId: ID!): [CommentRevision!]!
@@ -2261,6 +2468,7 @@ type Query {
   communityMissionsAdmin: [CommunityMission!]!
   communityPointRules: [CommunityPointRule!]!
   communityPointsHistory(pagination: CommunityPointsPageInput, userId: ID!): CommunityPointHistory!
+  communityRules: [CommunityRule!]!
   contentReports(pagination: ModerationPageInput, status: ContentReportStatus): ContentReportPage!
   customTitleSettings: CustomTitleSettings!
   customTitles: [CustomTitle!]!
@@ -2351,6 +2559,8 @@ type Query {
   Staff sanctions journal across members, newest first. Optional filters: member, kind, active only.
   """
   moderationSanctions(activeOnly: Boolean! = false, kind: ModerationSanctionKind, limit: Int! = 20, page: Int! = 1, subjectId: ID): StaffSanctionJournal!
+  myMentions(page: Int! = 1): MentionNotificationPage!
+  myUnreadMentionCount: Int!
   news(input: NewsBrowseInput): NumberedNewsPage!
   newsComments(articleId: ID!, page: Int! = 1, pageSize: Int): NewsCommentsPage!
   newsDiscussionTopic(articleId: ID!): ForumTopic
@@ -2365,12 +2575,16 @@ type Query {
   previewEditorDocument(input: PreviewEditorDocumentInput!): EditorDocumentPreview!
   profileWall(pagination: UsersPageInput, profileOwnerId: ID!): ProfileWallPage!
   publicActivityFeed(input: ActivityFeedInput): ActivityFeedPage!
+  publishedStaticPages: [StaticPageAddress!]!
   quarantinedMedia(limit: Int! = 25): [MediaQuarantineItem!]!
   reactionSummary(interactionTargetId: ID!): ReactionSummary!
   reputationHistory(pagination: ReputationPageInput, userId: ID!): ReputationHistory!
   reputationPolicy: ReputationPolicy!
+  researchCategories: [ResearchCategoryEntry!]!
+  researchCollections: [ResearchCollectionEntry!]!
   researchEditPolicy(pageId: ID!): ResearchEditPolicy!
   researchInteractionSettings(pageId: ID!): ResearchInteractionSettings!
+  researchManuals: [ResearchManualEntry!]!
   researchOwnDraft(pageId: ID!): ResearchOwnDraft
   researchOwnDrafts(limit: Int! = 50, offset: Int! = 0): [ResearchOwnDraftItem!]!
   researchPage(id: ID!): ResearchPublishedPage
@@ -2384,7 +2598,10 @@ type Query {
   researchRevisionHistory(limit: Int! = 20, offset: Int! = 0, pageId: ID!): [ResearchHistoryEntry!]!
   researchRevisionReviewHistory(limit: Int! = 50, offset: Int! = 0, pageId: ID!, revisionId: ID!): [ResearchEditorialDecision!]!
   researchSitemap(after: ID, limit: Int! = 50): [ResearchPublicIndexEntry!]!
+  researchTags: [ResearchTagEntry!]!
+  researchTechnologies: [ResearchTechnologyEntry!]!
   search(page: Int! = 1, pageSize: Int! = 20, source: SharedSearchSource! = NEWS, term: String!): SearchPage!
+  staticPage(slug: String!): StaticPage
   user(id: ID!): User!
   userAchievementHistory(userId: ID!): [AchievementAward!]!
   userAchievements(userId: ID!): [AchievementAward!]!
@@ -2505,6 +2722,9 @@ type ReputationHistory {
   score: Int!
   total: Int!
   totalPages: Int!
+
+  """true when the viewer may cancel entries."""
+  viewerCanReverse: Boolean!
 }
 
 input ReputationPageInput {
@@ -2549,6 +2769,43 @@ input RequestPasswordRecoveryInput {
 type ResearchAudiencePolicy {
   groupKeys: [String!]!
   visibility: ResearchPageAudience!
+}
+
+type ResearchCategoryEntry {
+  description: String
+  id: ID!
+  name: String!
+  parentId: ID
+  slug: String!
+  sortOrder: Int!
+}
+
+type ResearchCollectionEntry {
+  description: String
+  id: ID!
+  items: [ResearchContainerItem!]!
+  language: String!
+  slug: String!
+  title: String!
+}
+
+type ResearchContainerItem {
+  page: ResearchContainerPage!
+  position: Int!
+}
+
+type ResearchContainerPage {
+  id: ID!
+  slug: String!
+  title: String
+}
+
+input ResearchCreateCategoryInput {
+  description: String
+  name: String!
+  parentId: ID
+  slug: String!
+  sortOrder: Int
 }
 
 input ResearchDecisionInput {
@@ -2620,6 +2877,15 @@ input ResearchLifecycleInput {
   expectedPublicationGeneration: Int!
   pageId: ID!
   reason: String
+}
+
+type ResearchManualEntry {
+  chapters: [ResearchContainerItem!]!
+  description: String
+  id: ID!
+  language: String!
+  slug: String!
+  title: String!
 }
 
 type ResearchOwnDraft {
@@ -2726,6 +2992,30 @@ input ResearchSubmitInput {
   pageId: ID!
 }
 
+type ResearchTagEntry {
+  id: ID!
+  name: String!
+  slug: String!
+}
+
+type ResearchTechnologyEntry {
+  description: String
+  id: ID!
+  name: String!
+  slug: String!
+  website: String
+}
+
+input ResearchUpdateCategoryInput {
+  description: String
+  id: ID!
+  isActive: Boolean
+  name: String
+  parentId: ID
+  slug: String
+  sortOrder: Int
+}
+
 input ResetPasswordInput {
   password: String!
   token: String!
@@ -2745,6 +3035,27 @@ input ReviewContentReportInput {
   decision: ReportReviewDecision!
   note: String!
   reportId: ID!
+}
+
+type ReviewedBanAppeal {
+  banComment: String!
+  bannedAt: DateTime!
+  contextPath: String
+  decidedAt: DateTime
+  decidedByName: String
+  decisionReason: String
+  files: [BanAppealFile!]!
+  id: ID!
+  issuedByName: String
+  reference: String!
+  ruleCode: String!
+  ruleText: String!
+  status: BanAppealStatus!
+  subjectId: ID!
+  subjectName: String
+  subjectUsername: String
+  submittedAt: DateTime!
+  text: String!
 }
 
 input RevokeAchievementAwardInput {
@@ -2848,6 +3159,9 @@ type SearchHit {
   language: String!
   publishedAt: DateTime!
   revisionId: ID
+
+  """Forum of a topic hit."""
+  sectionId: ID
   slug: String!
   source: String!
   title: String!
@@ -2953,6 +3267,27 @@ type StaffSanctionJournal {
   limit: Int!
   page: Int!
   total: Int!
+}
+
+"""A published static page."""
+type StaticPage {
+  description: String!
+  documentJson: String!
+  publishedAt: DateTime!
+  slug: String!
+  title: String!
+}
+
+type StaticPageAddress {
+  publishedAt: DateTime!
+  slug: String!
+}
+
+input StaticPageInput {
+  description: String!
+  documentJson: String!
+  slug: String!
+  title: String!
 }
 
 type TwoFactorConfirmationModel {

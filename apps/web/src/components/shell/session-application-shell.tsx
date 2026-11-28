@@ -4,8 +4,8 @@ import { loadAdminCommandDeckAccess } from "@/features/auth/admin-access";
 import { loadSessionViewer } from "@/features/auth/session-data";
 import { loadForumModerationOverview } from "@/features/forum/forum-data";
 import { loadViewerForumStats, loadViewerMenuProgress } from "@/features/profile/profile-data";
-import { loadViewerActivityFeed } from "@/features/activity/activity-data";
 import { loadShellVariant } from "@/features/appearance/appearance-data";
+import { loadUnreadMentionCount } from "@/features/notifications/mention-data";
 
 import {
   DssApplicationShell as DssApplicationShellClient,
@@ -35,13 +35,19 @@ export async function DssApplicationShell({
     loadSessionViewer(),
     loadShellVariant(),
   ]);
-  const [viewerProgress, viewerStats, feed] = viewer
-    ? await Promise.all([loadViewerMenuProgress(viewer.id), loadViewerForumStats(), loadViewerActivityFeed()])
-    : [null, null, null];
+  const [viewerProgress, viewerStats, unreadNotifications] = viewer
+    ? await Promise.all([
+        loadViewerMenuProgress(viewer.id),
+        loadViewerForumStats(),
+        loadUnreadMentionCount(),
+      ])
+    : [null, null, 0];
   const [canAccessAdminDeck, canModerate] = viewer
     ? await Promise.all([
         loadAdminCommandDeckAccess(),
-        loadForumModerationOverview().then((overview) => Boolean(overview && overview !== "DENIED")).catch(() => false),
+        loadForumModerationOverview()
+          .then((overview) => Boolean(overview && overview !== "DENIED"))
+          .catch(() => false),
       ])
     : [false, false];
 
@@ -53,7 +59,7 @@ export async function DssApplicationShell({
       canModerate={canModerate}
       viewerProgress={viewerProgress}
       viewerStats={viewerStats}
-      unreadCount={feed?.unreadCount ?? null}
+      unreadNotifications={unreadNotifications}
       toolbar={toolbar}
       pageTitle={pageTitle}
       breadcrumbs={breadcrumbs}

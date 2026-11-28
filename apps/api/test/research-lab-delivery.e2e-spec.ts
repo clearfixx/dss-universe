@@ -48,6 +48,116 @@ describe('Research Lab public delivery (GraphQL)', () => {
     await app?.close();
     await fixture?.close();
   });
+  it('lists active categories in stable order without exposing children of inactive parents', async () => {
+    const suffix = randomUUID();
+    const root = await fixture.prisma.researchCategory.create({
+      data: { name: 'Root', slug: 'root-' + suffix, sortOrder: 2 },
+    });
+    const child = await fixture.prisma.researchCategory.create({
+      data: {
+        name: 'Child',
+        slug: 'child-' + suffix,
+        parentId: root.id,
+        sortOrder: 1,
+      },
+    });
+    const inactive = await fixture.prisma.researchCategory.create({
+      data: { name: 'Inactive', slug: 'inactive-' + suffix, isActive: false },
+    });
+    await fixture.prisma.researchCategory.create({
+      data: {
+        name: 'Hidden child',
+        slug: 'hidden-' + suffix,
+        parentId: inactive.id,
+      },
+    });
+    const response = await request(app.getHttpServer())
+      .post('/api/graphql')
+      .send({
+        query: 'query{researchCategories{id parentId name slug sortOrder}}',
+      })
+      .expect(200);
+    expect(payload(response).errors).toBeUndefined();
+    expect(payload(response).data.researchCategories).toEqual([
+      expect.objectContaining({ id: child.id, parentId: root.id }),
+      expect.objectContaining({ id: root.id, parentId: null }),
+    ]);
+  });
+  it('requires organization permission and rejects duplicate roots and category cycles', async () => {
+    const suffix = randomUUID();
+    const member = await app.get(AuthenticationPresentationService).register({
+      email: `research-organizer-${suffix}@dss.test`,
+      username: 'organizer-' + suffix,
+      displayName: 'Organizer',
+      password: 'research-fixture-123',
+    });
+    const send = async (query: string, input: Record<string, unknown>) => {
+      const response = await request(app.getHttpServer())
+        .post('/api/graphql')
+        .set('Authorization', 'Bearer ' + member.tokens.accessToken)
+        .send({ query, variables: { input } })
+        .expect(200);
+      return payload<{
+        createResearchCategory: { id: string; parentId: string | null };
+        updateResearchCategory: { id: string; parentId: string | null };
+      }>(response);
+    };
+    const create =
+      'mutation($input:ResearchCreateCategoryInput!){createResearchCategory(input:$input){id parentId}}';
+    const update =
+      'mutation($input:ResearchUpdateCategoryInput!){updateResearchCategory(input:$input){id parentId}}';
+    const rootInput = { name: 'Root', slug: 'root-' + suffix };
+    expect((await send(create, rootInput)).errors[0].extensions.code).toBe(
+      'FORBIDDEN',
+    );
+    const permission = await fixture.prisma.permission.findUniqueOrThrow({
+      where: { key: Permission.ResearchLabOrganize },
+    });
+    await fixture.prisma.userPermission.create({
+      data: { userId: member.user.id, permissionId: permission.id },
+    });
+    const root = await send(create, rootInput);
+    expect(root.errors).toBeUndefined();
+    expect(root.data.createResearchCategory.parentId).toBeNull();
+    expect((await send(create, rootInput)).errors[0].extensions.code).toBe(
+      'CONFLICT',
+    );
+    const child = await send(create, {
+      name: 'Child',
+      slug: 'child-' + suffix,
+      parentId: root.data.createResearchCategory.id,
+    });
+    expect(child.errors).toBeUndefined();
+    expect(
+      (
+        await send(update, {
+          id: root.data.createResearchCategory.id,
+          parentId: child.data.createResearchCategory.id,
+        })
+      ).errors[0].extensions.code,
+    ).toBe('BAD_USER_INPUT');
+    expect(
+      (
+        await send(update, {
+          id: child.data.createResearchCategory.id,
+          parentId: null,
+        })
+      ).data.updateResearchCategory.parentId,
+    ).toBeNull();
+    expect(
+      await fixture.prisma.auditRecord.count({
+        where: {
+          targetType: 'ResearchCategory',
+          targetId: root.data.createResearchCategory.id,
+        },
+      }),
+    ).toBe(1);
+    expect(
+      await fixture.prisma.outboxEvent.count({
+        where: { eventName: 'research-lab.category.created.v1' },
+      }),
+    ).toBeGreaterThanOrEqual(1);
+  });
   it('removes the entire result and its count after an audience change', async () => {
     const id = randomUUID(),
       author = randomUUID(),
@@ -149,6 +259,28 @@ describe('Research Lab public delivery (GraphQL)', () => {
         categories: [],
       },
     });
+    const guestDiff = async () => {
+      const response = await request(app.getHttpServer())
+        .post('/api/graphql')
+        .send({
+          query:
+            'query($page:ID!,$revision:ID!){researchRevisionDiff(pageId:$page,from:$revision,to:$revision){fromDocumentJson toDocumentJson}}',
+          variables: { page: id, revision: revision.id },
+        })
+        .expect(200);
+      return payload<{
+        researchRevisionDiff: {
+          fromDocumentJson: string;
+          toDocumentJson: string;
+        } | null;
+      }>(response);
+    };
+    const publicDiff = await guestDiff();
+    expect(publicDiff.errors).toBeUndefined();
+    expect(publicDiff.data.researchRevisionDiff).not.toBeNull();
+    expect(JSON.stringify(publicDiff.data.researchRevisionDiff)).not.toContain(
+      hidden,
+    );
     const member = await app.get(AuthenticationPresentationService).register({
       email: 'viewer-' + id + '@dss.test',
       username: 'viewer-' + id,
@@ -411,6 +543,7 @@ describe('Research Lab public delivery (GraphQL)', () => {
       expect(payload(view).data).toBeNull();
       expect(payload(view).errors[0].extensions.code).toBe('FORBIDDEN');
     }
+    expect((await guestDiff()).data.researchRevisionDiff).toBeNull();
     expect(await delivery.page(author, { language: 'uk', slug })).toBeNull();
     expect(await delivery.history(author, id, 0, 10)).toEqual([]);
     expect(
@@ -489,6 +622,169 @@ describe('Research Lab public delivery (GraphQL)', () => {
         validUntil: new Date(now + 86400000),
       },
     });
+    const publicDraft = await service.createDraft({
+      actorId,
+      title: 'Public source',
+      summary: '',
+      proposedSlug: 'public-' + key,
+      documentJson: JSON.stringify(createEmptyEditorDocument('WIKI')),
+    });
+    await service.selfPublishDraft({
+      ...publicDraft,
+      actorId,
+      expectedVersion: publicDraft.version,
+      editSummary: 'First',
+      correlationId: randomUUID(),
+    });
+    await db.researchPage.update({
+      where: { id: publicDraft.pageId },
+      data: { allowIndexing: false },
+    });
+    await db.researchInternalLink.create({
+      data: {
+        sourcePageId: publicDraft.pageId,
+        targetPageId: draft.pageId,
+        anchorText: 'Linked group page',
+      },
+    });
+    const manual = await db.researchManual.create({
+      data: {
+        slug: 'manual-' + key,
+        title: 'Manual',
+        chapters: {
+          create: [
+            { pageId: publicDraft.pageId, position: 0 },
+            { pageId: draft.pageId, position: 1 },
+          ],
+        },
+      },
+    });
+    const collection = await db.researchCollection.create({
+      data: {
+        slug: 'collection-' + key,
+        title: 'Collection',
+        items: {
+          create: [
+            { pageId: publicDraft.pageId, position: 0 },
+            { pageId: draft.pageId, position: 1 },
+          ],
+        },
+      },
+    });
+    const publicTag = await db.researchTag.create({
+      data: {
+        name: 'Public ' + key,
+        slug: 'public-' + key,
+        pages: { create: { pageId: publicDraft.pageId } },
+      },
+    });
+    const privateTag = await db.researchTag.create({
+      data: {
+        name: 'Private ' + key,
+        slug: 'private-' + key,
+        pages: { create: { pageId: draft.pageId } },
+      },
+    });
+    const publicTechnology = await db.researchTechnology.create({
+      data: {
+        name: 'Public ' + key,
+        slug: 'public-' + key,
+        pages: { create: { pageId: publicDraft.pageId } },
+      },
+    });
+    const privateTechnology = await db.researchTechnology.create({
+      data: {
+        name: 'Private ' + key,
+        slug: 'private-' + key,
+        pages: { create: { pageId: draft.pageId } },
+      },
+    });
+    const vocabularies = async (token?: string) => {
+      const call = request(app.getHttpServer()).post('/api/graphql');
+      if (token) call.set('Authorization', 'Bearer ' + token);
+      const response = await call
+        .send({
+          query: 'query{researchTags{id} researchTechnologies{id}}',
+        })
+        .expect(200);
+      expect(payload(response).errors).toBeUndefined();
+      const data = payload<{
+        researchTags: { id: string }[];
+        researchTechnologies: { id: string }[];
+      }>(response).data;
+      return {
+        tags: data.researchTags
+          .map((row) => row.id)
+          .filter((id) => id === publicTag.id || id === privateTag.id),
+        technologies: data.researchTechnologies
+          .map((row) => row.id)
+          .filter(
+            (id) => id === publicTechnology.id || id === privateTechnology.id,
+          ),
+      };
+    };
+    const containers = async (token?: string) => {
+      const call = request(app.getHttpServer()).post('/api/graphql');
+      if (token) call.set('Authorization', 'Bearer ' + token);
+      const response = await call
+        .send({
+          query:
+            'query{researchManuals{id chapters{position page{id}}} researchCollections{id items{position page{id}}}}',
+        })
+        .expect(200);
+      expect(payload(response).errors).toBeUndefined();
+      const data = payload<{
+        researchManuals: { id: string; chapters: { page: { id: string } }[] }[];
+        researchCollections: {
+          id: string;
+          items: { page: { id: string } }[];
+        }[];
+      }>(response).data;
+      return {
+        chapters: data.researchManuals
+          .find((row) => row.id === manual.id)
+          ?.chapters.map((row) => row.page.id),
+        items: data.researchCollections
+          .find((row) => row.id === collection.id)
+          ?.items.map((row) => row.page.id),
+      };
+    };
+    const publicOnly = {
+      chapters: [publicDraft.pageId],
+      items: [publicDraft.pageId],
+    };
+    const withGroup = {
+      chapters: [publicDraft.pageId, draft.pageId],
+      items: [publicDraft.pageId, draft.pageId],
+    };
+    expect(await containers()).toEqual(publicOnly);
+    expect(await containers(reader.tokens.accessToken)).toEqual(withGroup);
+    expect(await vocabularies()).toEqual({
+      tags: [publicTag.id],
+      technologies: [publicTechnology.id],
+    });
+    expect(await vocabularies(reader.tokens.accessToken)).toEqual({
+      tags: [privateTag.id, publicTag.id],
+      technologies: [privateTechnology.id, publicTechnology.id],
+    });
+    const related = async (token?: string) => {
+      const call = request(app.getHttpServer()).post('/api/graphql');
+      if (token) call.set('Authorization', 'Bearer ' + token);
+      const result = await call
+        .send({
+          query: 'query($id:ID!){researchRelatedPages(pageId:$id){id title}}',
+          variables: { id: publicDraft.pageId },
+        })
+        .expect(200);
+      expect(payload(result).errors).toBeUndefined();
+      return payload<{ researchRelatedPages: { id: string; title: string }[] }>(
+        result,
+      ).data.researchRelatedPages;
+    };
+    expect(await related()).toEqual([]);
+    expect(await related(reader.tokens.accessToken)).toEqual([
+      { id: draft.pageId, title: key },
+    ]);
     const search = async () => {
       const response = await request(app.getHttpServer())
         .post('/api/graphql')
@@ -531,6 +827,20 @@ describe('Research Lab public delivery (GraphQL)', () => {
           .send({ query, variables })
           .expect(200),
       );
+    const revisions = () =>
+      graphql<{
+        researchRevisionHistory: { id: string }[];
+        researchRevisionDiff: { fromDocumentJson: string } | null;
+      }>(
+        'query($page:ID!,$revision:ID!){researchRevisionHistory(pageId:$page){id} researchRevisionDiff(pageId:$page,from:$revision,to:$revision){fromDocumentJson}}',
+        { page: draft.pageId, revision: published.revisionId },
+      );
+    const visibleRevisions = await revisions();
+    expect(visibleRevisions.errors).toBeUndefined();
+    expect(visibleRevisions.data.researchRevisionHistory).toEqual([
+      { id: published.revisionId },
+    ]);
+    expect(visibleRevisions.data.researchRevisionDiff).not.toBeNull();
     const saveBookmark = () =>
       graphql<{
         saveBookmark: { bookmark: { id: string; interactionTargetId: string } };
@@ -593,6 +903,17 @@ describe('Research Lab public delivery (GraphQL)', () => {
       },
     });
     expect(await search()).toEqual(empty);
+    expect(await related(reader.tokens.accessToken)).toEqual([]);
+    expect(await related()).toEqual([]);
+    expect(await containers(reader.tokens.accessToken)).toEqual(publicOnly);
+    expect(await vocabularies(reader.tokens.accessToken)).toEqual({
+      tags: [publicTag.id],
+      technologies: [publicTechnology.id],
+    });
+    expect((await revisions()).data).toEqual({
+      researchRevisionHistory: [],
+      researchRevisionDiff: null,
+    });
     expect((await history()).errors[0].extensions.code).toBe('FORBIDDEN');
     const list = (page: number) =>
       graphql(
@@ -640,6 +961,89 @@ describe('Research Lab public delivery (GraphQL)', () => {
       deletedById: null,
       body: 'Wiki discussion',
     });
+    await service.archive({
+      actorId,
+      pageId: draft.pageId,
+      expectedPublicationGeneration: 1,
+      correlationId: randomUUID(),
+    });
+    const report = async (
+      token: string,
+      subjectCommentId: string | null,
+      targetId = target.interactionTargetId,
+    ) =>
+      payload(
+        await request(app.getHttpServer())
+          .post('/api/graphql')
+          .set('Authorization', 'Bearer ' + token)
+          .send({
+            query:
+              'mutation($input:ReportContentInput!){reportContent(input:$input){interactionTargetId commentId reporterId status}}',
+            variables: {
+              input: {
+                interactionTargetId: targetId,
+                commentId: subjectCommentId,
+                category: 'OTHER',
+                reason: 'Review archived content',
+              },
+            },
+          })
+          .expect(200),
+      );
+    for (const subject of [null, commentId]) {
+      const denied = await report(reader.tokens.accessToken, subject);
+      expect(denied.errors[0].extensions.code).toBe('FORBIDDEN');
+    }
+    expect(await db.contentReport.count({ where: target })).toBe(0);
+
+    // The same reader can report as an ordinary member once the page admits members.
+    await db.researchPage.update({
+      where: { id: draft.pageId },
+      data: { visibility: 'MEMBERS' },
+    });
+    for (const subject of [null, commentId]) {
+      expect(await report(reader.tokens.accessToken, subject)).toEqual({
+        data: {
+          reportContent: {
+            ...target,
+            commentId: subject,
+            reporterId: reader.user.id,
+            status: 'OPEN',
+          },
+        },
+      });
+    }
+    const beforeRemoval = await db.contentReport.findMany({
+      where: target,
+      orderBy: { id: 'asc' },
+    });
+    expect(beforeRemoval).toHaveLength(2);
+    const removed = await graphql(
+      'mutation($id:ID!){removeComment(commentId:$id){id}}',
+      { id: commentId },
+    );
+    expect(removed.errors).toBeUndefined();
+    const { reactionTargetId } = await db.comment.findUniqueOrThrow({
+      where: { id: commentId },
+      select: { reactionTargetId: true },
+    });
+    for (const result of [
+      await report(author.tokens.accessToken, commentId),
+      await report(author.tokens.accessToken, null, reactionTargetId),
+    ]) {
+      expect(result.errors[0].extensions.code).toBe('NOT_FOUND');
+      expect(result.errors).toHaveLength(1);
+    }
+    expect(
+      await db.contentReport.findMany({
+        where: {
+          interactionTargetId: {
+            in: [target.interactionTargetId, reactionTargetId],
+          },
+        },
+        orderBy: { id: 'asc' },
+      }),
+    ).toEqual(beforeRemoval);
   });
 
   it('keeps exact facets and stable ties across a search batch and on an empty deep page', async () => {

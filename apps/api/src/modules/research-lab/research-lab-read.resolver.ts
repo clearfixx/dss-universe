@@ -15,6 +15,58 @@ import { ResearchLabDelivery } from './infrastructure/research-lab-delivery';
 
 type RequestContext = { req: { user?: AuthenticatedUser } };
 @ObjectType()
+export class ResearchCategoryEntry {
+  @Field(() => ID) id!: string;
+  @Field(() => ID, { nullable: true }) parentId!: string | null;
+  @Field() name!: string;
+  @Field() slug!: string;
+  @Field(() => String, { nullable: true }) description!: string | null;
+  @Field(() => Int) sortOrder!: number;
+}
+@ObjectType()
+class ResearchContainerPage {
+  @Field(() => ID) id!: string;
+  @Field() slug!: string;
+  @Field(() => String, { nullable: true }) title!: string | null;
+}
+@ObjectType()
+class ResearchContainerItem {
+  @Field(() => Int) position!: number;
+  @Field(() => ResearchContainerPage) page!: ResearchContainerPage;
+}
+@ObjectType()
+class ResearchManualEntry {
+  @Field(() => ID) id!: string;
+  @Field() language!: string;
+  @Field() slug!: string;
+  @Field() title!: string;
+  @Field(() => String, { nullable: true }) description!: string | null;
+  @Field(() => [ResearchContainerItem]) chapters!: ResearchContainerItem[];
+}
+@ObjectType()
+class ResearchCollectionEntry {
+  @Field(() => ID) id!: string;
+  @Field() language!: string;
+  @Field() slug!: string;
+  @Field() title!: string;
+  @Field(() => String, { nullable: true }) description!: string | null;
+  @Field(() => [ResearchContainerItem]) items!: ResearchContainerItem[];
+}
+@ObjectType()
+class ResearchTagEntry {
+  @Field(() => ID) id!: string;
+  @Field() name!: string;
+  @Field() slug!: string;
+}
+@ObjectType()
+class ResearchTechnologyEntry {
+  @Field(() => ID) id!: string;
+  @Field() name!: string;
+  @Field() slug!: string;
+  @Field(() => String, { nullable: true }) description!: string | null;
+  @Field(() => String, { nullable: true }) website!: string | null;
+}
+@ObjectType()
 class ResearchPublishedPage {
   @Field(() => ID) id!: string;
   @Field() language!: string;
@@ -61,6 +113,40 @@ class ResearchPublicIndexEntry {
 @UseGuards(OptionalViewerJwtGuard)
 export class ResearchLabReadResolver {
   constructor(private readonly delivery: ResearchLabDelivery) {}
+  @Query(() => [ResearchCategoryEntry])
+  researchCategories() {
+    return this.delivery.categories();
+  }
+  @Query(() => [ResearchManualEntry])
+  async researchManuals(@Context() ctx: RequestContext) {
+    const rows = await this.delivery.manuals(ctx.req.user?.id ?? null);
+    return rows.map((row) => ({
+      ...row,
+      chapters: row.chapters.map(({ page, position }) => ({
+        position,
+        page: { ...page, title: page.publishedRevision?.title ?? null },
+      })),
+    }));
+  }
+  @Query(() => [ResearchCollectionEntry])
+  async researchCollections(@Context() ctx: RequestContext) {
+    const rows = await this.delivery.collections(ctx.req.user?.id ?? null);
+    return rows.map((row) => ({
+      ...row,
+      items: row.items.map(({ page, position }) => ({
+        position,
+        page: { ...page, title: page.publishedRevision?.title ?? null },
+      })),
+    }));
+  }
+  @Query(() => [ResearchTagEntry])
+  researchTags(@Context() ctx: RequestContext) {
+    return this.delivery.tags(ctx.req.user?.id ?? null);
+  }
+  @Query(() => [ResearchTechnologyEntry])
+  researchTechnologies(@Context() ctx: RequestContext) {
+    return this.delivery.technologies(ctx.req.user?.id ?? null);
+  }
   @Query(() => ResearchPublishedPage, { nullable: true })
   researchPage(
     @Context() ctx: RequestContext,

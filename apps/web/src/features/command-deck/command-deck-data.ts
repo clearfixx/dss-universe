@@ -21,7 +21,15 @@ import "server-only";
 
 import { cookies } from "next/headers";
 
+import { toForumError } from "@/features/forum/forum-errors";
+
 import {
+  AdminAccountBansDocument,
+  AdminStaticPageDocument,
+  AdminStaticPagesDocument,
+  AdminBanAppealsDocument,
+  AdminCommunityRulesDocument,
+  type BanAppealStatus,
   CommandDeckCommunityHubDocument,
   CommandDeckModeratorsDocument,
   CommandDeckRankingDocument,
@@ -102,6 +110,63 @@ export async function loadSupermoderators() {
 export type Supermoderator = Awaited<
   ReturnType<typeof loadSupermoderators>
 >[number];
+
+/** Numbered community rules (moderation.rules.manage). */
+export async function loadCommunityRules() {
+  const result = await getClient().query({
+    query: AdminCommunityRulesDocument,
+    context: await authContext(),
+    fetchPolicy: "no-cache",
+  });
+  return result.data?.communityRules ?? [];
+}
+
+/** Appeals of permanent bans (moderation.bans.manage). */
+export async function loadBanAppeals(status: BanAppealStatus, page: number) {
+  const result = await getClient().query({
+    query: AdminBanAppealsDocument,
+    variables: { status, page },
+    context: await authContext(),
+    fetchPolicy: "no-cache",
+  });
+  return result.data?.banAppeals ?? { total: 0, items: [] };
+}
+
+export async function loadActiveBans(page: number) {
+  const result = await getClient().query({
+    query: AdminAccountBansDocument,
+    variables: { page },
+    context: await authContext(),
+    fetchPolicy: "no-cache",
+  });
+  return result.data?.accountBans ?? { total: 0, items: [] };
+}
+
+/** Static pages (cms.pages.manage). */
+export async function loadStaticPages() {
+  const result = await getClient().query({
+    query: AdminStaticPagesDocument,
+    context: await authContext(),
+    fetchPolicy: "no-cache",
+  });
+  return result.data?.adminStaticPages ?? [];
+}
+
+/** Null when the page does not exist. */
+export async function loadStaticPage(id: string) {
+  try {
+    const result = await getClient().query({
+      query: AdminStaticPageDocument,
+      variables: { id },
+      context: await authContext(),
+      fetchPolicy: "no-cache",
+    });
+    return result.data?.adminStaticPage ?? null;
+  } catch (error) {
+    if (toForumError(error).code === "NOT_FOUND") return null;
+    throw error;
+  }
+}
 
 /** «Гарячі» settings and recent topics for the preview (P1 C04). */
 export async function loadRankingAdmin() {

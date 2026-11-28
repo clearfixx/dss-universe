@@ -182,6 +182,21 @@ export const PERMISSIONS = {
     label: 'Manage sanction policy',
     description: 'Allows changing warning lifetime and escalation thresholds.',
   },
+  CmsPagesManage: {
+    key: 'cms.pages.manage',
+    label: 'Manage static pages',
+    description: 'Allows creating, editing and publishing static pages.',
+  },
+  ModerationBansManage: {
+    key: 'moderation.bans.manage',
+    label: 'Manage permanent bans',
+    description: 'Allows banning accounts permanently and lifting bans.',
+  },
+  ModerationRulesManage: {
+    key: 'moderation.rules.manage',
+    label: 'Manage community rules',
+    description: 'Allows editing the numbered community rules catalogue.',
+  },
   ForumStructureManage: {
     key: 'forum.structure.manage',
     label: 'Manage forum structure',
@@ -231,6 +246,11 @@ export const PERMISSIONS = {
     key: 'research-lab.moderate',
     label: 'Moderate Research Lab',
     description: 'Allows hiding Research Lab pages.',
+  },
+  ResearchLabOrganize: {
+    key: 'research-lab.organize',
+    label: 'Organize Research Lab',
+    description: 'Allows managing Research Lab categories and navigation.',
   },
   NewsReview: {
     key: 'news.review',

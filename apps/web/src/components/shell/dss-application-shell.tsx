@@ -82,14 +82,13 @@ export function DssApplicationShell({
   canModerate = false,
   viewerProgress = null,
   viewerStats = null,
-  unreadCount = null,
+  unreadNotifications = 0,
   pageTitle,
   breadcrumbs,
 }: PropsWithChildren<{
   viewer: SessionViewer | null;
   viewerProgress?: ViewerMenuProgress | null;
   viewerStats?: ViewerMenuStats | null;
-  unreadCount?: number | null;
   /**
    * Stored admin setting, kept for compatibility only. The navigation
    * composition is fixed by the owner decision of 2026-11-28 (variant B).
@@ -98,6 +97,7 @@ export function DssApplicationShell({
   toolbar?: ReactNode;
   canAccessAdminDeck?: boolean;
   canModerate?: boolean;
+  unreadNotifications?: number;
   pageTitle?: TrustedPageTitle;
   breadcrumbs?: readonly TrustedBreadcrumb[];
 }>) {
@@ -224,7 +224,7 @@ export function DssApplicationShell({
           </div>
           <div className="ml-auto flex min-w-0 items-center gap-1 sm:gap-2">
             <ShellSearch />
-            {hasSession ? <ShellHeaderActions unreadCount={unreadCount} /> : null}
+            {hasSession ? <ShellHeaderActions unreadNotifications={unreadNotifications} /> : null}
             {hasSession ? <ShellQuickAdd canAccessAdminDeck={canAccessAdminDeck} /> : null}
             <ShellUserMenu viewer={viewer} pathname={pathname} canAccessAdminDeck={canAccessAdminDeck} canModerate={canModerate} progress={viewerProgress} stats={viewerStats} />
           </div>

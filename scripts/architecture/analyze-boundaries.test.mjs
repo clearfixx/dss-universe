@@ -711,6 +711,11 @@ for (const [moduleName, expected] of [
       "MediaPublicAttachmentReader",
       "MediaPublicAttachment",
       "MediaPublicAttachmentQuery",
+      "MEDIA_APPEAL_SCREENSHOTS",
+      "MEDIA_REFERENCED_FILES",
+      "MediaReferencedFiles",
+      "MediaReferencedFile",
+      "MediaAppealScreenshots",
       "MEDIA_IMAGE_ELIGIBILITY",
       "MediaImageEligibility",
       "MEDIA_PROFILE_ASSET_COMMANDS",
@@ -886,6 +891,8 @@ for (const [moduleName, expected] of [
       "AUTH_ACCOUNT_EVIDENCE",
       "AuthAccountEvidenceReader",
       "AuthAccountEvidence",
+      "AUTH_BAN_TICKETS",
+      "AuthBanTickets",
     ],
   ],
 ]) {
@@ -1097,6 +1104,7 @@ test("owners publish only the intended guarded technical symbols", () => {
         "leaderboardSubjectAge",
         "leaderboardSubjectEligibility",
         "credentialEnrollmentData",
+        "PrismaAccountBanWriter",
       ],
     ],
     [
@@ -1152,6 +1160,7 @@ test("owners publish only the intended guarded technical symbols", () => {
       ],
     ],
     ["levels", ["leaderboardLevelLookup", "PrismaLevelSynchronizationWriter"]],
+    ["moderation", ["PrismaAccountBanLedger", "PrismaBanAppealLedger"]],
     [
       "leaderboards",
       ["leaderboardRankingColumns", "leaderboardPageWithPopulation"],

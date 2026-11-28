@@ -7,6 +7,11 @@ const mocks = vi.hoisted(() => ({
   variant: vi.fn(),
   admin: vi.fn(),
   moderation: vi.fn(),
+  unread: vi.fn(),
+}));
+
+vi.mock("@/features/notifications/mention-data", () => ({
+  loadUnreadMentionCount: mocks.unread,
 }));
 
 vi.mock("@/features/auth/session-data", () => ({
@@ -23,7 +28,6 @@ vi.mock("@/features/profile/profile-data", () => ({
   loadViewerMenuProgress: vi.fn().mockResolvedValue(null),
   loadViewerForumStats: vi.fn().mockResolvedValue(null),
 }));
-vi.mock("@/features/activity/activity-data", () => ({ loadViewerActivityFeed: vi.fn().mockResolvedValue(null) }));
 vi.mock("./dss-application-shell", () => ({
   DssApplicationShell: ({
     children,
@@ -31,12 +35,14 @@ vi.mock("./dss-application-shell", () => ({
     variant,
     canAccessAdminDeck,
     canModerate,
+    unreadNotifications,
   }: {
     children: React.ReactNode;
     viewer: { username: string } | null;
     variant: string;
     canAccessAdminDeck: boolean;
     canModerate: boolean;
+    unreadNotifications: number;
   }) =>
     createElement(
       "section",
@@ -45,6 +51,7 @@ vi.mock("./dss-application-shell", () => ({
         "data-variant": variant,
         "data-admin": String(canAccessAdminDeck),
         "data-moderation": String(canModerate),
+        "data-unread": String(unreadNotifications),
       },
       children,
     ),
@@ -55,6 +62,7 @@ import { DssApplicationShell } from "./session-application-shell";
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.moderation.mockResolvedValue("DENIED");
+  mocks.unread.mockResolvedValue(0);
   mocks.variant.mockResolvedValue("MODULE_LAUNCHER");
 });
 
@@ -71,6 +79,19 @@ describe("server Application Shell authorization composition", () => {
     expect(mocks.variant).toHaveBeenCalledOnce();
     expect(mocks.admin).not.toHaveBeenCalled();
     expect(mocks.moderation).not.toHaveBeenCalled();
+    expect(mocks.unread).not.toHaveBeenCalled();
+    expect(html).toContain('data-unread="0"');
+  });
+
+  it("forwards the real unread mention count of a signed-in viewer", async () => {
+    mocks.viewer.mockResolvedValue({ id: "u4", username: "member" });
+    mocks.admin.mockResolvedValue(false);
+    mocks.unread.mockResolvedValue(7);
+    const html = renderToStaticMarkup(
+      await DssApplicationShell({ children: "member" }),
+    );
+    expect(html).toContain('data-unread="7"');
+    expect(mocks.unread).toHaveBeenCalledOnce();
   });
 
   it("never exposes admin navigation without an explicit IAM grant", async () => {

@@ -108,11 +108,16 @@ const ROLE_PERMISSIONS: Record<string, PermissionKey[]> = {
     Permission.ModerationSanctionsRevoke,
     Permission.ModerationSanctionsStaff,
     Permission.ModerationPolicyManage,
+    Permission.ModerationRulesManage,
+    Permission.ModerationBansManage,
+    Permission.CmsPagesManage,
     Permission.ForumStructureManage,
     Permission.ForumModeratorsAssign,
     Permission.ForumModerateAll,
     Permission.ForumNetworkView,
     Permission.ForumNetworkDelete,
+
+    Permission.ResearchLabOrganize,
 
     Permission.NewsReview,
     Permission.NewsPublish,

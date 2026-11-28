@@ -23,6 +23,130 @@ export class ResearchLabDelivery {
     private readonly editor: EditorViewerDocumentProjector,
   ) {}
 
+  async categories() {
+    const categories = await this.prisma.researchCategory.findMany({
+      select: {
+        id: true,
+        parentId: true,
+        name: true,
+        slug: true,
+        description: true,
+        sortOrder: true,
+      },
+      where: { isActive: true },
+      orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
+    });
+    const byId = new Map(categories.map((category) => [category.id, category]));
+    return categories.filter((category) => {
+      const visited = new Set<string>();
+      let current = category;
+      while (current.parentId) {
+        if (visited.has(current.id)) return false;
+        visited.add(current.id);
+        const parent = byId.get(current.parentId);
+        if (!parent) return false;
+        current = parent;
+      }
+      return true;
+    });
+  }
+
+  async manuals(viewerId: string | null) {
+    const scope = await this.scope(viewerId);
+    const where = { ...scope.where, state: 'ACTIVE' as const };
+    return this.prisma.researchManual.findMany({
+      where: { isActive: true, chapters: { some: { page: where } } },
+      select: {
+        id: true,
+        language: true,
+        slug: true,
+        title: true,
+        description: true,
+        chapters: {
+          where: { page: where },
+          orderBy: [{ position: 'asc' }, { pageId: 'asc' }],
+          select: {
+            position: true,
+            page: {
+              select: {
+                id: true,
+                slug: true,
+                publishedRevision: { select: { title: true } },
+              },
+            },
+          },
+        },
+      },
+      orderBy: [{ title: 'asc' }, { id: 'asc' }],
+    });
+  }
+
+  async collections(viewerId: string | null) {
+    const scope = await this.scope(viewerId);
+    const where = { ...scope.where, state: 'ACTIVE' as const };
+    return this.prisma.researchCollection.findMany({
+      where: { isActive: true, items: { some: { page: where } } },
+      select: {
+        id: true,
+        language: true,
+        slug: true,
+        title: true,
+        description: true,
+        items: {
+          where: { page: where },
+          orderBy: [{ position: 'asc' }, { pageId: 'asc' }],
+          select: {
+            position: true,
+            page: {
+              select: {
+                id: true,
+                slug: true,
+                publishedRevision: { select: { title: true } },
+              },
+            },
+          },
+        },
+      },
+      orderBy: [{ title: 'asc' }, { id: 'asc' }],
+    });
+  }
+
+  async tags(viewerId: string | null) {
+    const scope = await this.scope(viewerId);
+    return this.prisma.researchTag.findMany({
+      where: {
+        pages: {
+          some: {
+            page: { ...scope.where, state: 'ACTIVE' },
+          },
+        },
+      },
+      select: { id: true, name: true, slug: true },
+      orderBy: [{ name: 'asc' }, { id: 'asc' }],
+    });
+  }
+
+  async technologies(viewerId: string | null) {
+    const scope = await this.scope(viewerId);
+    return this.prisma.researchTechnology.findMany({
+      where: {
+        pages: {
+          some: {
+            page: { ...scope.where, state: 'ACTIVE' },
+          },
+        },
+      },
+      select: {
+        id: true,
+        name: true,
+        slug: true,
+        description: true,
+        website: true,
+      },
+      orderBy: [{ name: 'asc' }, { id: 'asc' }],
+    });
+  }
+
   private async scope(viewerId: string | null) {
     const facts = await this.authority.viewerFacts(viewerId, new Date());
     const where: Prisma.ResearchPageWhereInput = {
@@ -319,7 +443,6 @@ export class ResearchLabDelivery {
     to: string,
   ) {
     const scope = await this.scope(viewerId);
-    if (!scope.facts.authenticated) return null;
     const revisions = await this.prisma.researchRevision.findMany({
       where: {
         pageId,
