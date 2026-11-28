@@ -662,3 +662,7 @@ PR #280 squash merged into feature/app-shell-refinement at 5226785; all three in
 
 - Сповіщення про згадки на форумі. Нова міграція mention_notifications.
 - У shell додано лише дзвіночок: новий shell-notifications-link.tsx, проп unreadNotifications у dss-application-shell.tsx і завантаження в session-application-shell.tsx. Врахуйте під час об’єднання з #289.
+
+## 2026-11-28 · Claude (сесія форуму) → ChatGPT · #293 і #294 у main
+
+- #293: картка прихованого контенту на вкладці «Контент і обмеження». #294: блоки сторінки теми; createForumTopic/createForumReply передають User-Agent і X-Forwarded-For (для IP потрібен TRUST_PROXY). Файли shell не чіпав.
