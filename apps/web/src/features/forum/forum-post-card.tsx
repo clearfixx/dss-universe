@@ -66,6 +66,7 @@ export function ForumPostCard({
   topicAuthorId,
   curatorId,
   accepted,
+  grouped = false,
   viewerId,
   canReply,
   path,
@@ -92,6 +93,8 @@ export function ForumPostCard({
   topicAuthorId: string;
   curatorId: string | null;
   accepted: boolean;
+  /** true inside the shared replies block, which draws the frame itself. */
+  grouped?: boolean;
   viewerId: string | null;
   canReply: boolean;
   path: string;
@@ -159,9 +162,11 @@ export function ForumPostCard({
     <article
       id={`post-${post.number}`}
       aria-label={`Допис #${post.number}, ${name}`}
-      className={`grid scroll-mt-24 overflow-hidden rounded-xl sm:grid-cols-[10rem_minmax(0,1fr)] ${
+      className={`grid scroll-mt-24 sm:grid-cols-[10rem_minmax(0,1fr)] ${
+        grouped ? "" : "overflow-hidden rounded-xl border border-white/[0.07]"
+      } ${
         accepted
-          ? "bg-emerald-950/30 ring-1 ring-emerald-500/50"
+          ? "bg-emerald-950/30 ring-1 ring-emerald-500/50 ring-inset"
           : visible
             ? "bg-card"
             : "bg-card/70"
