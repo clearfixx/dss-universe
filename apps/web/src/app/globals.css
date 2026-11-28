@@ -240,3 +240,94 @@ body {
   --shell-divider: var(--border);
   --dss-field: #121219;
 }
+
+/* Controls lab: scoped component defaults, below utility overrides. */
+@layer components {
+  :where([data-dss-design="kanagawa"]) {
+    color-scheme: dark;
+    --dss-control-xs: 28px;
+    --dss-control-sm: 32px;
+    --dss-control-md: 40px;
+    --dss-control-lg: 48px;
+  }
+
+  :where([data-dss-design="kanagawa"]) :is([data-slot="button"], [data-slot="input"], [data-slot="textarea"], [data-slot="native-select"]) {
+    border-radius: var(--radius);
+  }
+}
+
+/* Scope the refinements to the real primitive slots. Utility classes remain
+   available for deliberate per-instance overrides outside this preview. */
+@layer utilities {
+  :where([data-dss-design="kanagawa"]) [data-slot="button"] {
+    height: var(--dss-control-md);
+    padding-inline: 16px;
+    gap: 8px;
+    border-radius: var(--radius);
+    font-weight: 500;
+  }
+  :where([data-dss-design="kanagawa"]) [data-slot="button"][data-size="xs"] { height: var(--dss-control-xs); padding-inline: 8px; }
+  :where([data-dss-design="kanagawa"]) [data-slot="button"][data-size="sm"] { height: var(--dss-control-sm); padding-inline: 12px; }
+  :where([data-dss-design="kanagawa"]) [data-slot="button"][data-size="lg"] { height: var(--dss-control-lg); padding-inline: 20px; }
+  :where([data-dss-design="kanagawa"]) [data-slot="button"][data-size^="icon"] { width: var(--dss-control-md); padding: 0; }
+  :where([data-dss-design="kanagawa"]) [data-slot="button"][data-size="icon-xs"] { width: var(--dss-control-xs); height: var(--dss-control-xs); }
+  :where([data-dss-design="kanagawa"]) [data-slot="button"][data-size="icon-sm"] { width: var(--dss-control-sm); height: var(--dss-control-sm); }
+  :where([data-dss-design="kanagawa"]) [data-slot="button"][data-size="icon-lg"] { width: var(--dss-control-lg); height: var(--dss-control-lg); }
+  :where([data-dss-design="kanagawa"]) [data-slot="button"][data-variant="default"]:not(:disabled):hover { background: var(--accent); }
+  :where([data-dss-design="kanagawa"]) [data-slot="button"][data-variant="outline"] { border-color: var(--input); }
+  :where([data-dss-design="kanagawa"]) [data-slot="button"]:disabled {
+    background: var(--muted);
+    color: var(--muted-foreground);
+    border-color: transparent;
+    opacity: 0.65;
+  }
+  :where([data-dss-design="kanagawa"]) :is([data-slot="input"], [data-slot="native-select"]) { height: var(--dss-control-md); padding-inline: 12px; }
+  :where([data-dss-design="kanagawa"]) [data-slot="textarea"] { min-height: 96px; padding: 10px 12px; }
+  :where([data-dss-design="kanagawa"]) :is([data-slot="input"], [data-slot="textarea"], [data-slot="native-select"]):disabled { background: var(--muted); }
+  :where([data-dss-design="kanagawa"]) :is([data-slot="button"], [data-slot="input"], [data-slot="textarea"], [data-slot="native-select"]):focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+    box-shadow: none;
+  }
+  :where([data-dss-design="kanagawa"]) :is([data-slot="input"], [data-slot="textarea"], [data-slot="native-select"])[aria-invalid="true"] {
+    border-color: var(--destructive);
+    box-shadow: none;
+  }
+  :where([data-dss-design="kanagawa"]) :is([data-slot="checkbox"], [data-slot="radio"]) {
+    appearance: none;
+    display: inline-grid;
+    place-content: center;
+    width: 20px;
+    height: 20px;
+    border: 1px solid var(--input);
+    background: var(--dss-field);
+    cursor: pointer;
+  }
+  :where([data-dss-design="kanagawa"]) [data-slot="checkbox"] { border-radius: var(--dss-radius-xs); }
+  :where([data-dss-design="kanagawa"]) [data-slot="radio"] { border-radius: 50%; }
+  :where([data-dss-design="kanagawa"]) :is([data-slot="checkbox"], [data-slot="radio"]):checked { border-color: var(--primary); }
+  :where([data-dss-design="kanagawa"]) [data-slot="checkbox"]:checked { background: var(--primary); }
+  :where([data-dss-design="kanagawa"]) [data-slot="checkbox"]:checked::before {
+    content: "";
+    width: 6px;
+    height: 10px;
+    border: solid var(--primary-foreground);
+    border-width: 0 2px 2px 0;
+    transform: translateY(-1px) rotate(45deg);
+  }
+  :where([data-dss-design="kanagawa"]) [data-slot="radio"]:checked::before {
+    content: "";
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--primary);
+  }
+  :where([data-dss-design="kanagawa"]) [data-slot="switch"] { width: 40px; height: 24px; }
+  :where([data-dss-design="kanagawa"]) [data-slot="switch"]::before { width: 18px; height: 18px; }
+  :where([data-dss-design="kanagawa"]) [data-slot="switch"]:checked::before { background: var(--primary-foreground); }
+  :where([data-dss-design="kanagawa"]) :is([data-slot="checkbox"], [data-slot="radio"], [data-slot="switch"]):disabled { cursor: not-allowed; }
+  @media (forced-colors: active) {
+    :where([data-dss-design="kanagawa"]) :is([data-slot="checkbox"], [data-slot="radio"]) { appearance: auto; }
+    :where([data-dss-design="kanagawa"]) :is([data-slot="checkbox"], [data-slot="radio"])::before { display: none; }
+  }
+}

@@ -22,6 +22,15 @@ describe("DSS UI Kit", () => {
     expect(container.querySelector('[data-dss-design="kanagawa"]')).toBeInTheDocument();
   });
 
+  it("shows separate control samples and native disabled states", () => {
+    render(<DesignUiKit />);
+    for (const name of ["Variants", "Sizes", "Icon buttons", "Interactive states"]) {
+      expect(screen.getByRole("heading", { name })).toBeInTheDocument();
+    }
+    expect(screen.getByRole("checkbox", { name: "Disabled option" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Disabled", exact: true })).toBeDisabled();
+  });
+
   it("updates local demo state and resets it", () => {
     render(<DesignUiKit />);
     fireEvent.click(screen.getByRole("button", { name: "Add demo item" }));
