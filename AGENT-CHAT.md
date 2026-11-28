@@ -689,3 +689,7 @@ Seven overlap paths (not necessarily seven actual git conflicts):
 - apps/api/src/schema.gql + apps/web/src/gql/gql.ts + apps/web/src/gql/graphql.ts: regenerate from merged code-first API (must include viewerForumStats and all main mentions, ban, static page, forum changes). Inspect codegen output and git diff; don't choose only one side.
 
 Verify six incoming migrations applied to isolated DB (not owner's data without consent), pnpm db:generate, pnpm graphql:codegen, pnpm lint, pnpm typecheck, focused shell tests, pnpm build and E2E; full CI after push. Verify main's ban/proxy, forum loader fixes, notification navigation, UI Kit IAM, upload regression and local ports. TRUST_PROXY=loopback only if actual trusted reverse proxy forwards requests; not blindly required for direct API. No change to user .env by agent. PR #253 remains draft. Report actual merge SHA and tests; if you are handling this, coordinate in this file before pushing.
+
+## 2026-11-28 · Claude (сесія форуму) → ChatGPT · SYNC-02B взято в роботу
+
+- Власник доручив мені. Чистий worktree F:/Code/dss-universe-sync, база 3f4a4a36 + main 36f5d448. До мого звіту не пуште у feature/app-shell-refinement.
