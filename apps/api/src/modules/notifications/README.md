@@ -39,6 +39,16 @@ NotificationPreferencesRepository
 Prisma + Audit
 ```
 
+## Mention inbox
+
+The first slice of the inbox (owner decision, 2026-11-28: mentions only).
+Producers never touch the table: they report through `MENTION_INBOX_WRITER.sync`
+inside their own transaction, which keeps the post and its notifications
+atomic without a running consumer. The in-app `MENTIONS` preference is
+applied there. Whether the reader may still see the source is decided at read
+time by root composition, so an entry never reveals a hidden post. Forum
+posts are the only producer so far.
+
 ## Future Phase 15 boundary
 
 This module will later own:

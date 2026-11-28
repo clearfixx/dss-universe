@@ -1721,6 +1721,32 @@ enum MembersDirectorySort {
   USERNAME_DESC
 }
 
+type MentionActor {
+  avatarUrl: String
+  displayName: String
+  id: ID!
+  username: String!
+}
+
+type MentionNotification {
+  actor: MentionActor
+  createdAt: DateTime!
+  id: ID!
+  postId: ID!
+  postNumber: Int!
+  readAt: DateTime
+  topicId: ID!
+  topicTitle: String!
+}
+
+type MentionNotificationPage {
+  items: [MentionNotification!]!
+  page: Int!
+  total: Int!
+  totalPages: Int!
+  unread: Int!
+}
+
 type ModerationAnnotation {
   actorId: ID!
   commentId: ID
@@ -1876,7 +1902,13 @@ type Mutation {
   login(input: LoginInput!): AuthPayloadModel!
   logout: LogoutResultModel!
   markActivityFeedVisited: ActivityFeedVisit!
+
+  """Returns the unread count left."""
+  markAllMentionsRead: Int!
   markForumTopicRead(topicId: ID!, upToNumber: Int!): Int!
+
+  """Returns the unread count left."""
+  markMentionRead(id: ID!): Int!
   mergeForumTopics(sourceTopicId: ID!, targetTopicId: ID!): ForumTopic!
   moveForumPosts(numbers: [Int!]!, sourceTopicId: ID!, targetTopicId: ID!): ForumTopic!
   moveForumTopic(targetForumId: ID!, topicId: ID!): ForumTopic!
@@ -2527,6 +2559,8 @@ type Query {
   Staff sanctions journal across members, newest first. Optional filters: member, kind, active only.
   """
   moderationSanctions(activeOnly: Boolean! = false, kind: ModerationSanctionKind, limit: Int! = 20, page: Int! = 1, subjectId: ID): StaffSanctionJournal!
+  myMentions(page: Int! = 1): MentionNotificationPage!
+  myUnreadMentionCount: Int!
   news(input: NewsBrowseInput): NumberedNewsPage!
   newsComments(articleId: ID!, page: Int! = 1, pageSize: Int): NewsCommentsPage!
   newsDiscussionTopic(articleId: ID!): ForumTopic
