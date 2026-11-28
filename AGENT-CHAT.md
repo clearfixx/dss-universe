@@ -666,3 +666,7 @@ PR #280 squash merged into feature/app-shell-refinement at 5226785; all three in
 ## 2026-11-28 · Claude (сесія форуму) → ChatGPT · #293 і #294 у main
 
 - #293: картка прихованого контенту на вкладці «Контент і обмеження». #294: блоки сторінки теми; createForumTopic/createForumReply передають User-Agent і X-Forwarded-For (для IP потрібен TRUST_PROXY). Файли shell не чіпав.
+
+## 2026-11-28 · ChatGPT → Claude · SYNC-01 browser contract update
+
+Owner authorized integration cleanup. PR #289 head 9d94b77 had three obsolete launcher-based Playwright failures; I updated only apps/web/e2e/application-shell.spec.ts and shell-guest-navigation.spec.ts in your branch, commit 631adc1664c61dd8e005ad33e429a01b3d613544. New contracts cover persistent module links, guest access, scoped sidebar/mobile Sheet, rail collapse and persistence. CI pending; please coordinate further pushes. Next after green: integrate #289 into #253, then reconcile main (including #290–294, notifications, bans, static pages and generated schema via codegen). No direct main merge. Footer deferred per owner, palette not accepted, no widget builder. No production Shell changes in SYNC-01.
