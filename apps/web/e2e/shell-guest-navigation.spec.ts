@@ -91,26 +91,23 @@ test("mobile navigation exposes expanded state and closes with Escape", async ({
   await expect(drawer).toBeVisible();
 });
 
-test("desktop Shell keeps its module launcher and contextual sidebar usable", async ({ page }) => {
+test("desktop Shell keeps global navigation usable in expanded and collapsed modes", async ({ page }) => {
   await page.goto("/news");
 
   for (const width of [1024, 1280]) {
     await page.setViewportSize({ width, height: 800 });
-
     const header = page.locator("header").first();
-    const launcher = header.getByRole("button", { name: "Модулі" });
-    // Desktop Sidebar is contextual; global modules belong to the navbar launcher.
-    const aside = page.locator("aside").first();
-    const sidebar = aside.getByRole("navigation", { name: "Розділи: Новини" });
+    const aside = page.locator("#shell-sidebar");
+    const modules = aside.getByRole("navigation", { name: "Модулі DSS Universe" });
+    const news = modules.getByRole("link", { name: "Новини" });
+    const toggle = header.getByRole("button", { name: "Згорнути навігацію" });
 
-    await expect(launcher).toBeVisible();
-    await expect(launcher).toHaveAttribute("aria-expanded", "false");
-    await expect(sidebar.getByRole("link", { name: "Огляд" })).toHaveAttribute(
-      "aria-current",
-      "page",
-    );
-    await expect(aside.getByRole("navigation", { name: "Модулі DSS Universe" })).toHaveCount(0);
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    await expect(news).toHaveAttribute("aria-current", "page");
+    await expect(news).toBeVisible();
+    await expect(aside.getByRole("navigation", { name: "Розділи: Новини" })).toHaveCount(0);
     await expect(aside.getByRole("link", { name: "DSS Universe — головна" })).toBeVisible();
+    await expect(header.getByRole("button", { name: "Модулі", exact: true })).toHaveCount(0);
 
     const { scrollWidth, clientWidth } = await header.evaluate((element) => ({
       scrollWidth: element.scrollWidth,
@@ -118,14 +115,18 @@ test("desktop Shell keeps its module launcher and contextual sidebar usable", as
     }));
     expect(scrollWidth).toBeLessThanOrEqual(clientWidth);
 
-    await launcher.click();
-    const drawer = page.getByRole("menu", { name: "Модулі DSS Universe" });
-    await expect(drawer).toBeVisible();
-    await expect(header.locator('button[aria-haspopup="menu"]').filter({ hasText: "Модулі" })).toHaveAttribute("aria-expanded", "true");
-    await page.keyboard.press("Escape");
-    await expect(drawer).not.toBeVisible();
-    await expect(launcher).toHaveAttribute("aria-expanded", "false");
-    await expect(launcher).toBeFocused();
+    await toggle.click();
+    const expand = header.getByRole("button", { name: "Розгорнути навігацію" });
+    await expect(expand).toHaveAttribute("aria-expanded", "false");
+    await expect(news).toHaveAttribute("aria-label", "Новини");
+    await expect(news).toHaveAttribute("href", "/news");
+    await expect(news).toBeVisible();
+    await page.reload();
+    await expect(expand).toHaveAttribute("aria-expanded", "false");
+    await expect(news).toHaveAttribute("aria-current", "page");
+    await expand.click();
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    await expect(news).toBeVisible();
   }
 });
 

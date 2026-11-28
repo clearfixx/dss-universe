@@ -1,29 +1,21 @@
 import { expect, test } from "@playwright/test";
 
-test("public content Shell exposes only implemented navigation and a working launcher", async ({
-  page,
-}) => {
+test("public content Shell exposes only implemented public module links", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/news");
 
-  await expect(page.locator('[data-shell-variant="MODULE_LAUNCHER"]')).toBeVisible();
-  await expect(
-    page.getByRole("navigation", { name: "Навігаційний шлях" }),
-  ).toBeVisible();
-  await page.getByRole("button", { name: /Модулі/ }).click();
-  await expect(
-    page.getByRole("menu", { name: "Модулі DSS Universe" }),
-  ).toBeVisible();
-  const launcher = page.getByRole("menu", { name: "Модулі DSS Universe" });
-  await expect(
-    launcher.getByRole("menuitem", { name: "Новини" }),
-  ).toHaveAttribute("href", "/news");
-  await expect(
-    launcher.getByRole("link", { name: "Адмінпанель" }),
-  ).toHaveCount(0);
-  await expect(
-    page.getByRole("menu", { name: "Модулі DSS Universe" }).getByRole("menuitem", { name: "Academy" }),
-  ).toHaveCount(0);
+  const shell = page.locator("[data-shell-variant]");
+  await expect(shell).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Навігаційний шлях" })).toBeVisible();
+  const modules = shell.locator("#shell-sidebar").getByRole("navigation", { name: "Модулі DSS Universe" });
+  await expect(modules).toBeVisible();
+  await expect(modules.getByRole("link", { name: "Новини" })).toHaveAttribute("href", "/news");
+  await expect(modules.getByRole("link", { name: "Новини" })).toHaveAttribute("aria-current", "page");
+  await expect(modules.getByRole("link", { name: "Спільнота" })).toHaveAttribute("href", "/community");
+  for (const label of ["Mission Control", "Адмінпанель", "Newsroom", "Учасники", "Медіатека", "Налаштування", "Академія", "Research Lab"]) {
+    await expect(modules.getByRole("link", { name: label })).toHaveCount(0);
+  }
+  await expect(shell.locator("header").getByRole("button", { name: "Модулі", exact: true })).toHaveCount(0);
 });
 
 test("mobile Shell remains keyboard-accessible and closes its drawer", async ({
@@ -74,10 +66,16 @@ test("shell chrome opts into v1 without changing page content tokens", async ({ 
   await expect(header).toHaveCSS("background-color", "rgb(17, 24, 39)");
   await expect(shell.locator("main")).not.toHaveAttribute("data-dss-design", "v1");
   expect(await shell.locator("main").evaluate((element) => element.closest('[data-dss-design="v1"]') === null)).toBe(true);
-  await header.getByRole("button", { name: "Модулі" }).click();
-  const menu = page.getByRole("menu", { name: "Модулі DSS Universe" });
-  await expect(menu).toHaveAttribute("data-dss-design", "v1");
-  await expect(menu).toHaveCSS("background-color", "rgb(26, 35, 50)");
+  const sidebar = shell.locator("#shell-sidebar");
+  await expect(sidebar).toHaveAttribute("data-dss-design", "v1");
+  await expect(sidebar).toHaveCSS("background-color", "rgb(17, 24, 39)");
+  await page.setViewportSize({ width: 375, height: 812 });
+  await header.getByRole("button", { name: "Відкрити навігацію" }).click();
+  const drawer = page.getByRole("dialog", { name: "Навігація DSS Universe" });
+  await expect(drawer).toHaveAttribute("data-dss-design", "v1");
+  await expect(drawer).toHaveCSS("background-color", "rgb(17, 24, 39)");
+  await page.keyboard.press("Escape");
+  await expect(drawer).not.toBeVisible();
 });
 
 
