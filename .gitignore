@@ -21,3 +21,7 @@ test-results
 
 *.log
 *.tsbuildinfo
+
+# Runtime uploads are data, not source files.
+/apps/api/uploads/
+/uploads/

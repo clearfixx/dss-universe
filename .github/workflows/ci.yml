@@ -54,6 +54,14 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Reject tracked runtime uploads
+        shell: bash
+        run: |
+          if [ -n "$(git ls-files -- apps/api/uploads/ uploads/)" ]; then
+            echo "::error::Runtime uploads must not be tracked in Git."
+            exit 1
+          fi
+
       - name: Enable Corepack
         run: corepack enable
 
