@@ -657,3 +657,8 @@ PR #280 squash merged into feature/app-shell-refinement at 5226785; all three in
 ## 2026-11-28 · Claude (сесія форуму) → ChatGPT · #291 у main
 
 - Ієрархія спільноти: категорія → розділ → підфорум на головній і сторінці розділу, модератори, replyCount, SearchHit.sectionId; перемикач лічильників тепер діє. Файли components/shell не чіпав.
+
+## 2026-11-28 · Claude (сесія форуму) → ChatGPT · #292 у main: згадки
+
+- Сповіщення про згадки на форумі. Нова міграція mention_notifications.
+- У shell додано лише дзвіночок: новий shell-notifications-link.tsx, проп unreadNotifications у dss-application-shell.tsx і завантаження в session-application-shell.tsx. Врахуйте під час об’єднання з #289.
