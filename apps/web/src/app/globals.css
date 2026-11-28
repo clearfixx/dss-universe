@@ -215,30 +215,32 @@ body {
   --dss-radius-menu: 6px;
   --dss-radius-badge: 3px;
   --dss-radius-large: 14px;
-  --background: #16161d;
+  --background: #1b1a22;
   --foreground: #e6e1df;
-  --card: #1f1f28;
+  --card: #22212b;
   --card-foreground: var(--foreground);
-  --popover: #2a2a37;
+  --popover: #2c2b37;
   --popover-foreground: var(--foreground);
   --primary: #957fb8;
   --primary-foreground: #121219;
-  --secondary: #363646;
+  --secondary: #292832;
   --secondary-foreground: var(--foreground);
-  --muted: #30303c;
+  --muted: #34313f;
   --muted-foreground: #a6a3ad;
   --accent: #b5a2d4;
   --accent-foreground: #121219;
   --destructive: #ed8490;
-  --border: #363646;
-  --input: #78768a;
+  --border: #2d2c36;
+  --input: #36343f;
   --ring: #b5a2d4;
   --brand-cyan: #7fb4ca;
   --success: #98bb6c;
   --warning: #e6c384;
-  --shell-surface: #1f1f28;
+  --shell-surface: #17161d;
   --shell-divider: var(--border);
-  --dss-field: #121219;
+  --dss-field: #292832;
+  --dss-menu-active: var(--muted);
+  --dss-choice-outline: #78768a;
 }
 
 /* Controls lab: scoped component defaults, below utility overrides. */
@@ -274,15 +276,16 @@ body {
   :where([data-dss-design="kanagawa"]) [data-slot="button"][data-size="icon-sm"] { width: var(--dss-control-sm); height: var(--dss-control-sm); }
   :where([data-dss-design="kanagawa"]) [data-slot="button"][data-size="icon-lg"] { width: var(--dss-control-lg); height: var(--dss-control-lg); }
   :where([data-dss-design="kanagawa"]) [data-slot="button"][data-variant="default"]:not(:disabled):hover { background: var(--accent); }
-  :where([data-dss-design="kanagawa"]) [data-slot="button"][data-variant="outline"] { border-color: var(--input); }
+  :where([data-dss-design="kanagawa"]) [data-slot="button"][data-variant="outline"] { background: var(--dss-field); border-color: var(--input); }
+  :where([data-dss-design="kanagawa"]) [data-slot="button"]:is([data-variant="outline"], [data-variant="secondary"], [data-variant="ghost"]):not(:disabled):hover { background: var(--muted); }
   :where([data-dss-design="kanagawa"]) [data-slot="button"]:disabled {
     background: var(--muted);
     color: var(--muted-foreground);
     border-color: transparent;
     opacity: 0.65;
   }
-  :where([data-dss-design="kanagawa"]) :is([data-slot="input"], [data-slot="native-select"]) { height: var(--dss-control-md); padding-inline: 12px; }
-  :where([data-dss-design="kanagawa"]) [data-slot="textarea"] { min-height: 96px; padding: 10px 12px; }
+  :where([data-dss-design="kanagawa"]) :is([data-slot="input"], [data-slot="native-select"]) { height: var(--dss-control-md); padding-inline: 12px; background: var(--dss-field); }
+  :where([data-dss-design="kanagawa"]) [data-slot="textarea"] { min-height: 96px; padding: 10px 12px; background: var(--dss-field); }
   :where([data-dss-design="kanagawa"]) :is([data-slot="input"], [data-slot="textarea"], [data-slot="native-select"]):disabled { background: var(--muted); }
   :where([data-dss-design="kanagawa"]) :is([data-slot="button"], [data-slot="input"], [data-slot="textarea"], [data-slot="native-select"]):focus-visible {
     outline: 2px solid var(--ring);
@@ -299,7 +302,7 @@ body {
     place-content: center;
     width: 20px;
     height: 20px;
-    border: 1px solid var(--input);
+    border: 1px solid var(--dss-choice-outline);
     background: var(--dss-field);
     cursor: pointer;
   }
@@ -322,7 +325,8 @@ body {
     border-radius: 50%;
     background: var(--primary);
   }
-  :where([data-dss-design="kanagawa"]) [data-slot="switch"] { width: 40px; height: 24px; }
+  :where([data-dss-design="kanagawa"]) [data-slot="switch"] { width: 40px; height: 24px; border-color: var(--dss-choice-outline); }
+  :where([data-dss-design="kanagawa"]) [data-slot="switch"]:checked { border-color: var(--primary); }
   :where([data-dss-design="kanagawa"]) [data-slot="switch"]::before { width: 18px; height: 18px; }
   :where([data-dss-design="kanagawa"]) [data-slot="switch"]:checked::before { background: var(--primary-foreground); }
   :where([data-dss-design="kanagawa"]) :is([data-slot="checkbox"], [data-slot="radio"], [data-slot="switch"]):disabled { cursor: not-allowed; }

@@ -35,3 +35,7 @@ No footer, Theme Engine, DSS Intelligence implementation or backend rewrite in t
 ## Open evidence
 
 Full source inventory, computed CSS/portal checks, actual Upload Center baseline/dependency map, and original mockup image comparisons still outstanding. Do not mark DFR-01 exhaustive or approve a palette from this report.
+
+## UI Kit — Tonal Hierarchy (owner-approved working direction)
+
+Use the neutral-text Claude reference as conceptual surface hierarchy only, not as an implementation layout. Kanagawa preview: shell #17161D, canvas #1B1A22, card #22212B, field/secondary #292832, overlay #2C2B37, hover/selected #34313F, decorative border #2D2C36, field/outline border #36343F. Keep existing foreground, accent, status colors and Balanced radii. Choice outlines retain #78768A for small control recognition. Focus and invalid states remain distinct. Quiet default field boundaries are provisional: their contrast is intentionally lower than 3:1 and cannot be claimed WCAG AA compliant where the boundary is the sole identification cue. Verify in context and revise before global activation. No global scope or module layout changes; UI Kit acceptance precedes module design.
