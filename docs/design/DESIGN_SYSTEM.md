@@ -2,7 +2,7 @@
 
 Status: implementation contract; visual acceptance pending.
 
-**Recovery notice (2026-11-28):** [DFR color system audit and migration plan](DFR_COLOR_SYSTEM_AUDIT.md) supersedes older navigation and radius planning guidance where inconsistent. Balanced 3/6/10/14 px is the owner-approved provisional scale for Palette Lab, not yet applied to CSS. Two-zone Sidebar is the current navigation contract; no decorative glow in working UI. Existing DF implementation notes below are retained as historical implementation evidence.
+**Recovery notice (2026-11-28):** [DFR color system audit and migration plan](DFR_COLOR_SYSTEM_AUDIT.md) supersedes older navigation and radius planning guidance where inconsistent. Balanced 3/6/10/14 px is the owner-approved provisional scale for Palette Lab, implemented in the opt-in Kanagawa preview CSS. Two-zone Sidebar is the current navigation contract; no decorative glow in working UI. Existing DF implementation notes below are retained as historical implementation evidence.
 
 ## Principles
 
@@ -67,3 +67,10 @@ Apply isolated DesignScope to owner profile settings and protected platform appe
 ### Mission Control preview (DF-04E)
 
 The authenticated home route uses MissionControlOverview, distinct from administrative CommandDeckOverview. Module cards derive from the existing authenticated navigation registry with admin access disabled; administrative entry remains in the guarded global navigation. The activity feed keeps existing server loading, visit marker and module presenters. Distinguish unavailable from empty feeds, show actual counts, and do not label deterministic counts as an AI-generated briefing. DSS Intelligence is reserved for its real feature. Guest landing, Command Deck, Upload Center and backend stay unchanged.
+
+
+### DFR — scoped component coverage (2026-11-29)
+
+The Kanagawa preview uses balanced radii (3/6/10/14 px) and tonal hierarchy. It remains opt-in; the legacy v1 scope is retained for comparison. Popover, Tooltip and AlertDialog inherit the portal design scope. Tabs and Accordion use Radix keyboard semantics. Tag supports optional removal with a contextual accessible label. Progress uses native HTML semantics; omit value for indeterminate progress. Spinner is decorative and must accompany a textual loading announcement. ErrorState leaves retry and live announcement ownership to the caller.
+
+Kanagawa-only data and feedback surface rules quiet card footers, selected table rows, alerts, empty states and skeletons. Status text remains meaningful without color. UI Kit examples are local and resettable; they do not call platform services. Toast lifecycle and global placement remain separate work. No global activation or Upload Center migration is authorized by this package. Visual, contrast and keyboard acceptance remain outstanding.

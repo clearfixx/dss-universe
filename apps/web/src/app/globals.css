@@ -335,3 +335,25 @@ body {
     :where([data-dss-design="kanagawa"]) :is([data-slot="checkbox"], [data-slot="radio"])::before { display: none; }
   }
 }
+
+
+/* DFR: data and feedback surfaces are opt-in; legacy consumers stay unchanged. */
+:where([data-dss-design="kanagawa"]) [data-slot="card-footer"] {
+  background: var(--card);
+  border-color: var(--border);
+}
+:where([data-dss-design="kanagawa"]) [data-slot="table-row"][data-state="selected"] {
+  background: var(--dss-menu-active);
+}
+:where([data-dss-design="kanagawa"]) [data-slot="alert"] {
+  background: var(--card);
+  border-color: var(--border);
+}
+:where([data-dss-design="kanagawa"]) [data-slot="alert"][data-variant="success"] [data-slot="alert-title"] { color: var(--success); }
+:where([data-dss-design="kanagawa"]) [data-slot="alert"][data-variant="warning"] [data-slot="alert-title"] { color: var(--warning); }
+:where([data-dss-design="kanagawa"]) [data-slot="alert"][data-variant="destructive"] [data-slot="alert-title"] { color: var(--destructive); }
+:where([data-dss-design="kanagawa"]) [data-slot="empty-state"] {
+  background: var(--card);
+  border-style: solid;
+}
+:where([data-dss-design="kanagawa"]) [data-slot="skeleton"] { background: var(--dss-field); }

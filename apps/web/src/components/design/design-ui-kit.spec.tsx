@@ -81,4 +81,11 @@ describe("DSS UI Kit", () => {
     expect(screen.getByRole("progressbar", { name: "Example progress" })).toHaveAttribute("value", "65");
     expect(screen.getByRole("progressbar", { name: "Indeterminate progress" })).not.toHaveAttribute("value");
   });
+  it("keeps feedback retry local and resets it", () => {
+    render(<DesignUiKit />);
+    fireEvent.click(screen.getByRole("button", { name: "Retry example" }));
+    expect(screen.getByText("Example retry completed")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Reset preview" }));
+    expect(screen.queryByText("Example retry completed")).not.toBeInTheDocument();
+  });
 });

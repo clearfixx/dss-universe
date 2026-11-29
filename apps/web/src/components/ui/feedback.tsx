@@ -1,4 +1,5 @@
 import * as React from "react";
+import { LoaderCircleIcon } from "lucide-react";
 import { cva, type VariantProps } from "class-variance-authority";
 
 import { cn } from "@/lib/utils";
@@ -18,7 +19,7 @@ const alertVariants = cva("rounded-card border p-4 text-sm", {
 
 /** Choose role="alert" for urgent dynamic messages; static notices need no live role. */
 function Alert({ className, variant, ...props }: React.ComponentProps<"div"> & VariantProps<typeof alertVariants>) {
-  return <div data-slot="alert" className={cn(alertVariants({ variant }), className)} {...props} />;
+  return <div data-slot="alert" data-variant={variant ?? "default"} className={cn(alertVariants({ variant }), className)} {...props} />;
 }
 
 function AlertTitle({ className, ...props }: React.ComponentProps<"p">) {
@@ -50,4 +51,12 @@ function LoadingState({ className, ...props }: React.ComponentProps<"div"> & { "
   return <div data-slot="loading-state" role="status" aria-busy="true" className={cn("space-y-3", className)} {...props} />;
 }
 
-export { Alert, AlertTitle, AlertDescription, EmptyState, EmptyStateTitle, EmptyStateDescription, Skeleton, LoadingState };
+function Spinner({ className, ...props }: React.ComponentProps<typeof LoaderCircleIcon>) {
+  return <LoaderCircleIcon data-slot="spinner" aria-hidden="true" className={cn("size-4 shrink-0 motion-safe:animate-spin", className)} {...props} />;
+}
+
+function ErrorState({ className, ...props }: React.ComponentProps<"div">) {
+  return <div data-slot="error-state" className={cn("flex flex-col items-start gap-3 rounded-card border border-border bg-card p-4 text-sm", className)} {...props} />;
+}
+
+export { Spinner, ErrorState, Alert, AlertTitle, AlertDescription, EmptyState, EmptyStateTitle, EmptyStateDescription, Skeleton, LoadingState };
