@@ -1,3 +1,8 @@
+"use client";
+
+import { useState } from "react";
+import { Tag } from "@/components/ui/tag";
+import { Progress } from "@/components/ui/progress";
 import { Avatar, AvatarFallback, AvatarGroup, AvatarGroupCount } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
@@ -9,12 +14,15 @@ const variants = ["default", "secondary", "outline", "ghost", "link", "success",
 const tones = ["default", "success", "warning", "info", "destructive"] as const;
 
 export function DataSamples() {
+  const [tags, setTags] = useState(["Design", "Frontend"]);
   return (
     <div className="grid gap-4 lg:grid-cols-2">
       <Card>
         <CardHeader><CardTitle>Badges and avatars</CardTitle></CardHeader>
         <CardContent className="space-y-4">
           <div className="flex flex-wrap gap-2">{variants.map((variant) => <Badge key={variant} variant={variant}>{variant}</Badge>)}</div>
+          <Separator />
+          <div className="flex flex-wrap gap-2">{tags.map((tag) => <Tag key={tag} removeLabel={`Remove ${tag}`} onRemove={() => setTags((previous) => previous.filter((item) => item !== tag))}>{tag}</Tag>)}<Tag>Read only</Tag></div>
           <Separator />
           <AvatarGroup><Avatar size="sm"><AvatarFallback>DS</AvatarFallback></Avatar><Avatar><AvatarFallback>UI</AvatarFallback></Avatar><Avatar size="lg"><AvatarFallback>UX</AvatarFallback></Avatar><AvatarGroupCount>+2</AvatarGroupCount></AvatarGroup>
         </CardContent>
@@ -51,6 +59,7 @@ export function FeedbackSamples() {
         <EmptyState><EmptyStateTitle>No demo records</EmptyStateTitle><EmptyStateDescription>This is the empty-state preview.</EmptyStateDescription></EmptyState>
         <Card>
           <CardHeader><CardTitle>Loading example</CardTitle></CardHeader>
+          <CardContent className="space-y-2"><p className="text-xs text-muted-foreground">Example progress: 65%</p><Progress aria-label="Example progress" value={65} /><Progress aria-label="Indeterminate progress" /></CardContent>
           <CardContent><LoadingState aria-label="Example loading state">{[1, 2, 3].map((row) => <div key={row} className="flex items-center gap-3"><Skeleton className="size-9 rounded-full" /><div className="flex-1 space-y-2"><Skeleton className="h-3 w-2/3" /><Skeleton className="h-2 w-1/2" /></div></div>)}</LoadingState></CardContent>
         </Card>
       </div>

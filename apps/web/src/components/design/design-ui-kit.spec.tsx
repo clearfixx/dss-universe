@@ -73,4 +73,12 @@ describe("DSS UI Kit", () => {
     fireEvent.click(trigger);
     expect(trigger).toHaveAttribute("aria-expanded", "false");
   });
+  it("removes a demo tag and exposes native progress semantics", () => {
+    render(<DesignUiKit />);
+    fireEvent.click(screen.getByRole("button", { name: "Remove Design" }));
+    expect(screen.queryByRole("button", { name: "Remove Design" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Remove Frontend" })).toBeVisible();
+    expect(screen.getByRole("progressbar", { name: "Example progress" })).toHaveAttribute("value", "65");
+    expect(screen.getByRole("progressbar", { name: "Indeterminate progress" })).not.toHaveAttribute("value");
+  });
 });
