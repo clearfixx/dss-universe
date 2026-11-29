@@ -4,7 +4,7 @@ import { FormEvent, useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { NativeSelect } from "@/components/ui/choice-fields";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 
@@ -122,23 +122,19 @@ export function NewsPagination({
             Вперед <ChevronRight aria-hidden="true" />
           </Button>
 
-          <label className="ml-auto flex items-center gap-2 text-sm">
-            Перейти до
-            <NativeSelect
-              aria-label="Вибрати сторінку"
-              value={currentPage}
-              onChange={(event) => go(Number(event.target.value))}
-              className="bg-background px-2"
-            >
-              {Array.from({ length: totalPages }, (_, index) => index + 1).map(
-                (page) => (
-                  <option key={page} value={page}>
-                    {page}
-                  </option>
-                ),
-              )}
-            </NativeSelect>
-          </label>
+          <div className="ml-auto flex items-center gap-2 text-sm">
+            <span>Перейти до</span>
+            <Select value={String(currentPage)} onValueChange={(value) => go(Number(value))}>
+              <SelectTrigger aria-label="Вибрати сторінку" className="min-w-20">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent className="max-h-64">
+                {Array.from({ length: totalPages }, (_, index) => index + 1).map((page) => (
+                  <SelectItem key={page} value={String(page)}>{page}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
 
           <form onSubmit={submitManual} className="flex items-center gap-1">
             <Input

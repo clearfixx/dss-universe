@@ -45,9 +45,8 @@ describe("NewsPagination", () => {
         onLoadMore={onLoadMore}
       />,
     );
-    fireEvent.change(screen.getByLabelText("Вибрати сторінку"), {
-      target: { value: "5" },
-    });
+    fireEvent.keyDown(screen.getByRole("combobox", { name: "Вибрати сторінку" }), { key: "ArrowDown" });
+    fireEvent.click(screen.getByRole("option", { name: "5" }));
     fireEvent.change(screen.getByLabelText("Номер сторінки"), {
       target: { value: "12" },
     });

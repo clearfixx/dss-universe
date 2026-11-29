@@ -108,7 +108,9 @@ describe("DSS UI Kit", () => {
 
   it("supports page selection and manual page entry", () => {
     render(<DesignUiKit />);
-    fireEvent.change(screen.getByRole("combobox", { name: "Вибрати сторінку" }), { target: { value: "8" } });
+    fireEvent.keyDown(screen.getByRole("combobox", { name: "Вибрати сторінку" }), { key: "ArrowDown" });
+    expect(screen.getByRole("listbox")).toHaveAttribute("data-dss-design", "kanagawa");
+    fireEvent.click(screen.getByRole("option", { name: "8" }));
     expect(screen.getByRole("button", { name: "Сторінка 8" })).toHaveAttribute("aria-current", "page");
     const input = screen.getByRole("spinbutton", { name: "Номер сторінки" });
     fireEvent.change(input, { target: { value: "15" } });

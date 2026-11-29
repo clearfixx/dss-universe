@@ -24,7 +24,7 @@ export function SelectContent({ className, children, position = "popper", sideOf
   return (
     <Primitive.Portal>
       <Primitive.Content data-slot="select-content" data-dss-design={scope} position={position} sideOffset={sideOffset} className={cn("z-50 max-h-(--radix-select-content-available-height) min-w-(--radix-select-trigger-width) overflow-hidden rounded-menu bg-popover text-popover-foreground shadow-md ring-1 ring-overlay-outline", className)} {...props}>
-        <Primitive.Viewport className="p-2">{children}</Primitive.Viewport>
+        <Primitive.Viewport className="max-h-[inherit] overflow-y-auto p-2">{children}</Primitive.Viewport>
       </Primitive.Content>
     </Primitive.Portal>
   );
