@@ -110,3 +110,7 @@ The separate administrative shell and overview now use Kanagawa semantic surface
 ### DFR-04A — News and Newsroom
 
 Public catalog, article, loading/error states, editorial list and existing editor control scopes now use Kanagawa. Card and adjacent-article hover uses tonal surfaces rather than high-contrast outlines. The catalog E2E scope assertion follows the migration. Native form selects retain their submission and controlled-value contracts pending a dedicated migration; the rich editor and upload integration are intentionally not re-scoped. No editorial permissions, data fetching or workflow changes.
+
+### DFR-04B1 — Community Hub browsing
+
+Hub and forum section routes opt into Kanagawa. Shared section and topic rows use semantic surfaces, dividers and text colors while preserving responsive columns, subforum disclosure, counts, links and visibility. Topic detail, composers, moderation and editor/upload surfaces remain separate migration targets. Newsroom scope assertion updated. CI and visual acceptance pending.

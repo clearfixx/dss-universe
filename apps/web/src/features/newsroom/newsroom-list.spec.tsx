@@ -35,7 +35,7 @@ describe("NewsroomList", () => {
   });
   it("renders a scoped empty state with a real draft creation link", () => {
     const { container } = render(<NewsroomList page={{ total: 0, page: 1, pageSize: 20, totalPages: 0, items: [] }} />);
-    expect(container.querySelector('[data-dss-design="v1"]')).not.toBeNull();
+    expect(container.querySelector('[data-dss-design="kanagawa"]')).not.toBeNull();
     expect(screen.getByText("Редакційна черга порожня.")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Створити новину" })).toHaveAttribute("href", "/newsroom/new");
   });

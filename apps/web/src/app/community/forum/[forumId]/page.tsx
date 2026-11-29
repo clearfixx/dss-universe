@@ -36,6 +36,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 
+import { DesignScope } from "@/components/ui/design-scope";
 import { DssApplicationShell } from "@/components/shell/session-application-shell";
 import { loadSessionViewer } from "@/features/auth/session-data";
 import { ForumStatePanel } from "@/features/forum/forum-states";
@@ -136,19 +137,19 @@ function FilterLink({
     <Link
       href={href}
       aria-current={active ? "page" : undefined}
-      className="flex items-center gap-2.5 rounded-md px-1.5 py-1.5 text-sm text-slate-200 hover:bg-white/[0.04]"
+      className="flex items-center gap-2.5 rounded-md px-1.5 py-1.5 text-sm text-foreground hover:bg-secondary"
     >
       <span
         aria-hidden="true"
         className={`flex size-4 shrink-0 items-center justify-center rounded border ${
-          active ? "border-violet-500 bg-violet-600" : "border-white/25"
+          active ? "border-violet-500 bg-violet-600" : "border-border"
         }`}
       >
         {active ? <span className="size-1.5 rounded-full bg-white" /> : null}
       </span>
       <span className="flex-1">{label}</span>
       {count != null ? (
-        <span className="text-xs text-slate-500">{forumCount(count)}</span>
+        <span className="text-xs text-muted-foreground">{forumCount(count)}</span>
       ) : null}
     </Link>
   );
@@ -247,10 +248,10 @@ export default async function ForumSectionRoute({
   };
 
   const pill = (active: boolean) =>
-    `inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-sm font-medium transition ${
+    `inline-flex h-9 items-center gap-1.5 rounded-md px-3 text-sm font-medium transition ${
       active
         ? "bg-violet-600 text-white"
-        : "bg-white/[0.04] text-slate-300 hover:bg-white/[0.08] hover:text-white"
+        : "bg-secondary text-foreground hover:bg-secondary hover:text-white"
     }`;
   const tabClass =
     "relative inline-flex h-11 shrink-0 items-center px-3 text-sm";
@@ -259,10 +260,10 @@ export default async function ForumSectionRoute({
       key={`${n}-${String(label)}`}
       href={href({ page: n })}
       aria-current={current ? "page" : undefined}
-      className={`flex size-9 items-center justify-center rounded-lg text-sm ${
+      className={`flex size-9 items-center justify-center rounded-md text-sm ${
         current
-          ? "bg-violet-600 font-semibold text-white"
-          : "text-slate-300 hover:bg-white/[0.06]"
+          ? "bg-primary font-semibold text-primary-foreground"
+          : "text-foreground hover:bg-secondary"
       }`}
     >
       {label}
@@ -284,13 +285,14 @@ export default async function ForumSectionRoute({
         { label: forum.title },
       ]}
     >
+      <DesignScope revision="kanagawa">
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_19rem] 2xl:grid-cols-[minmax(0,1fr)_21rem]">
         <div className="min-w-0 space-y-4">
           {parent ? (
             <div className="space-y-2">
               <Link
                 href={`/community/forum/${parent.id}`}
-                className="inline-flex items-center gap-1 text-sm text-violet-300 hover:text-violet-200"
+                className="inline-flex items-center gap-1 text-sm text-link hover:text-link"
               >
                 <ChevronLeft className="size-4" aria-hidden="true" />
                 Підфорум розділу «{parent.title}»
@@ -308,7 +310,7 @@ export default async function ForumSectionRoute({
                       className={`rounded-md border px-2.5 py-1 text-xs ${
                         item.id === forum.id
                           ? "border-violet-500 bg-violet-600 text-white"
-                          : "border-white/10 text-slate-300 hover:border-violet-400/50"
+                          : "border-border text-foreground hover:border-border"
                       }`}
                     >
                       {item.title}
@@ -326,7 +328,7 @@ export default async function ForumSectionRoute({
                   {forum.title}
                 </h1>
                 {forum.description ? (
-                  <p className="mt-0.5 text-sm text-slate-400">
+                  <p className="mt-0.5 text-sm text-muted-foreground">
                     {forum.description}
                   </p>
                 ) : null}
@@ -348,9 +350,9 @@ export default async function ForumSectionRoute({
                 : []
               ).map(([Icon, value, forms]) => (
                 <div key={forms[0]} className="flex items-center gap-2">
-                  <Icon className="size-5 text-slate-400" aria-hidden="true" />
+                  <Icon className="size-5 text-muted-foreground" aria-hidden="true" />
                   <div className="flex flex-col-reverse">
-                    <dt className="text-xs text-slate-400">
+                    <dt className="text-xs text-muted-foreground">
                       {forumPlural(value, forms)}
                     </dt>
                     <dd className="text-lg leading-tight font-bold">
@@ -363,7 +365,7 @@ export default async function ForumSectionRoute({
             {viewer ? (
               <Link
                 href={`/community/forum/new?forum=${forumId}`}
-                className="inline-flex h-10 items-center gap-2 rounded-lg bg-violet-600 px-4 text-sm font-semibold text-white hover:bg-violet-500"
+                className="inline-flex h-10 items-center gap-2 rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary/90"
               >
                 <Plus className="size-4" aria-hidden="true" />
                 Створити тему
@@ -371,7 +373,7 @@ export default async function ForumSectionRoute({
             ) : (
               <Link
                 href={`/login?returnTo=${encodeURIComponent(path)}`}
-                className="inline-flex h-10 items-center rounded-lg border border-white/15 px-4 text-sm font-semibold text-white hover:border-violet-400"
+                className="inline-flex h-10 items-center rounded-md border border-border px-4 text-sm font-semibold text-white hover:border-border"
               >
                 Увійти, щоб писати
               </Link>
@@ -381,7 +383,7 @@ export default async function ForumSectionRoute({
           {subforums.length ? (
             <section
               aria-labelledby="subforums-title"
-              className="overflow-hidden rounded-xl border border-white/[0.07] bg-card"
+              className="overflow-hidden rounded-card border border-border bg-card"
             >
               <h2
                 id="subforums-title"
@@ -399,7 +401,7 @@ export default async function ForumSectionRoute({
 
           <nav
             aria-label="Розділ"
-            className="flex overflow-x-auto border-b border-white/[0.07]"
+            className="flex overflow-x-auto border-b border-border"
           >
             <Link
               href={path}
@@ -414,7 +416,7 @@ export default async function ForumSectionRoute({
                 href="#"
                 title="Скоро"
                 aria-disabled="true"
-                className={`${tabClass} cursor-default text-slate-500`}
+                className={`${tabClass} cursor-default text-muted-foreground`}
               >
                 {label}
               </a>
@@ -467,15 +469,15 @@ export default async function ForumSectionRoute({
           {pinned.length ? (
             <section
               aria-labelledby="pinned-topics"
-              className="overflow-hidden rounded-xl border border-violet-500/30 bg-violet-950/30"
+              className="overflow-hidden rounded-card border border-violet-500/30 bg-violet-950/30"
             >
               <h2
                 id="pinned-topics"
                 className="flex items-center gap-2 border-b border-violet-500/20 bg-violet-500/10 px-4 py-2.5 text-sm font-semibold"
               >
-                <Pin className="size-4 text-violet-300" aria-hidden="true" />
+                <Pin className="size-4 text-link" aria-hidden="true" />
                 Закріплені теми
-                <span className="rounded-md bg-white/10 px-1.5 text-xs">
+                <span className="rounded-md bg-secondary px-1.5 text-xs">
                   {pinned.length}
                 </span>
               </h2>
@@ -489,7 +491,7 @@ export default async function ForumSectionRoute({
 
           <section
             aria-label="Теми"
-            className="overflow-hidden rounded-xl border border-white/[0.07] bg-card"
+            className="overflow-hidden rounded-card border border-border bg-card"
           >
             {regular.length === 0 && !pinned.length && !filtered ? (
               <ForumStatePanel
@@ -499,7 +501,7 @@ export default async function ForumSectionRoute({
                   viewer ? (
                     <Link
                       href={`/community/forum/new?forum=${forumId}`}
-                      className="inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-white hover:bg-violet-500"
+                      className="inline-flex h-10 items-center gap-2 rounded-md bg-primary px-4 text-sm font-semibold text-white hover:bg-violet-500"
                     >
                       <Plus className="size-4" aria-hidden="true" />
                       Створити тему
@@ -510,7 +512,7 @@ export default async function ForumSectionRoute({
                 Стань першим, хто створить обговорення та запустить дискусію.
               </ForumStatePanel>
             ) : regular.length === 0 ? (
-              <p className="p-8 text-center text-sm text-slate-400">
+              <p className="p-8 text-center text-sm text-muted-foreground">
                 {pinned.length
                   ? "Інших тем на цій сторінці немає."
                   : "Тем за цими умовами не знайдено."}
@@ -525,9 +527,9 @@ export default async function ForumSectionRoute({
             {list.total > 0 ? (
               <nav
                 aria-label="Сторінки"
-                className="flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.07] px-4 py-2.5 text-sm"
+                className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-4 py-2.5 text-sm"
               >
-                <span className="text-slate-400">
+                <span className="text-muted-foreground">
                   Показано {(page - 1) * FORUM_PAGE_SIZE + 1}–
                   {Math.min(page * FORUM_PAGE_SIZE, list.total)} з {list.total}{" "}
                   {forumPlural(list.total, TOPICS)}
@@ -546,7 +548,7 @@ export default async function ForumSectionRoute({
                     {shown.map((n, index) => (
                       <span key={n} className="flex items-center gap-1">
                         {index > 0 && n - shown[index - 1] > 1 ? (
-                          <span className="px-1 text-slate-500">…</span>
+                          <span className="px-1 text-muted-foreground">…</span>
                         ) : null}
                         {pageLink(n, n, n === page)}
                       </span>
@@ -568,23 +570,23 @@ export default async function ForumSectionRoute({
         </div>
 
         <aside className="min-w-0 space-y-4">
-          <section className="rounded-xl border border-white/[0.07] bg-card p-4">
+          <section className="rounded-card border border-border bg-card p-4">
             <h2 className="font-semibold">Про розділ</h2>
-            <p className="mt-2 text-sm text-slate-300">
+            <p className="mt-2 text-sm text-foreground">
               {forum.description || "Опис розділу ще не додано."}
             </p>
-            <p className="mt-3 text-xs text-slate-500">
+            <p className="mt-3 text-xs text-muted-foreground">
               Категорія:{" "}
               <Link
                 href={`/community?category=${category.id}`}
-                className="text-violet-300 hover:text-violet-200"
+                className="text-link hover:text-link"
               >
                 {category.title}
               </Link>
             </p>
           </section>
 
-          <section className="rounded-xl border border-white/[0.07] bg-card p-4">
+          <section className="rounded-card border border-border bg-card p-4">
             <div className="flex items-center">
               <h2 className="font-semibold">Фільтри</h2>
               {filtered ? (
@@ -596,13 +598,13 @@ export default async function ForumSectionRoute({
                     type: "ALL",
                     page: 1,
                   })}
-                  className="ml-auto text-xs text-violet-300 hover:text-violet-200"
+                  className="ml-auto text-xs text-link hover:text-link"
                 >
                   Скинути
                 </Link>
               ) : null}
             </div>
-            <h3 className="mt-3 text-xs font-medium text-slate-400">
+            <h3 className="mt-3 text-xs font-medium text-muted-foreground">
               Тип теми
             </h3>
             <ul className="mt-1.5 space-y-0.5">
@@ -623,7 +625,7 @@ export default async function ForumSectionRoute({
                 </li>
               ))}
             </ul>
-            <h3 className="mt-3 text-xs font-medium text-slate-400">Статус</h3>
+            <h3 className="mt-3 text-xs font-medium text-muted-foreground">Статус</h3>
             <ul className="mt-1.5 space-y-0.5">
               {FILTERS.filter((item) => !item.signedIn || viewer).map(
                 (item) => (
@@ -649,7 +651,7 @@ export default async function ForumSectionRoute({
           </section>
 
           {activeTags.length ? (
-            <section className="rounded-xl border border-white/[0.07] bg-card p-4">
+            <section className="rounded-card border border-border bg-card p-4">
               <h2 className="font-semibold">Теги розділу</h2>
               <ul className="mt-3 flex flex-wrap gap-1.5">
                 {activeTags.map((tag) => {
@@ -662,7 +664,7 @@ export default async function ForumSectionRoute({
                         className={`inline-flex rounded-md px-2 py-1 text-xs ${
                           active
                             ? "bg-violet-600 text-white"
-                            : "bg-white/[0.05] text-slate-200 hover:bg-white/[0.1]"
+                            : "bg-secondary text-foreground hover:bg-secondary"
                         }`}
                       >
                         #{tag.label}
@@ -675,7 +677,7 @@ export default async function ForumSectionRoute({
           ) : null}
 
           {siblings.length ? (
-            <section className="rounded-xl border border-white/[0.07] bg-card p-2">
+            <section className="rounded-card border border-border bg-card p-2">
               <h2 className="px-2 pt-2 pb-1 font-semibold">
                 {parent ? "Інші підфоруми" : "Інші розділи категорії"}
               </h2>
@@ -684,7 +686,7 @@ export default async function ForumSectionRoute({
                   <li key={item.id}>
                     <Link
                       href={`/community/forum/${item.id}`}
-                      className="flex min-w-0 items-center gap-3 rounded-lg px-2 py-2 hover:bg-white/[0.04]"
+                      className="flex min-w-0 items-center gap-3 rounded-md px-2 py-2 hover:bg-secondary"
                     >
                       <ForumSectionIcon slug={item.slug} className="size-9" />
                       <span className="min-w-0 flex-1">
@@ -692,13 +694,13 @@ export default async function ForumSectionRoute({
                           {item.title}
                         </span>
                         {item.description ? (
-                          <span className="block truncate text-xs text-slate-400">
+                          <span className="block truncate text-xs text-muted-foreground">
                             {item.description}
                           </span>
                         ) : null}
                       </span>
                       <ChevronRight
-                        className="size-4 shrink-0 text-slate-500"
+                        className="size-4 shrink-0 text-muted-foreground"
                         aria-hidden="true"
                       />
                     </Link>
@@ -709,6 +711,7 @@ export default async function ForumSectionRoute({
           ) : null}
         </aside>
       </div>
+      </DesignScope>
     </DssApplicationShell>
   );
 }
