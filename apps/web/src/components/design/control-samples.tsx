@@ -5,7 +5,8 @@ import { Plus, Search, Settings, Trash2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Checkbox, Label, NativeSelect, Radio, Switch } from "@/components/ui/choice-fields";
+import { Checkbox, Label, Radio, Switch } from "@/components/ui/choice-fields";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 
@@ -36,7 +37,7 @@ export function ControlSamples() {
             <div className="space-y-1"><Label htmlFor="kit-invalid">Invalid field</Label><Input id="kit-invalid" aria-invalid="true" aria-describedby="kit-invalid-help" defaultValue="Invalid value" /><p id="kit-invalid-help" className="text-xs text-destructive">Example validation error.</p></div>
             <div className="space-y-1"><Label htmlFor="kit-disabled">Disabled field</Label><Input id="kit-disabled" disabled defaultValue="Unavailable" /></div>
             <div className="space-y-1"><Label htmlFor="kit-description">Description</Label><Textarea id="kit-description" name="description" placeholder="Sample description" /></div>
-            <div className="space-y-1"><Label htmlFor="kit-sort">Sort</Label><NativeSelect id="kit-sort" name="sort" className="w-full"><option value="new">Newest</option><option value="old">Oldest</option></NativeSelect></div>
+            <div className="space-y-1"><Label htmlFor="kit-sort">Sort</Label><Select name="sort" defaultValue="new"><SelectTrigger id="kit-sort" className="w-full"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="new">Newest</SelectItem><SelectItem value="old">Oldest</SelectItem><SelectItem value="unavailable" disabled>Unavailable</SelectItem></SelectContent></Select></div>
             <fieldset className="space-y-3 border-t border-border pt-4"><legend className="text-sm font-medium">Selection controls</legend><Label className="flex items-center gap-3"><Checkbox name="notify" defaultChecked /> Notifications</Label><Label className="flex items-center gap-3"><Checkbox disabled /> Disabled option</Label>
             <fieldset className="space-y-2"><legend className="mb-2 text-sm font-medium">Visibility</legend><Label className="flex items-center gap-2"><Radio name="visibility" value="public" defaultChecked /> Public</Label><Label className="flex items-center gap-2"><Radio name="visibility" value="private" /> Private</Label></fieldset>
             <Label className="flex items-center gap-3"><Switch name="digest" /> Digest</Label></fieldset>

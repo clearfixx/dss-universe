@@ -79,3 +79,8 @@ Kanagawa-only data and feedback surface rules quiet card footers, selected table
 ### UI Kit finalization — feedback and navigation
 
 Toast is a controlled presentation primitive with explicit dismissal and status/alert semantics. The UI Kit demonstrates it inline without timers or a global notification provider; global placement, queueing and timeout policy remain integration decisions. Pagination retains the existing page selector, manual entry, ellipses and boundary controls; only the Kanagawa preview selected surface is normalized. Tests cover local dismissal, alternate palette portal scope, Escape and pagination entry. Browser-level responsive, focus restoration, computed contrast and Upload Center regression checks remain acceptance gates.
+
+
+### Overlay & Select refinement
+
+Kanagawa overlay motion uses explicit enter/exit keyframes (180/140 ms), with reduced-motion opt-out. Tooltip includes a Radix arrow. Menus use 8 px container padding and 36 px minimum item height. The shared Radix Select is demonstrated in form controls; existing native form consumers remain unchanged pending migration checks for validation, submission and reset. No global activation.

@@ -15,7 +15,7 @@ export function AlertDialogContent({ className, ...props }: ComponentProps<typeo
   const scope = useDesignScope();
   return (
     <Primitive.Portal>
-      <Primitive.Overlay className="fixed inset-0 z-50 bg-black/10 supports-backdrop-filter:backdrop-blur-xs" />
+      <Primitive.Overlay data-slot="alert-dialog-overlay" data-dss-design={scope} className="fixed inset-0 z-50 bg-black/10 supports-backdrop-filter:backdrop-blur-xs" />
       <Primitive.Content
         data-slot="alert-dialog-content"
         data-dss-design={scope}
