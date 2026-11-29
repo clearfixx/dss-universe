@@ -2948,6 +2948,7 @@ type ResearchPublicIndexEntry {
 
 type ResearchPublishedPage {
   categories: [ResearchCategoryEntry!]!
+  coverMediaId: ID
   documentJson: String!
   generation: Int!
   id: ID!

@@ -1,5 +1,9 @@
 import { researchExcerpt } from './research-excerpt';
-import { projectEditorPublicSearch, type EditorDocument } from '@dss/editor';
+import {
+  collectEditorMediaIds,
+  projectEditorPublicSearch,
+  type EditorDocument,
+} from '@dss/editor';
 import { Inject, Injectable } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import { PrismaService } from '@api/core/database';
@@ -12,6 +16,10 @@ import {
   type ResearchLabAuthorityDecisions,
 } from '../contracts/research-lab-authority.contract';
 import { researchAudience } from './research-audience';
+import {
+  RESEARCH_LAB_MEDIA,
+  type ResearchLabMedia,
+} from './research-lab-media.port';
 
 @Injectable()
 export class ResearchLabDelivery {
@@ -21,7 +29,24 @@ export class ResearchLabDelivery {
     private readonly authority: ResearchLabAuthorityDecisions,
     @Inject(EDITOR_VIEWER_DOCUMENT_PROJECTOR)
     private readonly editor: EditorViewerDocumentProjector,
+    @Inject(RESEARCH_LAB_MEDIA)
+    private readonly media: ResearchLabMedia,
   ) {}
+
+  async publishedFile(
+    viewerId: string | null,
+    pageId: string,
+    mediaId: string,
+  ) {
+    const page = await this.page(viewerId, { id: pageId });
+    if (!page) return null;
+    const visibleIds = collectEditorMediaIds(
+      JSON.parse(page.documentJson) as EditorDocument,
+    );
+    if (page.coverMediaId !== mediaId && !visibleIds.includes(mediaId))
+      return null;
+    return this.media.openRevision(page.revisionId, mediaId);
+  }
 
   async categories() {
     const categories = await this.prisma.researchCategory.findMany({
@@ -264,6 +289,7 @@ export class ResearchLabDelivery {
             summary: true,
             document: true,
             state: true,
+            coverMediaId: true,
           },
         },
       },
@@ -288,6 +314,7 @@ export class ResearchLabDelivery {
       title: revision.title,
       summary: revision.summary,
       documentJson: content.documentJson,
+      coverMediaId: revision.coverMediaId,
       tags: page.tags.map((link) => link.tag),
       technologies: page.technologies.map((link) => link.technology),
       primaryCategory:

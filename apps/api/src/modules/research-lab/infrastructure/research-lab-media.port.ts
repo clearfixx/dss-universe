@@ -5,6 +5,15 @@ export const RESEARCH_DRAFT_MEDIA_PURPOSE = 'research-lab.draft';
 export const RESEARCH_REVISION_MEDIA_PURPOSE = 'research-lab.revision';
 
 export interface ResearchLabMedia {
+  openRevision(
+    revisionId: string,
+    mediaId: string,
+  ): Promise<Readonly<{
+    content: Buffer;
+    mimeType: string;
+    checksum: string;
+    filename: string;
+  }> | null>;
   rejectedCount(actorId: string, mediaIds: readonly string[]): Promise<number>;
   syncDraft(
     transaction: TransactionClient,

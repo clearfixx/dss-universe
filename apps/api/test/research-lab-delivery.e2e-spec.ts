@@ -16,6 +16,10 @@ import type { INestApplication } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { createEmptyEditorDocument } from '@dss/editor';
+import {
+  MEDIA_REFERENCED_FILES,
+  type MediaReferencedFiles,
+} from '@api/modules/media';
 import { AppModule } from '../src/app.module';
 import { PrismaService } from '@api/core/database';
 import { EDITOR_CODE_HIGHLIGHTER } from '../src/modules/editor/application/contracts/editor-code-highlighter.interface';
@@ -47,6 +51,204 @@ describe('Research Lab public delivery (GraphQL)', () => {
   afterAll(async () => {
     await app?.close();
     await fixture?.close();
+  });
+  it('serves only files in a viewer-visible published revision', async () => {
+    const suffix = randomUUID();
+    const member = await app.get(AuthenticationPresentationService).register({
+      email: `research-file-${suffix}@dss.test`,
+      username: `research-file-${suffix}`,
+      displayName: 'File reader',
+      password: 'research-fixture-123',
+    });
+    const pageId = randomUUID();
+    const target = await fixture.prisma.interactionTarget.create({
+      data: {
+        kind: 'research-lab.page',
+        ownerModule: 'research-lab',
+        ownerType: 'ResearchPage',
+        ownerId: pageId,
+      },
+    });
+    await fixture.prisma.researchPage.create({
+      data: {
+        id: pageId,
+        creatorId: member.user.id,
+        interactionTargetId: target.id,
+        slug: `file-${suffix}`,
+        visibility: 'MEMBERS',
+        allowIndexing: false,
+      },
+    });
+    const key = randomUUID();
+    const media = await fixture.prisma.media.create({
+      data: {
+        ownerId: member.user.id,
+        kind: 'IMAGE',
+        status: 'READY',
+        visibility: 'PRIVATE',
+        storageProvider: 'LOCAL',
+        bucket: 'research-file-fixture',
+        storageKey: key,
+        originalFilename: 'cover.png',
+        mimeType: 'image/png',
+        extension: 'png',
+        size: 3,
+        checksum: key,
+      },
+    });
+    const gatedKey = randomUUID();
+    const gatedMedia = await fixture.prisma.media.create({
+      data: {
+        ownerId: member.user.id,
+        kind: 'IMAGE',
+        status: 'READY',
+        visibility: 'PRIVATE',
+        storageProvider: 'LOCAL',
+        bucket: 'research-file-fixture',
+        storageKey: gatedKey,
+        originalFilename: 'gated.png',
+        mimeType: 'image/png',
+        extension: 'png',
+        size: 3,
+        checksum: gatedKey,
+      },
+    });
+    const gate = await fixture.prisma.contentGate.create({
+      data: {
+        ownerId: member.user.id,
+        operator: 'ALL',
+        requirements: {
+          create: { kind: 'GROUP', groupKey: 'group:research-private' },
+        },
+      },
+    });
+    const wiki = createEmptyEditorDocument('WIKI');
+    wiki.content.content = [
+      {
+        type: 'contentGate',
+        attrs: { gateId: gate.id },
+        content: [
+          { type: 'mediaReference', attrs: { mediaId: gatedMedia.id } },
+        ],
+      },
+    ];
+    const revision = await fixture.prisma.researchRevision.create({
+      data: {
+        pageId,
+        number: 1,
+        authorId: member.user.id,
+        state: 'PUBLISHED',
+        title: 'File page',
+        summary: '',
+        proposedSlug: `file-${suffix}`,
+        document: wiki as unknown as Prisma.InputJsonValue,
+        plainText: '',
+        searchText: '',
+        editSummary: 'Initial',
+        contentHash: 'f'.repeat(64),
+        coverMediaId: media.id,
+      },
+    });
+    await fixture.prisma.mediaReference.create({
+      data: {
+        mediaId: media.id,
+        targetType: 'ResearchRevision',
+        targetId: revision.id,
+        purpose: 'research-lab.revision',
+        createdBy: member.user.id,
+      },
+    });
+    await fixture.prisma.mediaReference.create({
+      data: {
+        mediaId: gatedMedia.id,
+        targetType: 'ResearchRevision',
+        targetId: revision.id,
+        purpose: 'research-lab.revision',
+        createdBy: member.user.id,
+      },
+    });
+    await fixture.prisma.researchPage.update({
+      where: { id: pageId },
+      data: {
+        state: 'ACTIVE',
+        publishedRevisionId: revision.id,
+        publicationGeneration: 1,
+        firstPublishedAt: new Date(),
+        lastPublishedAt: new Date(),
+      },
+    });
+    const reader = app.get<MediaReferencedFiles>(MEDIA_REFERENCED_FILES);
+    const open = jest.spyOn(reader, 'open').mockImplementation((query) => {
+      if (query.targetId !== revision.id || query.mediaId !== media.id)
+        return Promise.resolve(null);
+      return Promise.resolve({
+        content: Buffer.from('png'),
+        mimeType: 'image/png',
+        checksum: key,
+        filename: 'cover.png',
+      });
+    });
+    const route = `/research-lab/pages/${pageId}/files/${media.id}`;
+    try {
+      await request(app.getHttpServer()).get(route).expect(404);
+      await request(app.getHttpServer())
+        .get(route)
+        .set('Authorization', 'Bearer invalid')
+        .expect(404);
+      expect(open).not.toHaveBeenCalled();
+      const visible = await request(app.getHttpServer())
+        .get(route)
+        .set('Authorization', `Bearer ${member.tokens.accessToken}`)
+        .expect(200);
+      expect(visible.body).toEqual(Buffer.from('png'));
+      expect(visible.headers['cache-control']).toBe('private, no-store');
+      const metadata = payload<{ researchPage: { coverMediaId: string } }>(
+        await request(app.getHttpServer())
+          .post('/api/graphql')
+          .set('Authorization', `Bearer ${member.tokens.accessToken}`)
+          .send({
+            query: 'query($id:ID!){researchPage(id:$id){coverMediaId}}',
+            variables: { id: pageId },
+          })
+          .expect(200),
+      );
+      expect(metadata.errors).toBeUndefined();
+      expect(metadata.data.researchPage.coverMediaId).toBe(media.id);
+      expect(open).toHaveBeenCalledWith(
+        expect.objectContaining({
+          targetType: 'ResearchRevision',
+          targetId: revision.id,
+          mediaId: media.id,
+        }),
+      );
+      open.mockClear();
+      await request(app.getHttpServer())
+        .get(`/research-lab/pages/${pageId}/files/${gatedMedia.id}`)
+        .set('Authorization', `Bearer ${member.tokens.accessToken}`)
+        .expect(404);
+      expect(open).not.toHaveBeenCalled();
+      await request(app.getHttpServer())
+        .get(`/research-lab/pages/${pageId}/files/${randomUUID()}`)
+        .set('Authorization', `Bearer ${member.tokens.accessToken}`)
+        .expect(404);
+      expect(open).not.toHaveBeenCalled();
+      await fixture.prisma.researchPage.update({
+        where: { id: pageId },
+        data: {
+          state: 'TOMBSTONED',
+          tombstonedAt: new Date(),
+          tombstonedById: member.user.id,
+          tombstoneReason: 'Hidden during file delivery test',
+        },
+      });
+      await request(app.getHttpServer())
+        .get(route)
+        .set('Authorization', `Bearer ${member.tokens.accessToken}`)
+        .expect(404);
+      expect(open).not.toHaveBeenCalled();
+    } finally {
+      open.mockRestore();
+    }
   });
   it('lists active categories in stable order without exposing children of inactive parents', async () => {
     const suffix = randomUUID();
