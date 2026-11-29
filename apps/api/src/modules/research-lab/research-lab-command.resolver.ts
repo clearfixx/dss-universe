@@ -70,6 +70,10 @@ class ResearchDraftInput {
   @Field() @IsString() summary!: string;
   @Field() @IsString() proposedSlug!: string;
   @Field() @IsString() documentJson!: string;
+  @Field(() => ID, { nullable: true })
+  @IsOptional()
+  @IsString()
+  coverMediaId?: string | null;
 }
 @InputType()
 class ResearchSaveDraftInput extends ResearchDraftInput {
