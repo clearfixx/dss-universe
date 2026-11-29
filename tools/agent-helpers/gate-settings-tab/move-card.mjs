@@ -1,0 +1,16 @@
+import { readFileSync, writeFileSync } from "node:fs";
+const file = "apps/web/src/features/command-deck/section-settings.tsx";
+let text = readFileSync(file, "utf8").replace(/\r\n/g, "\n");
+const title = text.indexOf('title="Прихований контент"');
+const start = text.lastIndexOf("              <Card\n", title);
+const endTag = "              </Card>\n";
+const end = text.indexOf(endTag, title) + endTag.length;
+if (title < 0 || start < 0 || end < endTag.length) throw new Error("card not found");
+const card = text.slice(start, end);
+text = text.slice(0, start) + text.slice(end);
+const anchor = "  const extraCard = (\n";
+text = text.replace(anchor, "  const gateCard = (\n" + card + "  );\n\n" + anchor);
+const from = ') : tab === "content" ? (\n        <div className="max-w-3xl">{extraCard}</div>';
+if (!text.includes(from)) throw new Error("content tab not found");
+text = text.replace(from, ') : tab === "content" ? (\n        <div className="max-w-3xl space-y-5">\n          {gateCard}\n          {extraCard}\n        </div>');
+writeFileSync(file, text);
