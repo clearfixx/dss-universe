@@ -397,3 +397,16 @@ body {
 @media (prefers-reduced-motion: reduce) {
   :where([data-dss-design="kanagawa"]):is([data-slot="tooltip-content"], [data-slot="popover-content"], [data-slot="dropdown-menu-content"], [data-slot="dropdown-menu-sub-content"], [data-slot="select-content"], [data-slot="dialog-content"], [data-slot="alert-dialog-content"], [data-slot="sheet-content"], [data-slot="dialog-overlay"], [data-slot="alert-dialog-overlay"], [data-slot="sheet-overlay"]) { animation: none !important; transition: none !important; }
 }
+
+
+/* The expanded personal hub is a composed surface, not a compact menu. */
+:where([data-dss-design="kanagawa"])[data-slot="dropdown-menu-content"][data-shell-personal-menu] {
+  width: 20rem;
+  min-width: 0;
+  max-width: min(20rem, calc(100vw - 16px));
+  padding: 0;
+}
+:where([data-dss-design="kanagawa"])[data-shell-personal-menu] [data-slot="dropdown-menu-item"] {
+  padding-inline: 8px;
+  min-width: 0;
+}

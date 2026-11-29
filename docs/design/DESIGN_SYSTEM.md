@@ -89,3 +89,8 @@ Kanagawa overlay motion uses explicit enter/exit keyframes (180/140 ms), with re
 ### UI Kit acceptance and migration boundary
 
 The palette selector, form sort selector and pagination page selector now share the Radix Select primitive. Pagination preserves direct page entry, boundary controls and load-more behavior. Native selects elsewhere remain supported until their owning module is migrated. The owner accepted the overlay refinement visually, with a remaining pagination select issue subsequently addressed in code; final browser confirmation and CI are still required. App Shell migration must preserve navigation behavior, permissions and the approved Upload Center.
+
+
+### DFR-03A — application chrome
+
+The existing explicit application-shell scopes (desktop sidebar, header, breadcrumbs and mobile navigation) now use Kanagawa. The main content and route-owned toolbar remain outside these scopes, including Upload Center content. Navigation models, permissions, route ownership and stored sidebar state are unchanged. The expanded personal menu retains its dedicated width and composition instead of inheriting compact menu sizing. Command Deck and module surfaces remain separate migration targets. Browser acceptance and CI are required before expanding the scope.

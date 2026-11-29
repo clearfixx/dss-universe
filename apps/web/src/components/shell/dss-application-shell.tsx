@@ -150,10 +150,11 @@ export function DssApplicationShell({
       {/* Two independent regions: the fixed module zone never pushes the
           contextual zone out of view; only the contextual zone scrolls. */}
       <DesignScope
+        revision="kanagawa"
         as="aside"
         id="shell-sidebar"
         className={cn(
-          "fixed inset-y-0 left-0 z-30 hidden flex-col border-r border-[color:var(--shell-divider)] bg-[color:var(--shell-surface)] transition-[width] duration-200 lg:flex",
+          "fixed inset-y-0 left-0 z-30 hidden flex-col border-r border-[color:var(--shell-divider)] bg-[color:var(--shell-surface)] transition-[width] duration-200 motion-reduce:transition-none lg:flex",
           sidebarCollapsed ? "w-16" : "w-60",
         )}
       >
@@ -193,8 +194,8 @@ export function DssApplicationShell({
         )}
       </DesignScope>
 
-      <div className={cn("transition-[padding] duration-200", sidebarCollapsed ? "lg:pl-16" : "lg:pl-60")}>
-        <DesignScope as="header" className="sticky top-0 z-20 flex h-14 items-center gap-1 sm:gap-3 border-b border-[color:var(--shell-divider)] bg-[color:var(--shell-surface)] px-2 sm:px-6">
+      <div className={cn("transition-[padding] duration-200 motion-reduce:transition-none", sidebarCollapsed ? "lg:pl-16" : "lg:pl-60")}>
+        <DesignScope revision="kanagawa" as="header" className="sticky top-0 z-20 flex h-14 items-center gap-1 sm:gap-3 border-b border-[color:var(--shell-divider)] bg-[color:var(--shell-surface)] px-2 sm:px-6">
           <Button
             variant="ghost"
             size="icon"
@@ -231,7 +232,7 @@ export function DssApplicationShell({
         </DesignScope>
 
         <main id="main-content" className="mx-auto max-w-[1600px] p-4 sm:p-6 lg:p-8">
-          <DesignScope className="bg-transparent">
+          <DesignScope revision="kanagawa" className="bg-transparent">
             <Breadcrumbs pathname={pathname} pageTitle={pageTitle} trail={breadcrumbs} />
           </DesignScope>
           {toolbar ? (
@@ -247,7 +248,7 @@ export function DssApplicationShell({
         </main>
       </div>
 
-      <DesignScope className="bg-transparent">
+      <DesignScope revision="kanagawa" className="bg-transparent">
         <ShellMobileNavigation onRestoreFocus={restoreDrawerFocus} open={open} setOpen={setOpen} pathname={pathname} hasSession={hasSession} canAccessAdminDeck={canAccessAdminDeck} canModerate={canModerate} />
       </DesignScope>
     </div>

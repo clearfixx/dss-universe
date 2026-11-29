@@ -111,7 +111,7 @@ export function ShellUserMenu({
             <ChevronDown className="hidden size-4 text-muted-foreground sm:block" aria-hidden="true" />
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-[20rem] max-w-[calc(100vw-16px)] overflow-y-auto overflow-x-hidden bg-popover p-0 max-h-[min(34rem,var(--radix-dropdown-menu-content-available-height))]">
+        <DropdownMenuContent align="end" data-shell-personal-menu="" className="w-[20rem] max-w-[calc(100vw-16px)] overflow-y-auto overflow-x-hidden bg-popover p-0 max-h-[min(34rem,var(--radix-dropdown-menu-content-available-height))]">
           {/* Identity */}
           <div className="flex items-center gap-2.5 px-3 pb-2 pt-3">
             <span className="relative shrink-0">
@@ -119,14 +119,14 @@ export function ShellUserMenu({
                 {viewer.avatarUrl ? <AvatarImage src={viewer.avatarUrl} alt="" /> : null}
                 <AvatarFallback className="bg-secondary text-sm text-secondary-foreground">{viewerInitials(viewer)}</AvatarFallback>
               </Avatar>
-              <span className="absolute bottom-0 right-0 size-2.5 rounded-full border-2 border-popover bg-emerald-400" aria-hidden="true" />
+              <span className="absolute bottom-0 right-0 size-2.5 rounded-full border-2 border-popover bg-success" aria-hidden="true" />
             </span>
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-semibold text-foreground">{name}</p>
               <p className="truncate text-xs text-muted-foreground">@{viewer.username}</p>
             </div>
-            <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-emerald-400/50 px-2 py-0.5 text-[11px] font-medium text-emerald-400">
-              <span className="size-1.5 rounded-full bg-emerald-400" aria-hidden="true" />
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-success/30 px-2 py-0.5 text-[11px] font-medium text-success">
+              <span className="size-1.5 rounded-full bg-success" aria-hidden="true" />
               Онлайн
             </span>
           </div>

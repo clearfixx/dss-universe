@@ -20,9 +20,9 @@ type NavigationProps = {
 };
 
 const linkClass =
-  "flex min-h-9 items-center gap-2 rounded-md px-3 text-sm text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring";
+  "flex min-h-9 items-center gap-2 rounded-md px-3 text-sm text-muted-foreground transition-colors motion-reduce:transition-none hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring";
 const compactLinkClass =
-  "mx-auto flex size-10 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring";
+  "mx-auto flex size-10 items-center justify-center rounded-md text-muted-foreground transition-colors motion-reduce:transition-none hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring";
 
 /**
  * Fixed zone (owner decision 2026-11-28, variant B): the global modules are
