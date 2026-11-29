@@ -102,7 +102,11 @@ const AttachmentNode = Node.create({
   name: "attachment",
   group: "block",
   atom: true,
-  addAttributes: () => ({ mediaId: { default: null }, label: { default: "" } }),
+  addAttributes: () => ({
+    mediaId: { default: null },
+    label: { default: "" },
+    gateId: { default: null },
+  }),
   parseHTML: () => [{ tag: "div[data-dss-attachment-id]" }],
   renderHTML: ({ HTMLAttributes }) => [
     "div",

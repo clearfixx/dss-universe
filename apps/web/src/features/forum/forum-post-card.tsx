@@ -361,7 +361,10 @@ export function ForumPostCard({
             </div>
           )}
 
-          <ForumPostFiles files={post.attachments} />
+          <ForumPostFiles
+            files={post.attachments}
+            documentJson={post.documentJson}
+          />
 
           {post.staffNotes.map((note) => (
             <ForumStaffNote key={note.id} note={note} />

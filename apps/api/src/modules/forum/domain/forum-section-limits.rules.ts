@@ -109,6 +109,17 @@ export function gateBlockKind(nodeType: string): GateBlockType {
   return 'TEXT';
 }
 
+/** An attached file that carries its own hidden-content gate. */
+export function isGatedFile(node: unknown): boolean {
+  const record = node as {
+    type?: unknown;
+    attrs?: { gateId?: unknown };
+  } | null;
+  return (
+    record?.type === 'attachment' && typeof record.attrs?.gateId === 'string'
+  );
+}
+
 /** Kinds used inside every hidden block of an editor document. */
 export function gateBlockKinds(
   document: unknown,
@@ -120,6 +131,8 @@ export function gateBlockKinds(
     const record = node as { type?: unknown; content?: unknown };
     const type = typeof record.type === 'string' ? record.type : '';
     if (inside && type) kinds.add(gateBlockKind(type));
+    // A file with its own conditions is a hidden file.
+    if (isGatedFile(record)) kinds.add('FILES');
     const here = inside || type === gateType;
     if (Array.isArray(record.content)) {
       for (const child of record.content) walk(child, here);

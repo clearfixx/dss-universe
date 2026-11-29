@@ -81,7 +81,10 @@ import {
   type ForumAccessGrant,
   type ForumAccessRole,
 } from '../domain/forum-access.rules';
-import { gateBlockKinds } from '../domain/forum-section-limits.rules';
+import {
+  gateBlockKinds,
+  isGatedFile,
+} from '../domain/forum-section-limits.rules';
 import {
   normalizeClientInfo,
   type ForumClientInfo,
@@ -110,6 +113,9 @@ const MODERATION_AUDIT_ACTIONS = [
 ] as const;
 const MEDIA_NODES = new Set(['mediaReference', 'attachment']);
 const GATE_NODE = 'contentGate';
+/** A hidden block, or a file with its own conditions. */
+const isGated = (type: string, node: unknown) =>
+  type === GATE_NODE || isGatedFile(node);
 
 type SectionScope = {
   id: string;
@@ -1389,7 +1395,7 @@ export class ForumTopicsService implements ForumInteractionDecisions {
     forum: { gateCreateRole: ForumAccessRole; gateBlockTypes: string[] },
     document: unknown,
   ): void {
-    if (!this.contains(document, (type) => type === GATE_NODE)) return;
+    if (!this.contains(document, isGated)) return;
     const staff = viewer.seesAllCategories || viewer.moderatesAllCategories;
     if (!staff && !atLeastRole(viewerRole(viewer), forum.gateCreateRole)) {
       throw new ForumCommandError(
@@ -1635,25 +1641,45 @@ export class ForumTopicsService implements ForumInteractionDecisions {
         'Media and attachments in forum posts are not available yet.',
       );
     }
-    if (
-      !allowsGatedContent &&
-      this.contains(content.document, (type) => type === GATE_NODE)
-    ) {
+    if (!allowsGatedContent && this.contains(content.document, isGated)) {
       throw new ForumCommandError(
         'INVALID_INPUT',
         'Hidden content is allowed only in forums enabled for it.',
       );
     }
-    if (!content.plainText.trim()) {
+    // A locked file is the viewer's copy; saving it would drop the file.
+    if (
+      this.contains(
+        content.document,
+        (type, node) =>
+          type === 'attachment' &&
+          typeof (node as { attrs?: { mediaId?: unknown } }).attrs?.mediaId !==
+            'string',
+      )
+    ) {
+      throw new ForumCommandError(
+        'INVALID_INPUT',
+        'A hidden file can be saved only by someone who can open it.',
+      );
+    }
+    // Hidden file names are left out of the text, but the post is not empty.
+    if (
+      !content.plainText.trim() &&
+      !this.contains(content.document, (_type, node) => isGatedFile(node))
+    ) {
       throw new ForumCommandError('INVALID_INPUT', 'A post cannot be empty.');
     }
     return content;
   }
 
-  private contains(node: unknown, match: (type: string) => boolean): boolean {
+  private contains(
+    node: unknown,
+    match: (type: string, node: unknown) => boolean,
+  ): boolean {
     if (!node || typeof node !== 'object') return false;
     const record = node as { type?: unknown; content?: unknown };
-    if (typeof record.type === 'string' && match(record.type)) return true;
+    if (typeof record.type === 'string' && match(record.type, node))
+      return true;
     // An EditorDocument wraps its root node in `content` (an object); nodes
     // keep their children in a `content` array.
     if (Array.isArray(record.content)) {
@@ -1667,7 +1693,7 @@ export class ForumTopicsService implements ForumInteractionDecisions {
     actorId: string,
     document: unknown,
   ): Promise<void> {
-    if (!this.contains(document, (type) => type === GATE_NODE)) return;
+    if (!this.contains(document, isGated)) return;
     const view = await this.gateAccess.project(
       JSON.stringify(document),
       actorId,
@@ -1687,7 +1713,10 @@ export class ForumTopicsService implements ForumInteractionDecisions {
   ): Promise<ForumPostView> {
     if (
       view.documentJson === null ||
-      !view.documentJson.includes('"' + GATE_NODE + '"')
+      !(
+        view.documentJson.includes('"' + GATE_NODE + '"') ||
+        view.documentJson.includes('"gateId"')
+      )
     ) {
       return view;
     }

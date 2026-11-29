@@ -18,7 +18,14 @@
  */
 "use client";
 
-import { Check, Copy, Download, Paperclip } from "lucide-react";
+import {
+  Check,
+  Copy,
+  Download,
+  LockKeyhole,
+  LockKeyholeOpen,
+  Paperclip,
+} from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { FileIcon, defaultStyles } from "react-file-icon";
@@ -96,10 +103,59 @@ function Checksum({ label, value }: { label: string; value: string }) {
   );
 }
 
-export function ForumPostFiles({ files }: { files: readonly PostFile[] }) {
+const REQUIREMENTS: Record<string, string> = {
+  ACCOUNT_AGE_DAYS: "вік акаунта",
+  COMMENTS: "коментарі",
+  FORUM_POSTS: "теми на форумі",
+  PUBLICATIONS: "публікації",
+  REPUTATION: "репутація",
+  GROUP: "група користувачів",
+};
+
+type GateNode = {
+  type?: string;
+  attrs?: { mediaId?: unknown; gateId?: unknown; unmet?: unknown };
+  content?: GateNode[];
+};
+
+/** Which files carry conditions: opened ones by file id, locked ones listed. */
+export function forumFileGates(documentJson: string | null | undefined) {
+  const opened = new Set<string>();
+  const locked: string[][] = [];
+  const visit = (node: GateNode): void => {
+    if (node.type === "attachment" && typeof node.attrs?.gateId === "string") {
+      if (typeof node.attrs.mediaId === "string") {
+        opened.add(node.attrs.mediaId);
+      } else {
+        const unmet = Array.isArray(node.attrs.unmet) ? node.attrs.unmet : [];
+        locked.push(unmet.map(String));
+      }
+    }
+    node.content?.forEach(visit);
+  };
+  if (documentJson) {
+    try {
+      const parsed = JSON.parse(documentJson) as { content?: GateNode };
+      if (parsed.content) visit(parsed.content);
+    } catch {
+      // An unreadable document has no files to describe.
+    }
+  }
+  return { opened, locked };
+}
+
+export function ForumPostFiles({
+  files,
+  documentJson,
+}: {
+  files: readonly PostFile[];
+  documentJson?: string | null;
+}) {
   // Pictures placed in the text are already shown there.
   const attached = files.filter((file) => file.attached);
-  if (!attached.length) return null;
+  const { opened, locked } = forumFileGates(documentJson);
+  const count = attached.length + locked.length;
+  if (!count) return null;
   return (
     <section
       aria-label="Вкладені файли"
@@ -107,7 +163,7 @@ export function ForumPostFiles({ files }: { files: readonly PostFile[] }) {
     >
       <h4 className="flex items-center gap-2 border-b border-white/10 px-4 py-2 text-sm font-semibold text-slate-200">
         <Paperclip className="size-4" aria-hidden="true" />
-        Вкладені файли ({attached.length})
+        Вкладені файли ({count})
       </h4>
       <ul className="divide-y divide-white/10">
         {attached.map((file) => (
@@ -133,6 +189,12 @@ export function ForumPostFiles({ files }: { files: readonly PostFile[] }) {
               <p className="text-xs text-slate-400">
                 {fileTypeName(file.extension)} · {formatFileSize(file.size)}
               </p>
+              {opened.has(file.mediaId) ? (
+                <p className="flex items-center gap-1 text-xs text-violet-300">
+                  <LockKeyholeOpen className="size-3" aria-hidden="true" />
+                  Прихований файл, вам відкритий
+                </p>
+              ) : null}
               <details className="mt-1 text-xs">
                 <summary className="cursor-pointer text-slate-400 hover:text-slate-200">
                   MD5 та SHA256
@@ -162,6 +224,28 @@ export function ForumPostFiles({ files }: { files: readonly PostFile[] }) {
                   Увійдіть, щоб завантажити
                 </Link>
               )}
+            </div>
+          </li>
+        ))}
+        {locked.map((unmet, index) => (
+          <li key={`locked-${index}`} className="flex gap-3 px-4 py-3">
+            <div className="flex w-14 shrink-0 items-start justify-center">
+              <LockKeyhole
+                className="size-8 text-violet-300"
+                aria-hidden="true"
+              />
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-medium text-slate-100">
+                Прихований файл
+              </p>
+              <p className="text-xs text-slate-400">
+                {unmet.length
+                  ? `Не виконано умови: ${unmet
+                      .map((kind) => REQUIREMENTS[kind] ?? "умова автора")
+                      .join(", ")}.`
+                  : "Відкриється, коли виконаєте умови автора."}
+              </p>
             </div>
           </li>
         ))}
