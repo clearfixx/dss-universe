@@ -12,12 +12,14 @@
  * ===============================================================
  */
 import { randomUUID } from 'node:crypto';
-import { createEmptyEditorDocument } from '@dss/editor';
+import { createEmptyEditorDocument, type EditorDocument } from '@dss/editor';
 import { AuditRedactionService, AuditWriterService } from '@api/core/audit';
 import { OutboxWriterService } from '@api/core/events';
 import type { EditorDocumentNormalizer } from '@api/modules/editor';
 import type { ResearchLabAuthorityDecisions } from '@api/modules/research-lab';
 import { ResearchLabService } from '@api/modules/research-lab/infrastructure/prisma-research-lab-workflow';
+import { ResearchLabMediaAdapter } from '@api/composition/media-references/infrastructure/research-lab-media.adapter';
+import { PrismaMediaAttachmentPolicy } from '@api/modules/media/infrastructure/repositories/prisma-media-attachment-policy';
 import { createIsolatedApiSchemaFixture } from './helpers/migrated-api-schema.fixture';
 
 describe('Research Lab commands (e2e)', () => {
@@ -47,9 +49,9 @@ describe('Research Lab commands (e2e)', () => {
     const editor: EditorDocumentNormalizer = {
       normalizeNews: jest.fn(),
       normalizeComment: jest.fn(),
-      normalizeWiki: () => ({
-        document,
-        canonicalJson: JSON.stringify(document),
+      normalizeWiki: (documentJson) => ({
+        document: JSON.parse(documentJson) as EditorDocument,
+        canonicalJson: documentJson,
         plainText: '',
         searchText: '',
       }),
@@ -80,6 +82,9 @@ describe('Research Lab commands (e2e)', () => {
               : [],
           }),
       },
+      new ResearchLabMediaAdapter(
+        new PrismaMediaAttachmentPolicy(fixture.prisma),
+      ),
     );
   }, 60000);
 
@@ -110,6 +115,138 @@ describe('Research Lab commands (e2e)', () => {
       documentJson: JSON.stringify(document),
     };
   }
+
+  it('retains READY cover and embedded files through draft and revision transitions', async () => {
+    const author = await user();
+    const other = await user();
+    const makeMedia = async (ownerId: string, status: 'READY' | 'PENDING') => {
+      const key = randomUUID();
+      return (
+        await fixture.prisma.media.create({
+          data: {
+            ownerId,
+            kind: 'DOCUMENT',
+            status,
+            visibility: 'PRIVATE',
+            storageProvider: 'LOCAL',
+            bucket: 'research-media-fixture',
+            storageKey: key,
+            originalFilename: 'cover.png',
+            mimeType: 'image/png',
+            extension: 'png',
+            size: 10,
+            checksum: key,
+          },
+        })
+      ).id;
+    };
+    const own = await makeMedia(author, 'READY');
+    const embedded = await makeMedia(author, 'READY');
+    const pending = await makeMedia(author, 'PENDING');
+    const foreign = await makeMedia(other, 'READY');
+    const guardedDraftId = randomUUID();
+    await expect(
+      fixture.prisma.$transaction((tx) =>
+        new ResearchLabMediaAdapter(
+          new PrismaMediaAttachmentPolicy(fixture.prisma),
+        ).syncDraft(tx, guardedDraftId, author, [pending]),
+      ),
+    ).rejects.toMatchObject({ code: 'INVALID_STATE' });
+    expect(
+      await fixture.prisma.mediaReference.count({
+        where: { targetType: 'ResearchDraft', targetId: guardedDraftId },
+      }),
+    ).toBe(0);
+    const input = {
+      ...content('media-' + randomUUID()),
+      documentJson: JSON.stringify({
+        ...document,
+        content: {
+          ...document.content,
+          content: [{ type: 'mediaReference', attrs: { mediaId: embedded } }],
+        },
+      }),
+    };
+    for (const coverMediaId of [pending, foreign, randomUUID()]) {
+      await expect(
+        service.createDraft({ actorId: author, ...input, coverMediaId }),
+      ).rejects.toMatchObject({ code: 'INVALID_STATE' });
+    }
+    const draft = await service.createDraft({
+      actorId: author,
+      ...input,
+      coverMediaId: own,
+    });
+    const scope = (targetType: string, targetId: string) => ({
+      targetType,
+      targetId,
+      removedAt: null,
+    });
+    expect(
+      await fixture.prisma.mediaReference.count({
+        where: scope('ResearchDraft', draft.draftId),
+      }),
+    ).toBe(2);
+    const saved = await service.saveDraft({
+      actorId: author,
+      pageId: draft.pageId,
+      expectedVersion: draft.version,
+      ...input,
+      coverMediaId: null,
+    });
+    expect(
+      await fixture.prisma.mediaReference.count({
+        where: scope('ResearchDraft', draft.draftId),
+      }),
+    ).toBe(1);
+    const restored = await service.saveDraft({
+      actorId: author,
+      pageId: draft.pageId,
+      expectedVersion: saved.version,
+      ...input,
+      coverMediaId: own,
+    });
+    const submitted = await service.submitDraft({
+      actorId: author,
+      pageId: draft.pageId,
+      expectedVersion: restored.version,
+      editSummary: 'Cover',
+      correlationId: randomUUID(),
+    });
+    expect(
+      await fixture.prisma.mediaReference.count({
+        where: scope('ResearchDraft', draft.draftId),
+      }),
+    ).toBe(0);
+    expect(
+      await fixture.prisma.mediaReference.findMany({
+        where: scope('ResearchRevision', submitted.revisionId),
+        select: { mediaId: true },
+        orderBy: { mediaId: 'asc' },
+      }),
+    ).toEqual([own, embedded].sort().map((mediaId) => ({ mediaId })));
+    const discarded = await service.createDraft({
+      actorId: author,
+      ...content('discard-media-' + randomUUID()),
+      coverMediaId: own,
+    });
+    await service.discardDraft(
+      author,
+      discarded.pageId,
+      discarded.draftId,
+      discarded.version,
+    );
+    expect(
+      await fixture.prisma.mediaReference.count({
+        where: scope('ResearchDraft', discarded.draftId),
+      }),
+    ).toBe(0);
+    expect(
+      await fixture.prisma.mediaReference.count({
+        where: scope('ResearchRevision', submitted.revisionId),
+      }),
+    ).toBe(2);
+  });
 
   it('releases an unsubmitted route only for the current draft and version', async () => {
     const author = await user(),

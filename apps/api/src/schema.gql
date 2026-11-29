@@ -2834,6 +2834,7 @@ type ResearchDiscardReceipt {
 }
 
 input ResearchDraftInput {
+  coverMediaId: ID
   documentJson: String!
   proposedSlug: String!
   summary: String!
@@ -3001,6 +3002,7 @@ input ResearchRollbackInput {
 }
 
 input ResearchSaveDraftInput {
+  coverMediaId: ID
   documentJson: String!
   expectedVersion: Int!
   pageId: ID!
