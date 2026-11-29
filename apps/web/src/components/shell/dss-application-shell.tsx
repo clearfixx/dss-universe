@@ -231,18 +231,19 @@ export function DssApplicationShell({
           </div>
         </DesignScope>
 
-        <main id="main-content" className="mx-auto max-w-[1600px] p-4 sm:p-6 lg:p-8">
+        <main id="main-content" className="mx-auto min-w-0 max-w-[1600px] p-4 sm:p-6 lg:p-8">
           <DesignScope revision="kanagawa" className="bg-transparent">
             <Breadcrumbs pathname={pathname} pageTitle={pageTitle} trail={breadcrumbs} />
           </DesignScope>
           {toolbar ? (
-            <div
+            <DesignScope
+              revision="kanagawa"
               role="toolbar"
               aria-label="Дії сторінки"
-              className="mb-4 flex min-w-0 flex-wrap items-center gap-2 border-b pb-3"
+              className="mb-4 flex min-w-0 flex-wrap items-center gap-3 border-b border-border bg-transparent pb-3 text-foreground"
             >
               {toolbar}
-            </div>
+            </DesignScope>
           ) : null}
           {children}
         </main>

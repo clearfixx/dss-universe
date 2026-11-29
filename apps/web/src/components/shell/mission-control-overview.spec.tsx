@@ -21,7 +21,7 @@ describe("MissionControlOverview", () => {
     expect(screen.queryByText("Панель адміністратора")).not.toBeInTheDocument();
     expect(screen.getByText("Стрічка активності тимчасово недоступна.")).toBeInTheDocument();
     expect(screen.queryByText("Доступні події")).not.toBeInTheDocument();
-    expect(container.querySelector('[data-dss-design="v1"]')).not.toBeNull();
+    expect(container.querySelector('[data-dss-design="kanagawa"]')).not.toBeNull();
   });
 
   it("distinguishes an empty feed from an unavailable feed", () => {

@@ -98,3 +98,7 @@ The existing explicit application-shell scopes (desktop sidebar, header, breadcr
 ### DFR-03B — Mission Control surface
 
 Mission Control uses its own Kanagawa scope; module cards use tonal hover rather than a high-contrast border. The shell E2E contract checks Kanagawa chrome colors and portal scope while retaining the unscoped main boundary. Route-owned toolbars and Upload Center are unchanged. Native macOS DEBT-037/R6 qualification failure is tracked separately; no security checks are relaxed.
+
+### DFR-03C — contextual toolbar and content boundary
+
+The shell-owned optional toolbar uses a dedicated Kanagawa scope with semantic divider and foreground tokens, wrapping actions with a 12 px gap. Main retains its existing width and responsive padding, with a minimum width of zero. Route children are not wrapped in the toolbar scope; module-owned controls and Upload Center are not migrated by this change. Mission Control unit coverage now expects its actual Kanagawa scope. Browser acceptance remains required.
