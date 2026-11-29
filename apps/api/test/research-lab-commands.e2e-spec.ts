@@ -248,6 +248,64 @@ describe('Research Lab commands (e2e)', () => {
         where: scope('ResearchRevision', submitted.revisionId),
       }),
     ).toBe(2);
+    guardians.add(author);
+    moderators.add(author);
+    await service.publishRevision({
+      actorId: author,
+      pageId: draft.pageId,
+      revisionId: submitted.revisionId,
+      correlationId: randomUUID(),
+    });
+    const nextDraft = await service.startDraft(author, draft.pageId);
+    const noFiles = await service.saveDraft({
+      actorId: author,
+      pageId: draft.pageId,
+      expectedVersion: nextDraft.version,
+      ...content('media-next-' + randomUUID()),
+      coverMediaId: null,
+    });
+    const replacement = await service.selfPublishDraft({
+      actorId: author,
+      pageId: draft.pageId,
+      expectedVersion: noFiles.version,
+      editSummary: 'Replace files',
+      correlationId: randomUUID(),
+    });
+    expect(
+      await fixture.prisma.mediaReference.count({
+        where: scope('ResearchRevision', submitted.revisionId),
+      }),
+    ).toBe(0);
+    expect(
+      await fixture.prisma.mediaReference.count({
+        where: scope('ResearchRevision', replacement.revisionId),
+      }),
+    ).toBe(0);
+    const restoredRevision = await service.rollback({
+      actorId: author,
+      pageId: draft.pageId,
+      revisionId: submitted.revisionId,
+      expectedPublicationGeneration: 2,
+      reason: 'Restore files',
+      correlationId: randomUUID(),
+    });
+    expect(
+      await fixture.prisma.mediaReference.count({
+        where: scope('ResearchRevision', restoredRevision.revisionId),
+      }),
+    ).toBe(2);
+    await service.tombstone({
+      actorId: author,
+      pageId: draft.pageId,
+      expectedPublicationGeneration: 3,
+      reason: 'Close page',
+      correlationId: randomUUID(),
+    });
+    expect(
+      await fixture.prisma.mediaReference.count({
+        where: scope('ResearchRevision', restoredRevision.revisionId),
+      }),
+    ).toBe(0);
   });
 
   it('releases an unsubmitted route only for the current draft and version', async () => {
