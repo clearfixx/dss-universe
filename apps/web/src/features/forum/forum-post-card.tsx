@@ -23,6 +23,7 @@ import Link from "next/link";
 import type { ForumPostFieldsFragment } from "@/gql/graphql";
 
 import { ForumDocument } from "./forum-document";
+import { forumQuotedNumbers } from "./forum-quote-model";
 import { canEditForumPost, forumMemberName } from "./forum-format";
 import { ForumPostEditor } from "./forum-post-editor";
 import { ForumPostHistory } from "./forum-post-history";
@@ -65,6 +66,7 @@ export function ForumPostCard({
   topicAuthorId,
   curatorId,
   accepted,
+  grouped = false,
   viewerId,
   canReply,
   path,
@@ -91,6 +93,8 @@ export function ForumPostCard({
   topicAuthorId: string;
   curatorId: string | null;
   accepted: boolean;
+  /** true inside the shared replies block, which draws the frame itself. */
+  grouped?: boolean;
   viewerId: string | null;
   canReply: boolean;
   path: string;
@@ -130,6 +134,15 @@ export function ForumPostCard({
     />
   ) : null;
 
+  // Quotes written into the text show their own header; older posts only
+  // remember the numbers.
+  const embedded = post.documentJson
+    ? forumQuotedNumbers(JSON.parse(post.documentJson))
+    : [];
+  const quotedElsewhere = post.quotedNumbers.filter(
+    (number) => !embedded.includes(number),
+  );
+
   const canEdit =
     visible &&
     Boolean(post.documentJson) &&
@@ -149,9 +162,11 @@ export function ForumPostCard({
     <article
       id={`post-${post.number}`}
       aria-label={`Допис #${post.number}, ${name}`}
-      className={`grid scroll-mt-24 overflow-hidden rounded-xl sm:grid-cols-[10rem_minmax(0,1fr)] ${
+      className={`grid scroll-mt-24 sm:grid-cols-[10rem_minmax(0,1fr)] ${
+        grouped ? "" : "overflow-hidden rounded-xl border border-white/[0.07]"
+      } ${
         accepted
-          ? "bg-emerald-950/30 ring-1 ring-emerald-500/50"
+          ? "bg-emerald-950/30 ring-1 ring-emerald-500/50 ring-inset"
           : visible
             ? "bg-card"
             : "bg-card/70"
@@ -271,10 +286,10 @@ export function ForumPostCard({
 
           {visible && post.documentJson ? (
             <>
-              {post.quotedNumbers.length ? (
+              {quotedElsewhere.length ? (
                 <p className="text-xs text-slate-500">
                   Цитує{" "}
-                  {post.quotedNumbers.map((number) => (
+                  {quotedElsewhere.map((number) => (
                     <a
                       key={number}
                       href={`#post-${number}`}
@@ -293,10 +308,16 @@ export function ForumPostCard({
                   staffRoles={staffTagRoles(abilities.staffRole)}
                   allowsGatedContent={allowsGatedContent}
                 >
-                  <ForumDocument documentJson={post.documentJson} />
+                  <ForumDocument
+                    documentJson={post.documentJson}
+                    files={post.attachments}
+                  />
                 </ForumPostEditor>
               ) : (
-                <ForumDocument documentJson={post.documentJson} />
+                <ForumDocument
+                  documentJson={post.documentJson}
+                  files={post.attachments}
+                />
               )}
             </>
           ) : (
@@ -328,7 +349,10 @@ export function ForumPostCard({
                       Показати зміст
                     </summary>
                     <div className="mt-3 rounded-lg border border-white/10 bg-slate-950/60 p-3">
-                      <ForumDocument documentJson={post.documentJson} />
+                      <ForumDocument
+                        documentJson={post.documentJson}
+                        files={post.attachments}
+                      />
                     </div>
                   </details>
                 ) : null}

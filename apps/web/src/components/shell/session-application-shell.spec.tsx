@@ -6,6 +6,11 @@ const mocks = vi.hoisted(() => ({
   viewer: vi.fn(),
   variant: vi.fn(),
   admin: vi.fn(),
+  unread: vi.fn(),
+}));
+
+vi.mock("@/features/notifications/mention-data", () => ({
+  loadUnreadMentionCount: mocks.unread,
 }));
 
 vi.mock("@/features/auth/session-data", () => ({

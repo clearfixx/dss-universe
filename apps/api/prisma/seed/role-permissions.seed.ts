@@ -42,10 +42,12 @@ import {
 } from '../../src/core/authorization';
 
 const ROLE_PERMISSIONS: Record<string, PermissionKey[]> = {
-  user: [Permission.UsersRead],
-  contributor: [Permission.UsersRead],
+  // Authors hide parts of posts where a section allows it.
+  user: [Permission.UsersRead, Permission.ContentGatesConfigure],
+  contributor: [Permission.UsersRead, Permission.ContentGatesConfigure],
 
   moderator: [
+    Permission.ContentGatesConfigure,
     Permission.UsersRead,
     Permission.UsersUpdate,
     Permission.UsersBan,
@@ -70,6 +72,7 @@ const ROLE_PERMISSIONS: Record<string, PermissionKey[]> = {
   ],
 
   admin: [
+    Permission.ContentGatesConfigure,
     Permission.UsersRead,
     Permission.UsersCreate,
     Permission.UsersUpdate,
@@ -110,6 +113,7 @@ const ROLE_PERMISSIONS: Record<string, PermissionKey[]> = {
     Permission.ModerationPolicyManage,
     Permission.ModerationRulesManage,
     Permission.ModerationBansManage,
+    Permission.CmsPagesManage,
     Permission.ForumStructureManage,
     Permission.ForumModeratorsAssign,
     Permission.ForumModerateAll,

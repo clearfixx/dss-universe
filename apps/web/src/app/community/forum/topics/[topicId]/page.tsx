@@ -40,6 +40,7 @@ import {
   loadForumTopicPoll,
   loadForumTopicViewerState,
 } from "@/features/forum/forum-data";
+import { sectionPaths } from "@/features/forum/forum-tree-model";
 import { forumMemberName } from "@/features/forum/forum-format";
 import type { ForumReplySort } from "@/gql/graphql";
 import { ForumPoll } from "@/features/forum/forum-poll";
@@ -91,13 +92,12 @@ export default async function ForumTopicRoute({ params, searchParams }: Props) {
     loadForumTopicPoll(topic.interactionTargetId),
     loadForumCategories(),
   ]);
-  const forums = categories.flatMap((category) =>
-    category.forums.flatMap((forum) => [
-      { ...forum, category: category.title },
-      ...forum.subforums.map((sub) => ({ ...sub, category: category.title })),
-    ]),
+  const location = sectionPaths(categories).find(
+    (item) => item.section.id === topic.forumId,
   );
-  const forum = forums.find((item) => item.id === topic.forumId);
+  const forum = location
+    ? { ...location.section, category: location.category.title }
+    : undefined;
 
   const path = topicPath(topic.id);
   const pages = Math.max(1, Math.ceil(posts.total / FORUM_PAGE_SIZE));
@@ -110,6 +110,8 @@ export default async function ForumTopicRoute({ params, searchParams }: Props) {
     (post) => post.id === topic.acceptedAnswerPostId,
   );
   const lastNumber = Math.max(0, ...posts.items.map((post) => post.number));
+  const openingPost = posts.items.find((post) => post.number === 1);
+  const replyPosts = posts.items.filter((post) => post.number !== 1);
   const pageHref = (target: number, order: ForumReplySort = sort) => {
     const next = new URLSearchParams();
     if (order !== "OLDEST") next.set("sort", order);
@@ -118,16 +120,42 @@ export default async function ForumTopicRoute({ params, searchParams }: Props) {
     return qs ? `${path}?${qs}` : path;
   };
 
+  const renderPost = (post: (typeof posts.items)[number], grouped = false) => (
+    <ForumPostCard
+      key={post.id}
+      post={post}
+      grouped={grouped}
+      topicAuthorId={topic.author?.id ?? ""}
+      curatorId={topic.curatorId ?? null}
+      topicId={topic.id}
+      abilities={abilities}
+      topicState={topic.state}
+      topicTitle={topic.title}
+      allowsGatedContent={forum?.allowsGatedContent ?? false}
+      banRules={banRules}
+      accepted={post.id === topic.acceptedAnswerPostId}
+      viewerId={viewer?.id ?? null}
+      canReply={canWrite}
+      path={pageHref(page)}
+    />
+  );
+
   return (
     <DssApplicationShell
       pageTitle={{ pathname: path, title: topic.title }}
       breadcrumbs={[
         { href: "/community", label: "Спільнота" },
-        { label: "Форум" },
-        ...(forum
+        ...(location
           ? [
-              { label: forum.category },
-              { href: `/community/forum/${forum.id}`, label: forum.title },
+              {
+                href: `/community?category=${location.category.id}`,
+                label: location.category.title,
+              },
+              ...[location.parent, location.section].flatMap((item) =>
+                item
+                  ? [{ href: `/community/forum/${item.id}`, label: item.title }]
+                  : [],
+              ),
             ]
           : []),
         { label: topic.title },
@@ -140,7 +168,7 @@ export default async function ForumTopicRoute({ params, searchParams }: Props) {
       />
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_19rem] 2xl:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="min-w-0 space-y-4">
-          <header className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:gap-4">
+          <header className="flex flex-col gap-3 rounded-xl border border-white/[0.07] bg-card p-4 sm:flex-row sm:flex-wrap sm:items-start sm:gap-4 sm:p-5">
             <div className="min-w-0 flex-1 space-y-2.5">
               <h1 className="flex flex-wrap items-center gap-2 text-xl font-bold leading-tight sm:text-2xl">
                 {topic.pinned ? (
@@ -277,6 +305,8 @@ export default async function ForumTopicRoute({ params, searchParams }: Props) {
             <ForumPoll poll={poll} signedIn={viewer !== null} path={path} />
           ) : null}
 
+          {openingPost ? renderPost(openingPost) : null}
+
           <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
             <h2 className="text-base font-semibold">
               {Math.max(0, topic.postCount - 1)}{" "}
@@ -304,26 +334,14 @@ export default async function ForumTopicRoute({ params, searchParams }: Props) {
             </nav>
           </div>
 
-          <div className="space-y-3">
-            {posts.items.map((post) => (
-              <ForumPostCard
-                key={post.id}
-                post={post}
-                topicAuthorId={topic.author?.id ?? ""}
-                curatorId={topic.curatorId ?? null}
-                topicId={topic.id}
-                abilities={abilities}
-                topicState={topic.state}
-                topicTitle={topic.title}
-                allowsGatedContent={forum?.allowsGatedContent ?? false}
-                banRules={banRules}
-                accepted={post.id === topic.acceptedAnswerPostId}
-                viewerId={viewer?.id ?? null}
-                canReply={canWrite}
-                path={pageHref(page)}
-              />
-            ))}
-          </div>
+          {replyPosts.length ? (
+            <section
+              aria-label="Відповіді"
+              className="divide-y divide-white/[0.07] overflow-hidden rounded-xl border border-white/[0.07] bg-card"
+            >
+              {replyPosts.map((post) => renderPost(post, true))}
+            </section>
+          ) : null}
 
           {pages > 1 ? (
             <nav
@@ -391,10 +409,12 @@ export default async function ForumTopicRoute({ params, searchParams }: Props) {
           <ForumTopicModeration
             topic={topic}
             abilities={abilities}
-            forums={forums.map((item) => ({
-              id: item.id,
-              title: item.title,
-              category: item.category,
+            forums={sectionPaths(categories).map((item) => ({
+              id: item.section.id,
+              title: item.parent
+                ? `${item.parent.title} › ${item.section.title}`
+                : item.section.title,
+              category: item.category.title,
             }))}
             path={path}
           />

@@ -370,21 +370,53 @@ describe('Content integration composed boundaries (e2e)', () => {
     expect(await prisma.contentGate.count()).toBe(before);
   });
 
-  it('denies gate creation without configure permission before any write', async () => {
-    const before = await prisma.contentGate.count();
-    const result = await graphql(
-      viewer.tokens.accessToken,
-      'mutation($input: CreateContentGateInput!) { createContentGate(input:$input) { id } }',
-      {
-        input: {
-          operator: 'ALL',
-          requirements: [{ kind: 'REPUTATION', threshold: 0 }],
-        },
+  it('lets members create gates through their role and denies them without it', async () => {
+    const role = await prisma.role.upsert({
+      where: { name: 'user' },
+      update: {},
+      create: { name: 'user', label: 'User', isSystem: true },
+    });
+    const permission = await prisma.permission.upsert({
+      where: { key: Permission.ContentGatesConfigure },
+      update: {},
+      create: {
+        key: Permission.ContentGatesConfigure,
+        label: 'Configure Content Gates',
       },
-    );
-    expect(result.body.data).toBeNull();
-    expect(result.body.errors).toBeDefined();
-    expect(await prisma.contentGate.count()).toBe(before);
+    });
+    const grant = { roleId: role.id, permissionId: permission.id };
+    await prisma.userRole.createMany({
+      data: [{ userId: viewer.user.id, roleId: role.id }],
+      skipDuplicates: true,
+    });
+    const create = () =>
+      graphql(
+        viewer.tokens.accessToken,
+        'mutation($input: CreateContentGateInput!) { createContentGate(input:$input) { id } }',
+        {
+          input: {
+            operator: 'ALL',
+            requirements: [{ kind: 'REPUTATION', threshold: 0 }],
+          },
+        },
+      );
+
+    await prisma.rolePermission.deleteMany({ where: grant });
+    try {
+      const before = await prisma.contentGate.count();
+      const denied = await create();
+      expect(denied.body.data).toBeNull();
+      expect(denied.body.errors).toBeDefined();
+      expect(await prisma.contentGate.count()).toBe(before);
+    } finally {
+      await prisma.rolePermission.createMany({
+        data: [grant],
+        skipDuplicates: true,
+      });
+    }
+
+    const allowed = await create();
+    expect(allowed.body.errors).toBeUndefined();
   });
 
   it('creates and evaluates through the composed capabilities with unchanged fields', async () => {
