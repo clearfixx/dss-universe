@@ -1007,10 +1007,17 @@ type ForumPost {
 }
 
 type ForumPostAttachment {
-  downloadUrl: String!
+  attached: Boolean!
+  checksumMd5: String
+  checksumSha256: String!
+
+  """Null for guests: downloading needs an account."""
+  downloadUrl: String
+  extension: String!
   filename: String!
   mediaId: ID!
   mimeType: String!
+  previewUrl: String
   size: Int!
 }
 

@@ -161,6 +161,40 @@ export class PrismaMediaRepository implements MediaRepository {
       : null;
   }
 
+  async findReferencedDelivery(
+    referenceId: string,
+    mediaId: string,
+    variantName: string,
+  ) {
+    const reference = await this.prisma.mediaReference.findFirst({
+      where: {
+        id: referenceId,
+        mediaId,
+        removedAt: null,
+        media: { status: MediaStatus.READY, deletedAt: null },
+      },
+      include: {
+        media: { include: { variants: { where: { name: variantName } } } },
+      },
+    });
+    if (!reference) return null;
+    const original = variantName === 'original';
+    const file = original ? reference.media : reference.media.variants[0];
+    if (!file) return null;
+    return {
+      storageProvider: file.storageProvider as MediaStorageProvider,
+      bucket: file.bucket,
+      storageKey: file.storageKey,
+      size: file.size,
+      mimeType: file.mimeType,
+      checksum: file.checksum,
+      downloadName:
+        original && reference.media.kind !== 'IMAGE'
+          ? reference.media.originalFilename
+          : null,
+    };
+  }
+
   async findDeliveryCandidate(mediaId: string, variantName: string) {
     const variant = await this.prisma.mediaVariant.findFirst({
       where: {

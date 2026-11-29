@@ -20,6 +20,7 @@ import { MediaEntity } from '../entities/media.entity';
 import { CreateMediaInput } from '../types/create-media.input';
 import { UpdateMediaInput } from '../types/update-media.input';
 import type { MediaVariant } from '../types/media-variant.type';
+import type { ReferencedDelivery } from '../types/referenced-delivery.type';
 import type { MediaDeliveryCandidate } from '../types/media-delivery-candidate.type';
 import type { MediaCleanupCandidate } from '../types/media-cleanup-candidate.type';
 import type { MediaLibraryQuery } from '../types/media-library-query.type';
@@ -43,6 +44,12 @@ export interface MediaRepository {
     variantName: string,
   ): Promise<MediaVariant | null>;
   findPublicOriginal(mediaId: string): Promise<MediaVariant | null>;
+  /** The file or variant behind an active reference to a READY file. */
+  findReferencedDelivery(
+    referenceId: string,
+    mediaId: string,
+    variantName: string,
+  ): Promise<ReferencedDelivery | null>;
   findDeliveryCandidate(
     mediaId: string,
     variantName: string,

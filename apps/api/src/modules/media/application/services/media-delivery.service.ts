@@ -61,6 +61,20 @@ export class MediaDeliveryService {
 
   async signedVariant(token: string): Promise<DeliveredMedia> {
     const payload = this.signer.verify(token);
+    if (payload.referenceId) {
+      const file = await this.media.findReferencedDelivery(
+        payload.referenceId,
+        payload.mediaId,
+        payload.variantName,
+      );
+      if (!file) throw new NotFoundException('Media variant not found.');
+      return {
+        content: await this.storage.readObject(file),
+        mimeType: file.mimeType,
+        checksum: file.checksum,
+        ...(file.downloadName ? { originalFilename: file.downloadName } : {}),
+      };
+    }
     const variant = await this.media.findDeliveryCandidate(
       payload.mediaId,
       payload.variantName,

@@ -23,6 +23,7 @@ import {
   type QuoteRenderer,
 } from "@/features/editor/editor-document-view";
 
+import { forumFileUrl } from "./forum-file-url";
 import { ForumQuoteBlock } from "./forum-quote-block";
 
 type Node = {
@@ -60,11 +61,18 @@ export function ForumDocument({
   files = [],
 }: {
   documentJson: string;
-  /** The post's files the viewer may open, for inline images and links. */
-  files?: ReadonlyArray<{ mediaId: string; downloadUrl: string }>;
+  /** The post's files, for pictures placed in the text. */
+  files?: ReadonlyArray<{
+    mediaId: string;
+    attached: boolean;
+    previewUrl?: string | null;
+  }>;
 }) {
-  const fileUrl = (mediaId: string) =>
-    files.find((file) => file.mediaId === mediaId)?.downloadUrl ?? null;
+  // Attached files render nothing here: they are listed under the post.
+  const fileUrl = (mediaId: string) => {
+    const path = files.find((file) => file.mediaId === mediaId)?.previewUrl;
+    return path ? forumFileUrl(path) : null;
+  };
   const view = (nodes: Node[]) => (
     <div className="space-y-4">
       <EditorDocumentView
