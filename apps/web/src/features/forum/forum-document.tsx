@@ -10,7 +10,8 @@
  *
  * ⚠️ Important:
  * The API already removed what the viewer may not read: a locked hidden block
- * arrives as an empty `contentGate` node and is shown as a lock card. Ordinary
+ * arrives as an empty `contentGate` node and is shown as a lock card.
+ * Attached files, locked or not, belong to the block under the post. Ordinary
  * blocks use the shared editor document view; quotes fold after ten lines.
  *
  * 🚀 Build. Share. Grow.

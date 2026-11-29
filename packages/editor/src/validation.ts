@@ -260,6 +260,7 @@ function validateNode(
   }
 
   validateNodeAttributes(node, path, definition.headingLevels, errors);
+  validateFileGate(node, path, definition.profile, errors);
   validateNodePlacement(node, path, parentType, errors);
   for (const [index, mark] of (node.marks ?? []).entries()) {
     validateMark(
@@ -308,6 +309,41 @@ const DOCUMENT_GRADE_PARENTS: Record<string, readonly string[]> = {
   footnoteDefinition: ["doc", "contentGate"],
   tableOfContents: ["doc", "contentGate"],
 };
+
+/** Only forum delivery redacts per-file gates, so only forum posts take them. */
+const FILE_GATE_PROFILES: readonly string[] = ["FORUM_TOPIC", "FORUM_REPLY"];
+
+/** The viewer's copy of a file it may not open: the gate and nothing else. */
+function isLockedAttachment(node: EditorNode): boolean {
+  return (
+    typeof node.attrs?.gateId === "string" &&
+    node.attrs.mediaId === undefined &&
+    node.attrs.label === undefined
+  );
+}
+
+function validateFileGate(
+  node: EditorNode,
+  path: string,
+  profile: string,
+  errors: EditorValidationError[],
+): void {
+  // The editor writes null for a file without conditions.
+  const gateId = node.attrs?.gateId;
+  if (node.type !== "attachment" || gateId === undefined || gateId === null)
+    return;
+  if (!FILE_GATE_PROFILES.includes(profile)) {
+    errors.push(
+      error(
+        `${path}.attrs.gateId`,
+        "FILE_GATE_PROFILE",
+        "This content does not support hidden files.",
+      ),
+    );
+    return;
+  }
+  requireUuidAttr(node, path, "gateId", errors);
+}
 
 function validateNodePlacement(
   node: EditorNode,
@@ -445,7 +481,7 @@ function validateNodeAttributes(
     optionalBoundedStringAttr(node, path, "alt", 500, errors);
     optionalBoundedStringAttr(node, path, "caption", 1000, errors);
   }
-  if (node.type === "attachment") {
+  if (node.type === "attachment" && !isLockedAttachment(node)) {
     requireUuidAttr(node, path, "mediaId", errors);
     requireBoundedStringAttr(node, path, "label", 1, 255, errors);
   }

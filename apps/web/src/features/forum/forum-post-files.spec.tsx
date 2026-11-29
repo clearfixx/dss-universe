@@ -57,6 +57,34 @@ describe("ForumPostFiles", () => {
     expect(container.innerHTML).toBe("");
   });
 
+  const gateId = "85d2f9c0-59a9-4f2c-8f63-75cda3077bba";
+  const documentOf = (attrs: Record<string, unknown>) =>
+    JSON.stringify({
+      content: { type: "doc", content: [{ type: "attachment", attrs }] },
+    });
+
+  it("shows a lock card without a name for a file the viewer may not open", () => {
+    render(
+      <ForumPostFiles
+        files={[]}
+        documentJson={documentOf({ gateId, unmet: ["REPUTATION"] })}
+      />,
+    );
+    expect(screen.getByText("Вкладені файли (1)")).toBeTruthy();
+    expect(screen.getByText("Не виконано умови: репутація.")).toBeTruthy();
+    expect(screen.queryByRole("link")).toBeNull();
+  });
+
+  it("marks a hidden file the viewer has opened", () => {
+    render(
+      <ForumPostFiles
+        files={[file]}
+        documentJson={documentOf({ gateId, mediaId: "m1", label: "README.md" })}
+      />,
+    );
+    expect(screen.getByText("Прихований файл, вам відкритий")).toBeTruthy();
+  });
+
   it("does not repeat an attached file inside the post text", () => {
     render(
       <ForumDocument

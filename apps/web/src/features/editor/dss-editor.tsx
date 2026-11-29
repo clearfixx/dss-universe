@@ -69,6 +69,7 @@ import { createEditorExtensions } from "./editor-extensions";
 import { isolateSelectedLines, wrapSelectionInCodeBlock } from "./editor-lines";
 import { EditorAiDialog, type EditorAiSelection } from "./editor-ai-dialog";
 import { EditorContentGateDialog } from "./editor-content-gate-dialog";
+import { editorAttachedFiles, EditorFileGates } from "./editor-file-gates";
 import {
   EditorMediaDialog,
   EditorMentionDialog,
@@ -169,6 +170,8 @@ export function DssEditor({
   onRequestAction,
 }: DssEditorProps) {
   const [activeDialog, setActiveDialog] = useState<DialogToolId | null>(null);
+  // The attached file the conditions dialog is open for.
+  const [gatedFile, setGatedFile] = useState<number | null>(null);
   const [activeAiSource, setActiveAiSource] = useState("");
   const definition = getEditorProfileDefinition(profile);
   const resolved = useMemo(
@@ -340,8 +343,27 @@ export function DssEditor({
       .run();
     setActiveDialog(null);
   };
+  /** Sets or clears the conditions of the n-th attached file. */
+  const setFileGate = (index: number, gateId: string | null): void => {
+    if (!editor) return;
+    let seen = 0;
+    const { tr, doc } = editor.state;
+    doc.descendants((node, position) => {
+      if (node.type.name !== "attachment") return;
+      if (seen++ === index) {
+        tr.setNodeMarkup(position, undefined, { ...node.attrs, gateId });
+      }
+    });
+    editor.view.dispatch(tr);
+  };
   const insertContentGate = (gateId: string): void => {
     if (!editor) return;
+    if (gatedFile !== null) {
+      setFileGate(gatedFile, gateId);
+      setGatedFile(null);
+      setActiveDialog(null);
+      return;
+    }
     editor
       .chain()
       .focus()
@@ -522,6 +544,18 @@ export function DssEditor({
         </div>
       ) : null}
       <EditorContent className={styles.surface} editor={editor} />
+      {editable &&
+      (profile === "FORUM_TOPIC" || profile === "FORUM_REPLY") &&
+      permissions.includes("CONTENT_GATE_CONFIGURE") ? (
+        <EditorFileGates
+          files={editorAttachedFiles(canonical.content)}
+          onHide={(index) => {
+            setGatedFile(index);
+            setActiveDialog("contentGate");
+          }}
+          onReveal={(index) => setFileGate(index, null)}
+        />
+      ) : null}
       <input
         type="hidden"
         name={name}
@@ -545,7 +579,10 @@ export function DssEditor({
       ) : null}
       {activeDialog === "contentGate" ? (
         <EditorContentGateDialog
-          onClose={() => setActiveDialog(null)}
+          onClose={() => {
+            setGatedFile(null);
+            setActiveDialog(null);
+          }}
           onSelect={insertContentGate}
         />
       ) : null}
