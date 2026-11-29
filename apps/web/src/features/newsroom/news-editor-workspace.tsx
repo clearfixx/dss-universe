@@ -152,7 +152,7 @@ export function NewsEditorWorkspace({
 
   return (
     <div className="mx-auto max-w-7xl space-y-6">
-      <DesignScope className="bg-transparent">
+      <DesignScope revision="kanagawa" className="bg-transparent">
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <Link
@@ -182,7 +182,7 @@ export function NewsEditorWorkspace({
       </DesignScope>
       <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,1fr)_21rem]">
         <section aria-label="Редагування матеріалу" className="min-w-0 space-y-4 rounded-card border border-border bg-card p-4 sm:p-6">
-          <DesignScope className="space-y-4 bg-transparent">
+          <DesignScope revision="kanagawa" className="space-y-4 bg-transparent">
           <div className="grid gap-4 md:grid-cols-2">
             <label className="block min-w-0 space-y-2 text-sm font-medium">
               Заголовок
@@ -221,7 +221,7 @@ export function NewsEditorWorkspace({
           />
         </section>
         <aside className="min-w-0">
-          <DesignScope className="space-y-4 bg-transparent">
+          <DesignScope revision="kanagawa" className="space-y-4 bg-transparent">
           <section className="space-y-4 rounded-card border border-border bg-card p-5">
             <h2 className="font-heading text-xl font-semibold">Параметри</h2>
             <label className="block min-w-0 space-y-2 text-sm font-medium">

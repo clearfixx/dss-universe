@@ -13,7 +13,7 @@ export default async function NewNewsPage() {
       {authenticated ? (
         <NewsEditorWorkspace />
       ) : (
-        <DesignScope className="mx-auto max-w-6xl">
+        <DesignScope revision="kanagawa" className="mx-auto max-w-6xl">
           <Alert variant="warning" role="alert">
             <AlertTitle>Потрібна авторизація</AlertTitle>
             <AlertDescription>Увійдіть, щоб створити новину.</AlertDescription>

@@ -22,7 +22,7 @@ const dateFormatter = new Intl.DateTimeFormat("uk-UA", {
 
 export function NewsCard({ item }: { item: NewsCardItem }) {
   return (
-    <article className="group flex min-w-0 flex-col overflow-hidden rounded-card border border-border bg-card transition-colors hover:border-ring">
+    <article className="group flex min-w-0 flex-col overflow-hidden rounded-card border border-border bg-card transition-colors motion-reduce:transition-none hover:bg-secondary">
       <Link
         href={`/news/${item.language}/${item.slug}`}
         className="relative grid aspect-[16/9] place-items-center overflow-hidden border-b border-border bg-muted focus-visible:outline-2 focus-visible:outline-ring"

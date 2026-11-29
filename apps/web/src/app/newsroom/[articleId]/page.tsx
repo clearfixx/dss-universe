@@ -18,7 +18,7 @@ export default async function EditNewsPage({
       {article ? (
         <NewsEditorWorkspace article={article} />
       ) : (
-        <DesignScope className="mx-auto max-w-6xl">
+        <DesignScope revision="kanagawa" className="mx-auto max-w-6xl">
           <Alert variant="warning" role="alert">
             <AlertTitle>Новину не знайдено</AlertTitle>
             <AlertDescription>Матеріал недоступний або у вас немає редакційного доступу.</AlertDescription>

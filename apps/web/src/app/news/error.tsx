@@ -11,7 +11,7 @@ export default function NewsError({
   reset: () => void;
 }) {
   return (
-    <DesignScope className="mx-auto my-24 max-w-xl">
+    <DesignScope revision="kanagawa" className="mx-auto my-24 max-w-xl">
     <Alert variant="destructive" className="p-8 text-center">
       <h2 className="text-xl font-semibold">Новинний канал втратив сигнал</h2>
       <p className="my-4 text-muted-foreground">Спробуйте відновити з’єднання.</p>

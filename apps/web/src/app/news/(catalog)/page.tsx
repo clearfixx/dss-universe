@@ -55,10 +55,10 @@ export default async function NewsPage({ searchParams }: Props) {
 
   return (
     <DssApplicationShell>
-      <DesignScope className="mx-auto max-w-7xl space-y-6">
+      <DesignScope revision="kanagawa" className="mx-auto max-w-7xl space-y-6">
         <header className="rounded-card border border-border bg-card p-5 sm:p-8">
           <div className="max-w-3xl space-y-3">
-            <p className="text-xs font-medium text-brand-cyan">
+            <p className="text-xs font-medium text-link">
               DSS News Signal
             </p>
             <h1 className="font-heading text-3xl font-semibold tracking-tight sm:text-4xl">

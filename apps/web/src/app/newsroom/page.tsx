@@ -11,7 +11,7 @@ export default async function NewsroomPage() {
       {page ? (
         <NewsroomList page={page} />
       ) : (
-        <DesignScope className="mx-auto max-w-6xl">
+        <DesignScope revision="kanagawa" className="mx-auto max-w-6xl">
           <Alert variant="warning" role="alert">
             <AlertTitle>Newsroom недоступний</AlertTitle>
             <AlertDescription>Увійдіть, щоб створювати новини та працювати з редакційною чергою.</AlertDescription>

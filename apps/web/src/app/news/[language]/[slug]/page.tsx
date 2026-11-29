@@ -103,7 +103,7 @@ export default async function FullNewsRoute({ params }: Props) {
           __html: JSON.stringify(structuredData).replaceAll("<", "\\u003c"),
         }}
       />
-      <DesignScope className="mx-auto max-w-6xl">
+      <DesignScope revision="kanagawa" className="mx-auto max-w-6xl">
       <article className="space-y-8">
         <Link
           href="/news"
@@ -178,7 +178,7 @@ export default async function FullNewsRoute({ params }: Props) {
                       href={`/news/${item.language}/${item.slug}`}
                       className="block border-b border-border pb-4 last:border-0 last:pb-0"
                     >
-                      <span className="text-xs uppercase tracking-wide text-brand-cyan">
+                      <span className="text-xs uppercase tracking-wide text-link">
                         {item.anchorText}
                       </span>
                       <p className="mt-1 font-medium leading-5 hover:text-link">
@@ -221,7 +221,7 @@ export default async function FullNewsRoute({ params }: Props) {
           {navigation.previous ? (
             <Link
               href={`/news/${navigation.previous.language}/${navigation.previous.slug}`}
-              className="rounded-card border border-border p-5 transition hover:border-ring"
+              className="rounded-card border border-border p-5 transition-colors motion-reduce:transition-none hover:bg-secondary"
             >
               <span className="flex items-center gap-2 text-xs text-muted-foreground">
                 <ArrowLeft className="size-3" />
@@ -235,7 +235,7 @@ export default async function FullNewsRoute({ params }: Props) {
           {navigation.next ? (
             <Link
               href={`/news/${navigation.next.language}/${navigation.next.slug}`}
-              className="rounded-card border border-border p-5 text-right transition hover:border-ring"
+              className="rounded-card border border-border p-5 text-right transition-colors motion-reduce:transition-none hover:bg-secondary"
             >
               <span className="flex items-center justify-end gap-2 text-xs text-muted-foreground">
                 Наступна новина

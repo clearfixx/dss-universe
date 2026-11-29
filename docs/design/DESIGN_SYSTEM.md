@@ -106,3 +106,7 @@ The shell-owned optional toolbar uses a dedicated Kanagawa scope with semantic d
 ### DFR-03D — Command Deck
 
 The separate administrative shell and overview now use Kanagawa semantic surfaces, quiet active navigation, consistent control radii and scoped mobile Sheet. The header is opaque rather than frosted. The UI Kit retains its nested palette comparison. Existing route permissions, disabled future actions, session lookup and logout remain unchanged. Individual admin feature components may still contain legacy styles and require module-level review. Browser acceptance and CI remain pending.
+
+### DFR-04A — News and Newsroom
+
+Public catalog, article, loading/error states, editorial list and existing editor control scopes now use Kanagawa. Card and adjacent-article hover uses tonal surfaces rather than high-contrast outlines. The catalog E2E scope assertion follows the migration. Native form selects retain their submission and controlled-value contracts pending a dedicated migration; the rich editor and upload integration are intentionally not re-scoped. No editorial permissions, data fetching or workflow changes.

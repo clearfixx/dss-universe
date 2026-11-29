@@ -13,10 +13,10 @@ type Page = EditorialNewsQuery["editorialNews"];
 
 export function NewsroomList({ page }: { page: Page }) {
   return (
-    <DesignScope className="mx-auto max-w-6xl space-y-6">
+    <DesignScope revision="kanagawa" className="mx-auto max-w-6xl space-y-6">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-xs font-medium text-brand-cyan">
+          <p className="text-xs font-medium text-link">
             Newsroom
           </p>
           <h1 className="mt-2 font-heading text-3xl font-semibold sm:text-4xl">Редакційна станція</h1>
@@ -36,7 +36,7 @@ export function NewsroomList({ page }: { page: Page }) {
             <Link
               key={item.id}
               href={`/newsroom/${item.id}`}
-              className="group grid gap-3 rounded-card border border-border bg-card p-4 transition-colors hover:border-ring focus-visible:outline-2 focus-visible:outline-ring md:grid-cols-[1fr_auto]"
+              className="group grid gap-3 rounded-card border border-border bg-card p-4 transition-colors motion-reduce:transition-none hover:bg-secondary focus-visible:outline-2 focus-visible:outline-ring md:grid-cols-[1fr_auto]"
             >
               <div className="min-w-0">
                 <div className="mb-2 flex flex-wrap gap-2">

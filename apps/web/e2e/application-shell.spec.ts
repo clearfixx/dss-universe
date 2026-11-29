@@ -85,6 +85,6 @@ test("news catalog uses scoped semantic filters without scoping the shell main",
   const filters = page.locator('form[action="/news"]');
   await expect(filters.getByRole("textbox", { name: "Пошук у новинах" })).toHaveAttribute("data-slot", "input");
   await expect(filters.getByRole("combobox", { name: "Формат новини" })).toHaveAttribute("data-slot", "native-select");
-  expect(await filters.evaluate((element) => element.closest('[data-dss-design="v1"]') !== null)).toBe(true);
+  expect(await filters.evaluate((element) => element.closest('[data-dss-design="kanagawa"]') !== null)).toBe(true);
   await expect(page.locator("body")).toHaveJSProperty("scrollWidth", 375);
 });
