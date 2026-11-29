@@ -77,6 +77,7 @@ class ResearchPublishedPage {
   @Field() title!: string;
   @Field() summary!: string;
   @Field() documentJson!: string;
+  @Field(() => ID, { nullable: true }) coverMediaId!: string | null;
   @Field(() => [ResearchTagEntry]) tags!: ResearchTagEntry[];
   @Field(() => [ResearchTechnologyEntry])
   technologies!: ResearchTechnologyEntry[];

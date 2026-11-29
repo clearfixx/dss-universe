@@ -27,6 +27,7 @@ import { EditorModule } from '@api/modules/editor';
 import { ResearchLabService } from './infrastructure/prisma-research-lab-workflow';
 import { RESEARCH_LAB_AUTHORITY_DECISIONS } from './contracts/research-lab-authority.contract';
 import { ResearchLabAuthorityAdapter } from './infrastructure/research-lab-authority.adapter';
+import { ResearchLabFilesController } from './presentation/research-lab-files.controller';
 
 @Module({
   imports: [AuthorizationModule, EditorModule],
@@ -50,6 +51,7 @@ import { ResearchLabAuthorityAdapter } from './infrastructure/research-lab-autho
       useExisting: ResearchLabAuthorityAdapter,
     },
   ],
+  controllers: [ResearchLabFilesController],
   exports: [
     RESEARCH_SEARCH_SOURCE,
     ResearchLabService,

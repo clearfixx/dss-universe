@@ -84,6 +84,7 @@ describe('Research Lab commands (e2e)', () => {
       },
       new ResearchLabMediaAdapter(
         new PrismaMediaAttachmentPolicy(fixture.prisma),
+        { open: () => Promise.resolve(null) },
       ),
     );
   }, 60000);
@@ -149,6 +150,7 @@ describe('Research Lab commands (e2e)', () => {
       fixture.prisma.$transaction((tx) =>
         new ResearchLabMediaAdapter(
           new PrismaMediaAttachmentPolicy(fixture.prisma),
+          { open: () => Promise.resolve(null) },
         ).syncDraft(tx, guardedDraftId, author, [pending]),
       ),
     ).rejects.toMatchObject({ code: 'INVALID_STATE' });
