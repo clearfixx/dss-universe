@@ -61,4 +61,16 @@ describe("DSS UI Kit", () => {
     fireEvent.click(within(confirmation).getByRole("button", { name: "Confirm" }));
     expect(screen.getByText(/Confirmation accepted/)).toBeInTheDocument();
   });
+  it("switches tabs and expands accordion items locally", () => {
+    render(<DesignUiKit />);
+    fireEvent.mouseDown(screen.getByRole("tab", { name: "Details" }), { button: 0, ctrlKey: false });
+    expect(screen.getByRole("tabpanel", { name: "Details" })).toBeVisible();
+    expect(screen.getByRole("tab", { name: "Unavailable" })).toBeDisabled();
+    const trigger = screen.getByRole("button", { name: "Example context" });
+    fireEvent.click(trigger);
+    expect(trigger).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByText("Additional navigation information.")).toBeVisible();
+    fireEvent.click(trigger);
+    expect(trigger).toHaveAttribute("aria-expanded", "false");
+  });
 });

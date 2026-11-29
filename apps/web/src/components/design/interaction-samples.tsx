@@ -5,6 +5,8 @@ import { useState } from "react";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { Popover, PopoverClose, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -83,8 +85,27 @@ export function NavigationSamples() {
 
   return (
     <Card>
-      <CardHeader><CardTitle>Breadcrumbs and pagination</CardTitle></CardHeader>
+      <CardHeader><CardTitle>Navigation patterns</CardTitle></CardHeader>
       <CardContent className="space-y-4">
+        <Tabs defaultValue="overview">
+          <TabsList aria-label="Demo sections">
+            <TabsTrigger value="overview">Overview</TabsTrigger>
+            <TabsTrigger value="details">Details</TabsTrigger>
+            <TabsTrigger value="disabled" disabled>Unavailable</TabsTrigger>
+          </TabsList>
+          <TabsContent value="overview">Overview example</TabsContent>
+          <TabsContent value="details">Details example</TabsContent>
+        </Tabs>
+        <Accordion type="single" collapsible>
+          <AccordionItem value="context">
+            <AccordionTrigger>Example context</AccordionTrigger>
+            <AccordionContent>Additional navigation information.</AccordionContent>
+          </AccordionItem>
+          <AccordionItem value="settings">
+            <AccordionTrigger>Example settings</AccordionTrigger>
+            <AccordionContent>Local preview settings only.</AccordionContent>
+          </AccordionItem>
+        </Accordion>
         <Breadcrumbs pathname="/command-deck/design/ui-kit" trail={[{ href: "/command-deck", label: "Command Deck" }, { href: "/command-deck/design/ui-kit", label: "DSS UI Kit" }]} />
         <NewsPagination mode="BOTH" totalPages={15} activePages={pages} canLoadMore={current < 15} onPageChange={(page) => setPages([page])} onLoadMore={() => setPages((previous) => [...previous, Math.min((previous.at(-1) ?? 1) + 1, 15)])} />
         <p role="status" className="text-xs text-muted-foreground">Demo pages: {pages.join(", ")}</p>
