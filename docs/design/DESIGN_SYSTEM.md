@@ -102,3 +102,7 @@ Mission Control uses its own Kanagawa scope; module cards use tonal hover rather
 ### DFR-03C — contextual toolbar and content boundary
 
 The shell-owned optional toolbar uses a dedicated Kanagawa scope with semantic divider and foreground tokens, wrapping actions with a 12 px gap. Main retains its existing width and responsive padding, with a minimum width of zero. Route children are not wrapped in the toolbar scope; module-owned controls and Upload Center are not migrated by this change. Mission Control unit coverage now expects its actual Kanagawa scope. Browser acceptance remains required.
+
+### DFR-03D — Command Deck
+
+The separate administrative shell and overview now use Kanagawa semantic surfaces, quiet active navigation, consistent control radii and scoped mobile Sheet. The header is opaque rather than frosted. The UI Kit retains its nested palette comparison. Existing route permissions, disabled future actions, session lookup and logout remain unchanged. Individual admin feature components may still contain legacy styles and require module-level review. Browser acceptance and CI remain pending.

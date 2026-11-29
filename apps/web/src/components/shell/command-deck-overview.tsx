@@ -37,7 +37,7 @@ export function CommandDeckOverview({ feed }: { feed?: ActivityFeed | null }) {
   }));
 
   return (
-    <DesignScope>
+    <DesignScope revision="kanagawa">
       <div className="mx-auto max-w-[1500px] space-y-6">
         {feed ? <ActivityVisitMarker /> : null}
         <div>
@@ -57,7 +57,7 @@ export function CommandDeckOverview({ feed }: { feed?: ActivityFeed | null }) {
               <CardTitle className="flex items-center justify-between">
                 Recent universe activity
                 {feed?.unreadCount ? (
-                  <Badge className="bg-blue-500/15 text-blue-200">
+                  <Badge className="bg-secondary text-secondary-foreground">
                     {feed.unreadCount} new
                   </Badge>
                 ) : null}
@@ -65,7 +65,7 @@ export function CommandDeckOverview({ feed }: { feed?: ActivityFeed | null }) {
             </CardHeader>
             <CardContent className="space-y-3">
               {activity.length === 0 ? (
-                <p className="rounded-xl border border-dashed border-border p-6 text-sm text-slate-400">
+                <p className="rounded-card border border-dashed border-border p-6 text-sm text-muted-foreground">
                   {feed
                     ? "No new universe activity matches this view yet."
                     : "Universe activity is currently unavailable. Please check back later."}
@@ -74,7 +74,7 @@ export function CommandDeckOverview({ feed }: { feed?: ActivityFeed | null }) {
               {activity.map(({ icon: Icon, title, href, text, time, unread, id }) => (
                 <div
                   key={id}
-                  className={`flex items-center gap-4 rounded-xl border p-4 ${unread ? "border-blue-400/30 bg-blue-500/[0.07]" : "border-white/10 bg-card"}`}
+                  className={`flex items-center gap-4 rounded-card border p-4 ${unread ? "border-border bg-secondary" : "border-border bg-card"}`}
                 >
                   <Icon className="size-5 text-link" />
                   <div className="min-w-0 flex-1">
@@ -83,7 +83,7 @@ export function CommandDeckOverview({ feed }: { feed?: ActivityFeed | null }) {
                     ) : (
                       <p className="text-sm font-medium">{title}</p>
                     )}
-                    <p className="truncate text-sm text-slate-400">{text}</p>
+                    <p className="truncate text-sm text-muted-foreground">{text}</p>
                   </div>
                   <span className="text-xs text-muted-foreground">{time}</span>
                 </div>
@@ -94,7 +94,7 @@ export function CommandDeckOverview({ feed }: { feed?: ActivityFeed | null }) {
           <Card className="border-border bg-card">
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
-                <Sparkles className="text-violet-300" /> AI Core briefing
+                <Sparkles className="text-link" /> AI Core briefing
               </CardTitle>
             </CardHeader>
             <CardContent>
