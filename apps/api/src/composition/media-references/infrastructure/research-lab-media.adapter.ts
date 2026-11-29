@@ -93,4 +93,48 @@ export class ResearchLabMediaAdapter implements ResearchLabMedia {
       mediaIds,
     );
   }
+
+  async releaseRevision(transaction: TransactionClient, revisionId: string) {
+    await transaction.mediaReference.updateMany({
+      where: {
+        targetType: 'ResearchRevision',
+        targetId: revisionId,
+        purpose: RESEARCH_REVISION_MEDIA_PURPOSE,
+        removedAt: null,
+      },
+      data: { removedAt: new Date() },
+    });
+  }
+
+  async releasePage(
+    transaction: TransactionClient,
+    revisionIds: readonly string[],
+    draftIds: readonly string[],
+  ) {
+    const scopes = [
+      ...(revisionIds.length
+        ? [
+            {
+              targetType: 'ResearchRevision',
+              targetId: { in: [...revisionIds] },
+              purpose: RESEARCH_REVISION_MEDIA_PURPOSE,
+            },
+          ]
+        : []),
+      ...(draftIds.length
+        ? [
+            {
+              targetType: 'ResearchDraft',
+              targetId: { in: [...draftIds] },
+              purpose: RESEARCH_DRAFT_MEDIA_PURPOSE,
+            },
+          ]
+        : []),
+    ];
+    if (scopes.length === 0) return;
+    await transaction.mediaReference.updateMany({
+      where: { OR: scopes, removedAt: null },
+      data: { removedAt: new Date() },
+    });
+  }
 }

@@ -742,6 +742,7 @@ export class ResearchLabService {
           where: { id: page.publishedRevisionId },
           data: { state: 'SUPERSEDED' },
         });
+        await this.media.releaseRevision(tx, page.publishedRevisionId);
       }
       const now = new Date();
       const published = await tx.researchRevision.update({
@@ -839,6 +840,7 @@ export class ResearchLabService {
           where: { id: page.publishedRevisionId },
           data: { state: 'SUPERSEDED' },
         });
+        await this.media.releaseRevision(tx, page.publishedRevisionId);
       }
       const decisionData = {
         pageId: page.id,
@@ -1042,6 +1044,7 @@ export class ResearchLabService {
         where: { id: page.publishedRevisionId },
         data: { state: 'SUPERSEDED' },
       });
+      await this.media.releaseRevision(tx, page.publishedRevisionId);
       await tx.researchPage.update({
         where: { id: page.id },
         data: {
@@ -1103,6 +1106,21 @@ export class ResearchLabService {
           tombstoneReason: reason,
         },
       });
+      const [revisions, drafts] = await Promise.all([
+        tx.researchRevision.findMany({
+          where: { pageId: page.id },
+          select: { id: true },
+        }),
+        tx.researchDraft.findMany({
+          where: { pageId: page.id },
+          select: { id: true },
+        }),
+      ]);
+      await this.media.releasePage(
+        tx,
+        revisions.map(({ id }) => id),
+        drafts.map(({ id }) => id),
+      );
       await tx.interactionTarget.update({
         where: { id: page.interactionTargetId },
         data: { status: 'RETIRED' },
@@ -1155,7 +1173,7 @@ export class ResearchLabService {
       data: { state },
     });
     if (state === 'CHANGES_REQUESTED') {
-      await tx.researchDraft.upsert({
+      const draft = await tx.researchDraft.upsert({
         where: {
           pageId_authorId: {
             pageId: revision.pageId,
@@ -1177,7 +1195,14 @@ export class ResearchLabService {
           coverMediaId: revision.coverMediaId,
         },
       });
+      await this.media.syncDraft(
+        tx,
+        draft.id,
+        draft.authorId,
+        this.mediaIds(draft.document, draft.coverMediaId),
+      );
     }
+    await this.media.releaseRevision(tx, revision.id);
     await this.appendDecision(tx, command, state);
     await this.record(
       tx,

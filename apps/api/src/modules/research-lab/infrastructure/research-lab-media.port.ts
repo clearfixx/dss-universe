@@ -27,4 +27,13 @@ export interface ResearchLabMedia {
     actorId: string,
     mediaIds: readonly string[],
   ): Promise<void>;
+  releaseRevision(
+    transaction: TransactionClient,
+    revisionId: string,
+  ): Promise<void>;
+  releasePage(
+    transaction: TransactionClient,
+    revisionIds: readonly string[],
+    draftIds: readonly string[],
+  ): Promise<void>;
 }
