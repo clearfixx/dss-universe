@@ -1,0 +1,35 @@
+# Mention notifications of the signed-in member.
+query MyMentions($page: Int!) {
+  myMentions(page: $page) {
+    total
+    unread
+    page
+    totalPages
+    items {
+      id
+      postId
+      topicTitle
+      postNumber
+      createdAt
+      readAt
+      actor {
+        id
+        username
+        displayName
+        avatarUrl
+      }
+    }
+  }
+}
+
+query MyUnreadMentionCount {
+  myUnreadMentionCount
+}
+
+mutation MarkMentionRead($id: ID!) {
+  markMentionRead(id: $id)
+}
+
+mutation MarkAllMentionsRead {
+  markAllMentionsRead
+}

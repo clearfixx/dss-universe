@@ -15,6 +15,10 @@
 // Not a business API. Feature consumers and application layers may not import this entry.
 export { PrismaForumContributionReader } from './infrastructure/prisma-forum-contribution.reader';
 export {
+  FORUM_MENTIONS,
+  type ForumMentions,
+} from './infrastructure/forum-mentions.port';
+export {
   FORUM_POST_MEDIA,
   FORUM_POST_MEDIA_PURPOSE,
   type ForumPostAttachment,

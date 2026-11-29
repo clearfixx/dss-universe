@@ -3,6 +3,7 @@ import type { PropsWithChildren, ReactNode } from "react";
 import { loadAdminCommandDeckAccess } from "@/features/auth/admin-access";
 import { loadSessionViewer } from "@/features/auth/session-data";
 import { loadShellVariant } from "@/features/appearance/appearance-data";
+import { loadUnreadMentionCount } from "@/features/notifications/mention-data";
 
 import {
   DssApplicationShell as DssApplicationShellClient,
@@ -32,15 +33,19 @@ export async function DssApplicationShell({
     loadSessionViewer(),
     loadShellVariant(),
   ]);
-  const canAccessAdminDeck = viewer
-    ? await loadAdminCommandDeckAccess()
-    : false;
+  const [canAccessAdminDeck, unreadNotifications] = viewer
+    ? await Promise.all([
+        loadAdminCommandDeckAccess(),
+        loadUnreadMentionCount(),
+      ])
+    : [false, 0];
 
   return (
     <DssApplicationShellClient
       viewer={viewer}
       variant={variant}
       canAccessAdminDeck={canAccessAdminDeck}
+      unreadNotifications={unreadNotifications}
       toolbar={toolbar}
       pageTitle={pageTitle}
       breadcrumbs={breadcrumbs}

@@ -1,6 +1,11 @@
 export { ForumModule } from './forum.module';
 export { ForumFactsModule } from './forum-facts.module';
 export {
+  FORUM_POST_LINKS,
+  type ForumPostLink,
+  type ForumPostLinksReader,
+} from './contracts/forum-post-links.contract';
+export {
   FORUM_SEARCH_SOURCE,
   type ForumSearchHit,
   type ForumSearchSource,

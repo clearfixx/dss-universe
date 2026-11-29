@@ -30,6 +30,9 @@ import { PrismaForumContributionTotals } from './infrastructure/prisma-forum-con
 import { FORUM_POST_FACTS } from './contracts/forum-post-facts.contract';
 import { PrismaForumPostFacts } from './infrastructure/prisma-forum-post-facts';
 
+import { FORUM_POST_LINKS } from './contracts/forum-post-links.contract';
+import { PrismaForumPostLinks } from './infrastructure/prisma-forum-post-links';
+
 @Module({
   imports: [PrismaModule, AuthorizationModule],
   providers: [
@@ -45,10 +48,12 @@ import { PrismaForumPostFacts } from './infrastructure/prisma-forum-post-facts';
       useClass: PrismaForumSubjectVisibility,
     },
     { provide: FORUM_POST_FACTS, useClass: PrismaForumPostFacts },
+    { provide: FORUM_POST_LINKS, useClass: PrismaForumPostLinks },
   ],
   exports: [
     FORUM_TOPIC_COUNTS,
     FORUM_POST_FACTS,
+    FORUM_POST_LINKS,
     FORUM_SUBJECT_VISIBILITY,
     FORUM_CONTRIBUTION_TOTALS,
   ],
