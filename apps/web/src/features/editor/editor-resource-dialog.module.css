@@ -104,6 +104,27 @@
   color: #67e8f9;
 }
 
+.warning {
+  margin-top: 10px;
+  border: 1px solid rgba(251, 191, 36, 0.45);
+  border-radius: 11px;
+  padding: 11px 13px;
+  background: rgba(251, 191, 36, 0.08);
+  color: #fde68a;
+  font-size: 13px;
+}
+
+.warning p {
+  margin: 0 0 10px;
+  overflow-wrap: anywhere;
+}
+
+.warning div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));

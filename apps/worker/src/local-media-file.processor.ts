@@ -35,6 +35,8 @@ import type {
 } from "./media-processing.types.js";
 
 const MAX_INPUT_PIXELS = 40_000_000;
+/** Attached photos are never re-encoded, so large camera files get a preview. */
+const MAX_PREVIEW_INPUT_PIXELS = 100_000_000;
 
 export class LocalMediaFileProcessor implements MediaFileProcessor {
   private readonly uploadsRoot: string;
@@ -63,13 +65,26 @@ export class LocalMediaFileProcessor implements MediaFileProcessor {
 
     if (job.processingKind === "PASSTHROUGH") {
       await copyFile(sourcePath, destinationPath);
+      // A preview is optional: a file that cannot be decoded stays a download.
+      const previews = await Promise.allSettled(
+        variantsToWrite.map(({ variant, destinationPath: variantPath }) =>
+          this.writeVariant(
+            sourcePath,
+            variant,
+            variantPath,
+            MAX_PREVIEW_INPUT_PIXELS,
+          ),
+        ),
+      );
       return {
         original: await this.describeFile(
           destinationPath,
           job.destinationKey,
           job.mimeType,
         ),
-        variants: [],
+        variants: previews.flatMap((preview) =>
+          preview.status === "fulfilled" ? [preview.value] : [],
+        ),
       };
     }
 
@@ -111,9 +126,10 @@ export class LocalMediaFileProcessor implements MediaFileProcessor {
     sourcePath: string,
     variant: MediaProcessingVariantSpec,
     destinationPath: string,
+    maxInputPixels = MAX_INPUT_PIXELS,
   ): Promise<ProcessedMediaFile> {
     await mkdir(dirname(destinationPath), { recursive: true });
-    const info = await this.openImage(sourcePath)
+    const info = await this.openImage(sourcePath, maxInputPixels)
       .rotate()
       .resize({
         width: variant.width,
@@ -170,10 +186,10 @@ export class LocalMediaFileProcessor implements MediaFileProcessor {
     return resolveStorageKey(this.uploadsRoot, key);
   }
 
-  private openImage(path: string): Sharp {
+  private openImage(path: string, maxInputPixels = MAX_INPUT_PIXELS): Sharp {
     return sharp(path, {
       failOn: "warning",
-      limitInputPixels: MAX_INPUT_PIXELS,
+      limitInputPixels: maxInputPixels,
       sequentialRead: true,
     });
   }
