@@ -49,4 +49,16 @@ describe("DSS UI Kit", () => {
     expect(dialog).toHaveAttribute("data-dss-design", "kanagawa");
     fireEvent.click(within(dialog).getByRole("button", { name: "Close preview" }));
   });
+  it("opens scoped popover and confirmation portals", async () => {
+    render(<DesignUiKit />);
+    fireEvent.click(screen.getByRole("button", { name: "Open popover" }));
+    const popover = await screen.findByRole("dialog", { name: "Demo popover" });
+    expect(popover).toHaveAttribute("data-dss-design", "kanagawa");
+    fireEvent.click(within(popover).getByRole("button", { name: "Close popover" }));
+    fireEvent.click(screen.getByRole("button", { name: "Open confirmation" }));
+    const confirmation = await screen.findByRole("alertdialog", { name: "Demo confirmation" });
+    expect(confirmation).toHaveAttribute("data-dss-design", "kanagawa");
+    fireEvent.click(within(confirmation).getByRole("button", { name: "Confirm" }));
+    expect(screen.getByText(/Confirmation accepted/)).toBeInTheDocument();
+  });
 });

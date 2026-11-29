@@ -2,6 +2,9 @@
 
 import { useState } from "react";
 
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
+import { Popover, PopoverClose, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -33,6 +36,30 @@ export function OverlaySamples() {
               <SheetFooter><SheetClose asChild><Button type="button" variant="outline">Close sheet preview</Button></SheetClose></SheetFooter>
             </SheetContent>
           </Sheet>
+          <Popover>
+            <PopoverTrigger asChild><Button type="button" variant="outline">Open popover</Button></PopoverTrigger>
+            <PopoverContent aria-label="Demo popover">
+              <p className="mb-3">Contextual information stays in the preview.</p>
+              <PopoverClose asChild><Button type="button" variant="outline">Close popover</Button></PopoverClose>
+            </PopoverContent>
+          </Popover>
+          <TooltipProvider>
+            <Tooltip>
+              <TooltipTrigger asChild><Button type="button" variant="outline">Tooltip example</Button></TooltipTrigger>
+              <TooltipContent>Additional context</TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
+          <AlertDialog>
+            <AlertDialogTrigger asChild><Button type="button" variant="outline">Open confirmation</Button></AlertDialogTrigger>
+            <AlertDialogContent>
+              <AlertDialogTitle>Demo confirmation</AlertDialogTitle>
+              <AlertDialogDescription>Confirm a local example. No platform data changes.</AlertDialogDescription>
+              <div className="flex flex-wrap justify-end gap-2">
+                <AlertDialogCancel asChild><Button type="button" variant="outline">Cancel</Button></AlertDialogCancel>
+                <AlertDialogAction asChild><Button type="button" onClick={() => setSelection("Confirmation accepted")}>Confirm</Button></AlertDialogAction>
+              </div>
+            </AlertDialogContent>
+          </AlertDialog>
           <DropdownMenu>
             <DropdownMenuTrigger asChild><Button type="button" variant="outline">Open menu</Button></DropdownMenuTrigger>
             <DropdownMenuContent>
