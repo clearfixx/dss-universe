@@ -15,10 +15,12 @@ describe("DSS UI Kit", () => {
 
   it("switches only the local preview palette", () => {
     const { container } = render(<DesignUiKit />);
-    fireEvent.change(screen.getByRole("combobox", { name: "Preview palette" }), { target: { value: "v1" } });
+    fireEvent.keyDown(screen.getByRole("combobox", { name: "Preview palette" }), { key: "ArrowDown" });
+    fireEvent.click(screen.getByRole("option", { name: "Previous v1" }));
     expect(container.querySelector('[data-dss-design="v1"]')).toBeInTheDocument();
     expect(document.documentElement).not.toHaveAttribute("data-dss-design");
-    fireEvent.change(screen.getByRole("combobox", { name: "Preview palette" }), { target: { value: "kanagawa" } });
+    fireEvent.keyDown(screen.getByRole("combobox", { name: "Preview palette" }), { key: "ArrowDown" });
+    fireEvent.click(screen.getByRole("option", { name: "Kanagawa Hybrid · Balanced" }));
     expect(container.querySelector('[data-dss-design="kanagawa"]')).toBeInTheDocument();
   });
 
@@ -98,7 +100,8 @@ describe("DSS UI Kit", () => {
 
   it("preserves the alternate palette in a popover portal", async () => {
     render(<DesignUiKit />);
-    fireEvent.change(screen.getByRole("combobox", { name: "Preview palette" }), { target: { value: "v1" } });
+    fireEvent.keyDown(screen.getByRole("combobox", { name: "Preview palette" }), { key: "ArrowDown" });
+    fireEvent.click(screen.getByRole("option", { name: "Previous v1" }));
     fireEvent.click(screen.getByRole("button", { name: "Open popover" }));
     const popover = await screen.findByRole("dialog", { name: "Demo popover" });
     expect(popover).toHaveAttribute("data-dss-design", "v1");

@@ -84,3 +84,8 @@ Toast is a controlled presentation primitive with explicit dismissal and status/
 ### Overlay & Select refinement
 
 Kanagawa overlay motion uses explicit enter/exit keyframes (180/140 ms), with reduced-motion opt-out. Tooltip includes a Radix arrow. Menus use 8 px container padding and 36 px minimum item height. The shared Radix Select is demonstrated in form controls; existing native form consumers remain unchanged pending migration checks for validation, submission and reset. No global activation.
+
+
+### UI Kit acceptance and migration boundary
+
+The palette selector, form sort selector and pagination page selector now share the Radix Select primitive. Pagination preserves direct page entry, boundary controls and load-more behavior. Native selects elsewhere remain supported until their owning module is migrated. The owner accepted the overlay refinement visually, with a remaining pagination select issue subsequently addressed in code; final browser confirmation and CI are still required. App Shell migration must preserve navigation behavior, permissions and the approved Upload Center.

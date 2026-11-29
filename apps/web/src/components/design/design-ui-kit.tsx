@@ -4,6 +4,7 @@ import { useState, type ReactNode } from "react";
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { DesignScope, type DesignRevision } from "@/components/ui/design-scope";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 
 import { FoundationSamples } from "./foundation-samples";
@@ -42,12 +43,16 @@ export function DesignUiKit() {
           <h1 className="font-heading text-[length:var(--dss-text-h1)] font-semibold leading-tight">DSS UI Kit</h1>
           <p className="max-w-2xl text-sm text-muted-foreground">Internal component reference. All values are examples; interactions stay in this preview and never write platform data.</p>
           <div className="flex flex-wrap items-center gap-3">
-            <label className="flex items-center gap-2 text-sm">Preview palette
-              <select value={theme} onChange={(event) => setTheme(event.target.value === "v1" ? "v1" : "kanagawa")} className="rounded-lg border border-input bg-field px-3 py-2 text-foreground focus-visible:outline-2 focus-visible:outline-ring">
-                <option value="kanagawa">Kanagawa Hybrid · Balanced</option>
-                <option value="v1">Previous v1</option>
-              </select>
-            </label>
+            <div className="flex flex-wrap items-center gap-2 text-sm">
+              <span>Preview palette</span>
+              <Select value={theme} onValueChange={(value) => setTheme(value === "v1" ? "v1" : "kanagawa")}>
+                <SelectTrigger aria-label="Preview palette"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="kanagawa">Kanagawa Hybrid · Balanced</SelectItem>
+                  <SelectItem value="v1">Previous v1</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
           <button type="button" onClick={() => setRevision((value) => value + 1)} className="text-sm text-link underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring">Reset preview</button>
           </div>
         </header>
