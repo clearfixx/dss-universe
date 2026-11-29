@@ -238,6 +238,85 @@ export function SectionSettings({
     />
   );
 
+  const gateCard = (
+    <Card
+      title="Прихований контент"
+      icon={<Lock className="size-5 text-violet-300" aria-hidden="true" />}
+    >
+      <div className="space-y-2 text-sm">
+        <Toggle
+          label="Дозволити приховані блоки (spoiler)"
+          checked={forum.allowsGatedContent}
+          onChange={(allowsGatedContent) => change({ allowsGatedContent })}
+        />
+        <label className="flex items-center justify-between gap-3">
+          <span>Перегляд прихованого контенту</span>
+          <select
+            className={cn(field, "w-40")}
+            value={forum.gateViewRole}
+            onChange={(event) =>
+              change({
+                gateViewRole: event.target.value as ForumAccessRole,
+              })
+            }
+          >
+            {ROLE_FLOORS.map(({ id, label }) => (
+              <option key={id} value={id}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="flex items-center justify-between gap-3">
+          <span>Створення прихованого контенту</span>
+          <select
+            className={cn(field, "w-40")}
+            value={forum.gateCreateRole}
+            onChange={(event) =>
+              change({
+                gateCreateRole: event.target.value as ForumAccessRole,
+              })
+            }
+          >
+            {ROLE_FLOORS.filter(({ id }) => id !== "GUEST").map(
+              ({ id, label }) => (
+                <option key={id} value={id}>
+                  {label}
+                </option>
+              ),
+            )}
+          </select>
+        </label>
+        <fieldset className="pt-1">
+          <legend className="mb-1 text-xs text-slate-400">
+            Дозволені типи прихованих блоків
+          </legend>
+          {BLOCK_TYPES.map(({ id, label }) => {
+            const on = forum.gateBlockTypes.includes(id);
+            return (
+              <label key={id} className="flex items-center gap-2.5 py-1">
+                <input
+                  type="checkbox"
+                  checked={on}
+                  disabled={on && forum.gateBlockTypes.length === 1}
+                  onChange={() =>
+                    change({
+                      gateBlockTypes: on
+                        ? forum.gateBlockTypes.filter((item) => item !== id)
+                        : [...forum.gateBlockTypes, id],
+                    })
+                  }
+                  className="size-4 accent-violet-500"
+                />
+                {label}
+              </label>
+            );
+          })}
+        </fieldset>
+      </div>
+    </Card>
+  );
+
   const extraCard = (
     <Card
       title="Додаткові налаштування"
@@ -519,7 +598,10 @@ export function SectionSettings({
       ) : tab === "moderators" ? (
         <div className="max-w-3xl">{moderatorCard}</div>
       ) : tab === "content" ? (
-        <div className="max-w-3xl">{extraCard}</div>
+        <div className="max-w-3xl space-y-5">
+          {gateCard}
+          {extraCard}
+        </div>
       ) : (
         <div className="grid gap-5 2xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
           <div className="min-w-0 space-y-5">
@@ -623,91 +705,6 @@ export function SectionSettings({
                     checked={forum.showCounts}
                     onChange={(showCounts) => change({ showCounts })}
                   />
-                </div>
-              </Card>
-              <Card
-                title="Прихований контент"
-                icon={
-                  <Lock className="size-5 text-violet-300" aria-hidden="true" />
-                }
-              >
-                <div className="space-y-2 text-sm">
-                  <Toggle
-                    label="Дозволити приховані блоки (spoiler)"
-                    checked={forum.allowsGatedContent}
-                    onChange={(allowsGatedContent) =>
-                      change({ allowsGatedContent })
-                    }
-                  />
-                  <label className="flex items-center justify-between gap-3">
-                    <span>Перегляд прихованого контенту</span>
-                    <select
-                      className={cn(field, "w-40")}
-                      value={forum.gateViewRole}
-                      onChange={(event) =>
-                        change({
-                          gateViewRole: event.target.value as ForumAccessRole,
-                        })
-                      }
-                    >
-                      {ROLE_FLOORS.map(({ id, label }) => (
-                        <option key={id} value={id}>
-                          {label}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label className="flex items-center justify-between gap-3">
-                    <span>Створення прихованого контенту</span>
-                    <select
-                      className={cn(field, "w-40")}
-                      value={forum.gateCreateRole}
-                      onChange={(event) =>
-                        change({
-                          gateCreateRole: event.target.value as ForumAccessRole,
-                        })
-                      }
-                    >
-                      {ROLE_FLOORS.filter(({ id }) => id !== "GUEST").map(
-                        ({ id, label }) => (
-                          <option key={id} value={id}>
-                            {label}
-                          </option>
-                        ),
-                      )}
-                    </select>
-                  </label>
-                  <fieldset className="pt-1">
-                    <legend className="mb-1 text-xs text-slate-400">
-                      Дозволені типи прихованих блоків
-                    </legend>
-                    {BLOCK_TYPES.map(({ id, label }) => {
-                      const on = forum.gateBlockTypes.includes(id);
-                      return (
-                        <label
-                          key={id}
-                          className="flex items-center gap-2.5 py-1"
-                        >
-                          <input
-                            type="checkbox"
-                            checked={on}
-                            disabled={on && forum.gateBlockTypes.length === 1}
-                            onChange={() =>
-                              change({
-                                gateBlockTypes: on
-                                  ? forum.gateBlockTypes.filter(
-                                      (item) => item !== id,
-                                    )
-                                  : [...forum.gateBlockTypes, id],
-                              })
-                            }
-                            className="size-4 accent-violet-500"
-                          />
-                          {label}
-                        </label>
-                      );
-                    })}
-                  </fieldset>
                 </div>
               </Card>
             </div>

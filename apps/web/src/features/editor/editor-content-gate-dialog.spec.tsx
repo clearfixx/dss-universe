@@ -28,11 +28,11 @@ describe("EditorContentGateDialog", () => {
     const select = vi.fn();
     render(<EditorContentGateDialog onClose={vi.fn()} onSelect={select} />);
 
-    fireEvent.change(screen.getByLabelText("Required value"), {
+    fireEvent.change(screen.getByLabelText("Потрібне значення"), {
       target: { value: "40" },
     });
-    fireEvent.click(screen.getByText("Add requirement"));
-    fireEvent.click(screen.getByText("Create gate"));
+    fireEvent.click(screen.getByText("Додати умову"));
+    fireEvent.click(screen.getByText("Приховати"));
 
     await waitFor(() =>
       expect(createEditorContentGate).toHaveBeenCalledWith({

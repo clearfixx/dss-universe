@@ -18,6 +18,8 @@
  * 🚀 Build. Share. Grow.
  * ===============================================================
  */
+import { mentionedMemberIds } from '../domain/forum-mention.rules';
+import { FORUM_MENTIONS, type ForumMentions } from './forum-mentions.port';
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable, Optional } from '@nestjs/common';
 import { collectEditorMediaIds } from '@dss/editor';
@@ -152,6 +154,10 @@ export class ForumTopicsService implements ForumInteractionDecisions {
     @Optional()
     @Inject(FORUM_POST_MEDIA)
     private readonly media?: ForumPostMedia,
+    // Optional: without Notifications wiring, mentions notify nobody.
+    @Optional()
+    @Inject(FORUM_MENTIONS)
+    private readonly mentions?: ForumMentions,
   ) {}
 
   private policy?: ForumAccessPolicy;
@@ -230,6 +236,7 @@ export class ForumTopicsService implements ForumInteractionDecisions {
       });
       await this.captureNetwork(tx, postId, client);
       await this.syncMedia(tx, postId, actorId, mediaIds);
+      await this.syncMentions(tx, postId, actorId, content.document);
       await this.record(tx, actorId, 'ForumTopic', topicId, 'topic.created', {
         forumId: forum.id,
         categoryId: forum.categoryId,
@@ -314,6 +321,7 @@ export class ForumTopicsService implements ForumInteractionDecisions {
         },
       });
       await this.syncMedia(tx, postId, actorId, mediaIds);
+      await this.syncMentions(tx, postId, actorId, content.document);
       await this.record(tx, actorId, 'ForumPost', postId, 'post.created', {
         topicId: input.topicId,
         number,
@@ -429,6 +437,7 @@ export class ForumTopicsService implements ForumInteractionDecisions {
         });
       }
       await this.syncMedia(tx, post.id, actorId, mediaIds, true);
+      await this.syncMentions(tx, post.id, actorId, content.document);
       await this.record(tx, actorId, 'ForumPost', post.id, 'post.edited', {
         topicId: topic.id,
         number: post.number,
@@ -1592,6 +1601,20 @@ export class ForumTopicsService implements ForumInteractionDecisions {
   ): Promise<void> {
     if (!this.media || (!always && mediaIds.length === 0)) return;
     await this.media.sync(tx, postId, actorId, mediaIds);
+  }
+
+  private async syncMentions(
+    tx: TransactionClient,
+    postId: string,
+    actorId: string,
+    document: unknown,
+  ): Promise<void> {
+    await this.mentions?.sync(
+      tx,
+      postId,
+      actorId,
+      mentionedMemberIds(document),
+    );
   }
 
   private content(
