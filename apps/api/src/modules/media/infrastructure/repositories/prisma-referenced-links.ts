@@ -71,7 +71,8 @@ export class PrismaReferencedLinks implements MediaReferencedLinks {
         );
         return `/api/media/signed/${token}`;
       };
-      const isImage = media.kind === 'IMAGE';
+      // Covers both inline pictures and images attached as files.
+      const isImage = media.mimeType.startsWith('image/');
       return {
         mediaId,
         filename: media.originalFilename,

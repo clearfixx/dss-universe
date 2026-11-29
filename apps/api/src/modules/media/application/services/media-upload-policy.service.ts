@@ -57,13 +57,16 @@ export class MediaUploadPolicyService {
       kind: MediaKind.DOCUMENT,
       visibility: MediaVisibility.PRIVATE,
       maximumBytes: 25 * MEBIBYTE,
+      // An image attached as a file stays the author's own bytes, metadata
+      // included, so its checksums match (owner 2026-11-29).
       allowedMimeTypes: [
+        ...IMAGE_MIME_TYPES,
         'application/pdf',
         'application/zip',
         'text/plain',
         'text/markdown',
       ],
-      allowedExtensions: ['pdf', 'zip', 'txt', 'md'],
+      allowedExtensions: [...IMAGE_EXTENSIONS, 'pdf', 'zip', 'txt', 'md'],
     },
   };
 

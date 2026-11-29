@@ -85,8 +85,12 @@ export async function openRemoteMediaAttempt(
           };
           const original = await publish(result.original, job.destinationKey);
           const variants: typeof result.variants = [];
-          for (const [index, file] of result.variants.entries()) {
-            variants.push(await publish(file, job.variants[index]!.storageKey));
+          for (const file of result.variants) {
+            const spec = job.variants.find(({ name }) => name === file.name)!;
+            variants.push({
+              ...(await publish(file, spec.storageKey)),
+              name: file.name,
+            });
           }
           return { original, variants };
         },

@@ -34,6 +34,17 @@ describe('MediaUploadPolicyService', () => {
     });
   });
 
+  it('accepts an image attached as a file without turning it into a picture', () => {
+    expect(
+      service.validate({
+        policyKey: 'attachment',
+        originalFilename: 'photo.PNG',
+        declaredMimeType: 'image/png',
+        declaredSize: 6 * 1024 * 1024,
+      }),
+    ).toMatchObject({ policy: { kind: MediaKind.DOCUMENT } });
+  });
+
   it.each([
     {
       name: 'zero-sized files',

@@ -96,7 +96,8 @@ describe("ForumPostFiles", () => {
             ],
           },
         })}
-        files={[file]}
+        // An attached picture has a preview and still stays out of the text.
+        files={[{ ...file, previewUrl: "/api/media/signed/preview" }]}
       />,
     );
     expect(screen.queryByRole("link")).toBeNull();

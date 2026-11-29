@@ -34,6 +34,19 @@ type Node = {
 };
 type Document = { content?: Node };
 
+/** Attached files, at any depth, are listed under the post instead. */
+function withoutAttachments(nodes: Node[]): Node[] {
+  return nodes.flatMap((node) =>
+    node.type === "attachment"
+      ? []
+      : [
+          node.content
+            ? { ...node, content: withoutAttachments(node.content) }
+            : node,
+        ],
+  );
+}
+
 /** The shared view walks an envelope, so each run becomes its own document. */
 function chunk(nodes: Node[]): string {
   return JSON.stringify({ content: { type: "doc", content: nodes } });
@@ -69,7 +82,6 @@ export function ForumDocument({
     previewUrl?: string | null;
   }>;
 }) {
-  // Attached files render nothing here: they are listed under the post.
   const fileUrl = (mediaId: string) => {
     const path = files.find((file) => file.mediaId === mediaId)?.previewUrl;
     return path ? forumFileUrl(path) : null;
@@ -89,7 +101,7 @@ export function ForumDocument({
   } catch {
     return null;
   }
-  const blocks = document.content?.content ?? [];
+  const blocks = withoutAttachments(document.content?.content ?? []);
   const parts: Array<{ key: string; gate?: Node; nodes?: Node[] }> = [];
   let run: Node[] = [];
   blocks.forEach((node, index) => {

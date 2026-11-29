@@ -278,6 +278,50 @@ describe('Forum post media (e2e)', () => {
     await expect(open()).resolves.toBeNull();
   });
 
+  it('shows guests only the preview of an image attached as a file', async () => {
+    const s = await scene();
+    const replier = await user();
+    const photo = await file(replier, 'PRIVATE');
+    await fixture.prisma.media.update({
+      where: { id: photo },
+      data: { mimeType: 'image/jpeg', extension: 'jpg' },
+    });
+    await fixture.prisma.mediaVariant.create({
+      data: {
+        mediaId: photo,
+        name: 'content-640',
+        storageProvider: 'LOCAL',
+        bucket: 'forum-media-fixture',
+        storageKey: randomUUID(),
+        mimeType: 'image/webp',
+        extension: 'webp',
+        size: 10,
+        checksum: 'preview',
+      },
+    });
+    const post = await topics.reply(replier, {
+      topicId: s.topic.id,
+      documentJson: JSON.stringify([photo]),
+      replyToNumber: null,
+      quotedNumbers: [],
+    });
+    const [card] = await new ForumPostMediaResolver(media).attachments(
+      {
+        id: post.id,
+        documentJson: JSON.stringify(documentWith([photo])),
+      } as never,
+      { req: { user: undefined } },
+    );
+    expect(card.downloadUrl).toBeNull();
+    const payload = signer.verify(
+      card.previewUrl!.replace('/api/media/signed/', ''),
+    );
+    expect(payload).toMatchObject({
+      mediaId: photo,
+      variantName: 'content-640',
+    });
+  });
+
   it('hides a gated file’s id and name from viewers who may not open it', async () => {
     const delivery = new EditorContentDeliveryService(
       new EditorService(

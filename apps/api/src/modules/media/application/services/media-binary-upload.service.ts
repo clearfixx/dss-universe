@@ -121,6 +121,7 @@ export class MediaBinaryUploadService {
         session.policyKey,
         ownerId,
         mediaId,
+        actualMimeType,
       );
       const job: MediaProcessingJob = {
         mediaId,
@@ -215,8 +216,20 @@ export class MediaBinaryUploadService {
     policyKey: MediaUploadSession['policyKey'],
     ownerId: string,
     mediaId: string,
+    mimeType: string,
   ): MediaProcessingVariantSpec[] {
     const prefix = `media/${ownerId}/${mediaId}/variants`;
+    // The original stays untouched; only a separate thumbnail is generated.
+    if (policyKey === 'attachment' && mimeType.startsWith('image/')) {
+      return [
+        {
+          name: 'content-640',
+          storageKey: `${prefix}/content-640.webp`,
+          width: 640,
+          fit: 'inside',
+        },
+      ];
+    }
     if (policyKey === 'avatar') {
       return [64, 128, 256].map((size) => ({
         name: `avatar-${size}`,

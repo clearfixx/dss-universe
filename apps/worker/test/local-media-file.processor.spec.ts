@@ -12,7 +12,15 @@
  * ===============================================================
  */
 
-import { mkdir, mkdtemp, readFile, readdir, rm } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import {
+  mkdir,
+  mkdtemp,
+  readFile,
+  readdir,
+  rm,
+  writeFile,
+} from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
 import type { MediaProcessingJob } from "@dss/jobs";
@@ -91,6 +99,79 @@ describe("LocalMediaFileProcessor", () => {
     await expect(readFile(sourcePath)).rejects.toMatchObject({
       code: "ENOENT",
     });
+  });
+
+  const attachedImageJob = (size: number): MediaProcessingJob => ({
+    mediaId: "media-2",
+    uploadSessionId: "session-2",
+    ownerId: "owner",
+    policyKey: "attachment",
+    storageProvider: "LOCAL",
+    bucket: "media",
+    temporaryKey: "temporary/owner/photo",
+    destinationKey: "media/owner/media-2/original.jpg",
+    originalFilename: "photo.jpg",
+    mimeType: "image/jpeg",
+    size,
+    checksum: "a".repeat(64),
+    scanRequired: false,
+    processingKind: "PASSTHROUGH",
+    variants: [
+      {
+        name: "content-640",
+        storageKey: "media/owner/media-2/variants/content-640.webp",
+        width: 640,
+        fit: "inside",
+      },
+    ],
+    queuedAt: new Date().toISOString(),
+  });
+
+  it("keeps an attached photo byte for byte and strips only its preview", async () => {
+    root = await mkdtemp(join(tmpdir(), "dss-media-worker-"));
+    const source = await sharp({
+      create: {
+        width: 800,
+        height: 600,
+        channels: 3,
+        background: { r: 10, g: 20, b: 30 },
+      },
+    })
+      .withExif({ IFD0: { Copyright: "metadata-marker" } })
+      .jpeg()
+      .toBuffer();
+    await mkdir(join(root, "temporary/owner"), { recursive: true });
+    await writeFile(join(root, "temporary/owner/photo"), source);
+    const job = attachedImageJob(source.length);
+
+    const result = await new LocalMediaFileProcessor(root).transform(job);
+
+    expect(await readFile(join(root, job.destinationKey))).toEqual(source);
+    expect(result.original).toMatchObject({
+      mimeType: "image/jpeg",
+      size: source.length,
+      checksum: createHash("sha256").update(source).digest("hex"),
+      checksumMd5: createHash("md5").update(source).digest("hex"),
+    });
+    expect(result.variants).toMatchObject([
+      { name: "content-640", width: 640, height: 480 },
+    ]);
+    const preview = await readFile(join(root, job.variants[0]!.storageKey));
+    expect((await sharp(preview).metadata()).exif).toBeUndefined();
+    expect(preview.includes("metadata-marker")).toBe(false);
+  });
+
+  it("keeps an undecodable attached image as a download without preview", async () => {
+    root = await mkdtemp(join(tmpdir(), "dss-media-worker-"));
+    const source = Buffer.from([0xff, 0xd8, 0xff, 1, 2, 3]);
+    await mkdir(join(root, "temporary/owner"), { recursive: true });
+    await writeFile(join(root, "temporary/owner/photo"), source);
+    const job = attachedImageJob(source.length);
+
+    const result = await new LocalMediaFileProcessor(root).transform(job);
+
+    expect(result.variants).toEqual([]);
+    expect(await readFile(join(root, job.destinationKey))).toEqual(source);
   });
 
   it("rejects a storage key that escapes the uploads root", async () => {
