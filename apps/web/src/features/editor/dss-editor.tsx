@@ -147,7 +147,7 @@ const TOOL_PRESENTATION: Record<
   image: { label: "Insert image", icon: FileImage },
   video: { label: "Insert video", icon: Video },
   attachment: { label: "Attach file", icon: Paperclip },
-  contentGate: { label: "Hidden content", icon: LockKeyhole },
+  contentGate: { label: "Прихований вміст", icon: LockKeyhole },
   aiAssist: { label: "DSS AI Core", icon: Sparkles },
   table: { label: "Insert table", icon: Table2 },
   taskList: { label: "Insert task list", icon: ListTodo },
