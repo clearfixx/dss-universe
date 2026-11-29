@@ -17,7 +17,7 @@ export function MissionControlOverview({ feed }: { feed?: ActivityFeed | null })
   const modules = visibleModules(true, false);
 
   return (
-    <DesignScope className="mx-auto max-w-[1500px] min-w-0 space-y-6">
+    <DesignScope revision="kanagawa" className="mx-auto max-w-[1500px] min-w-0 space-y-6">
       {feed ? <ActivityVisitMarker /> : null}
       <header>
         <h1 className="font-heading text-3xl font-semibold sm:text-4xl">Mission Control</h1>
@@ -28,7 +28,7 @@ export function MissionControlOverview({ feed }: { feed?: ActivityFeed | null })
         <h2 id="mission-modules" className="mb-3 font-heading text-xl font-semibold">Модулі</h2>
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {modules.map(({ href, label, icon: Icon }) => (
-            <Link key={href} href={href} className="group flex min-w-0 items-center gap-3 rounded-card border border-border bg-card p-4 transition-colors hover:border-ring focus-visible:outline-2 focus-visible:outline-ring">
+            <Link key={href} href={href} className="group flex min-w-0 items-center gap-3 rounded-card border border-border bg-card p-4 transition-colors hover:bg-secondary motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-ring">
               <span className="grid size-10 shrink-0 place-items-center rounded-md bg-secondary text-link"><Icon className="size-5" aria-hidden="true" /></span>
               <span className="min-w-0 flex-1 break-words font-medium">{label}</span>
               <ArrowUpRight className="size-4 shrink-0 text-muted-foreground group-hover:text-link" aria-hidden="true" />
@@ -83,7 +83,7 @@ export function MissionControlOverview({ feed }: { feed?: ActivityFeed | null })
                   <dd className="text-xl font-semibold tabular-nums">{feed.total}</dd>
                 </div>
                 <div className="flex items-center gap-3 rounded-md bg-muted p-3">
-                  <Bell className="size-5 shrink-0 text-brand-cyan" aria-hidden="true" />
+                  <Bell className="size-5 shrink-0 text-link" aria-hidden="true" />
                   <dt className="flex-1 text-sm text-muted-foreground">Нові події</dt>
                   <dd className="text-xl font-semibold tabular-nums">{feed.unreadCount}</dd>
                 </div>

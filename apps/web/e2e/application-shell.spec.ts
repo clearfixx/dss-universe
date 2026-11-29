@@ -57,23 +57,23 @@ test("missing news articles return HTTP 404 without duplicate shells", async ({ 
 });
 
 
-test("shell chrome opts into v1 without changing page content tokens", async ({ page }) => {
+test("shell chrome opts into kanagawa without changing page content tokens", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/news");
   const shell = page.locator("[data-shell-variant]");
   const header = shell.locator("header").first();
-  await expect(header).toHaveAttribute("data-dss-design", "v1");
-  await expect(header).toHaveCSS("background-color", "rgb(17, 24, 39)");
-  await expect(shell.locator("main")).not.toHaveAttribute("data-dss-design", "v1");
-  expect(await shell.locator("main").evaluate((element) => element.closest('[data-dss-design="v1"]') === null)).toBe(true);
+  await expect(header).toHaveAttribute("data-dss-design", "kanagawa");
+  await expect(header).toHaveCSS("background-color", "rgb(23, 22, 29)");
+  await expect(shell.locator("main")).not.toHaveAttribute("data-dss-design", "kanagawa");
+  expect(await shell.locator("main").evaluate((element) => element.closest('[data-dss-design]') === null)).toBe(true);
   const sidebar = shell.locator("#shell-sidebar");
-  await expect(sidebar).toHaveAttribute("data-dss-design", "v1");
-  await expect(sidebar).toHaveCSS("background-color", "rgb(17, 24, 39)");
+  await expect(sidebar).toHaveAttribute("data-dss-design", "kanagawa");
+  await expect(sidebar).toHaveCSS("background-color", "rgb(23, 22, 29)");
   await page.setViewportSize({ width: 375, height: 812 });
   await header.getByRole("button", { name: "Відкрити навігацію" }).click();
   const drawer = page.getByRole("dialog", { name: "Навігація DSS Universe" });
-  await expect(drawer).toHaveAttribute("data-dss-design", "v1");
-  await expect(drawer).toHaveCSS("background-color", "rgb(17, 24, 39)");
+  await expect(drawer).toHaveAttribute("data-dss-design", "kanagawa");
+  await expect(drawer).toHaveCSS("background-color", "rgb(23, 22, 29)");
   await page.keyboard.press("Escape");
   await expect(drawer).not.toBeVisible();
 });

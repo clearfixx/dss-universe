@@ -94,3 +94,7 @@ The palette selector, form sort selector and pagination page selector now share 
 ### DFR-03A — application chrome
 
 The existing explicit application-shell scopes (desktop sidebar, header, breadcrumbs and mobile navigation) now use Kanagawa. The main content and route-owned toolbar remain outside these scopes, including Upload Center content. Navigation models, permissions, route ownership and stored sidebar state are unchanged. The expanded personal menu retains its dedicated width and composition instead of inheriting compact menu sizing. Command Deck and module surfaces remain separate migration targets. Browser acceptance and CI are required before expanding the scope.
+
+### DFR-03B — Mission Control surface
+
+Mission Control uses its own Kanagawa scope; module cards use tonal hover rather than a high-contrast border. The shell E2E contract checks Kanagawa chrome colors and portal scope while retaining the unscoped main boundary. Route-owned toolbars and Upload Center are unchanged. Native macOS DEBT-037/R6 qualification failure is tracked separately; no security checks are relaxed.
