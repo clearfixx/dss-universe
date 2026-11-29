@@ -74,3 +74,8 @@ The authenticated home route uses MissionControlOverview, distinct from administ
 The Kanagawa preview uses balanced radii (3/6/10/14 px) and tonal hierarchy. It remains opt-in; the legacy v1 scope is retained for comparison. Popover, Tooltip and AlertDialog inherit the portal design scope. Tabs and Accordion use Radix keyboard semantics. Tag supports optional removal with a contextual accessible label. Progress uses native HTML semantics; omit value for indeterminate progress. Spinner is decorative and must accompany a textual loading announcement. ErrorState leaves retry and live announcement ownership to the caller.
 
 Kanagawa-only data and feedback surface rules quiet card footers, selected table rows, alerts, empty states and skeletons. Status text remains meaningful without color. UI Kit examples are local and resettable; they do not call platform services. Toast lifecycle and global placement remain separate work. No global activation or Upload Center migration is authorized by this package. Visual, contrast and keyboard acceptance remain outstanding.
+
+
+### UI Kit finalization — feedback and navigation
+
+Toast is a controlled presentation primitive with explicit dismissal and status/alert semantics. The UI Kit demonstrates it inline without timers or a global notification provider; global placement, queueing and timeout policy remain integration decisions. Pagination retains the existing page selector, manual entry, ellipses and boundary controls; only the Kanagawa preview selected surface is normalized. Tests cover local dismissal, alternate palette portal scope, Escape and pagination entry. Browser-level responsive, focus restoration, computed contrast and Upload Center regression checks remain acceptance gates.

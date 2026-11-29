@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Toast } from "@/components/ui/toast";
 import { Button } from "@/components/ui/button";
 import { Tag } from "@/components/ui/tag";
 import { Progress } from "@/components/ui/progress";
@@ -49,6 +50,7 @@ export function DataSamples() {
 
 export function FeedbackSamples() {
   const [retried, setRetried] = useState(false);
+  const [toast, setToast] = useState(false);
   return (
     <div className="grid gap-4 lg:grid-cols-2">
       <Card>
@@ -58,6 +60,13 @@ export function FeedbackSamples() {
         </CardContent>
       </Card>
       <div className="space-y-4">
+        <Card>
+          <CardHeader><CardTitle>Toast preview</CardTitle></CardHeader>
+          <CardContent className="space-y-3">
+            <Button type="button" variant="outline" onClick={() => setToast(true)}>Show example toast</Button>
+            {toast && <Toast tone="success" dismissLabel="Dismiss example toast" onDismiss={() => setToast(false)}>Example saved successfully</Toast>}
+          </CardContent>
+        </Card>
         <ErrorState>
           <p className="font-medium text-destructive">Example request failed</p>
           <p className="text-muted-foreground">This is a local error preview, not a service outage.</p>

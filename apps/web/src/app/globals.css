@@ -357,3 +357,10 @@ body {
   border-style: solid;
 }
 :where([data-dss-design="kanagawa"]) [data-slot="skeleton"] { background: var(--dss-field); }
+
+/* Keep selected pagination controls quiet inside the opt-in preview. */
+:where([data-dss-design="kanagawa"]) [data-slot="button"][data-active="true"] {
+  background: var(--dss-menu-active);
+  border-color: var(--input);
+  color: var(--foreground);
+}

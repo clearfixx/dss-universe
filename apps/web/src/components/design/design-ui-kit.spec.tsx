@@ -88,4 +88,31 @@ describe("DSS UI Kit", () => {
     fireEvent.click(screen.getByRole("button", { name: "Reset preview" }));
     expect(screen.queryByText("Example retry completed")).not.toBeInTheDocument();
   });
+  it("dismisses local toast messages", () => {
+    render(<DesignUiKit />);
+    fireEvent.click(screen.getByRole("button", { name: "Show example toast" }));
+    expect(screen.getByText("Example saved successfully")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss example toast" }));
+    expect(screen.queryByText("Example saved successfully")).not.toBeInTheDocument();
+  });
+
+  it("preserves the alternate palette in a popover portal", async () => {
+    render(<DesignUiKit />);
+    fireEvent.change(screen.getByRole("combobox", { name: "Preview palette" }), { target: { value: "v1" } });
+    fireEvent.click(screen.getByRole("button", { name: "Open popover" }));
+    const popover = await screen.findByRole("dialog", { name: "Demo popover" });
+    expect(popover).toHaveAttribute("data-dss-design", "v1");
+    fireEvent.keyDown(popover, { key: "Escape" });
+    expect(screen.queryByRole("dialog", { name: "Demo popover" })).not.toBeInTheDocument();
+  });
+
+  it("supports page selection and manual page entry", () => {
+    render(<DesignUiKit />);
+    fireEvent.change(screen.getByRole("combobox", { name: "Вибрати сторінку" }), { target: { value: "8" } });
+    expect(screen.getByRole("button", { name: "Сторінка 8" })).toHaveAttribute("aria-current", "page");
+    const input = screen.getByRole("spinbutton", { name: "Номер сторінки" });
+    fireEvent.change(input, { target: { value: "15" } });
+    fireEvent.click(screen.getByRole("button", { name: /^Перейти$/ }));
+    expect(screen.getByRole("button", { name: /Вперед/ })).toBeDisabled();
+  });
 });
