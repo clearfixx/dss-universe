@@ -47,6 +47,15 @@ export type ResearchProtectionLevel =
 
 export type ResearchVisibility = 'PUBLIC' | 'MEMBERS' | 'GROUPS';
 
+export const ResearchInternalLinkKind = {
+  RELATED: 'RELATED',
+  CONTEXTUAL: 'CONTEXTUAL',
+  PREREQUISITE: 'PREREQUISITE',
+  SEE_ALSO: 'SEE_ALSO',
+} as const;
+export type ResearchInternalLinkKind =
+  (typeof ResearchInternalLinkKind)[keyof typeof ResearchInternalLinkKind];
+
 export type ResearchViewerFacts = Readonly<{
   authenticated: boolean;
   groups: readonly string[];

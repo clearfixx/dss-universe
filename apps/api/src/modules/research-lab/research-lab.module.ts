@@ -28,6 +28,8 @@ import { ResearchLabService } from './infrastructure/prisma-research-lab-workflo
 import { RESEARCH_LAB_AUTHORITY_DECISIONS } from './contracts/research-lab-authority.contract';
 import { ResearchLabAuthorityAdapter } from './infrastructure/research-lab-authority.adapter';
 import { ResearchLabFilesController } from './presentation/research-lab-files.controller';
+import { ResearchInternalLinkResolver } from './research-internal-link.resolver';
+import { ResearchInternalLinkService } from './infrastructure/research-internal-link.service';
 
 @Module({
   imports: [AuthorizationModule, EditorModule],
@@ -42,6 +44,8 @@ import { ResearchLabFilesController } from './presentation/research-lab-files.co
     ResearchCategoryService,
     ResearchContainerCommandResolver,
     ResearchContainerService,
+    ResearchInternalLinkResolver,
+    ResearchInternalLinkService,
     ResearchLabReadResolver,
     ResearchLabDelivery,
     ResearchLabService,

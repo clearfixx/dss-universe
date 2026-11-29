@@ -285,6 +285,182 @@ describe('Research Lab public delivery (GraphQL)', () => {
       expect.objectContaining({ id: root.id, parentId: null }),
     ]);
   });
+  it('replaces typed internal links atomically and hides inaccessible targets', async () => {
+    const suffix = randomUUID();
+    const organizer = await app
+      .get(AuthenticationPresentationService)
+      .register({
+        email: `research-links-${suffix}@dss.test`,
+        username: `research-links-${suffix}`,
+        displayName: 'Link organizer',
+        password: 'research-fixture-123',
+      });
+    const permission = await fixture.prisma.permission.findUniqueOrThrow({
+      where: { key: Permission.ResearchLabOrganize },
+    });
+    await fixture.prisma.userPermission.create({
+      data: { userId: organizer.user.id, permissionId: permission.id },
+    });
+    const page = async (visibility: 'PUBLIC' | 'MEMBERS', title: string) => {
+      const id = randomUUID();
+      const target = await fixture.prisma.interactionTarget.create({
+        data: {
+          kind: 'research-lab.page',
+          ownerModule: 'research-lab',
+          ownerType: 'ResearchPage',
+          ownerId: id,
+        },
+      });
+      await fixture.prisma.researchPage.create({
+        data: {
+          id,
+          creatorId: organizer.user.id,
+          interactionTargetId: target.id,
+          slug: `link-${id}`,
+          visibility,
+          allowIndexing: false,
+        },
+      });
+      const revision = await fixture.prisma.researchRevision.create({
+        data: {
+          pageId: id,
+          number: 1,
+          authorId: organizer.user.id,
+          state: 'PUBLISHED',
+          title,
+          summary: '',
+          proposedSlug: `link-${id}`,
+          document: createEmptyEditorDocument(
+            'WIKI',
+          ) as unknown as Prisma.InputJsonValue,
+          plainText: '',
+          searchText: '',
+          editSummary: 'Initial',
+          contentHash: id.replaceAll('-', '').padEnd(64, '0').slice(0, 64),
+        },
+      });
+      await fixture.prisma.researchPage.update({
+        where: { id },
+        data: {
+          state: 'ACTIVE',
+          publishedRevisionId: revision.id,
+          publicationGeneration: 1,
+          firstPublishedAt: new Date(),
+          lastPublishedAt: new Date(),
+        },
+      });
+      return { id, slug: `link-${id}` };
+    };
+    const source = await page('PUBLIC', 'Source');
+    const publicTarget = await page('PUBLIC', 'Public target');
+    const memberTarget = await page('MEMBERS', 'Member target');
+    const links = [
+      { targetPageId: publicTarget.id, type: 'RELATED', anchorText: 'Public' },
+      {
+        targetPageId: memberTarget.id,
+        type: 'PREREQUISITE',
+        anchorText: 'Members',
+      },
+    ];
+    const mutate = (expected: unknown[], requested: unknown[]) =>
+      request(app.getHttpServer())
+        .post('/api/graphql')
+        .set('Authorization', `Bearer ${organizer.tokens.accessToken}`)
+        .send({
+          query:
+            'mutation($input:ResearchReplaceInternalLinksInput!){replaceResearchInternalLinks(input:$input){sourcePageId count}}',
+          variables: {
+            input: { sourcePageId: source.id, expected, links: requested },
+          },
+        })
+        .expect(200);
+    const created = payload(await mutate([], links));
+    expect(created.errors).toBeUndefined();
+    expect(created.data.replaceResearchInternalLinks).toEqual({
+      sourcePageId: source.id,
+      count: 2,
+    });
+    const query = (token?: string) => {
+      const call = request(app.getHttpServer()).post('/api/graphql');
+      if (token) call.set('Authorization', `Bearer ${token}`);
+      return call
+        .send({
+          query:
+            'query($pageId:ID!){researchInternalLinks(pageId:$pageId){type anchorText position target{id slug title}}}',
+          variables: { pageId: source.id },
+        })
+        .expect(200);
+    };
+    type InternalLinksData = {
+      researchInternalLinks: Array<{
+        type: string;
+        target: { id: string; slug: string };
+      }>;
+    };
+    const guest = payload<InternalLinksData>(await query());
+    expect(guest.errors).toBeUndefined();
+    expect(guest.data.researchInternalLinks).toHaveLength(1);
+    expect(guest.data.researchInternalLinks[0]?.type).toBe('RELATED');
+    expect(guest.data.researchInternalLinks[0]?.target.id).toBe(
+      publicTarget.id,
+    );
+    expect(
+      payload<InternalLinksData>(await query(organizer.tokens.accessToken)).data
+        .researchInternalLinks,
+    ).toHaveLength(2);
+    const movedSlug = `moved-${suffix}`;
+    await fixture.prisma.researchPage.update({
+      where: { id: publicTarget.id },
+      data: { slug: movedSlug },
+    });
+    expect(
+      payload<InternalLinksData>(await query()).data.researchInternalLinks[0]
+        .target.slug,
+    ).toBe(movedSlug);
+    expect(payload(await mutate([], [])).errors[0].extensions.code).toBe(
+      'CONFLICT',
+    );
+    expect(
+      payload(
+        await mutate(links, [
+          { targetPageId: source.id, type: 'RELATED', anchorText: 'Self' },
+        ]),
+      ).errors[0].extensions.code,
+    ).toBe('BAD_USER_INPUT');
+    const competing = await Promise.all([
+      mutate(links, []),
+      mutate(links, [
+        {
+          targetPageId: publicTarget.id,
+          type: 'SEE_ALSO',
+          anchorText: 'Competing update',
+        },
+      ]),
+    ]);
+    const outcomes = competing.map((response) => payload(response));
+    expect(outcomes.filter(({ errors }) => !errors)).toHaveLength(1);
+    expect(
+      outcomes.filter(
+        ({ errors }) => errors?.[0].extensions.code === 'CONFLICT',
+      ),
+    ).toHaveLength(1);
+    expect(
+      await fixture.prisma.auditRecord.count({
+        where: {
+          action: 'research_lab.internal_links_replaced',
+          targetId: source.id,
+        },
+      }),
+    ).toBe(2);
+    expect(
+      await fixture.prisma.outboxEvent.count({
+        where: {
+          eventName: 'research-lab.internal-links.replaced.v1',
+          aggregateId: source.id,
+        },
+      }),
+    ).toBe(2);
+  });
   it('requires organization permission and rejects duplicate roots and category cycles', async () => {
     const suffix = randomUUID();
     const member = await app.get(AuthenticationPresentationService).register({

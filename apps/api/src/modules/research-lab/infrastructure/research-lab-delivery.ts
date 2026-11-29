@@ -481,6 +481,48 @@ export class ResearchLabDelivery {
       { isolationLevel: 'RepeatableRead' },
     );
   }
+
+  async internalLinks(viewerId: string | null, pageId: string) {
+    const scope = await this.scope(viewerId);
+    const where = { ...scope.where, state: 'ACTIVE' as const };
+    const source = await this.prisma.researchPage.findFirst({
+      where: { ...where, id: pageId },
+      select: {
+        outgoingLinks: {
+          where: { targetPage: where },
+          orderBy: [{ position: 'asc' }, { id: 'asc' }],
+          select: {
+            id: true,
+            type: true,
+            anchorText: true,
+            position: true,
+            targetPage: {
+              select: {
+                id: true,
+                language: true,
+                slug: true,
+                publishedRevision: { select: { title: true } },
+              },
+            },
+          },
+        },
+      },
+    });
+    if (!source) return [];
+    return source.outgoingLinks.flatMap(({ targetPage, ...link }) =>
+      targetPage.publishedRevision
+        ? [
+            {
+              ...link,
+              target: {
+                ...targetPage,
+                title: targetPage.publishedRevision.title,
+              },
+            },
+          ]
+        : [],
+    );
+  }
   async history(
     viewerId: string | null,
     pageId: string,
