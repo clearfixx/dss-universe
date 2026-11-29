@@ -299,8 +299,17 @@ class ForumPostAttachmentModel {
   @Field(() => ID) mediaId!: string;
   @Field() filename!: string;
   @Field() mimeType!: string;
+  @Field() extension!: string;
   @Field(() => Int) size!: number;
-  @Field() downloadUrl!: string;
+  @Field() checksumSha256!: string;
+  @Field(() => String, { nullable: true }) checksumMd5!: string | null;
+  @Field() attached!: boolean;
+  @Field(() => String, { nullable: true }) previewUrl!: string | null;
+  @Field(() => String, {
+    nullable: true,
+    description: 'Null for guests: downloading needs an account.',
+  })
+  downloadUrl!: string | null;
 }
 
 /**
@@ -318,14 +327,22 @@ export class ForumPostMediaResolver {
   @ResolveField(() => [ForumPostAttachmentModel])
   async attachments(
     @Parent() post: ForumPostModel,
+    @Context() ctx: RequestContext,
   ): Promise<ForumPostAttachmentModel[]> {
     if (!this.media || !post.documentJson) return [];
-    const ids = collectEditorMediaIds(
-      JSON.parse(post.documentJson) as Parameters<
-        typeof collectEditorMediaIds
-      >[0],
-    );
-    return ids.length ? [...(await this.media.attachments(post.id, ids))] : [];
+    const document = JSON.parse(post.documentJson) as Parameters<
+      typeof collectEditorMediaIds
+    >[0];
+    const inline = collectEditorMediaIds(document, ['mediaReference']);
+    const attached = collectEditorMediaIds(document, ['attachment']);
+    if (!inline.length && !attached.length) return [];
+    return [
+      ...(await this.media.attachments(
+        post.id,
+        { inline, attached },
+        ctx.req.user?.id ?? null,
+      )),
+    ];
   }
 }
 

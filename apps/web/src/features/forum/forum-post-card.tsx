@@ -17,7 +17,7 @@
  * 🚀 Build. Share. Grow.
  * ===============================================================
  */
-import { CheckCircle2, EyeOff, Paperclip, Trash2 } from "lucide-react";
+import { CheckCircle2, EyeOff, Trash2 } from "lucide-react";
 import Link from "next/link";
 
 import type { ForumPostFieldsFragment } from "@/gql/graphql";
@@ -27,6 +27,7 @@ import { forumQuotedNumbers } from "./forum-quote-model";
 import { canEditForumPost, forumMemberName } from "./forum-format";
 import { ForumPostEditor } from "./forum-post-editor";
 import { ForumPostHistory } from "./forum-post-history";
+import { ForumPostFiles } from "./forum-post-files";
 import { ForumStaffNote } from "./forum-staff-note";
 import { staffTagRoles } from "./forum-staff-tags-model";
 import { ForumAuthorReputation } from "./forum-author-reputation";
@@ -360,24 +361,7 @@ export function ForumPostCard({
             </div>
           )}
 
-          {post.attachments.length ? (
-            <ul className="flex flex-wrap gap-2">
-              {post.attachments.map((file) => (
-                <li key={file.mediaId}>
-                  <a
-                    href={file.downloadUrl}
-                    className="inline-flex items-center gap-2 rounded-lg border border-white/10 bg-white/[0.03] px-3 py-1.5 text-sm text-slate-200 hover:border-violet-400/40"
-                  >
-                    <Paperclip className="size-4" aria-hidden="true" />
-                    {file.filename}
-                    <span className="text-xs text-slate-500">
-                      {Math.max(1, Math.round(file.size / 1024))} КБ
-                    </span>
-                  </a>
-                </li>
-              ))}
-            </ul>
-          ) : null}
+          <ForumPostFiles files={post.attachments} />
 
           {post.staffNotes.map((note) => (
             <ForumStaffNote key={note.id} note={note} />

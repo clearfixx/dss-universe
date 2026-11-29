@@ -97,7 +97,12 @@ fragment ForumPostFields on ForumPost {
     mediaId
     filename
     mimeType
+    extension
     size
+    checksumSha256
+    checksumMd5
+    attached
+    previewUrl
     downloadUrl
   }
   moderation {

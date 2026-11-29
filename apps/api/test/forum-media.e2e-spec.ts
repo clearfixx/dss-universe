@@ -26,7 +26,9 @@ import { ForumStructureService } from '@api/modules/forum/infrastructure/prisma-
 import { ForumTopicsService } from '@api/modules/forum/infrastructure/prisma-forum-topics';
 import { ForumPostMediaResolver } from '@api/modules/forum/presentation/forum-topics.resolver';
 import { PrismaMediaAttachmentPolicy } from '@api/modules/media/infrastructure/repositories/prisma-media-attachment-policy';
-import { PrismaPublicAttachmentReader } from '@api/modules/media/infrastructure/repositories/prisma-public-attachment.reader';
+import { MediaUrlSignerService } from '@api/modules/media/application/services/media-url-signer.service';
+import { PrismaReferencedLinks } from '@api/modules/media/infrastructure/repositories/prisma-referenced-links';
+import { PrismaMediaRepository } from '@api/modules/media/infrastructure/repositories/prisma-media.repository';
 import { ForumPostMediaAdapter } from '../src/composition/media-references/infrastructure/forum-post-media.adapter';
 import { createIsolatedApiSchemaFixture } from './helpers/migrated-api-schema.fixture';
 
@@ -36,6 +38,7 @@ describe('Forum post media (e2e)', () => {
   let topics: ForumTopicsService;
   let moderation: ForumModerationService;
   let media: ForumPostMediaAdapter;
+  let signer: MediaUrlSignerService;
   const facts = new Map<string, Partial<ForumViewerFacts>>();
 
   function documentWith(mediaIds: string[]): EditorDocument {
@@ -85,10 +88,13 @@ describe('Forum post media (e2e)', () => {
       normalizeForumTopic: normalize,
       normalizeForumReply: normalize,
     } as unknown as EditorDocumentNormalizer;
+    signer = new MediaUrlSignerService({
+      getOrThrow: () => 'forum-media-signing-secret',
+    } as never);
     media = new ForumPostMediaAdapter(
       fixture.prisma,
       new PrismaMediaAttachmentPolicy(fixture.prisma),
-      new PrismaPublicAttachmentReader(fixture.prisma),
+      new PrismaReferencedLinks(fixture.prisma, signer),
     );
     structure = new ForumStructureService(
       fixture.prisma,
@@ -202,7 +208,7 @@ describe('Forum post media (e2e)', () => {
   const active = async (postId: string) =>
     (await media.activeMediaIds(postId)).sort();
 
-  it('references own and public READY files and delivers only public ones', async () => {
+  it('delivers referenced private and public files by signed links', async () => {
     const s = await scene();
     const replier = await user();
     const own = await file(replier, 'PRIVATE');
@@ -215,23 +221,51 @@ describe('Forum post media (e2e)', () => {
     });
     expect(await active(post.id)).toEqual([own, shared].sort());
     const resolver = new ForumPostMediaResolver(media);
-    const attachments = await resolver.attachments({
-      id: post.id,
-      documentJson: JSON.stringify(documentWith([own, shared])),
-    } as never);
-    expect(attachments.map(({ mediaId }) => mediaId)).toEqual([shared]);
+    const read = (ids: string[], viewerId: string | null) =>
+      resolver.attachments(
+        {
+          id: post.id,
+          documentJson: JSON.stringify(documentWith(ids)),
+        } as never,
+        { req: { user: viewerId ? ({ id: viewerId } as never) : undefined } },
+      );
+    const attachments = await read([own, shared], s.author);
+    expect(attachments.map(({ mediaId }) => mediaId)).toEqual([own, shared]);
     expect(attachments[0]).toMatchObject({
       mimeType: 'application/pdf',
       size: 1234,
-      downloadUrl: `/api/media/public/${shared}/original`,
+      attached: true,
+      previewUrl: null,
     });
-    // Files of blocks removed from the viewer's document are never listed.
+    const token = attachments[0].downloadUrl!.replace('/api/media/signed/', '');
+    const payload = signer.verify(token);
+    expect(payload).toMatchObject({ mediaId: own, subjectId: s.author });
+    const files = new PrismaMediaRepository(
+      fixture.prisma,
+      {} as never,
+      {} as never,
+    );
+    const open = () =>
+      files.findReferencedDelivery(payload.referenceId!, own, 'original');
+    await expect(open()).resolves.toMatchObject({
+      downloadName: expect.stringMatching(/\.pdf$/) as string,
+    });
+    // A link names one reference: it cannot be pointed at another file.
     await expect(
-      resolver.attachments({
-        id: post.id,
-        documentJson: JSON.stringify(documentWith([])),
-      } as never),
-    ).resolves.toEqual([]);
+      files.findReferencedDelivery(payload.referenceId!, shared, 'original'),
+    ).resolves.toBeNull();
+    // Guests see the cards but get no way to download.
+    const guest = await read([own, shared], null);
+    expect(guest).toHaveLength(2);
+    expect(guest.map(({ downloadUrl }) => downloadUrl)).toEqual([null, null]);
+    // Files of blocks removed from the viewer's document are never listed.
+    await expect(read([], s.author)).resolves.toEqual([]);
+    // Taking the file out of the post revokes links already issued.
+    await fixture.prisma.mediaReference.updateMany({
+      where: { id: payload.referenceId! },
+      data: { removedAt: new Date() },
+    });
+    await expect(open()).resolves.toBeNull();
   });
 
   it('rejects files that are not ready or belong privately to someone else', async () => {
