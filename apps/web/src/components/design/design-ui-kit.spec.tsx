@@ -28,7 +28,7 @@ describe("DSS UI Kit", () => {
       expect(screen.getByRole("heading", { name })).toBeInTheDocument();
     }
     expect(screen.getByRole("checkbox", { name: "Disabled option" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Disabled", exact: true })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /^Disabled$/ })).toBeDisabled();
   });
 
   it("updates local demo state and resets it", () => {
