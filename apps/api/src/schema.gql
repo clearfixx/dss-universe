@@ -248,6 +248,18 @@ enum BanAppealStatus {
   REJECTED
 }
 
+input BirthdayInput {
+  day: Int
+  month: Int
+  visible: Boolean!
+}
+
+type BirthdaySettings {
+  day: Int
+  month: Int
+  visible: Boolean!
+}
+
 type Bookmark {
   createdAt: String!
   id: ID!
@@ -447,6 +459,37 @@ type CommunityPointRule {
 input CommunityPointsPageInput {
   limit: Int! = 20
   page: Int! = 1
+}
+
+type CommunityPresenceRecord {
+  count: Int!
+  reachedAt: DateTime!
+}
+
+type CommunityPulse {
+  birthdays: [CommunityPulseMember!]!
+  newestMember: CommunityPulseMember
+
+  """Online members the viewer may see by name, team first."""
+  online: [CommunityPulseMember!]!
+  onlineGuests: Int!
+  onlineMembers: Int!
+  record: CommunityPresenceRecord
+  totalOnline: Int!
+}
+
+type CommunityPulseMember {
+  displayName: String
+  id: ID!
+  role: CommunityPulseRole!
+  username: String!
+}
+
+enum CommunityPulseRole {
+  ADMIN
+  CONTRIBUTOR
+  MEMBER
+  MODERATOR
 }
 
 type CommunityRule {
@@ -972,6 +1015,14 @@ type ForumModeratorAssignment {
   revokedAt: DateTime
 }
 
+type ForumOwnSignature {
+  ban: ForumSignatureBan
+
+  """The platform switch."""
+  enabled: Boolean!
+  text: String!
+}
+
 type ForumPopularTag {
   label: String!
   slug: String!
@@ -982,6 +1033,9 @@ type ForumPost {
   attachments: [ForumPostAttachment!]!
   author: ForumMember
   authorId: ID!
+
+  """Null when empty, banned or signatures are switched off."""
+  authorSignature: String
   createdAt: DateTime!
 
   """Null for tombstones the viewer may not read."""
@@ -1003,6 +1057,9 @@ type ForumPost {
   ratingUp: Int!
   replyToNumber: Int
   revision: Int!
+
+  """Set when the viewer may ban or unban this signature."""
+  signatureControl: ForumSignatureControl
   staffNotes: [ForumStaffNote!]!
   state: ForumPostState!
   topicId: ID!
@@ -1071,6 +1128,13 @@ type ForumPostRating {
   ratingUp: Int!
 }
 
+type ForumPostReport {
+  category: ForumReportCategory!
+  comment: String
+  createdAt: DateTime!
+  reporter: ForumMember
+}
+
 type ForumPostRevision {
   createdAt: DateTime!
   editor: ForumMember
@@ -1128,6 +1192,35 @@ enum ForumReplySort {
   OLDEST
 }
 
+enum ForumReportCategory {
+  ABUSE
+  ILLEGAL
+  OFFTOPIC
+  OTHER
+  SPAM
+}
+
+type ForumReportQueue {
+  items: [ForumReportedPost!]!
+
+  """Reported posts waiting for a decision."""
+  total: Int!
+}
+
+type ForumReportedPost {
+  author: ForumMember
+
+  """The reason named most often."""
+  category: ForumReportCategory!
+  excerpt: String!
+  forumTitle: String!
+  postId: ID!
+  postNumber: Int!
+  reports: [ForumPostReport!]!
+  topicId: ID!
+  topicTitle: String!
+}
+
 type ForumSanctionReceipt {
   escalatedSanctionId: ID
   sanctionId: ID!
@@ -1139,6 +1232,16 @@ type ForumSectionAccess {
   """The section's own matrix; null when it inherits."""
   own: [ForumAccessRow!]
   source: ForumAccessSource!
+}
+
+type ForumSignatureBan {
+  expiresAt: DateTime
+  reason: String!
+}
+
+enum ForumSignatureControl {
+  BANNED
+  CAN_BAN
 }
 
 type ForumStaffNote {
@@ -1865,6 +1968,7 @@ type Mutation {
   assignForumModerator(categoryId: ID!, forumId: ID!, moderatorId: ID!): ForumModeratorAssignment!
   attachForumTopicPoll(input: ForumTopicPollInput!, topicId: ID!): ForumTopicPollReceipt!
   awardAchievement(input: ManualAchievementAwardInput!): AchievementAward!
+  banForumSignature(reason: String!, until: DateTime, userId: ID!): Boolean!
   beginViewerTwoFactorSetup: TwoFactorSetupModel!
   blockUser(userId: ID!): UserBlockResult!
   cancelNewsSchedule(input: NewsDecisionInput!): NewsEditorialTransition!
@@ -1910,6 +2014,9 @@ type Mutation {
   disableViewerTwoFactor(input: DisableTwoFactorInput!): LogoutResultModel!
   discardCommentDraft(draftId: ID!): Boolean!
   discardResearchDraft(draftId: ID!, expectedVersion: Int!, pageId: ID!): ResearchDiscardReceipt!
+
+  """Closes the open reports of a post as unfounded."""
+  dismissForumPostReports(postId: ID!): Int!
   editComment(input: EditCommentInput!): Comment!
   editForumPost(input: EditForumPostInput!): ForumPost!
 
@@ -1924,6 +2031,7 @@ type Mutation {
   issueModerationReadOnly(input: IssueModerationReadOnlyInput!): ModerationSanctionReceipt!
   issueModerationWarning(input: IssueModerationWarningInput!): ModerationSanctionReceipt!
   liftAccountBan(banId: ID!, reason: String!): AccountBan!
+  liftForumSignatureBan(userId: ID!): Boolean!
   linkNewsDiscussion(articleId: ID!, topicId: ID!): ForumTopic!
   login(input: LoginInput!): AuthPayloadModel!
   logout: LogoutResultModel!
@@ -1963,6 +2071,7 @@ type Mutation {
   reorderResearchManual(input: ResearchReorderContainerInput!): ResearchContainerReceipt!
   replaceResearchInternalLinks(input: ResearchReplaceInternalLinksInput!): ResearchInternalLinkReceipt!
   reportContent(input: ReportContentInput!): ContentReport!
+  reportForumPost(category: ForumReportCategory!, comment: String, postId: ID!): Boolean!
   requestEmailVerification: LogoutResultModel!
   requestNewsChanges(input: NewsDecisionInput!): NewsEditorialTransition!
   requestPasswordRecovery(input: RequestPasswordRecoveryInput!): LogoutResultModel!
@@ -2003,6 +2112,7 @@ type Mutation {
   scheduleNews(input: ScheduleNewsInput!): NewsEditorialTransition!
   selectCustomTitle(grantId: ID!): UserTitleGrant!
   selfPublishResearchDraft(input: ResearchSubmitInput!): ResearchRevisionReceipt!
+  setForumSignaturesEnabled(enabled: Boolean!): Boolean!
   setForumTopicCurator(curatorId: ID, topicId: ID!): ForumTopic!
   setForumTopicPinned(pinned: Boolean!, topicId: ID!): ForumTopic!
   setForumTopicTags(tagIds: [ID!]!, topicId: ID!): ForumTopic!
@@ -2021,6 +2131,9 @@ type Mutation {
   submitResearchDraft(input: ResearchSubmitInput!): ResearchRevisionReceipt!
   subscribeForumTopic(topicId: ID!): Boolean!
   tombstoneResearchPage(input: ResearchLifecycleInput!): Boolean!
+
+  """Browser presence signal; send the dss_presence cookie."""
+  touchPresence: Boolean!
   trashForumTopic(topicId: ID!): ForumTopic!
   unarchiveForumTopic(topicId: ID!): ForumTopic!
   unblockUser(userId: ID!): UserBlockResult!
@@ -2029,6 +2142,7 @@ type Mutation {
   unlinkNewsDiscussion(articleId: ID!): Boolean!
   unpublishStaticPage(id: ID!): AdminStaticPage!
   unsubscribeForumTopic(topicId: ID!): Boolean!
+  updateBirthday(input: BirthdayInput!): BirthdaySettings!
   updateCommunityEvent(id: ID!, input: CommunityEventInput!): CommunityEvent!
   updateCommunityMission(id: ID!, input: CommunityMissionInput!): CommunityMission!
   updateCommunityPointRule(input: UpdateCommunityPointRuleInput!): CommunityPointRule!
@@ -2038,6 +2152,7 @@ type Mutation {
   updateForum(forumId: ID!, input: ForumInput!): Forum!
   updateForumCategory(categoryId: ID!, input: ForumCategoryInput!): ForumCategory!
   updateForumRankingSettings(input: ForumRankingSettingsInput!): ForumRankingSettings!
+  updateForumSignature(text: String!): ForumOwnSignature!
   updateForumTag(input: ForumTagInput!, tagId: ID!): ForumTag!
   updateLevelDefinition(input: UpdateLevelDefinitionInput!): LevelDefinition!
   updateModerationSanctionPolicy(input: ModerationSanctionPolicyInput!): ModerationSanctionPolicy!
@@ -2497,6 +2612,7 @@ type Query {
   communityMissionsAdmin: [CommunityMission!]!
   communityPointRules: [CommunityPointRule!]!
   communityPointsHistory(pagination: CommunityPointsPageInput, userId: ID!): CommunityPointHistory!
+  communityPulse: CommunityPulse!
   communityRules: [CommunityRule!]!
   contentReports(pagination: ModerationPageInput, status: ContentReportStatus): ContentReportPage!
   customTitleSettings: CustomTitleSettings!
@@ -2537,8 +2653,12 @@ type Query {
   forumPosts(limit: Int! = 20, page: Int! = 1, sort: ForumReplySort! = OLDEST, topicId: ID!): ForumPostPage!
   forumRankingSettings: ForumRankingSettings!
 
+  """Only posts of sections the actor may moderate."""
+  forumReportQueue(limit: Int! = 10): ForumReportQueue!
+
   """Structure managers: role matrix of a category or forum."""
   forumSectionAccess(categoryId: ID, forumId: ID): ForumSectionAccess!
+  forumSignaturesEnabled: Boolean!
 
   """
   Related topics the viewer can read: shared tags, then the same section.
@@ -2643,8 +2763,10 @@ type Query {
   users(pagination: UsersPageInput): UsersPageModel!
   viewer: Viewer!
   viewerActivityFeed(input: ActivityFeedInput): ActivityFeedPage!
+  viewerBirthday: BirthdaySettings!
   viewerBookmarks(pagination: BookmarksPageInput): BookmarkPage!
   viewerCommentDrafts(limit: Int! = 20): [CommentDraft!]!
+  viewerForumSignature: ForumOwnSignature!
 
   """
   Signed-in viewer: own (AUTHORED) or followed (SUBSCRIBED) topics, or live topics of followed sections (FOLLOWED_SECTIONS, newest first), across visible forums.

@@ -15,12 +15,14 @@
 
 import {
   Bell,
+  Cake,
   CheckCircle2,
   Image,
   KeyRound,
   Laptop,
   Lock,
   Shield,
+  Signature,
   UserRound,
 } from "lucide-react";
 import Link from "next/link";
@@ -52,6 +54,8 @@ import {
   updateProfileSettings,
   requestViewerEmailVerification,
 } from "../profile/profile-actions";
+import { BirthdaySettingsForm } from "./birthday-settings";
+import { SignatureSettingsForm } from "./signature-settings";
 import { TwoFactorSettings } from "./two-factor-settings";
 
 type Settings = ProfileSettingsQuery;
@@ -69,7 +73,19 @@ const notificationCategories: Array<{
   { value: "SUPPORT", label: "Support Center" },
 ];
 
-export function ProfileSettingsView({ settings }: { settings: Settings }) {
+export function ProfileSettingsView({
+  settings,
+  birthday = null,
+  signature = null,
+}: {
+  settings: Settings;
+  signature?: Parameters<typeof SignatureSettingsForm>[0]["initial"] | null;
+  birthday?: {
+    day: number | null;
+    month: number | null;
+    visible: boolean;
+  } | null;
+}) {
   const {
     viewer,
     viewerPrivacySettings: privacy,
@@ -242,6 +258,26 @@ export function ProfileSettingsView({ settings }: { settings: Settings }) {
             </Button>
           </form>
         </SettingsCard>
+
+        {signature ? (
+          <SettingsCard
+            icon={Signature}
+            title="Підпис на форумі"
+            description="Короткий текст під вашими дописами."
+          >
+            <SignatureSettingsForm initial={signature} />
+          </SettingsCard>
+        ) : null}
+
+        {birthday ? (
+          <SettingsCard
+            icon={Cake}
+            title="День народження"
+            description="Лише день і місяць; іншим видно тільки з вашою згодою."
+          >
+            <BirthdaySettingsForm initial={birthday} />
+          </SettingsCard>
+        ) : null}
 
         <SettingsCard
           icon={Bell}

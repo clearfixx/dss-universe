@@ -75,6 +75,8 @@ fragment ForumTopicSummary on ForumTopic {
 
 fragment ForumPostFields on ForumPost {
   id
+  authorSignature
+  signatureControl
   topicId
   number
   state

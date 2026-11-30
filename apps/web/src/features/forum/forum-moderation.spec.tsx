@@ -5,6 +5,8 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
 }));
 vi.mock("./forum-actions", () => ({}));
+vi.mock("./forum-report-actions", () => ({}));
+vi.mock("./forum-signature-actions", () => ({}));
 vi.mock("./forum-network-actions", () => ({}));
 vi.mock("@/features/command-deck/ban-admin-actions", () => ({}));
 

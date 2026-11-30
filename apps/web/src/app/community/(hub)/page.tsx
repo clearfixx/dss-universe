@@ -43,13 +43,18 @@ import { DssApplicationShell } from "@/components/shell/session-application-shel
 import { loadAdminCommandDeckAccess } from "@/features/auth/admin-access";
 import { SectionQuickControls } from "@/features/command-deck/section-quick-controls";
 import { isReadOnlySection } from "@/features/forum/forum-section-badges";
+import { loadBanAppeals } from "@/features/command-deck/command-deck-data";
+import { ForumModQueue } from "@/features/forum/forum-mod-queue";
 import { QuickSettingsButton } from "@/features/command-deck/quick-settings-button";
 import { loadSessionViewer } from "@/features/auth/session-data";
 import { ForumAvatar } from "@/features/forum/forum-avatar";
+import { ForumCommunityPulse } from "@/features/forum/forum-community-pulse";
 import {
   loadForumCategories,
   loadForumHub,
   loadForumModerationOverview,
+  loadCommunityPulse,
+  loadForumReportQueue,
   loadForumWeeklyTop,
   loadViewerForumTopics,
 } from "@/features/forum/forum-data";
@@ -232,7 +237,7 @@ export default async function CommunityHubRoute({ searchParams }: Props) {
   const administers = viewer
     ? Boolean(await loadAdminCommandDeckAccess())
     : false;
-  const [hub, categories, subscribed, sections, weeklyTop, moderation] =
+  const [hub, categories, subscribed, sections, weeklyTop, moderation, pulse] =
     await Promise.all([
       loadForumHub(),
       loadForumCategories(),
@@ -240,7 +245,13 @@ export default async function CommunityHubRoute({ searchParams }: Props) {
       viewer ? loadViewerForumTopics("FOLLOWED_SECTIONS", 1) : null,
       viewer ? loadForumWeeklyTop(5) : null,
       viewer ? loadForumModerationOverview() : null,
+      loadCommunityPulse(),
     ]);
+  // The queue is for moderators; ban appeals are decided by administrators.
+  const [reportQueue, banAppeals] = await Promise.all([
+    moderation ? loadForumReportQueue(5) : null,
+    administers ? loadBanAppeals("PENDING", 1).catch(() => null) : null,
+  ]);
   const topScorers = (weeklyTop ?? []).filter(
     (entry) => entry.communityPoints > 0,
   );
@@ -408,6 +419,27 @@ export default async function CommunityHubRoute({ searchParams }: Props) {
               </Panel>
             </div>
 
+            {reportQueue ? (
+              <ForumModQueue
+                queue={reportQueue}
+                appeals={
+                  banAppeals
+                    ? {
+                        total: banAppeals.total,
+                        items: banAppeals.items.slice(0, 5).map((appeal) => ({
+                          id: appeal.id,
+                          name:
+                            appeal.subjectName ??
+                            appeal.subjectUsername ??
+                            "Учасник",
+                          createdAt: String(appeal.submittedAt),
+                        })),
+                      }
+                    : null
+                }
+              />
+            ) : null}
+
             <section aria-label="Розділи форуму" className="space-y-3">
               {categories.length > 1 ? (
                 <nav
@@ -533,6 +565,7 @@ export default async function CommunityHubRoute({ searchParams }: Props) {
                 />
               </Panel>
             </div>
+            {pulse ? <ForumCommunityPulse pulse={pulse} /> : null}
           </div>
 
           <aside className="min-w-0 space-y-4">
