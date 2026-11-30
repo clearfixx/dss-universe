@@ -40,6 +40,7 @@ import { DssApplicationShell } from "@/components/shell/session-application-shel
 import { loadSessionViewer } from "@/features/auth/session-data";
 import { ForumStatePanel } from "@/features/forum/forum-states";
 import { ForumTopicRow } from "@/features/forum/forum-topic-row";
+import { ForumTopicRowMenu } from "@/features/forum/forum-topic-row-menu";
 import {
   FORUM_PAGE_SIZE,
   loadForumCategories,
@@ -48,7 +49,7 @@ import {
   loadForumTopics,
 } from "@/features/forum/forum-data";
 import { forumCount, forumPlural } from "@/features/forum/forum-format";
-import { sectionTotals } from "@/features/forum/forum-tree-model";
+import { sectionPaths, sectionTotals } from "@/features/forum/forum-tree-model";
 import { ForumSectionIcon } from "@/features/forum/forum-section-icon";
 import {
   ForumModeratorLine,
@@ -229,6 +230,25 @@ export default async function ForumSectionRoute({
   );
   const pinned = list.items.filter((topic) => topic.pinned);
   const regular = list.items.filter((topic) => !topic.pinned);
+  // Moderators manage topics straight from the list; others get no menu.
+  const moveTargets = list.items.some((item) => item.viewerAbilities.moderate)
+    ? sectionPaths(await loadForumCategories()).map((item) => ({
+        id: item.section.id,
+        title: item.parent
+          ? `${item.parent.title} › ${item.section.title}`
+          : item.section.title,
+        category: item.category.title,
+      }))
+    : [];
+  const topicMenu = (topic: (typeof list.items)[number]) =>
+    topic.viewerAbilities.moderate && !topic.mergedIntoTopicId ? (
+      <ForumTopicRowMenu
+        topic={topic}
+        abilities={topic.viewerAbilities}
+        forums={moveTargets}
+        path={href({})}
+      />
+    ) : null;
   const activeTags = tags.filter((tag) => tag.active);
   const filtered =
     filter !== "ALL" ||
@@ -481,7 +501,11 @@ export default async function ForumSectionRoute({
               </h2>
               <ul>
                 {pinned.map((topic) => (
-                  <ForumTopicRow key={topic.id} topic={topic} />
+                  <ForumTopicRow
+                    key={topic.id}
+                    topic={topic}
+                    menu={topicMenu(topic)}
+                  />
                 ))}
               </ul>
             </section>
@@ -518,7 +542,11 @@ export default async function ForumSectionRoute({
             ) : (
               <ul>
                 {regular.map((topic) => (
-                  <ForumTopicRow key={topic.id} topic={topic} />
+                  <ForumTopicRow
+                    key={topic.id}
+                    topic={topic}
+                    menu={topicMenu(topic)}
+                  />
                 ))}
               </ul>
             )}
