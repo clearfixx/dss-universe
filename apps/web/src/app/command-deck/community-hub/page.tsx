@@ -28,6 +28,8 @@ import {
   loadSupermoderators,
 } from "@/features/command-deck/command-deck-data";
 import { CommunityHubSettings } from "@/features/command-deck/community-hub-settings";
+import { PremoderationCard } from "@/features/command-deck/premoderation-card";
+import { loadPremoderation } from "@/features/forum/forum-premoderation-actions";
 import { SignatureSwitch } from "@/features/command-deck/signature-switch";
 import { loadSignaturesEnabled } from "@/features/forum/forum-signature-actions";
 
@@ -76,6 +78,9 @@ export default async function CommunityHubAdminPage({ searchParams }: Props) {
         ])
       : [[], []];
 
+  const premoderation =
+    selected?.kind === "forum" ? await loadPremoderation(selected.id) : null;
+
   return (
     <CommandDeckFrame
       breadcrumbs={[
@@ -93,6 +98,13 @@ export default async function CommunityHubAdminPage({ searchParams }: Props) {
         supermoderators={supermoderators}
         ranking={ranking}
       />
+      {premoderation && selected?.kind === "forum" ? (
+        <PremoderationCard
+          key={selected.id}
+          forumId={selected.id}
+          initial={premoderation}
+        />
+      ) : null}
       {!selected && signaturesEnabled !== null ? (
         <SignatureSwitch initial={signaturesEnabled} />
       ) : null}

@@ -63,6 +63,8 @@ export type ForumNode = {
   gateBlockTypes: import('../forum-section-limits.rules').GateBlockType[];
   /** Derived from the effective access matrix: only the team sees it. */
   teamOnly: boolean;
+  /** Some authors' posts here wait for approval. */
+  premoderated: boolean;
   subforums: ForumNode[];
 };
 

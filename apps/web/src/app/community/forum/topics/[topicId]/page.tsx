@@ -45,6 +45,8 @@ import { forumMemberName } from "@/features/forum/forum-format";
 import type { ForumReplySort } from "@/gql/graphql";
 import { ForumPoll } from "@/features/forum/forum-poll";
 import { ForumPostCard } from "@/features/forum/forum-post-card";
+import { ForumMySubmissions } from "@/features/forum/forum-my-submissions";
+import { loadMySubmissions } from "@/features/forum/forum-premoderation-actions";
 import { ForumReplyComposer } from "@/features/forum/forum-reply-composer";
 import { ForumReadOnlyNotice } from "@/features/forum/forum-states";
 import { ForumTopicModeration } from "@/features/forum/forum-topic-moderation";
@@ -366,6 +368,12 @@ export default async function ForumTopicRoute({ params, searchParams }: Props) {
                 ),
               )}
             </nav>
+          ) : null}
+
+          {viewer ? (
+            <ForumMySubmissions
+              items={(await loadMySubmissions({ topicId: topic.id })) ?? []}
+            />
           ) : null}
 
           {canWrite ? (

@@ -87,7 +87,10 @@ describe('Forum curation (e2e)', () => {
       audit,
       outbox,
       viewers,
-      { createPoll: (command) => polls.create(command) },
+      {
+        createPoll: (command) => polls.create(command),
+        checkPoll: (draft) => draft,
+      },
       topics,
     );
   }, 60000);

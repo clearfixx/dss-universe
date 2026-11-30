@@ -162,6 +162,7 @@ query ForumCategories {
       allowTopics
       allowReplies
       teamOnly
+      premoderated
       showCounts
       moderators {
         ...ForumMemberCard
@@ -181,6 +182,7 @@ query ForumCategories {
         allowTopics
         allowReplies
         teamOnly
+        premoderated
         showCounts
         moderators {
           ...ForumMemberCard

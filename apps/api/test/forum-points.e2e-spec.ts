@@ -146,7 +146,10 @@ describe('Forum Community Points producer (e2e)', () => {
       audit,
       outbox,
       viewers,
-      { createPoll: (command) => polls.create(command) },
+      {
+        createPoll: (command) => polls.create(command),
+        checkPoll: (draft) => draft,
+      },
       topics,
     );
     moderation = new ForumModerationService(
