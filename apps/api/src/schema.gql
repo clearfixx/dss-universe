@@ -1961,6 +1961,7 @@ type Mutation {
   reopenForumTopic(topicId: ID!): ForumTopic!
   reorderResearchCollection(input: ResearchReorderContainerInput!): ResearchContainerReceipt!
   reorderResearchManual(input: ResearchReorderContainerInput!): ResearchContainerReceipt!
+  replaceResearchInternalLinks(input: ResearchReplaceInternalLinksInput!): ResearchInternalLinkReceipt!
   reportContent(input: ReportContentInput!): ContentReport!
   requestEmailVerification: LogoutResultModel!
   requestNewsChanges(input: NewsDecisionInput!): NewsEditorialTransition!
@@ -2613,6 +2614,7 @@ type Query {
   researchCollections: [ResearchCollectionEntry!]!
   researchEditPolicy(pageId: ID!): ResearchEditPolicy!
   researchInteractionSettings(pageId: ID!): ResearchInteractionSettings!
+  researchInternalLinks(pageId: ID!): [ResearchInternalLinkEntry!]!
   researchManuals: [ResearchManualEntry!]!
   researchOwnDraft(pageId: ID!): ResearchOwnDraft
   researchOwnDrafts(limit: Int! = 50, offset: Int! = 0): [ResearchOwnDraftItem!]!
@@ -2912,6 +2914,39 @@ type ResearchInteractionSettings {
   allowRating: Boolean!
 }
 
+type ResearchInternalLinkEntry {
+  anchorText: String!
+  id: ID!
+  position: Int!
+  target: ResearchInternalLinkTarget!
+  type: ResearchInternalLinkType!
+}
+
+input ResearchInternalLinkInput {
+  anchorText: String!
+  targetPageId: ID!
+  type: ResearchInternalLinkType!
+}
+
+type ResearchInternalLinkReceipt {
+  count: Float!
+  sourcePageId: ID!
+}
+
+type ResearchInternalLinkTarget {
+  id: ID!
+  language: String!
+  slug: String!
+  title: String!
+}
+
+enum ResearchInternalLinkType {
+  CONTEXTUAL
+  PREREQUISITE
+  RELATED
+  SEE_ALSO
+}
+
 input ResearchLifecycleInput {
   expectedPublicationGeneration: Int!
   pageId: ID!
@@ -2999,6 +3034,12 @@ input ResearchReorderContainerInput {
   expectedPageIds: [ID!]!
   id: ID!
   pageIds: [ID!]!
+}
+
+input ResearchReplaceInternalLinksInput {
+  expected: [ResearchInternalLinkInput!]!
+  links: [ResearchInternalLinkInput!]!
+  sourcePageId: ID!
 }
 
 type ResearchReviewItem {

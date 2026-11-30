@@ -12,6 +12,7 @@ import {
 import type { AuthenticatedUser } from '@api/core/auth';
 import { OptionalViewerJwtGuard } from '@api/core/auth/guards/optional-viewer-jwt.guard';
 import { ResearchLabDelivery } from './infrastructure/research-lab-delivery';
+import { ResearchInternalLinkKind } from './domain/types/research-lab.type';
 
 type RequestContext = { req: { user?: AuthenticatedUser } };
 @ObjectType()
@@ -108,6 +109,21 @@ class ResearchRelatedPage {
   @Field() title!: string;
 }
 @ObjectType()
+class ResearchInternalLinkTarget {
+  @Field(() => ID) id!: string;
+  @Field() language!: string;
+  @Field() slug!: string;
+  @Field() title!: string;
+}
+@ObjectType()
+class ResearchInternalLinkEntry {
+  @Field(() => ID) id!: string;
+  @Field(() => ResearchInternalLinkKind) type!: ResearchInternalLinkKind;
+  @Field() anchorText!: string;
+  @Field(() => Int) position!: number;
+  @Field(() => ResearchInternalLinkTarget) target!: ResearchInternalLinkTarget;
+}
+@ObjectType()
 class ResearchPublicIndexEntry {
   @Field(() => ID) id!: string;
   @Field() language!: string;
@@ -193,6 +209,13 @@ export class ResearchLabReadResolver {
     if (limit < 1 || limit > 50)
       throw new BadRequestException('Invalid related page limit.');
     return this.delivery.related(ctx.req.user?.id ?? null, pageId, limit);
+  }
+  @Query(() => [ResearchInternalLinkEntry])
+  researchInternalLinks(
+    @Context() ctx: RequestContext,
+    @Args('pageId', { type: () => ID }) pageId: string,
+  ) {
+    return this.delivery.internalLinks(ctx.req.user?.id ?? null, pageId);
   }
   @Query(() => [ResearchHistoryEntry])
   researchRevisionHistory(
