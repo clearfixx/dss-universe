@@ -72,7 +72,7 @@ export function ForumStatePanel({
     >
       <span
         className={cn(
-          "flex size-16 items-center justify-center rounded-2xl [&_svg]:size-8",
+          "flex size-16 items-center justify-center rounded-large [&_svg]:size-8",
           tone === "danger"
             ? "bg-destructive/10 text-destructive"
             : "bg-primary/15 text-link",
@@ -81,7 +81,7 @@ export function ForumStatePanel({
       >
         {icon}
       </span>
-      <Heading className="text-lg font-semibold text-white">{title}</Heading>
+      <Heading className="text-lg font-semibold text-foreground">{title}</Heading>
       {children ? (
         <div className="max-w-md text-sm text-muted-foreground">{children}</div>
       ) : null}
@@ -110,14 +110,14 @@ export function ForumReadOnlyNotice({
   return (
     <div
       role="status"
-      className="flex items-start gap-3 rounded-card border border-warning/40 bg-warning/10 p-4 text-sm text-amber-100"
+      className="flex items-start gap-3 rounded-card border border-warning/40 bg-warning/10 p-4 text-sm text-foreground"
     >
       <Lock
         className="mt-0.5 size-5 shrink-0 text-warning"
         aria-hidden="true"
       />
       <p>
-        <strong className="block text-base text-white">
+        <strong className="block text-base text-foreground">
           Режим «Лише читання»
         </strong>
         {children ?? "Ти тимчасово можеш лише переглядати контент."}{" "}
@@ -127,7 +127,7 @@ export function ForumReadOnlyNotice({
             {" "}
             <Link
               href="/community/my-sanctions"
-              className="font-medium text-white underline"
+              className="font-medium text-link underline focus-visible:outline-2 focus-visible:outline-ring"
             >
               Мої санкції
             </Link>

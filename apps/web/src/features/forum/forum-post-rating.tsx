@@ -84,12 +84,12 @@ export function ForumPostRating({
   }
 
   const button = (active: boolean, tone: "good" | "bad") =>
-    `inline-flex h-8 items-center gap-1.5 rounded-md border px-3 text-sm transition disabled:cursor-not-allowed ${
+    `inline-flex h-8 items-center gap-1.5 rounded-md border px-3 text-sm transition-colors motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-not-allowed ${
       active
         ? tone === "good"
-          ? "border-emerald-400/40 bg-emerald-500/15 text-emerald-200"
-          : "border-rose-400/40 bg-rose-500/15 text-rose-200"
-        : "border-border bg-secondary text-foreground hover:border-border hover:text-white disabled:hover:border-border disabled:hover:text-foreground"
+          ? "border-success/40 bg-success/15 text-success"
+          : "border-destructive/40 bg-destructive/15 text-destructive"
+        : "border-border bg-secondary text-foreground enabled:hover:bg-muted disabled:hover:border-border disabled:hover:text-foreground"
     }`;
 
   return (
@@ -120,14 +120,14 @@ export function ForumPostRating({
         <button
           type="button"
           onClick={() => showVoters(true)}
-          className="inline-flex h-8 items-center gap-1.5 rounded-md px-2 text-xs text-muted-foreground hover:bg-secondary hover:text-white"
+          className="inline-flex h-8 items-center gap-1.5 rounded-md px-2 text-xs text-muted-foreground hover:bg-secondary hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
         >
           <Users className="size-3.5" aria-hidden="true" />
           Хто голосував
         </button>
       ) : null}
       {error ? (
-        <p role="alert" className="w-full text-xs text-rose-300">
+        <p role="alert" className="w-full text-xs text-destructive">
           {error}
         </p>
       ) : null}
@@ -160,7 +160,7 @@ export function ForumPostRating({
                   </span>
                   <span
                     className={
-                      item.value > 0 ? "text-emerald-300" : "text-rose-300"
+                      item.value > 0 ? "text-success" : "text-destructive"
                     }
                   >
                     {item.value > 0 ? "Добре" : "Погано"}

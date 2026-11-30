@@ -369,7 +369,7 @@ body {
 /* DFR overlay refinement: explicit presence animations, scoped to Kanagawa. */
 :where([data-dss-design="kanagawa"]):is([data-slot="dropdown-menu-content"], [data-slot="dropdown-menu-sub-content"]) {
   width: max-content;
-  min-width: max(180px, var(--radix-dropdown-menu-trigger-width, 0px));
+  min-width: min(max(180px, var(--radix-dropdown-menu-trigger-width, 0px)), 320px, var(--radix-dropdown-menu-content-available-width, 90vw), 90vw);
   max-width: min(320px, var(--radix-dropdown-menu-content-available-width, 90vw));
   padding: 8px;
 }
@@ -403,7 +403,7 @@ body {
 :where([data-dss-design="kanagawa"])[data-slot="dropdown-menu-content"][data-shell-personal-menu] {
   width: 20rem;
   min-width: 0;
-  max-width: min(20rem, calc(100vw - 16px));
+  max-width: min(20rem, calc(100vw - 16px), var(--radix-dropdown-menu-content-available-width, 100vw));
   padding: 0;
 }
 :where([data-dss-design="kanagawa"])[data-shell-personal-menu] [data-slot="dropdown-menu-item"] {

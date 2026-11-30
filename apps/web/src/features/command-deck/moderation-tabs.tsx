@@ -34,9 +34,9 @@ export function ModerationTabs({
           key={tab.id}
           href={`/command-deck/moderation/${tab.id}`}
           aria-current={tab.id === active ? "page" : undefined}
-          className={`-mb-px border-b-2 px-3 py-2 text-sm ${
+          className={`-mb-px border-b-2 px-3 py-2 text-sm transition-colors motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-ring ${
             tab.id === active
-              ? "border-primary text-white"
+              ? "border-primary text-foreground"
               : "border-transparent text-muted-foreground hover:text-foreground"
           }`}
         >

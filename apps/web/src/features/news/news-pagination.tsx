@@ -128,7 +128,7 @@ export function NewsPagination({
               <SelectTrigger aria-label="Вибрати сторінку" className="min-w-20">
                 <SelectValue />
               </SelectTrigger>
-              <SelectContent className="max-h-64">
+              <SelectContent className="max-h-[min(16rem,var(--radix-select-content-available-height))]">
                 {Array.from({ length: totalPages }, (_, index) => index + 1).map((page) => (
                   <SelectItem key={page} value={String(page)}>{page}</SelectItem>
                 ))}

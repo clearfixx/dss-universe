@@ -148,3 +148,7 @@ CI evidence: PR #253 is open/draft; at 9d9c02fc check-runs was empty and the lat
 ### DFR-04F2 — Media catalog and authentication
 
 Media catalog route and loading state opt into Kanagawa; catalog filters remain native GET controls. No upload or storage actions were changed. AuthGateway retains its layout and native forms, with an explicit scope, matte surfaces, semantic colors, larger form text, visible keyboard focus and reduced-motion support. Demo content and authentication contracts are unchanged. Browser acceptance of auth layout and media/upload separation remains required.
+
+### DFR-04F3 — Targeted consistency corrections
+
+Pagination popup height now respects both the 16rem cap and Radix available height. Dropdown minimum width and expanded personal menu maximum width respect available space. Forum state panels and post rating controls use semantic foreground/status colors and keyboard focus; moderation tabs follow the same focus and motion contract. No vote, pagination or navigation behavior changed. These are targeted source-level corrections, not a completed exhaustive literal-color inventory. Browser collision, nested scope and upload regression remain acceptance gates.
