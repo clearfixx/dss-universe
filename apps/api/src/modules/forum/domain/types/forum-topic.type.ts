@@ -131,6 +131,8 @@ export type ForumPostView = {
   state: ForumPostState;
   /** Null when the viewer may not see the content (tombstones). */
   documentJson: string | null;
+  /** Reports keep the text from readers until a moderator decides. */
+  autoHidden: boolean;
   replyToNumber: number | null;
   quotedNumbers: number[];
   revision: number;

@@ -10,8 +10,16 @@ mutation DismissForumPostReports($postId: ID!) {
   dismissForumPostReports(postId: $postId)
 }
 
-query ForumReportQueue($limit: Int!) {
-  forumReportQueue(limit: $limit) {
+query ForumAutoHideThreshold {
+  forumAutoHideThreshold
+}
+
+mutation SetForumAutoHideThreshold($threshold: Int!) {
+  setForumAutoHideThreshold(threshold: $threshold)
+}
+
+query ForumReportQueue($limit: Int!, $autoHiddenOnly: Boolean) {
+  forumReportQueue(limit: $limit, autoHiddenOnly: $autoHiddenOnly) {
     total
     items {
       postId
@@ -24,6 +32,7 @@ query ForumReportQueue($limit: Int!) {
         displayName
       }
       excerpt
+      autoHidden
       category
       reports {
         reporter {

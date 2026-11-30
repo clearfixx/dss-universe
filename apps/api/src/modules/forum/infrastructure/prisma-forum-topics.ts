@@ -1171,7 +1171,7 @@ export class ForumTopicsService implements ForumInteractionDecisions {
     const items = await Promise.all(
       rows.map(async (row) =>
         this.redact(
-          this.postView(row, staff, notes.get(row.id) ?? []),
+          this.postView(row, staff, notes.get(row.id) ?? [], viewer.subjectId),
           // Below the section's hidden-content floor, hidden blocks stay
           // locked as for a guest (staff always see them).
           staff || atLeastRole(viewerRole(viewer), forum.gateViewRole)
@@ -1968,9 +1968,13 @@ export class ForumTopicsService implements ForumInteractionDecisions {
     row: ForumPost,
     staff: boolean,
     staffNotes: ForumStaffNoteView[],
+    viewerId: string | null = null,
   ): ForumPostView {
+    const autoHidden = row.state === 'VISIBLE' && row.autoHiddenAt !== null;
+    // While reports hide it, only the staff and the author read the text.
     const showContent =
-      row.state === 'VISIBLE' ||
+      (row.state === 'VISIBLE' &&
+        (!autoHidden || staff || row.authorId === viewerId)) ||
       (staff && (row.state === 'HIDDEN' || row.state === 'DELETED'));
     return {
       id: row.id,
@@ -1979,6 +1983,7 @@ export class ForumTopicsService implements ForumInteractionDecisions {
       authorId: row.authorId,
       state: row.state,
       documentJson: showContent ? JSON.stringify(row.document) : null,
+      autoHidden,
       replyToNumber: row.replyToNumber,
       quotedNumbers: row.quotedNumbers,
       revision: row.revision,

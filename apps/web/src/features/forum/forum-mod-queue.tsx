@@ -79,6 +79,11 @@ function ReportRow({ item }: { item: Reported }) {
           <span className="rounded border border-rose-400/50 px-1.5 py-px text-rose-300">
             {reason} · {reportCount(item.reports.length)}
           </span>
+          {item.autoHidden ? (
+            <span className="rounded border border-amber-400/50 px-1.5 py-px text-amber-300">
+              приховано автоматично
+            </span>
+          ) : null}
           <span className="text-slate-200">{who(item.author)}</span>
           <span>
             · {item.forumTitle} · {item.topicTitle} · #{item.postNumber}
@@ -107,7 +112,11 @@ function ReportRow({ item }: { item: Reported }) {
         <ForumActionDialog
           {...dialog("dismiss")}
           title="Скарга хибна?"
-          description="Допис лишиться без змін, а відкриті скарги на нього закриються."
+          description={
+            item.autoHidden
+              ? "Текст знову побачать усі, а відкриті скарги закриються."
+              : "Допис лишиться без змін, а відкриті скарги на нього закриються."
+          }
           confirmLabel="Скарга хибна"
           run={() => dismissForumPostReports(item.postId)}
           trigger={(show) => (
@@ -116,40 +125,43 @@ function ReportRow({ item }: { item: Reported }) {
             </Button>
           )}
         />
-        <ForumActionDialog
-          {...dialog("hide")}
-          title="Приховати допис?"
-          description="Скарги на нього буде закрито як підтверджені. Допис можна відновити."
-          confirmLabel="Приховати"
-          destructive
-          fields={[
-            {
-              name: "reason",
-              label: "Причина",
-              kind: "textarea",
-              placeholder: `Скарга: ${reason}`,
-              hint: "Порожнє поле підставить причину зі скарги.",
-            },
-          ]}
-          run={(values) =>
-            moderateForumPost(
-              item.postId,
-              "HIDE",
-              values.reason?.trim() || `Скарга: ${reason}`,
-              "/community",
-            )
-          }
-          trigger={(show) => (
-            <Button
-              type="button"
-              variant="destructive"
-              size="sm"
-              onClick={show}
-            >
-              Приховати
-            </Button>
-          )}
-        />
+        {/* A first post is removed only together with its topic. */}
+        {item.postNumber === 1 ? null : (
+          <ForumActionDialog
+            {...dialog("hide")}
+            title="Приховати допис?"
+            description="Скарги на нього буде закрито як підтверджені. Допис можна відновити."
+            confirmLabel="Приховати"
+            destructive
+            fields={[
+              {
+                name: "reason",
+                label: "Причина",
+                kind: "textarea",
+                placeholder: `Скарга: ${reason}`,
+                hint: "Порожнє поле підставить причину зі скарги.",
+              },
+            ]}
+            run={(values) =>
+              moderateForumPost(
+                item.postId,
+                "HIDE",
+                values.reason?.trim() || `Скарга: ${reason}`,
+                "/community",
+              )
+            }
+            trigger={(show) => (
+              <Button
+                type="button"
+                variant="destructive"
+                size="sm"
+                onClick={show}
+              >
+                Приховати
+              </Button>
+            )}
+          />
+        )}
         <DropdownMenu modal={false}>
           <DropdownMenuTrigger asChild>
             <Button
@@ -268,16 +280,19 @@ export function ForumModQueue({
   queue,
   appeals = null,
   submissions = null,
+  autoHidden = null,
 }: {
+  /** Reported posts whose text the reports already hide. */
+  autoHidden?: Queue | null;
   /** Posts waiting for approval, when any forum of the viewer holds them. */
   submissions?: Submissions | null;
   queue: Queue;
   /** Ban appeals are decided by administrators only. */
   appeals?: ForumQueueAppeals | null;
 }) {
-  const [tab, setTab] = useState<"reports" | "premoderation" | "appeals">(
-    "reports",
-  );
+  const [tab, setTab] = useState<
+    "reports" | "autohidden" | "premoderation" | "appeals"
+  >("reports");
   const tabs = [
     { id: "reports" as const, label: "Скарги", count: queue.total },
     ...(submissions
@@ -291,6 +306,15 @@ export function ForumModQueue({
       : []),
     ...(appeals
       ? [{ id: "appeals" as const, label: "Апеляції", count: appeals.total }]
+      : []),
+    ...(autoHidden?.total
+      ? [
+          {
+            id: "autohidden" as const,
+            label: "Автоприховано",
+            count: autoHidden.total,
+          },
+        ]
       : []),
   ];
   return (
@@ -345,6 +369,14 @@ export function ForumModQueue({
               після рішень щодо цих.
             </p>
           ) : null}
+        </div>
+      ) : tab === "autohidden" && autoHidden ? (
+        <div role="tabpanel">
+          <ul>
+            {autoHidden.items.map((item) => (
+              <ReportRow key={item.postId} item={item} />
+            ))}
+          </ul>
         </div>
       ) : tab === "premoderation" && submissions ? (
         <div role="tabpanel">

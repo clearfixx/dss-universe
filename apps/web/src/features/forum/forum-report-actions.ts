@@ -17,6 +17,8 @@ import { cookies } from "next/headers";
 
 import {
   DismissForumPostReportsDocument,
+  ForumAutoHideThresholdDocument,
+  SetForumAutoHideThresholdDocument,
   ReportForumPostDocument,
   type ForumReportCategory,
 } from "@/gql/graphql";
@@ -53,6 +55,32 @@ export async function reportForumPost(
         },
       }
     : result;
+}
+
+/** How many reporters hide a post; null when it cannot be read. */
+export async function loadAutoHideThreshold(): Promise<number | null> {
+  try {
+    const { data } = await getClient().query({
+      query: ForumAutoHideThresholdDocument,
+      context: await signedIn(),
+      fetchPolicy: "no-cache",
+    });
+    return data?.forumAutoHideThreshold ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export async function saveAutoHideThreshold(threshold: number) {
+  return forumResult(async () => {
+    await getClient().mutate({
+      mutation: SetForumAutoHideThresholdDocument,
+      variables: { threshold },
+      context: await signedIn(),
+    });
+    revalidatePath("/command-deck/community-hub");
+    return true;
+  });
 }
 
 export async function dismissForumPostReports(postId: string) {

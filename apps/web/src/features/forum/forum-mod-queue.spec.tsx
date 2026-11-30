@@ -57,6 +57,7 @@ const queue = {
       forumTitle: "Backend",
       author: { username: "crypto_guru", displayName: null },
       excerpt: "Заробляйте щотижня",
+      autoHidden: false,
       category: "SPAM" as const,
       reports: [
         {
@@ -168,6 +169,20 @@ describe("ForumModQueue", () => {
       screen.getAllByRole("button", { name: "Схвалити" }).at(-1)!,
     );
     await waitFor(() => expect(approveSubmission).toHaveBeenCalledWith("s1"));
+  });
+
+  it("lists auto-hidden posts and keeps a first post unhideable", () => {
+    const first = { ...queue.items[0], postNumber: 1, autoHidden: true };
+    render(
+      <ForumModQueue
+        queue={{ total: 0, items: [] }}
+        autoHidden={{ total: 1, items: [first] }}
+      />,
+    );
+    fireEvent.click(screen.getByRole("tab", { name: /Автоприховано/ }));
+    expect(screen.getByText("приховано автоматично")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Скарга хибна" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Приховати" })).toBeNull();
   });
 
   it("declines the count in Ukrainian", () => {

@@ -396,11 +396,11 @@ export async function loadCommunityPulse() {
 }
 
 /** Moderators only: the posts waiting for their decision. */
-export async function loadForumReportQueue(limit = 5) {
+export async function loadForumReportQueue(limit = 5, autoHiddenOnly = false) {
   return orNull(async () => {
     const result = await getClient().query({
       query: ForumReportQueueDocument,
-      variables: { limit },
+      variables: { limit, autoHiddenOnly },
       context: await authContext(),
       fetchPolicy: "no-cache",
     });

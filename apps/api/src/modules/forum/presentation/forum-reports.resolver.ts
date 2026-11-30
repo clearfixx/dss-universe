@@ -63,6 +63,8 @@ class ForumReportedPostModel {
   @Field(() => ForumMemberModel, { nullable: true })
   author!: ForumMemberModel | null;
   @Field() excerpt!: string;
+  @Field({ description: 'The reports already hide the text from readers.' })
+  autoHidden!: boolean;
   @Field(() => ForumReportCategory, {
     description: 'The reason named most often.',
   })
@@ -88,6 +90,21 @@ export class ForumReportsResolver {
     private readonly members: ForumMemberCardReader,
   ) {}
 
+  @Query(() => Int, {
+    description: 'Reporters needed to hide a post; 0 means off.',
+  })
+  forumAutoHideThreshold() {
+    return this.reports.autoHideThreshold();
+  }
+
+  @Mutation(() => Int)
+  setForumAutoHideThreshold(
+    @AuthUser() actor: AuthenticatedUser,
+    @Args('threshold', { type: () => Int }) threshold: number,
+  ) {
+    return this.execute(this.reports.setAutoHideThreshold(actor.id, threshold));
+  }
+
   @Mutation(() => Boolean)
   reportForumPost(
     @AuthUser() actor: AuthenticatedUser,
@@ -108,9 +125,15 @@ export class ForumReportsResolver {
   async forumReportQueue(
     @AuthUser() actor: AuthenticatedUser,
     @Args('limit', { type: () => Int, defaultValue: 10 }) limit: number,
+    @Args('autoHiddenOnly', { type: () => Boolean, defaultValue: false })
+    autoHiddenOnly: boolean,
   ): Promise<ForumReportQueueModel> {
     const queue = await this.execute(
-      this.reports.queue(actor.id, Math.min(MAX_QUEUE, Math.max(1, limit))),
+      this.reports.queue(
+        actor.id,
+        Math.min(MAX_QUEUE, Math.max(1, limit)),
+        autoHiddenOnly,
+      ),
     );
     const ids = queue.items.flatMap((item) => [
       item.authorId,
