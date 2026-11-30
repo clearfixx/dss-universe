@@ -173,7 +173,7 @@ export function StaticPageEditor({
         <h1 className="text-2xl font-bold">
           {page ? "Редагування сторінки" : "Нова сторінка"}
         </h1>
-        <span className="rounded-md bg-white/[0.07] px-2 py-0.5 text-xs text-slate-300">
+        <span className="rounded-md bg-secondary px-2 py-0.5 text-xs text-foreground">
           {pageStateLabel({
             publishedAt: state?.published || null,
             hasUnpublishedChanges: state?.hasUnpublishedChanges ?? false,
@@ -182,7 +182,7 @@ export function StaticPageEditor({
         </span>
         <Link
           href="/command-deck/pages"
-          className="ml-auto text-sm text-violet-300 hover:underline"
+          className="ml-auto text-sm text-link hover:underline"
         >
           Усі сторінки
         </Link>
@@ -190,7 +190,7 @@ export function StaticPageEditor({
 
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="block space-y-1 text-sm">
-          <span className="text-slate-300">Назва</span>
+          <span className="text-foreground">Назва</span>
           <input
             value={title}
             maxLength={PAGE_TITLE_MAX}
@@ -203,7 +203,7 @@ export function StaticPageEditor({
           />
         </label>
         <label className="block space-y-1 text-sm">
-          <span className="text-slate-300">
+          <span className="text-foreground">
             Адреса: /pages/{slug || "назва"}
           </span>
           <input
@@ -218,14 +218,14 @@ export function StaticPageEditor({
             className={`${field} disabled:opacity-60`}
           />
           {state?.published ? (
-            <span className="block text-xs text-slate-500">
+            <span className="block text-xs text-muted-foreground">
               Щоб змінити адресу, спершу зніміть сторінку з публікації.
             </span>
           ) : null}
         </label>
       </div>
       <label className="block space-y-1 text-sm">
-        <span className="text-slate-300">
+        <span className="text-foreground">
           Короткий опис (для пошуку та попереднього перегляду посилань)
         </span>
         <input
@@ -246,10 +246,10 @@ export function StaticPageEditor({
             type="button"
             aria-pressed={preview === value}
             onClick={() => setPreview(value)}
-            className={`rounded-lg border px-3 py-1.5 text-sm ${
+            className={`rounded-md border px-3 py-1.5 text-sm ${
               preview === value
-                ? "border-violet-400 text-white"
-                : "border-white/10 text-slate-400 hover:text-white"
+                ? "border-primary text-white"
+                : "border-border text-muted-foreground hover:text-foreground"
             }`}
           >
             {value ? "Попередній перегляд" : "Редагування"}
@@ -258,7 +258,7 @@ export function StaticPageEditor({
       </div>
 
       {preview ? (
-        <article className="rounded-xl border border-white/10 bg-card p-4">
+        <article className="rounded-card border border-border bg-card p-4">
           <h2 className="mb-3 text-3xl font-bold">{title || "Без назви"}</h2>
           <DssEditor
             key="preview"
@@ -297,7 +297,7 @@ export function StaticPageEditor({
         {state?.published ? (
           <Link
             href={`/pages/${slug}`}
-            className="mr-auto self-center text-sm text-violet-300 hover:underline"
+            className="mr-auto self-center text-sm text-link hover:underline"
           >
             Відкрити на сайті
           </Link>

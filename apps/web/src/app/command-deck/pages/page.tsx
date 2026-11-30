@@ -44,30 +44,30 @@ export default async function StaticPagesList() {
         <h1 className="text-2xl font-bold">Статичні сторінки</h1>
         <Link
           href="/command-deck/pages/new"
-          className="ml-auto rounded-lg bg-violet-600 px-4 py-2 text-sm font-semibold text-white hover:bg-violet-500"
+          className="ml-auto rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90"
         >
           Нова сторінка
         </Link>
       </header>
-      <p className="mt-1 mb-4 text-sm text-slate-400">
+      <p className="mt-1 mb-4 text-sm text-muted-foreground">
         Правила, контакти та інші сторінки без змін у коді.
       </p>
       {pages.length ? (
-        <ul className="divide-y divide-white/[0.06] rounded-xl border border-white/[0.07] bg-card">
+        <ul className="divide-y divide-border rounded-card border border-border bg-card">
           {pages.map((page) => (
             <li key={page.id}>
               <Link
                 href={`/command-deck/pages/${page.id}`}
-                className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 hover:bg-white/[0.04]"
+                className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 hover:bg-secondary"
               >
                 <span className="font-semibold">{page.title}</span>
-                <span className="text-sm text-slate-400">
+                <span className="text-sm text-muted-foreground">
                   /pages/{page.slug}
                 </span>
-                <span className="ml-auto text-xs text-slate-300">
+                <span className="ml-auto text-xs text-foreground">
                   {pageStateLabel(page)}
                 </span>
-                <span className="text-xs text-slate-500">
+                <span className="text-xs text-muted-foreground">
                   {formatBanDate(page.updatedAt)}
                 </span>
               </Link>
@@ -75,7 +75,7 @@ export default async function StaticPagesList() {
           ))}
         </ul>
       ) : (
-        <p className="text-sm text-slate-400">Сторінок ще немає.</p>
+        <p className="text-sm text-muted-foreground">Сторінок ще немає.</p>
       )}
     </CommandDeckFrame>
   );

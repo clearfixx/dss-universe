@@ -201,10 +201,10 @@ export function SectionSettings({
     <Card
       title="Права доступу"
       icon={
-        <ShieldCheck className="size-5 text-violet-300" aria-hidden="true" />
+        <ShieldCheck className="size-5 text-link" aria-hidden="true" />
       }
       action={
-        <span className="text-xs text-slate-400">
+        <span className="text-xs text-muted-foreground">
           {access.source === "FORUM"
             ? "Власні права розділу"
             : access.source === "PARENT"
@@ -216,7 +216,7 @@ export function SectionSettings({
             <button
               type="button"
               onClick={resetAccess}
-              className="ml-2 text-violet-300 hover:text-violet-200"
+              className="ml-2 text-link hover:text-link"
             >
               Успадковувати
             </button>
@@ -241,7 +241,7 @@ export function SectionSettings({
   const gateCard = (
     <Card
       title="Прихований контент"
-      icon={<Lock className="size-5 text-violet-300" aria-hidden="true" />}
+      icon={<Lock className="size-5 text-link" aria-hidden="true" />}
     >
       <div className="space-y-2 text-sm">
         <Toggle
@@ -288,7 +288,7 @@ export function SectionSettings({
           </select>
         </label>
         <fieldset className="pt-1">
-          <legend className="mb-1 text-xs text-slate-400">
+          <legend className="mb-1 text-xs text-muted-foreground">
             Дозволені типи прихованих блоків
           </legend>
           {BLOCK_TYPES.map(({ id, label }) => {
@@ -306,7 +306,7 @@ export function SectionSettings({
                         : [...forum.gateBlockTypes, id],
                     })
                   }
-                  className="size-4 accent-violet-500"
+                  className="size-4 accent-primary"
                 />
                 {label}
               </label>
@@ -320,7 +320,7 @@ export function SectionSettings({
   const extraCard = (
     <Card
       title="Додаткові налаштування"
-      icon={<Settings2 className="size-5 text-violet-300" aria-hidden="true" />}
+      icon={<Settings2 className="size-5 text-link" aria-hidden="true" />}
     >
       <div className="space-y-1 text-sm">
         <label className="flex items-center justify-between gap-3 py-1.5">
@@ -381,12 +381,12 @@ export function SectionSettings({
           <span className="pt-1">Дозволені формати</span>
           <div className="flex max-w-[16rem] flex-wrap justify-end gap-1.5">
             {forum.attachmentFormats.length === 0 ? (
-              <span className="text-xs text-slate-500">Будь-які</span>
+              <span className="text-xs text-muted-foreground">Будь-які</span>
             ) : null}
             {forum.attachmentFormats.map((format) => (
               <span
                 key={format}
-                className="inline-flex items-center gap-1 rounded-md bg-white/[0.06] px-2 py-0.5 text-xs"
+                className="inline-flex items-center gap-1 rounded-md bg-secondary px-2 py-0.5 text-xs"
               >
                 {format}
                 <button
@@ -425,12 +425,12 @@ export function SectionSettings({
                 value={formatDraft}
                 onChange={(event) => setFormatDraft(event.target.value)}
                 placeholder="pdf"
-                className="h-7 w-16 rounded-l-md border border-white/10 bg-transparent px-2 text-xs"
+                className="h-7 w-16 rounded-l-md border border-border bg-transparent px-2 text-xs"
               />
               <button
                 type="submit"
                 aria-label="Додати формат"
-                className="rounded-r-md border border-l-0 border-white/10 px-1.5"
+                className="rounded-r-md border border-l-0 border-border px-1.5"
               >
                 <Plus className="size-3.5" aria-hidden="true" />
               </button>
@@ -494,7 +494,7 @@ export function SectionSettings({
   return (
     <div className="space-y-5">
       <header className="flex flex-wrap items-center gap-4">
-        <span className="flex size-14 items-center justify-center rounded-2xl bg-violet-600/25 text-violet-200">
+        <span className="flex size-14 items-center justify-center rounded-2xl bg-secondary text-link">
           <MessageSquareText className="size-7" aria-hidden="true" />
         </span>
         <div className="min-w-0 flex-1">
@@ -505,7 +505,7 @@ export function SectionSettings({
                 "inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-sm font-medium",
                 initial.active
                   ? "bg-emerald-500/15 text-emerald-300"
-                  : "bg-white/[0.06] text-slate-400",
+                  : "bg-secondary text-muted-foreground",
               )}
             >
               {initial.active ? (
@@ -516,14 +516,14 @@ export function SectionSettings({
               {initial.active ? "Активний" : "Прихований"}
             </span>
           </h1>
-          <p className="text-sm text-slate-400">
+          <p className="text-sm text-muted-foreground">
             {initial.parentId ? "Підфорум" : "Форум"} у категорії «
             {categoryTitle}». Налаштування доступу, модерації та видимості.
           </p>
         </div>
         <Link
           href={`/community/forum/${initial.id}`}
-          className="inline-flex h-10 items-center gap-2 rounded-lg border border-white/15 px-4 text-sm font-medium hover:border-violet-400"
+          className="inline-flex h-10 items-center gap-2 rounded-md border border-border px-4 text-sm font-medium hover:bg-secondary"
         >
           <ExternalLink className="size-4" aria-hidden="true" />
           Переглянути на сайті
@@ -532,7 +532,7 @@ export function SectionSettings({
           type="button"
           onClick={save}
           disabled={!dirty || pending}
-          className="inline-flex h-10 items-center gap-2 rounded-lg bg-violet-600 px-4 text-sm font-semibold text-white hover:bg-violet-500 disabled:opacity-50"
+          className="inline-flex h-10 items-center gap-2 rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
         >
           <Check className="size-4" aria-hidden="true" />
           {pending ? "Зберігаємо…" : "Зберегти зміни"}
@@ -542,7 +542,7 @@ export function SectionSettings({
         <p
           role="status"
           className={cn(
-            "rounded-lg px-3 py-2 text-sm",
+            "rounded-md px-3 py-2 text-sm",
             message.startsWith("Зміни") || message.startsWith("Розділ")
               ? "bg-emerald-500/10 text-emerald-200"
               : "bg-rose-500/10 text-rose-200",
@@ -560,7 +560,7 @@ export function SectionSettings({
         <Card
           title="Основні"
           icon={
-            <PenLine className="size-5 text-violet-300" aria-hidden="true" />
+            <PenLine className="size-5 text-link" aria-hidden="true" />
           }
           className="max-w-3xl"
         >
@@ -609,9 +609,9 @@ export function SectionSettings({
               {tiles.map(([label, value, Icon]) => (
                 <div
                   key={label}
-                  className="flex items-center gap-3 rounded-xl border border-white/[0.07] bg-card p-4"
+                  className="flex items-center gap-3 rounded-card border border-border bg-card p-4"
                 >
-                  <span className="flex size-11 items-center justify-center rounded-xl bg-violet-500/15 text-violet-200">
+                  <span className="flex size-11 items-center justify-center rounded-card bg-secondary text-link">
                     <Icon className="size-5" aria-hidden="true" />
                   </span>
                   <div className="flex flex-col-reverse">
@@ -622,7 +622,7 @@ export function SectionSettings({
                       />
                       {value}
                     </dd>
-                    <dt className="text-xs text-slate-400">{label}</dt>
+                    <dt className="text-xs text-muted-foreground">{label}</dt>
                   </div>
                 </div>
               ))}
@@ -632,12 +632,12 @@ export function SectionSettings({
               <Card
                 title="Видимість розділу"
                 icon={
-                  <Eye className="size-5 text-violet-300" aria-hidden="true" />
+                  <Eye className="size-5 text-link" aria-hidden="true" />
                 }
               >
                 <div className="space-y-3 text-sm">
                   <label className="block space-y-1">
-                    <span className="text-xs text-slate-400">
+                    <span className="text-xs text-muted-foreground">
                       Тип видимості
                     </span>
                     <select
@@ -656,10 +656,10 @@ export function SectionSettings({
                     </select>
                   </label>
                   <div>
-                    <span className="text-xs text-slate-400">
+                    <span className="text-xs text-muted-foreground">
                       Видимий для ролей
                     </span>
-                    <div className="mt-1 flex flex-wrap gap-1.5 rounded-lg border border-white/[0.09] bg-background p-1.5">
+                    <div className="mt-1 flex flex-wrap gap-1.5 rounded-md border border-border bg-background p-1.5">
                       {ROLES.map(({ id, label }) => {
                         const on = rows.find((row) => row.role === id)!.view;
                         return (
@@ -677,8 +677,8 @@ export function SectionSettings({
                             className={cn(
                               "inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs disabled:opacity-70",
                               on
-                                ? "bg-violet-600/30 text-violet-100"
-                                : "bg-white/[0.04] text-slate-500 line-through",
+                                ? "bg-violet-600/30 text-link"
+                                : "bg-secondary text-muted-foreground line-through",
                             )}
                           >
                             {label}

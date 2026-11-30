@@ -27,7 +27,7 @@ export function ModerationTabs({
   return (
     <nav
       aria-label="Розділи модерації"
-      className="mb-5 flex flex-wrap gap-1 border-b border-white/[0.07]"
+      className="mb-5 flex flex-wrap gap-1 border-b border-border"
     >
       {TABS.map((tab) => (
         <Link
@@ -36,8 +36,8 @@ export function ModerationTabs({
           aria-current={tab.id === active ? "page" : undefined}
           className={`-mb-px border-b-2 px-3 py-2 text-sm ${
             tab.id === active
-              ? "border-violet-400 text-white"
-              : "border-transparent text-slate-400 hover:text-white"
+              ? "border-primary text-white"
+              : "border-transparent text-muted-foreground hover:text-foreground"
           }`}
         >
           {tab.label}

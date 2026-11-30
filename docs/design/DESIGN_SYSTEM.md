@@ -134,3 +134,7 @@ Profile view, loading and unavailable states, member directory and its unavailab
 ### DFR-04D — Settings and notifications
 
 Profile settings and unavailable state, platform appearance form and notification center opt into Kanagawa. Two-factor panels use consistent control radii; notification unread surfaces, markers, dividers and keyboard focus use semantic tokens. Existing native form controls retain their submission semantics. Authentication, privacy, session management, 2FA, shell variant persistence and notification read actions are unchanged. Added profile settings scope assertion. CI and browser acceptance pending.
+
+### DFR-04E — Command Deck internal surfaces
+
+Administrative feature views inherit the existing Kanagawa shell scope. Community administration, section settings, tags, moderator assignment, ranking and XP settings, bans, appeals, rules and static page management use semantic neutral surfaces, dividers, text and control radii. Native form submission, role checks, server actions and destructive/status distinctions remain intact. Rich editor implementation and UI Kit comparison scope are unchanged. CI and browser acceptance pending; remaining literal color and focus audit belongs to DFR-04F.

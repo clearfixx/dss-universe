@@ -44,11 +44,11 @@ const TABS: ReadonlyArray<{ id: XpTab; label: string; soon?: boolean }> = [
 ];
 
 const CATEGORY_TONE: Record<string, string> = {
-  forum: "bg-primary/25 text-violet-100",
+  forum: "bg-primary/25 text-link",
   comments: "bg-brand-cyan/20 text-cyan-100",
   content: "bg-indigo-500/25 text-indigo-100",
   reputation: "bg-warning/20 text-amber-100",
-  other: "bg-white/[0.08] text-slate-200",
+  other: "bg-secondary text-foreground",
 };
 
 type Rule = XpRulesData["communityPointRules"][number];
@@ -130,19 +130,19 @@ export function XpRulesSettings({ data }: { data: XpRulesData }) {
   return (
     <div className="space-y-5">
       <header className="flex flex-wrap items-center gap-4">
-        <span className="hidden size-14 items-center justify-center rounded-2xl bg-primary/25 text-violet-200 sm:flex">
+        <span className="hidden size-14 items-center justify-center rounded-2xl bg-primary/25 text-link sm:flex">
           <Trophy className="size-7" aria-hidden="true" />
         </span>
         <div className="min-w-64 flex-1">
           <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
             Правила XP
           </h1>
-          <p className="text-sm text-slate-400">
+          <p className="text-sm text-muted-foreground">
             Налаштування нарахування досвіду й рівнів за активність у DSS
             Universe.
           </p>
         </div>
-        <span className="inline-flex h-10 items-center gap-2 rounded-lg border border-white/10 px-3 text-sm">
+        <span className="inline-flex h-10 items-center gap-2 rounded-md border border-border px-3 text-sm">
           <span className="size-2 rounded-full bg-success" aria-hidden="true" />
           {active > 0 ? "Система активна" : "Усі правила вимкнено"}
         </span>
@@ -150,7 +150,7 @@ export function XpRulesSettings({ data }: { data: XpRulesData }) {
           type="button"
           onClick={save}
           disabled={!dirty || pending}
-          className="inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-white hover:bg-violet-500 disabled:opacity-50"
+          className="inline-flex h-10 items-center gap-2 rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
         >
           <Check className="size-4" aria-hidden="true" />
           {pending ? "Зберігаємо…" : "Зберегти зміни"}
@@ -160,7 +160,7 @@ export function XpRulesSettings({ data }: { data: XpRulesData }) {
         <p
           role="status"
           className={cn(
-            "rounded-lg px-3 py-2 text-sm",
+            "rounded-md px-3 py-2 text-sm",
             message === "Зміни збережено."
               ? "bg-success/10 text-emerald-200"
               : "bg-destructive/10 text-rose-200",
@@ -195,13 +195,13 @@ export function XpRulesSettings({ data }: { data: XpRulesData }) {
         ).map(([label, value, Icon]) => (
           <div
             key={label}
-            className="flex items-center gap-3 rounded-xl border border-white/[0.07] bg-card p-3 sm:p-4"
+            className="flex items-center gap-3 rounded-card border border-border bg-card p-3 sm:p-4"
           >
-            <span className="hidden size-11 items-center justify-center rounded-xl bg-primary/15 text-violet-200 sm:flex">
+            <span className="hidden size-11 items-center justify-center rounded-card bg-primary/15 text-link sm:flex">
               <Icon className="size-5" aria-hidden="true" />
             </span>
             <div className="flex flex-col-reverse">
-              <dt className="text-xs text-slate-400">{label}</dt>
+              <dt className="text-xs text-muted-foreground">{label}</dt>
               <dd className="text-xl font-bold">{value}</dd>
             </div>
           </div>
@@ -212,7 +212,7 @@ export function XpRulesSettings({ data }: { data: XpRulesData }) {
         <Card
           title="Правила нарахування XP"
           icon={
-            <ListChecks className="size-5 text-violet-300" aria-hidden="true" />
+            <ListChecks className="size-5 text-link" aria-hidden="true" />
           }
           action={
             <select
@@ -230,7 +230,7 @@ export function XpRulesSettings({ data }: { data: XpRulesData }) {
             </select>
           }
         >
-          <p className="-mt-1 mb-3 text-xs text-slate-400">
+          <p className="-mt-1 mb-3 text-xs text-muted-foreground">
             Скільки досвіду отримує учасник за дії в спільноті. Правила
             пов’язані з подіями модулів; нові дії з’являються тут разом із
             модулями.
@@ -238,7 +238,7 @@ export function XpRulesSettings({ data }: { data: XpRulesData }) {
           <div className="-mx-4 -mb-4 overflow-x-auto">
             <table className="w-full min-w-[44rem] text-sm">
               <thead>
-                <tr className="text-xs text-slate-400">
+                <tr className="text-xs text-muted-foreground">
                   <th className="px-4 py-2 text-left font-medium">
                     Дія (подія)
                   </th>
@@ -260,18 +260,18 @@ export function XpRulesSettings({ data }: { data: XpRulesData }) {
                     return (
                       <tr
                         key={rule.key}
-                        className="border-t border-white/[0.05]"
+                        className="border-t border-border"
                       >
                         <td className="px-4 py-2.5">
                           <span
                             className={cn(
                               "block",
-                              !rule.enabled && "text-slate-500",
+                              !rule.enabled && "text-muted-foreground",
                             )}
                           >
                             {ruleLabel(rule.key)}
                           </span>
-                          <span className="text-[11px] text-slate-500">
+                          <span className="text-[11px] text-muted-foreground">
                             {source?.eventName}
                           </span>
                         </td>
@@ -336,15 +336,15 @@ export function XpRulesSettings({ data }: { data: XpRulesData }) {
         <Card
           title="Рівні та прогрес"
           icon={
-            <Layers className="size-5 text-violet-300" aria-hidden="true" />
+            <Layers className="size-5 text-link" aria-hidden="true" />
           }
           className="max-w-2xl"
         >
-          <p className="-mt-1 mb-3 text-xs text-slate-400">
+          <p className="-mt-1 mb-3 text-xs text-muted-foreground">
             Скільки досвіду потрібно для кожного рівня. Пороги мають строго
             зростати.
           </p>
-          <ul className="divide-y divide-white/[0.05]">
+          <ul className="divide-y divide-border">
             {levels.map((item, index) => (
               <li key={item.level} className="flex items-center gap-4 py-2">
                 <span className="w-16 text-sm font-semibold">
@@ -366,7 +366,7 @@ export function XpRulesSettings({ data }: { data: XpRulesData }) {
                     )
                   }
                 />
-                <span className="text-xs text-slate-500">XP</span>
+                <span className="text-xs text-muted-foreground">XP</span>
               </li>
             ))}
           </ul>

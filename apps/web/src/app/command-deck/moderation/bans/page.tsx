@@ -46,31 +46,31 @@ export default async function ActiveBansPage({ searchParams }: Props) {
     >
       <ModerationTabs active="bans" />
       <h1 className="text-2xl font-bold">Чинні бани ({list.total})</h1>
-      <p className="mt-1 mb-4 text-sm text-slate-400">
+      <p className="mt-1 mb-4 text-sm text-muted-foreground">
         Видати бан можна з меню ⋯ допису на форумі.
       </p>
       {list.items.length ? (
         <ActiveBansList bans={list.items} />
       ) : (
-        <p className="text-sm text-slate-400">Чинних банів немає.</p>
+        <p className="text-sm text-muted-foreground">Чинних банів немає.</p>
       )}
       {pages > 1 ? (
         <p className="mt-4 flex gap-3 text-sm">
           {page > 1 ? (
             <Link
               href={`/command-deck/moderation/bans?page=${page - 1}`}
-              className="text-violet-300"
+              className="text-link"
             >
               ← Назад
             </Link>
           ) : null}
-          <span className="text-slate-400">
+          <span className="text-muted-foreground">
             {page} з {pages}
           </span>
           {page < pages ? (
             <Link
               href={`/command-deck/moderation/bans?page=${page + 1}`}
-              className="text-violet-300"
+              className="text-link"
             >
               Далі →
             </Link>

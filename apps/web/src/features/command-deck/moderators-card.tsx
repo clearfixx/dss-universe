@@ -63,12 +63,12 @@ export function ModeratorsCard({
   return (
     <Card
       title={title}
-      icon={<Users className="size-5 text-violet-300" aria-hidden="true" />}
+      icon={<Users className="size-5 text-link" aria-hidden="true" />}
       action={
         <button
           type="button"
           onClick={() => setAdding(!adding)}
-          className="inline-flex h-8 items-center gap-1 rounded-lg bg-violet-600/30 px-2.5 text-xs font-semibold text-violet-100 hover:bg-violet-600/50"
+          className="inline-flex h-8 items-center gap-1 rounded-md bg-violet-600/30 px-2.5 text-xs font-semibold text-link hover:bg-violet-600/50"
         >
           <Plus className="size-3.5" aria-hidden="true" />
           Призначити
@@ -97,7 +97,7 @@ export function ModeratorsCard({
             />
             <button
               type="submit"
-              className="h-10 rounded-lg border border-white/15 px-3 text-sm"
+              className="h-10 rounded-md border border-border px-3 text-sm"
             >
               Знайти
             </button>
@@ -127,15 +127,15 @@ export function ModeratorsCard({
                       onChanged();
                     })
                   }
-                  className="flex w-full items-center justify-between rounded-md px-2 py-1.5 text-left text-sm hover:bg-white/[0.05]"
+                  className="flex w-full items-center justify-between rounded-md px-2 py-1.5 text-left text-sm hover:bg-secondary"
                 >
                   <span>
                     {member.displayName || member.username}{" "}
-                    <span className="text-xs text-slate-500">
+                    <span className="text-xs text-muted-foreground">
                       @{member.username}
                     </span>
                   </span>
-                  <span className="text-xs text-violet-300">Призначити</span>
+                  <span className="text-xs text-link">Призначити</span>
                 </button>
               </li>
             ))}
@@ -148,7 +148,7 @@ export function ModeratorsCard({
         </div>
       ) : null}
       {relevant.length === 0 ? (
-        <p className="text-sm text-slate-400">Модераторів ще не призначено.</p>
+        <p className="text-sm text-muted-foreground">Модераторів ще не призначено.</p>
       ) : (
         <ul className="space-y-1">
           {relevant.map((item) => {
@@ -158,13 +158,13 @@ export function ModeratorsCard({
               "Учасник";
             return (
               <li key={item.id} className="flex items-center gap-3 py-1.5">
-                <span className="flex size-9 items-center justify-center rounded-full bg-primary/25 text-violet-100 text-xs font-bold">
+                <span className="flex size-9 items-center justify-center rounded-full bg-primary/25 text-link text-xs font-bold">
                   {name.slice(0, 2).toUpperCase()}
                 </span>
                 <span className="min-w-0 flex-1 truncate text-sm font-medium">
                   {name}
                 </span>
-                <span className="rounded-md bg-violet-600/25 px-2 py-0.5 text-xs text-violet-100">
+                <span className="rounded-md bg-violet-600/25 px-2 py-0.5 text-xs text-link">
                   {item.forumId === null
                     ? "Модератор категорії"
                     : item.forumId === forumId
@@ -183,7 +183,7 @@ export function ModeratorsCard({
                         onChanged();
                       })
                     }
-                    className="rounded-md p-1 text-slate-400 hover:bg-white/[0.06] hover:text-rose-300"
+                    className="rounded-md p-1 text-muted-foreground hover:bg-secondary hover:text-rose-300"
                   >
                     <X className="size-4" aria-hidden="true" />
                   </button>
@@ -193,7 +193,7 @@ export function ModeratorsCard({
           })}
         </ul>
       )}
-      <p className="mt-3 text-xs text-slate-500">
+      <p className="mt-3 text-xs text-muted-foreground">
         Супермодератори (глобальне право) модерують усі розділи; їх показано
         окремо на сторінці категорії.
       </p>
@@ -215,30 +215,30 @@ export function SupermoderatorsCard({
   return (
     <Card
       title="Супермодератори"
-      icon={<Users className="size-5 text-violet-300" aria-hidden="true" />}
+      icon={<Users className="size-5 text-link" aria-hidden="true" />}
     >
-      <p className="-mt-1 mb-3 text-xs text-slate-400">
+      <p className="-mt-1 mb-3 text-xs text-muted-foreground">
         Мають глобальне право модерації (ролі «Адміністратор» і «Власник») і
         модерують усі категорії. Змінюється в ролях IAM, не тут.
       </p>
       {members.length === 0 ? (
-        <p className="text-sm text-slate-400">Немає.</p>
+        <p className="text-sm text-muted-foreground">Немає.</p>
       ) : (
         <ul className="space-y-1">
           {members.map((member) => {
             const name = member.displayName || member.username;
             return (
               <li key={member.id} className="flex items-center gap-3 py-1.5">
-                <span className="flex size-9 items-center justify-center rounded-full bg-primary/25 text-xs font-bold text-violet-100">
+                <span className="flex size-9 items-center justify-center rounded-full bg-primary/25 text-xs font-bold text-link">
                   {name.slice(0, 2).toUpperCase()}
                 </span>
                 <span className="min-w-0 flex-1 truncate text-sm font-medium">
                   {name}{" "}
-                  <span className="text-xs text-slate-500">
+                  <span className="text-xs text-muted-foreground">
                     @{member.username}
                   </span>
                 </span>
-                <span className="rounded-md bg-white/[0.06] px-2 py-0.5 text-xs text-slate-300">
+                <span className="rounded-md bg-secondary px-2 py-0.5 text-xs text-foreground">
                   {member.roles.includes("owner") ? "Власник" : "Адміністратор"}
                 </span>
               </li>
