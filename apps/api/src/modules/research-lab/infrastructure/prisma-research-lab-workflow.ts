@@ -768,6 +768,7 @@ export class ResearchLabService {
         },
       });
       await this.appendDecision(tx, command, 'PUBLISHED');
+      await this.recordContributor(tx, published);
       await this.record(tx, command.actorId, page.id, 'revision.published', {
         revisionId: revision.id,
         selfPublish: revision.authorId === command.actorId,
@@ -880,6 +881,7 @@ export class ResearchLabService {
       });
       await this.consumeDraft(tx, draft.id, command.expectedVersion);
       await this.media.syncDraft(tx, draft.id, command.actorId, []);
+      await this.recordContributor(tx, revision);
       await this.record(
         tx,
         command.actorId,
@@ -1068,6 +1070,7 @@ export class ResearchLabService {
         revision.id,
         'ROLLED_BACK',
       );
+      await this.recordContributor(tx, revision);
       await this.record(tx, command.actorId, page.id, 'revision.rolled_back', {
         revisionId: revision.id,
         rollbackFromRevisionId: source.id,
@@ -1561,6 +1564,39 @@ export class ResearchLabService {
       number: revision.number,
       state: revision.state,
     };
+  }
+
+  private async recordContributor(
+    tx: TransactionClient,
+    revision: {
+      id: string;
+      pageId: string;
+      authorId: string;
+      createdAt: Date;
+    },
+  ): Promise<void> {
+    await tx.researchPageContributor.upsert({
+      where: {
+        pageId_contributorId: {
+          pageId: revision.pageId,
+          contributorId: revision.authorId,
+        },
+      },
+      create: {
+        pageId: revision.pageId,
+        contributorId: revision.authorId,
+        firstRevisionId: revision.id,
+        latestRevisionId: revision.id,
+        acceptedRevisionCount: 1,
+        firstAcceptedAt: revision.createdAt,
+        lastAcceptedAt: revision.createdAt,
+      },
+      update: {
+        latestRevisionId: revision.id,
+        acceptedRevisionCount: { increment: 1 },
+        lastAcceptedAt: revision.createdAt,
+      },
+    });
   }
 
   private language(value?: string): string {

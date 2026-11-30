@@ -100,6 +100,7 @@ describe('Research Lab foundation constraints (e2e)', () => {
       'research_manuals',
       'research_page_audience_groups',
       'research_page_categories',
+      'research_page_contributors',
       'research_page_tags',
       'research_page_technologies',
       'research_pages',

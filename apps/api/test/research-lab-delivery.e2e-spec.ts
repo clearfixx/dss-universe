@@ -461,6 +461,149 @@ describe('Research Lab public delivery (GraphQL)', () => {
       }),
     ).toBe(2);
   });
+  it('delivers paginated historical contributors only while the page is visible', async () => {
+    const suffix = randomUUID();
+    const register = (label: string) =>
+      app.get(AuthenticationPresentationService).register({
+        email: `${label}-${suffix}@dss.test`,
+        username: `${label}-${suffix}`,
+        displayName: label,
+        password: 'research-fixture-123',
+      });
+    const first = await register('contributor-first');
+    const second = await register('contributor-second');
+    const pageId = randomUUID();
+    const target = await fixture.prisma.interactionTarget.create({
+      data: {
+        kind: 'research-lab.page',
+        ownerModule: 'research-lab',
+        ownerType: 'ResearchPage',
+        ownerId: pageId,
+      },
+    });
+    await fixture.prisma.researchPage.create({
+      data: {
+        id: pageId,
+        creatorId: first.user.id,
+        interactionTargetId: target.id,
+        slug: `contributors-${suffix}`,
+        allowIndexing: false,
+      },
+    });
+    const revision = await fixture.prisma.researchRevision.create({
+      data: {
+        pageId,
+        number: 1,
+        authorId: first.user.id,
+        state: 'PUBLISHED',
+        title: 'Contributor page',
+        summary: '',
+        proposedSlug: `contributors-${suffix}`,
+        document: createEmptyEditorDocument(
+          'WIKI',
+        ) as unknown as Prisma.InputJsonValue,
+        plainText: '',
+        searchText: '',
+        editSummary: 'Initial',
+        contentHash: 'c'.repeat(64),
+      },
+    });
+    await fixture.prisma.researchPage.update({
+      where: { id: pageId },
+      data: {
+        state: 'ACTIVE',
+        publishedRevisionId: revision.id,
+        publicationGeneration: 1,
+        firstPublishedAt: new Date(),
+        lastPublishedAt: new Date(),
+      },
+    });
+    const firstAcceptedAt = new Date(Date.now() - 1000);
+    await fixture.prisma.researchPageContributor.createMany({
+      data: [
+        {
+          pageId,
+          contributorId: first.user.id,
+          firstRevisionId: revision.id,
+          latestRevisionId: revision.id,
+          acceptedRevisionCount: 1,
+          firstAcceptedAt,
+          lastAcceptedAt: firstAcceptedAt,
+        },
+        {
+          pageId,
+          contributorId: second.user.id,
+          firstRevisionId: randomUUID(),
+          latestRevisionId: randomUUID(),
+          acceptedRevisionCount: 2,
+          firstAcceptedAt: new Date(),
+          lastAcceptedAt: new Date(),
+        },
+      ],
+    });
+    const query = `query($pageId:ID!,$offset:Int!,$limit:Int!){
+      researchPageContributors(pageId:$pageId,offset:$offset,limit:$limit){
+        total offset limit items{contributorId acceptedRevisionCount profile{id username displayName}}
+      }
+    }`;
+    const read = (offset: number) =>
+      request(app.getHttpServer())
+        .post('/api/graphql')
+        .send({ query, variables: { pageId, offset, limit: 1 } })
+        .expect(200);
+    const firstPage = payload<{
+      researchPageContributors: {
+        total: number;
+        offset: number;
+        limit: number;
+        items: {
+          contributorId: string;
+          acceptedRevisionCount: number;
+          profile: { id: string; username: string; displayName: string };
+        }[];
+      };
+    }>(await read(0));
+    expect(firstPage.errors).toBeUndefined();
+    expect(firstPage.data.researchPageContributors).toEqual({
+      total: 2,
+      offset: 0,
+      limit: 1,
+      items: [
+        {
+          contributorId: second.user.id,
+          acceptedRevisionCount: 2,
+          profile: {
+            id: second.user.id,
+            username: second.user.username,
+            displayName: 'contributor-second',
+          },
+        },
+      ],
+    });
+    const secondPage = payload<{
+      researchPageContributors: { total: number; items: unknown[] };
+    }>(await read(1));
+    expect(secondPage.data.researchPageContributors.total).toBe(2);
+    expect(secondPage.data.researchPageContributors.items).toHaveLength(1);
+    await fixture.prisma.researchPage.update({
+      where: { id: pageId },
+      data: {
+        state: 'TOMBSTONED',
+        tombstonedAt: new Date(),
+        tombstonedById: first.user.id,
+        tombstoneReason: 'Contributor visibility regression',
+      },
+    });
+    const hidden = payload<{
+      researchPageContributors: { total: number; items: unknown[] };
+    }>(await read(0));
+    expect(hidden.data.researchPageContributors).toEqual({
+      total: 0,
+      offset: 0,
+      limit: 1,
+      items: [],
+    });
+  });
   it('requires organization permission and rejects duplicate roots and category cycles', async () => {
     const suffix = randomUUID();
     const member = await app.get(AuthenticationPresentationService).register({
