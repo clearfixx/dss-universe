@@ -248,6 +248,18 @@ enum BanAppealStatus {
   REJECTED
 }
 
+input BirthdayInput {
+  day: Int
+  month: Int
+  visible: Boolean!
+}
+
+type BirthdaySettings {
+  day: Int
+  month: Int
+  visible: Boolean!
+}
+
 type Bookmark {
   createdAt: String!
   id: ID!
@@ -447,6 +459,37 @@ type CommunityPointRule {
 input CommunityPointsPageInput {
   limit: Int! = 20
   page: Int! = 1
+}
+
+type CommunityPresenceRecord {
+  count: Int!
+  reachedAt: DateTime!
+}
+
+type CommunityPulse {
+  birthdays: [CommunityPulseMember!]!
+  newestMember: CommunityPulseMember
+
+  """Online members the viewer may see by name, team first."""
+  online: [CommunityPulseMember!]!
+  onlineGuests: Int!
+  onlineMembers: Int!
+  record: CommunityPresenceRecord
+  totalOnline: Int!
+}
+
+type CommunityPulseMember {
+  displayName: String
+  id: ID!
+  role: CommunityPulseRole!
+  username: String!
+}
+
+enum CommunityPulseRole {
+  ADMIN
+  CONTRIBUTOR
+  MEMBER
+  MODERATOR
 }
 
 type CommunityRule {
@@ -2020,6 +2063,9 @@ type Mutation {
   submitResearchDraft(input: ResearchSubmitInput!): ResearchRevisionReceipt!
   subscribeForumTopic(topicId: ID!): Boolean!
   tombstoneResearchPage(input: ResearchLifecycleInput!): Boolean!
+
+  """Browser presence signal; send the dss_presence cookie."""
+  touchPresence: Boolean!
   trashForumTopic(topicId: ID!): ForumTopic!
   unarchiveForumTopic(topicId: ID!): ForumTopic!
   unblockUser(userId: ID!): UserBlockResult!
@@ -2028,6 +2074,7 @@ type Mutation {
   unlinkNewsDiscussion(articleId: ID!): Boolean!
   unpublishStaticPage(id: ID!): AdminStaticPage!
   unsubscribeForumTopic(topicId: ID!): Boolean!
+  updateBirthday(input: BirthdayInput!): BirthdaySettings!
   updateCommunityEvent(id: ID!, input: CommunityEventInput!): CommunityEvent!
   updateCommunityMission(id: ID!, input: CommunityMissionInput!): CommunityMission!
   updateCommunityPointRule(input: UpdateCommunityPointRuleInput!): CommunityPointRule!
@@ -2496,6 +2543,7 @@ type Query {
   communityMissionsAdmin: [CommunityMission!]!
   communityPointRules: [CommunityPointRule!]!
   communityPointsHistory(pagination: CommunityPointsPageInput, userId: ID!): CommunityPointHistory!
+  communityPulse: CommunityPulse!
   communityRules: [CommunityRule!]!
   contentReports(pagination: ModerationPageInput, status: ContentReportStatus): ContentReportPage!
   customTitleSettings: CustomTitleSettings!
@@ -2640,6 +2688,7 @@ type Query {
   users(pagination: UsersPageInput): UsersPageModel!
   viewer: Viewer!
   viewerActivityFeed(input: ActivityFeedInput): ActivityFeedPage!
+  viewerBirthday: BirthdaySettings!
   viewerBookmarks(pagination: BookmarksPageInput): BookmarkPage!
   viewerCommentDrafts(limit: Int! = 20): [CommentDraft!]!
 

@@ -15,6 +15,7 @@
 
 import {
   Bell,
+  Cake,
   CheckCircle2,
   Image,
   KeyRound,
@@ -52,6 +53,7 @@ import {
   updateProfileSettings,
   requestViewerEmailVerification,
 } from "../profile/profile-actions";
+import { BirthdaySettingsForm } from "./birthday-settings";
 import { TwoFactorSettings } from "./two-factor-settings";
 
 type Settings = ProfileSettingsQuery;
@@ -69,7 +71,17 @@ const notificationCategories: Array<{
   { value: "SUPPORT", label: "Support Center" },
 ];
 
-export function ProfileSettingsView({ settings }: { settings: Settings }) {
+export function ProfileSettingsView({
+  settings,
+  birthday = null,
+}: {
+  settings: Settings;
+  birthday?: {
+    day: number | null;
+    month: number | null;
+    visible: boolean;
+  } | null;
+}) {
   const {
     viewer,
     viewerPrivacySettings: privacy,
@@ -242,6 +254,16 @@ export function ProfileSettingsView({ settings }: { settings: Settings }) {
             </Button>
           </form>
         </SettingsCard>
+
+        {birthday ? (
+          <SettingsCard
+            icon={Cake}
+            title="День народження"
+            description="Лише день і місяць; іншим видно тільки з вашою згодою."
+          >
+            <BirthdaySettingsForm initial={birthday} />
+          </SettingsCard>
+        ) : null}
 
         <SettingsCard
           icon={Bell}

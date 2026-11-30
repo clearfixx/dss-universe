@@ -17,6 +17,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { ProfileSettingsQuery } from "@/gql/graphql";
 
+vi.mock("./birthday-actions", () => ({ saveBirthday: vi.fn() }));
 vi.mock("../profile/profile-actions", () => ({
   beginViewerTwoFactorSetup: vi.fn(),
   changeViewerEmail: vi.fn(),

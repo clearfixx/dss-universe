@@ -484,9 +484,15 @@ model User {
   emailVerifiedAt  DateTime?
   lastSeenAt       DateTime?
 
+  /// Day and month only; shown in the community block with consent.
+  birthDay     Int?
+  birthMonth   Int?
+  showBirthday Boolean @default(false)
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  @@index([birthMonth, birthDay], map: "users_birthMonth_birthDay_idx")
   @@index([loginLockedUntil], map: "users_loginLockedUntil_idx")
   @@index([status, deactivatedAt], map: "users_status_deactivatedAt_idx")
   @@map("users")
@@ -518,6 +524,15 @@ model ContentGateRequirement {
   @@unique([gateId, kind])
   @@index([gateId])
   @@map("content_gate_requirements")
+}
+
+/// The most visitors ever online at once.
+model PresenceRecord {
+  id        String   @id
+  count     Int
+  reachedAt DateTime
+
+  @@map("presence_records")
 }
 
 model UserNotificationPreferences {

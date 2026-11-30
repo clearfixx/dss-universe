@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 
 import { AppProviders } from "@/components/providers/app-providers";
 import { siteConfig } from "@/config/site.config";
+import { PresenceBeacon } from "@/features/presence/presence-beacon";
 
 import "./globals.css";
 
@@ -20,6 +21,7 @@ export default function RootLayout({
     <html lang="en" className="h-full antialiased">
       <body className="min-h-full flex flex-col font-sans">
         <AppProviders>{children}</AppProviders>
+        <PresenceBeacon />
       </body>
     </html>
   );

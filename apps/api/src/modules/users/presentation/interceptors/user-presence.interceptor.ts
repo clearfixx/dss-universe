@@ -99,7 +99,9 @@ export class UserPresenceInterceptor implements NestInterceptor {
         secure: request.secure,
       });
     }
-    return this.presence.touchAnonymous(visitorId, userAgent);
+    return existing
+      ? this.presence.touchAnonymous(existing, userAgent)
+      : Promise.resolve();
   }
 
   private presenceCookie(cookieHeader: string | undefined): string | null {

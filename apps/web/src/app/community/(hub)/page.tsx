@@ -46,10 +46,12 @@ import { isReadOnlySection } from "@/features/forum/forum-section-badges";
 import { QuickSettingsButton } from "@/features/command-deck/quick-settings-button";
 import { loadSessionViewer } from "@/features/auth/session-data";
 import { ForumAvatar } from "@/features/forum/forum-avatar";
+import { ForumCommunityPulse } from "@/features/forum/forum-community-pulse";
 import {
   loadForumCategories,
   loadForumHub,
   loadForumModerationOverview,
+  loadCommunityPulse,
   loadForumWeeklyTop,
   loadViewerForumTopics,
 } from "@/features/forum/forum-data";
@@ -232,7 +234,7 @@ export default async function CommunityHubRoute({ searchParams }: Props) {
   const administers = viewer
     ? Boolean(await loadAdminCommandDeckAccess())
     : false;
-  const [hub, categories, subscribed, sections, weeklyTop, moderation] =
+  const [hub, categories, subscribed, sections, weeklyTop, moderation, pulse] =
     await Promise.all([
       loadForumHub(),
       loadForumCategories(),
@@ -240,6 +242,7 @@ export default async function CommunityHubRoute({ searchParams }: Props) {
       viewer ? loadViewerForumTopics("FOLLOWED_SECTIONS", 1) : null,
       viewer ? loadForumWeeklyTop(5) : null,
       viewer ? loadForumModerationOverview() : null,
+      loadCommunityPulse(),
     ]);
   const topScorers = (weeklyTop ?? []).filter(
     (entry) => entry.communityPoints > 0,
@@ -533,6 +536,7 @@ export default async function CommunityHubRoute({ searchParams }: Props) {
                 />
               </Panel>
             </div>
+            {pulse ? <ForumCommunityPulse pulse={pulse} /> : null}
           </div>
 
           <aside className="min-w-0 space-y-4">
