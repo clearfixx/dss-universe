@@ -1681,6 +1681,9 @@ type MediaUploadSession {
   declaredSize: Int!
   expiresAt: DateTime!
   id: String!
+
+  """The media created from the accepted content."""
+  mediaId: String
   originalFilename: String!
   policyKey: String!
   status: String!
@@ -2486,6 +2489,7 @@ type Query {
   customTitlesAdmin: [CustomTitle!]!
   deliverEditorDocument(input: PreviewEditorDocumentInput!): EditorDocumentDelivery!
   editorMedia(input: MediaLibraryInput): MediaLibraryConnection!
+  editorMediaStatus(mediaId: ID!): MediaStatus!
   editorialNews(input: NewsEditorialBrowseInput): NewsEditorialPage!
   evaluateContentGate(id: ID!): ContentGateEvaluationModel!
   followers(pagination: UsersPageInput, userId: ID!): UsersPageModel!

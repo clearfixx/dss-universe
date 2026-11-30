@@ -1,0 +1,88 @@
+.queue {
+  display: grid;
+  gap: 8px;
+  border-top: 1px solid rgba(148, 163, 184, 0.16);
+  padding: 8px 12px;
+}
+
+.warning {
+  border: 1px solid rgba(251, 191, 36, 0.45);
+  border-radius: 11px;
+  padding: 11px 13px;
+  background: rgba(251, 191, 36, 0.08);
+  color: #fde68a;
+  font-size: 13px;
+}
+
+.warning p {
+  margin: 0 0 10px;
+  overflow-wrap: anywhere;
+}
+
+.warning div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.warning button {
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  border-radius: 9px;
+  padding: 7px 11px;
+  color: #cbd5e1;
+}
+
+.warning .accept {
+  border-color: rgba(139, 92, 246, 0.5);
+  background: rgba(124, 58, 237, 0.2);
+  color: #ede9fe;
+}
+
+.queue ul {
+  display: grid;
+  gap: 6px;
+}
+
+.queue li {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: #a5b4fc;
+}
+
+.queue li[data-state="failed"] {
+  color: #fca5a5;
+}
+
+.queue li span {
+  display: grid;
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+
+.queue li strong {
+  color: #e2e8f0;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.queue li small {
+  font-size: 12px;
+}
+
+.spin {
+  animation: spin 1s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spin {
+    animation: none;
+  }
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

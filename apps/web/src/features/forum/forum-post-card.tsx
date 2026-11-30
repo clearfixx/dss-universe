@@ -76,11 +76,13 @@ export function ForumPostCard({
   topicState,
   topicTitle,
   allowsGatedContent = false,
+  allowsAttachments = false,
   banRules = null,
 }: {
   topicState: string;
   topicTitle: string;
   allowsGatedContent?: boolean;
+  allowsAttachments?: boolean;
   /** Rules to ban for; null unless the viewer may ban accounts. */
   banRules?: ReadonlyArray<{ id: string; code: string; text: string }> | null;
   topicId: string;
@@ -308,6 +310,7 @@ export function ForumPostCard({
                   path={path}
                   staffRoles={staffTagRoles(abilities.staffRole)}
                   allowsGatedContent={allowsGatedContent}
+                  allowsAttachments={allowsAttachments}
                 >
                   <ForumDocument
                     documentJson={post.documentJson}

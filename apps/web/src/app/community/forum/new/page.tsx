@@ -77,6 +77,7 @@ export default async function NewForumTopicRoute({ searchParams }: Props) {
           category: category.title,
           categoryId: category.id,
           allowsGatedContent: item.allowsGatedContent,
+          allowAttachments: item.allowAttachments,
         },
         ...item.subforums
           .filter((sub) => sub.active)
@@ -90,6 +91,7 @@ export default async function NewForumTopicRoute({ searchParams }: Props) {
             category: category.title,
             categoryId: category.id,
             allowsGatedContent: sub.allowsGatedContent,
+            allowAttachments: sub.allowAttachments,
           })),
       ]),
   );

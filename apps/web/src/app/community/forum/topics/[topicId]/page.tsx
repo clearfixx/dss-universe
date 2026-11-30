@@ -132,6 +132,7 @@ export default async function ForumTopicRoute({ params, searchParams }: Props) {
       topicState={topic.state}
       topicTitle={topic.title}
       allowsGatedContent={forum?.allowsGatedContent ?? false}
+      allowsAttachments={forum?.allowAttachments ?? false}
       banRules={banRules}
       accepted={post.id === topic.acceptedAnswerPostId}
       viewerId={viewer?.id ?? null}
@@ -373,6 +374,7 @@ export default async function ForumTopicRoute({ params, searchParams }: Props) {
               path={pageHref(page)}
               lastPage={sort === "OLDEST" ? pageHref(pages) : pageHref(1)}
               allowsGatedContent={forum?.allowsGatedContent ?? false}
+              allowsAttachments={forum?.allowAttachments ?? false}
             />
           ) : readOnlyUntil && topic.state === "OPEN" ? (
             <div

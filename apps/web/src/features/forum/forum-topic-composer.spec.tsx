@@ -31,8 +31,27 @@ vi.mock("./forum-actions", () => ({
 import { ForumTopicComposer } from "./forum-topic-composer";
 
 const sections = [
-  { id: "plain", title: "Backend", category: "Dev", allowsGatedContent: false },
-  { id: "gated", title: "Premium", category: "Dev", allowsGatedContent: true },
+  {
+    id: "plain",
+    title: "Backend",
+    category: "Dev",
+    allowsGatedContent: false,
+    allowAttachments: true,
+  },
+  {
+    id: "gated",
+    title: "Premium",
+    category: "Dev",
+    allowsGatedContent: true,
+    allowAttachments: true,
+  },
+  {
+    id: "text",
+    title: "Talk",
+    category: "Dev",
+    allowsGatedContent: false,
+    allowAttachments: false,
+  },
 ];
 
 describe("ForumTopicComposer", () => {
@@ -63,6 +82,11 @@ describe("ForumTopicComposer", () => {
     expect(screen.getByTestId("editor").dataset.permissions).toBe(
       "MEDIA_UPLOAD,CONTENT_GATE_CONFIGURE",
     );
+    // A section without attachments offers no file tools.
+    fireEvent.change(screen.getByLabelText("Розділ (форум)"), {
+      target: { value: "text" },
+    });
+    expect(screen.getByTestId("editor").dataset.permissions).toBe("");
   });
 
   it("limits curated tags to five", async () => {

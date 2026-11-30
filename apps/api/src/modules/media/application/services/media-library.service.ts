@@ -23,6 +23,7 @@ import {
   ForbiddenException,
   Inject,
   Injectable,
+  NotFoundException,
 } from '@nestjs/common';
 
 import type { AuthenticatedUser } from '@api/core/auth';
@@ -77,6 +78,18 @@ export class MediaLibraryService {
       ownerId: actor.id,
       status: MediaStatus.READY,
     });
+  }
+
+  /** Processing state of the actor's own file; others stay invisible. */
+  async ownStatus(
+    actor: AuthenticatedUser,
+    mediaId: string,
+  ): Promise<MediaStatus> {
+    const media = await this.media.findById(mediaId);
+    if (!media || media.ownerId !== actor.id || media.isDeleted) {
+      throw new NotFoundException('Media was not found.');
+    }
+    return media.status;
   }
 
   metrics(actor: AuthenticatedUser) {
