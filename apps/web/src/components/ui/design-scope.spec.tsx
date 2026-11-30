@@ -7,6 +7,40 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "./sheet";
 
 describe("DesignScope overlays", () => {
+  it("honors an explicit nested legacy scope inside Kanagawa", async () => {
+    const { container } = render(
+      <DesignScope revision="kanagawa">
+        <DesignScope revision="v1">
+          <Dialog defaultOpen>
+            <DialogContent>
+              <DialogTitle>Nested legacy dialog</DialogTitle>
+              <DialogDescription>Isolated legacy content</DialogDescription>
+            </DialogContent>
+          </Dialog>
+        </DesignScope>
+      </DesignScope>,
+    );
+    const dialog = await screen.findByRole("dialog", { name: "Nested legacy dialog" });
+    expect(dialog).toHaveAttribute("data-dss-design", "v1");
+    expect(container.contains(dialog)).toBe(false);
+    expect(document.documentElement).not.toHaveAttribute("data-dss-design");
+  });
+
+  it("passes Kanagawa to both dialog content and backdrop", async () => {
+    render(
+      <DesignScope revision="kanagawa">
+        <Dialog defaultOpen>
+          <DialogContent>
+            <DialogTitle>Kanagawa dialog</DialogTitle>
+            <DialogDescription>Scoped content</DialogDescription>
+          </DialogContent>
+        </Dialog>
+      </DesignScope>,
+    );
+    expect(await screen.findByRole("dialog")).toHaveAttribute("data-dss-design", "kanagawa");
+    expect(document.querySelector('[data-slot="dialog-overlay"]')).toHaveAttribute("data-dss-design", "kanagawa");
+  });
+
   it("passes scope through a dialog portal and restores trigger focus", async () => {
     const { container } = render(
       <DesignScope>

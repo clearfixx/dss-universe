@@ -152,3 +152,7 @@ Media catalog route and loading state opt into Kanagawa; catalog filters remain 
 ### DFR-04F3 — Targeted consistency corrections
 
 Pagination popup height now respects both the 16rem cap and Radix available height. Dropdown minimum width and expanded personal menu maximum width respect available space. Forum state panels and post rating controls use semantic foreground/status colors and keyboard focus; moderation tabs follow the same focus and motion contract. No vote, pagination or navigation behavior changed. These are targeted source-level corrections, not a completed exhaustive literal-color inventory. Browser collision, nested scope and upload regression remain acceptance gates.
+
+### DFR-04F4 — Quality gate stabilization
+
+Added regression tests for explicit nested legacy portal scope and Kanagawa dialog backdrop inheritance. Existing UI Kit tests cover palette switching, select, popover and confirmation portals; application shell smoke checks keep main unscoped. At 27e5df00 both check-runs and PR workflow runs were empty; PR #253 remains open and draft. Connector exposes reruns of existing jobs but no workflow dispatch for a new SHA. A normal authenticated Git push to the feature branch is the next diagnostic; do not rerun an old SHA as evidence of current quality. No CI configuration or PR lifecycle changes were made. Upload Center visual regression and full current-head quality checks remain outstanding.
