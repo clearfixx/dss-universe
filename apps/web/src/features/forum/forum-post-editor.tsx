@@ -106,14 +106,14 @@ export function ForumPostEditor({
   if (!editing) return <>{children}</>;
 
   return (
-    <div className="space-y-3 rounded-xl border border-violet-500/30 bg-slate-950/60 p-3">
+    <div className="space-y-3 rounded-card border border-violet-500/30 bg-card p-3">
       {post.number === 1 ? (
         <label className="block space-y-1 text-sm">
-          <span className="text-slate-300">Заголовок теми</span>
+          <span className="text-foreground">Заголовок теми</span>
           <input
             value={title}
             onChange={(event) => setTitle(event.target.value)}
-            className="w-full rounded-lg border border-white/10 bg-slate-950 px-3 py-2 text-white outline-none focus:border-violet-400"
+            className="w-full rounded-md border border-input bg-field px-3 py-2 text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40"
           />
         </label>
       ) : null}
@@ -131,7 +131,7 @@ export function ForumPostEditor({
             aria-label="Теги персоналу"
             className="flex flex-wrap items-center gap-1.5"
           >
-            <span className="text-xs text-slate-400">Теги:</span>
+            <span className="text-xs text-muted-foreground">Теги:</span>
             {staffRoles.map((role) => {
               const tag = STAFF_TAGS[role];
               const active = tagRole === role;
@@ -143,8 +143,8 @@ export function ForumPostEditor({
                   onClick={() => setTagRole(active ? null : role)}
                   className={`inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs ring-1 ${tag.ring} ${
                     active
-                      ? "bg-white/10 text-white"
-                      : "text-slate-300 hover:bg-white/[0.06]"
+                      ? "bg-secondary text-white"
+                      : "text-foreground hover:bg-secondary"
                   }`}
                 >
                   <span
@@ -160,7 +160,7 @@ export function ForumPostEditor({
           </div>
           {tagRole ? (
             <label className="block space-y-1 text-sm">
-              <span className="text-slate-300">
+              <span className="text-foreground">
                 {STAFF_TAGS[tagRole].tag}: текст у рамці під дописом
               </span>
               <textarea
@@ -168,7 +168,7 @@ export function ForumPostEditor({
                 maxLength={STAFF_NOTE_MAX}
                 onChange={(event) => setTagText(event.target.value)}
                 rows={3}
-                className="w-full rounded-lg border border-white/10 bg-slate-950 px-3 py-2 text-white outline-none focus:border-violet-400"
+                className="w-full rounded-md border border-input bg-field px-3 py-2 text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40"
               />
             </label>
           ) : null}

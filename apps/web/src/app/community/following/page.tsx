@@ -22,6 +22,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
+import { DesignScope } from "@/components/ui/design-scope";
 import { DssApplicationShell } from "@/components/shell/session-application-shell";
 import { loadSessionViewer } from "@/features/auth/session-data";
 import {
@@ -106,16 +107,17 @@ export default async function CommunityFollowingRoute({ searchParams }: Props) {
         { label: "Мої підписки" },
       ]}
     >
+      <DesignScope revision="kanagawa">
       <div className="mx-auto max-w-5xl space-y-5">
         <header className="flex items-center gap-4">
-          <span className="hidden size-14 items-center justify-center rounded-2xl bg-primary/25 text-violet-200 sm:flex">
+          <span className="hidden size-14 items-center justify-center rounded-2xl bg-primary/25 text-link sm:flex">
             <BellRing className="size-7" aria-hidden="true" />
           </span>
           <div>
             <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
               Мої підписки
             </h1>
-            <p className="text-sm text-slate-400">
+            <p className="text-sm text-muted-foreground">
               Теми, за якими ви стежите, і нове в розділах, на які ви підписані.
             </p>
           </div>
@@ -123,7 +125,7 @@ export default async function CommunityFollowingRoute({ searchParams }: Props) {
 
         <nav
           aria-label="Підписки"
-          className="flex overflow-x-auto border-b border-white/[0.07]"
+          className="flex overflow-x-auto border-b border-border"
         >
           {TABS.map((item) => (
             <Link
@@ -132,12 +134,12 @@ export default async function CommunityFollowingRoute({ searchParams }: Props) {
               aria-current={item.id === tab.id ? "page" : undefined}
               className={`relative inline-flex h-11 shrink-0 items-center gap-2 px-4 text-sm ${
                 item.id === tab.id
-                  ? "font-semibold text-white after:absolute after:inset-x-3 after:bottom-0 after:h-0.5 after:rounded-full after:bg-violet-500"
-                  : "text-slate-300 hover:text-white"
+                  ? "font-semibold text-white after:absolute after:inset-x-3 after:bottom-0 after:h-0.5 after:rounded-full after:bg-primary"
+                  : "text-foreground hover:text-white"
               }`}
             >
               {item.label}
-              <span className="rounded-md bg-white/[0.07] px-1.5 text-xs">
+              <span className="rounded-md bg-secondary px-1.5 text-xs">
                 {forumCount(totals[item.id])}
               </span>
             </Link>
@@ -145,7 +147,7 @@ export default async function CommunityFollowingRoute({ searchParams }: Props) {
           <span
             title="Скоро"
             aria-disabled="true"
-            className="inline-flex h-11 shrink-0 items-center px-4 text-sm text-slate-500"
+            className="inline-flex h-11 shrink-0 items-center px-4 text-sm text-muted-foreground"
           >
             Теги
           </span>
@@ -153,7 +155,7 @@ export default async function CommunityFollowingRoute({ searchParams }: Props) {
 
         <section
           aria-label={tab.label}
-          className="overflow-hidden rounded-xl border border-white/[0.07] bg-card"
+          className="overflow-hidden rounded-card border border-border bg-card"
         >
           {items.length === 0 ? (
             <ForumStatePanel icon={<BellRing />} title="Поки що порожньо">
@@ -177,19 +179,19 @@ export default async function CommunityFollowingRoute({ searchParams }: Props) {
               <Link
                 href={href(tab.id, page - 1)}
                 aria-label="Попередня сторінка"
-                className="flex size-9 items-center justify-center rounded-lg border border-white/10 hover:border-violet-400"
+                className="flex size-9 items-center justify-center rounded-md border border-border hover:bg-secondary"
               >
                 <ChevronLeft className="size-4" aria-hidden="true" />
               </Link>
             ) : null}
-            <span className="text-sm text-slate-300">
+            <span className="text-sm text-foreground">
               Сторінка {page} з {pages}
             </span>
             {page < pages ? (
               <Link
                 href={href(tab.id, page + 1)}
                 aria-label="Наступна сторінка"
-                className="flex size-9 items-center justify-center rounded-lg border border-white/10 hover:border-violet-400"
+                className="flex size-9 items-center justify-center rounded-md border border-border hover:bg-secondary"
               >
                 <ChevronRight className="size-4" aria-hidden="true" />
               </Link>
@@ -197,6 +199,7 @@ export default async function CommunityFollowingRoute({ searchParams }: Props) {
           </nav>
         ) : null}
       </div>
+      </DesignScope>
     </DssApplicationShell>
   );
 }

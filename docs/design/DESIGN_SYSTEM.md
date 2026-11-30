@@ -118,3 +118,7 @@ Hub and forum section routes opt into Kanagawa. Shared section and topic rows us
 ### DFR-04B2 — Community topic detail
 
 Topic detail opts into Kanagawa; post cards, quote blocks, action bars, rating, polls and reply composer chrome use semantic neutral surfaces and text. Existing status colors and permission checks are retained. The rich editor implementation is unchanged, but its inherited topic scope requires visual regression checks including upload integration. No voting, moderation or submission logic changed. CI and browser acceptance pending.
+
+### DFR-04B3 — Community authoring and discovery
+
+New topic, search and following routes opt into Kanagawa. Topic composer and inline post editor use semantic field surfaces and visible keyboard focus; existing native form controls, query parameters, validation, permissions and submission logic are retained. Post permalink route remains a redirect. Rich editor source is unchanged; inherited scope and upload integration require browser regression checks. Prior B2 CI was not yet reported when this package was prepared.
