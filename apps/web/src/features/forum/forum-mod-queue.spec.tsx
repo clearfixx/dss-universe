@@ -25,6 +25,10 @@ vi.mock("next/navigation", () => ({
 vi.mock("./forum-actions", () => ({
   moderateForumPost: vi.fn(() => Promise.resolve({ ok: true, data: {} })),
 }));
+vi.mock("./forum-premoderation-actions", () => ({
+  approveSubmission: vi.fn(() => Promise.resolve({ ok: true, data: "p9" })),
+  rejectSubmission: vi.fn(),
+}));
 vi.mock("./forum-report-actions", () => ({
   dismissForumPostReports: vi.fn(() =>
     Promise.resolve({ ok: true, data: true }),
@@ -33,6 +37,7 @@ vi.mock("./forum-report-actions", () => ({
 
 import { moderateForumPost } from "./forum-actions";
 import { ForumModQueue } from "./forum-mod-queue";
+import { approveSubmission } from "./forum-premoderation-actions";
 import { dismissForumPostReports } from "./forum-report-actions";
 import { reportCount } from "./forum-report-model";
 
@@ -120,6 +125,49 @@ describe("ForumModQueue", () => {
     expect(screen.getByText("Нових скарг немає.")).toBeTruthy();
     fireEvent.click(screen.getByRole("tab", { name: /Апеляції/ }));
     expect(screen.getByText(/Апеляція на бан: Ірина/)).toBeTruthy();
+  });
+
+  it("approves a waiting post from the premoderation tab", async () => {
+    render(
+      <ForumModQueue
+        queue={{ total: 0, items: [] }}
+        submissions={{
+          total: 1,
+          items: [
+            {
+              id: "s1",
+              forumId: "f1",
+              forumTitle: "Backend",
+              topicId: "t1",
+              title: "Node.js",
+              status: "PENDING",
+              documentJson: "{}",
+              excerpt: "Перша відповідь",
+              tags: ["node"],
+              poll: {
+                question: "Що обрати?",
+                options: ["A", "B"],
+                visibility: "ANONYMOUS",
+                maxChoices: 1,
+              },
+              createdAt: "2026-11-30T10:00:00.000Z",
+              rejectionReason: null,
+              author: { username: "newbie", displayName: null },
+            },
+          ],
+        }}
+      />,
+    );
+    fireEvent.click(screen.getByRole("tab", { name: /Премодерація/ }));
+    expect(screen.getByText("Перша відповідь")).toBeTruthy();
+    expect(screen.getByText("#node")).toBeTruthy();
+    expect(screen.getByText("Опитування: Що обрати?")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Схвалити" }));
+    expect(approveSubmission).not.toHaveBeenCalled();
+    fireEvent.click(
+      screen.getAllByRole("button", { name: "Схвалити" }).at(-1)!,
+    );
+    await waitFor(() => expect(approveSubmission).toHaveBeenCalledWith("s1"));
   });
 
   it("declines the count in Ukrainian", () => {

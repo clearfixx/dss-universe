@@ -14,6 +14,7 @@ export type ForumSectionMarks = {
   allowTopics?: boolean;
   allowReplies?: boolean;
   teamOnly?: boolean;
+  premoderated?: boolean;
 };
 
 export const isReadOnlySection = (section: ForumSectionMarks) =>
@@ -31,6 +32,11 @@ export function ForumSectionBadges({
       {isReadOnlySection(section) ? (
         <span className={`${badge} border-white/25 text-slate-300`}>
           лише читання
+        </span>
+      ) : null}
+      {section.premoderated ? (
+        <span className={`${badge} border-sky-400/50 text-sky-300`}>
+          премодерація
         </span>
       ) : null}
       {section.teamOnly ? (

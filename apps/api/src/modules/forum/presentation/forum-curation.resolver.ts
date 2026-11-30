@@ -71,7 +71,7 @@ class ForumTagInput {
 }
 
 @InputType()
-class ForumTopicPollInput {
+export class ForumTopicPollInput {
   @Field() @IsString() question!: string;
   @Field(() => [String])
   @IsArray()

@@ -278,6 +278,19 @@ export class ForumStructureService {
     const teamOnly = await new ForumAccessPolicy(this.prisma).teamOnly(
       visibleCategories.flatMap(({ forums }) => forums),
     );
+    const premoderated = new Set(
+      (
+        await this.prisma.forumPremoderation.findMany({
+          select: { forumId: true },
+        })
+      ).map(({ forumId }) => forumId),
+    );
+    const mark = (nodes: ForumNode[]): ForumNode[] =>
+      nodes.map((node) => ({
+        ...node,
+        premoderated: premoderated.has(node.id),
+        subforums: mark(node.subforums),
+      }));
     return visibleCategories
       .map((category) => ({
         ...category,
@@ -300,7 +313,7 @@ export class ForumStructureService {
         audienceKeys: viewer.seesAllCategories
           ? category.audience.map(({ subjectKey }) => subjectKey).sort()
           : null,
-        forums: this.tree(category.forums, teamOnly),
+        forums: mark(this.tree(category.forums, teamOnly)),
       }));
   }
 
@@ -690,6 +703,7 @@ export class ForumStructureService {
   ): Omit<ForumNode, 'subforums'> {
     return {
       teamOnly: teamOnly.has(row.id),
+      premoderated: false,
       id: row.id,
       categoryId: row.categoryId,
       parentId: row.parentId,

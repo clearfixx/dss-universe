@@ -51,6 +51,8 @@ import {
   ForumBulkToolbar,
   ForumTopicSlot,
 } from "@/features/forum/forum-bulk-actions";
+import { ForumMySubmissions } from "@/features/forum/forum-my-submissions";
+import { loadMySubmissions } from "@/features/forum/forum-premoderation-actions";
 import { ForumTopicRow } from "@/features/forum/forum-topic-row";
 import { ForumTopicRowMenu } from "@/features/forum/forum-topic-row-menu";
 import {
@@ -435,6 +437,12 @@ export default async function ForumSectionRoute({
               </Link>
             )}
           </header>
+
+          {viewer ? (
+            <ForumMySubmissions
+              items={(await loadMySubmissions({ forumId })) ?? []}
+            />
+          ) : null}
 
           {subforums.length ? (
             <section

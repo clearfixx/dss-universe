@@ -25,6 +25,7 @@ import { createEventEnvelope, OutboxWriterService } from '@api/core/events';
 import {
   POLL_COMMANDS,
   type PollCommands,
+  type PollDraft,
   type PollVisibility,
 } from '@api/modules/interactions';
 import {
@@ -241,6 +242,43 @@ export class ForumCurationService {
       });
     });
     return this.topics.topic(actorId, topicId);
+  }
+
+  /**
+   * Checks the tags and the poll of a topic that does not exist yet, so a
+   * waiting post never promises what its forum cannot take.
+   */
+  async checkNewTopicExtras(
+    forumId: string,
+    extras: { tagIds: string[]; poll: PollDraft | null },
+  ): Promise<{ tagIds: string[]; poll: PollDraft | null }> {
+    const tagIds = normalizeTopicTagIds(extras.tagIds);
+    const active = await this.activeTagIds(forumId, tagIds);
+    if (active.length !== tagIds.length) {
+      throw new ForumCommandError(
+        'INVALID_INPUT',
+        "Tags must come from the forum's active curated list.",
+      );
+    }
+    if (!extras.poll) return { tagIds, poll: null };
+    const forum = await this.prisma.forum.findUnique({
+      where: { id: forumId },
+      select: { allowPolls: true },
+    });
+    if (!forum?.allowPolls) {
+      this.denied('Polls are turned off in this section.');
+    }
+    return { tagIds, poll: this.polls.checkPoll(extras.poll) };
+  }
+
+  /** The subset of the given tags the forum still offers. */
+  async activeTagIds(forumId: string, tagIds: string[]): Promise<string[]> {
+    if (!tagIds.length) return [];
+    const rows = await this.prisma.forumTag.findMany({
+      where: { id: { in: tagIds }, forumId, active: true },
+      select: { id: true },
+    });
+    return rows.map(({ id }) => id);
   }
 
   async attachPoll(

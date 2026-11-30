@@ -13,11 +13,14 @@
  * • validates a submission with the ordinary creation checks;
  * • publishes an approved one through the ordinary creation path, as its
  *   author;
- * • keeps a rejected one visible to its author with the reason.
+ * • keeps a rejected one visible to its author with the reason;
+ * • keeps a new topic's tags and poll and adds them after approval.
  *
  * ⚠️ Important:
  * The author's IP and User-Agent are kept only until a decision. Approval
- * claims the row first, so two moderators cannot publish it twice.
+ * claims the row first, so two moderators cannot publish it twice. Tags and a
+ * poll are added after publication: if one can no longer be added, the topic
+ * stays published and the failure is audited.
  *
  * 🚀 Build. Share. Grow.
  * ===============================================================
@@ -28,6 +31,7 @@ import { randomUUID } from 'node:crypto';
 
 import { AuditWriterService } from '@api/core/audit';
 import { PrismaService, type TransactionClient } from '@api/core/database';
+import type { PollDraft } from '@api/modules/interactions';
 
 import {
   FORUM_VIEWER_FACTS,
@@ -43,6 +47,7 @@ import {
 } from '../domain/forum-premoderation.rules';
 import type { ForumViewerFacts } from '../domain/types/forum-structure.type';
 import type { ForumTopicKind } from '../domain/types/forum-topic.type';
+import { ForumCurationService } from './prisma-forum-curation';
 import { ForumTopicsService } from './prisma-forum-topics';
 
 const REASON_MAX = 500;
@@ -55,6 +60,8 @@ export type ForumSubmissionDraft =
       kind: ForumTopicKind;
       title: string;
       documentJson: string;
+      tagIds?: string[];
+      poll?: PollDraft | null;
     }
   | {
       topicId: string;
@@ -74,6 +81,9 @@ export type ForumSubmissionView = {
   status: 'PENDING' | 'REJECTED';
   documentJson: string;
   excerpt: string;
+  /** Labels of the tags a new topic will get. */
+  tags: string[];
+  poll: PollDraft | null;
   createdAt: Date;
   rejectionReason: string | null;
 };
@@ -103,6 +113,7 @@ export class ForumPremoderationService {
     @Inject(FORUM_VIEWER_FACTS)
     private readonly viewers: ForumViewerFactsReader,
     private readonly topics: ForumTopicsService,
+    private readonly curation: ForumCurationService,
   ) {}
 
   async setting(
@@ -165,6 +176,16 @@ export class ForumPremoderationService {
     client?: ForumClientInfo,
   ): Promise<string> {
     const { forumId, excerpt } = await this.check(authorId, draft);
+    const payload =
+      'topicId' in draft
+        ? draft
+        : {
+            ...draft,
+            ...(await this.curation.checkNewTopicExtras(forumId, {
+              tagIds: draft.tagIds ?? [],
+              poll: draft.poll ?? null,
+            })),
+          };
     const id = randomUUID();
     await this.prisma.$transaction(async (tx) => {
       // Serialises one author's submissions, so the cap holds.
@@ -184,7 +205,7 @@ export class ForumPremoderationService {
           forumId,
           topicId: 'topicId' in draft ? draft.topicId : null,
           authorId,
-          payload: draft,
+          payload,
           excerpt,
           ipAddress: client?.ipAddress ?? null,
           userAgent: client?.userAgent ?? null,
@@ -275,23 +296,27 @@ export class ForumPremoderationService {
     });
     if (claimed.count !== 1) this.decided();
     let postId: string;
+    let topicId: string | null = null;
+    const draft = draftOf(row);
     try {
-      const draft = draftOf(row);
       const client = {
         ipAddress: row.ipAddress,
         userAgent: row.userAgent,
       };
-      postId =
-        'topicId' in draft
-          ? (await this.topics.reply(row.authorId, draft, client, 'approve')).id
-          : (
-              await this.topics.createTopic(
-                row.authorId,
-                draft,
-                client,
-                'approve',
-              )
-            ).firstPostId;
+      if ('topicId' in draft) {
+        postId = (
+          await this.topics.reply(row.authorId, draft, client, 'approve')
+        ).id;
+      } else {
+        const created = await this.topics.createTopic(
+          row.authorId,
+          draft,
+          client,
+          'approve',
+        );
+        postId = created.firstPostId;
+        topicId = created.topic.id;
+      }
     } catch (error) {
       // The post stays in the queue with nothing published.
       await this.prisma.forumSubmission.updateMany({
@@ -321,7 +346,52 @@ export class ForumPremoderationService {
         { postId },
       );
     });
+    if (topicId && !('topicId' in draft)) {
+      await this.addExtras(actorId, id, row, topicId, draft);
+    }
     return { postId };
+  }
+
+  /** Adds what the author chose, as the author; never undoes publication. */
+  private async addExtras(
+    actorId: string,
+    submissionId: string,
+    row: Pick<Row, 'authorId' | 'forumId'>,
+    topicId: string,
+    draft: { tagIds?: string[]; poll?: PollDraft | null },
+  ) {
+    const failed: string[] = [];
+    const chosen = draft.tagIds ?? [];
+    if (chosen.length) {
+      try {
+        // A tag retired while the post waited is left out.
+        const tagIds = await this.curation.activeTagIds(row.forumId, chosen);
+        if (tagIds.length !== chosen.length) failed.push('retired-tags');
+        if (tagIds.length) {
+          await this.curation.setTopicTags(row.authorId, topicId, tagIds);
+        }
+      } catch {
+        failed.push('tags');
+      }
+    }
+    if (draft.poll) {
+      try {
+        await this.curation.attachPoll(row.authorId, topicId, draft.poll);
+      } catch {
+        failed.push('poll');
+      }
+    }
+    if (!failed.length) return;
+    await this.prisma.$transaction((tx) =>
+      this.record(
+        tx,
+        actorId,
+        'ForumSubmission',
+        submissionId,
+        'forum.submission_extras_failed',
+        { topicId, failed: failed.join(',') },
+      ),
+    );
   }
 
   async reject(actorId: string, id: string, reason: string): Promise<boolean> {
@@ -432,6 +502,19 @@ export class ForumPremoderationService {
         : []
       ).map(({ id, title }) => [id, title]),
     );
+    const chosen = rows.flatMap((row) => {
+      const draft = draftOf(row);
+      return 'topicId' in draft ? [] : (draft.tagIds ?? []);
+    });
+    const labels = new Map(
+      (chosen.length
+        ? await this.prisma.forumTag.findMany({
+            where: { id: { in: chosen } },
+            select: { id: true, label: true },
+          })
+        : []
+      ).map(({ id, label }) => [id, label]),
+    );
     return rows.map((row) => {
       const draft = draftOf(row);
       return {
@@ -447,6 +530,10 @@ export class ForumPremoderationService {
         status: row.status as 'PENDING' | 'REJECTED',
         documentJson: draft.documentJson,
         excerpt: row.excerpt,
+        tags: ('topicId' in draft ? [] : (draft.tagIds ?? [])).flatMap(
+          (tagId) => labels.get(tagId) ?? [],
+        ),
+        poll: 'topicId' in draft ? null : (draft.poll ?? null),
         createdAt: row.createdAt,
         rejectionReason: row.rejectionReason,
       };
