@@ -19,6 +19,7 @@ import { loadAdminShellVariant } from "@/features/appearance/appearance-data";
 import { ErrorState } from "@/components/states/async-states";
 import { loadProfileSettings } from "@/features/profile/profile-data";
 import { loadSessionViewer } from "@/features/auth/session-data";
+import { loadBirthday } from "@/features/settings/birthday-actions";
 import { ProfileSettingsView } from "@/features/settings/profile-settings-view";
 
 export default async function ProfileSettingsPage() {
@@ -45,7 +46,7 @@ export default async function ProfileSettingsPage() {
 
   return (
     <DssApplicationShell>
-      <ProfileSettingsView settings={settings} />
+      <ProfileSettingsView settings={settings} birthday={await loadBirthday()} />
       {canManageAppearance && (
         <div className="mt-8 rounded-xl border border-[color:var(--shell-divider)] bg-card p-5">
           <h2 className="font-semibold">Адміністрування зовнішнього вигляду</h2>

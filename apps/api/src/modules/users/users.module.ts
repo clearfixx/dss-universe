@@ -69,6 +69,11 @@ import { PrismaUserBlockRepository } from './infrastructure/repositories/prisma-
 import { UserPresenceService } from './application/services/user-presence.service';
 import { UserPresenceInterceptor } from './presentation/interceptors/user-presence.interceptor';
 import { UserWallService } from './application/services/user-wall.service';
+import { CommunityPulseService } from './application/services/community-pulse.service';
+import { COMMUNITY_PULSE_REPOSITORY } from './domain/repositories/community-pulse.repository.interface';
+import { PrismaCommunityPulseRepository } from './infrastructure/repositories/prisma-community-pulse.repository';
+import { CommunityPulseResolver } from './presentation/graphql/resolvers/community-pulse.resolver';
+import { ViewerSocialLinksResolver } from './presentation/graphql/resolvers/viewer-social-links.resolver';
 import { USER_WALL_REPOSITORY } from './domain/repositories/user-wall.repository.interface';
 import { PrismaUserWallRepository } from './infrastructure/repositories/prisma-user-wall.repository';
 import { ProfileCompletionService } from './application/services/profile-completion.service';
@@ -109,6 +114,13 @@ import { ProfileWallInteractionPolicy } from './application/services/profile-wal
     UserSocialGraphLoader,
     UserBlockService,
     UserPresenceService,
+    CommunityPulseService,
+    CommunityPulseResolver,
+    ViewerSocialLinksResolver,
+    {
+      provide: COMMUNITY_PULSE_REPOSITORY,
+      useClass: PrismaCommunityPulseRepository,
+    },
     UserWallService,
     ProfileCompletionService,
     UserActivityFeedService,

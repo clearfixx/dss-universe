@@ -4381,6 +4381,76 @@ describe('DSS API (e2e)', () => {
       .send({ query: '{ apiInfo { status } }' })
       .expect(200);
 
+    // A guest counts once its browser presents the presence cookie.
+    await request(app.getHttpServer())
+      .post('/api/graphql')
+      .set('User-Agent', 'Mozilla/5.0 DSS Guest')
+      .set('Cookie', 'dss_presence=6f3f0d5e-1c7b-4a59-9a52-3d0f0f9d2c11')
+      .send({ query: 'mutation { touchPresence }' })
+      .expect(200);
+    const pulse = await request(app.getHttpServer())
+      .post('/api/graphql')
+      .send({
+        query: `{
+          communityPulse {
+            totalOnline onlineMembers onlineGuests
+            online { username role }
+            record { count reachedAt }
+            newestMember { username }
+            birthdays { username }
+          }
+        }`,
+      })
+      .expect(200);
+    const block = (
+      pulse.body as {
+        data: {
+          communityPulse: {
+            totalOnline: number;
+            onlineGuests: number;
+            record: { count: number } | null;
+          };
+        };
+      }
+    ).data.communityPulse;
+    expect(block.onlineGuests).toBeGreaterThanOrEqual(1);
+    expect(block.record!.count).toBeGreaterThanOrEqual(block.totalOnline);
+
+    const birthday = (input: string) =>
+      request(app.getHttpServer())
+        .post('/api/graphql')
+        .set('Authorization', `Bearer ${token}`)
+        .send({
+          query: `mutation { updateBirthday(input: ${input}) { day month visible } }`,
+        })
+        .expect(200);
+    const refused = await birthday('{ day: 30, month: 2, visible: true }');
+    expect((refused.body as { errors?: unknown[] }).errors).toBeDefined();
+    const today = new Intl.DateTimeFormat('en-US', {
+      timeZone: 'Europe/Kyiv',
+      month: 'numeric',
+      day: 'numeric',
+    }).formatToParts(new Date());
+    const part = (type: string) =>
+      today.find((item) => item.type === type)!.value;
+    await birthday(
+      `{ day: ${part('day')}, month: ${part('month')}, visible: true }`,
+    );
+    const celebrated = await request(app.getHttpServer())
+      .post('/api/graphql')
+      .send({ query: '{ communityPulse { birthdays { username } } }' })
+      .expect(200);
+    expect(JSON.stringify(celebrated.body)).toContain(username);
+    await birthday('{ visible: true }');
+
+    // The settings page reads these through the owner's own Viewer type.
+    const own = await request(app.getHttpServer())
+      .post('/api/graphql')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ query: '{ viewer { socialLinks { platform } } }' })
+      .expect(200);
+    expect(own.body).toEqual({ data: { viewer: { socialLinks: [] } } });
+
     const summary = await request(app.getHttpServer())
       .post('/api/graphql')
       .set('Authorization', `Bearer ${token}`)

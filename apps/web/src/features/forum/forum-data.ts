@@ -49,6 +49,7 @@ import {
   type ForumTopicSort,
   type ForumTopPeriod,
   type ForumViewerCollection,
+  CommunityPulseDocument,
 } from "@/gql/graphql";
 import { getClient } from "@/lib/apollo/rsc-client";
 
@@ -379,4 +380,16 @@ export async function loadAccountBanRules() {
   } catch {
     return null;
   }
+}
+
+/** The members block; the page renders without it when unavailable. */
+export async function loadCommunityPulse() {
+  return orNull(async () => {
+    const result = await getClient().query({
+      query: CommunityPulseDocument,
+      context: await authContext(),
+      fetchPolicy: "no-cache",
+    });
+    return result.data?.communityPulse ?? null;
+  });
 }
