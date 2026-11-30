@@ -37,6 +37,8 @@ import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 
 import { DssApplicationShell } from "@/components/shell/session-application-shell";
+import { loadAdminCommandDeckAccess } from "@/features/auth/admin-access";
+import { QuickSettingsButton } from "@/features/command-deck/quick-settings-button";
 import { loadSessionViewer } from "@/features/auth/session-data";
 import { ForumStatePanel } from "@/features/forum/forum-states";
 import {
@@ -171,6 +173,9 @@ export default async function ForumSectionRoute({
   const { category, forum, parent } = found;
 
   const viewer = await loadSessionViewer();
+  const administers = viewer
+    ? Boolean(await loadAdminCommandDeckAccess())
+    : false;
   const sort = pick(
     query.sort,
     SORTS.map((s) => s.id),
@@ -390,6 +395,12 @@ export default async function ForumSectionRoute({
                 </div>
               ))}
             </dl>
+            {administers ? (
+              <QuickSettingsButton
+                target={{ kind: "forum", id: forumId }}
+                name={forum.title}
+              />
+            ) : null}
             {viewer ? (
               <Link
                 href={`/community/forum/new?forum=${forumId}`}
