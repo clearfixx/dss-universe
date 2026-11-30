@@ -391,6 +391,7 @@ export function ForumPostCard({
             isAccepted={accepted}
             path={path}
             canReply={canReply}
+            canReport={Boolean(viewerId) && post.author?.id !== viewerId}
             ban={
               banRules && post.author && post.author.id !== viewerId
                 ? {
