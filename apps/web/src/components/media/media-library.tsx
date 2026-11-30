@@ -60,10 +60,10 @@ import {
 } from "./media-library.utils";
 
 function statusClass(status: MediaStatus): string {
-  if (status === "READY") return "border-emerald-400/25 text-emerald-300";
-  if (status === "FAILED") return "border-red-400/25 text-red-300";
-  if (status === "QUARANTINED") return "border-amber-400/25 text-amber-300";
-  return "border-sky-400/25 text-sky-300";
+  if (status === "READY") return "border-success/25 text-success";
+  if (status === "FAILED") return "border-destructive/25 text-destructive";
+  if (status === "QUARANTINED") return "border-warning/25 text-warning";
+  return "border-border text-link";
 }
 
 export async function MediaLibrary({
@@ -141,20 +141,20 @@ export async function MediaLibrary({
     <div className="space-y-6">
       <div className="flex flex-col justify-between gap-4 xl:flex-row xl:items-end">
         <div>
-          <p className="text-sm uppercase tracking-[0.2em] text-cyan-300">
+          <p className="text-sm uppercase tracking-[0.2em] text-link">
             Mission Control · Storage operations
           </p>
-          <h1 className="mt-2 text-3xl font-semibold text-white">
+          <h1 className="mt-2 text-3xl font-semibold text-foreground">
             DSS Media Platform
           </h1>
-          <p className="mt-2 max-w-2xl text-sm text-slate-400">
+          <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
             Inspect assets, lifecycle states, visibility, storage usage, and
             processing failures across the Universe.
           </p>
         </div>
         <Badge
           variant="outline"
-          className="border-emerald-400/25 bg-emerald-400/5 text-emerald-300"
+          className="border-success/25 bg-success/5 text-success"
         >
           <Database /> GraphQL catalog online
         </Badge>
@@ -162,31 +162,31 @@ export async function MediaLibrary({
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {metricCards.map(({ label, value, hint, icon: Icon }) => (
-          <Card key={label} className="bg-white/[0.035]">
+          <Card key={label} className="bg-card">
             <CardHeader>
               <CardDescription>{label}</CardDescription>
-              <Icon className="size-5 text-cyan-300" />
+              <Icon className="size-5 text-link" />
             </CardHeader>
             <CardContent>
-              <p className="font-mono text-2xl font-semibold text-white">
+              <p className="font-mono text-2xl font-semibold text-foreground">
                 {value}
               </p>
-              <p className="mt-1 text-xs text-slate-500">{hint}</p>
+              <p className="mt-1 text-xs text-muted-foreground">{hint}</p>
             </CardContent>
           </Card>
         ))}
       </div>
 
-      <Card className="bg-white/[0.025]">
+      <Card className="bg-card">
         <CardContent>
           <form className="grid gap-3 lg:grid-cols-[minmax(16rem,1fr)_repeat(4,auto)]">
             <div className="relative">
-              <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-500" />
+              <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 type="search"
                 name="search"
                 defaultValue={searchParams.search}
-                className="border-white/10 bg-black/20 pl-9"
+                className="border-input bg-field pl-9"
                 placeholder="Filename, MIME type or checksum"
                 aria-label="Search Media Library"
               />
@@ -194,7 +194,7 @@ export async function MediaLibrary({
             <select
               name="status"
               defaultValue={searchParams.status ?? ""}
-              className="h-8 rounded-lg border border-white/10 bg-slate-950 px-3 text-sm"
+              className="h-10 rounded-md border border-input bg-field px-3 text-sm"
               aria-label="Filter by status"
             >
               <option value="">All states</option>
@@ -205,7 +205,7 @@ export async function MediaLibrary({
             <select
               name="kind"
               defaultValue={searchParams.kind ?? ""}
-              className="h-8 rounded-lg border border-white/10 bg-slate-950 px-3 text-sm"
+              className="h-10 rounded-md border border-input bg-field px-3 text-sm"
               aria-label="Filter by kind"
             >
               <option value="">All kinds</option>
@@ -216,7 +216,7 @@ export async function MediaLibrary({
             <select
               name="visibility"
               defaultValue={searchParams.visibility ?? ""}
-              className="h-8 rounded-lg border border-white/10 bg-slate-950 px-3 text-sm"
+              className="h-10 rounded-md border border-input bg-field px-3 text-sm"
               aria-label="Filter by visibility"
             >
               <option value="">All visibility</option>
@@ -225,7 +225,7 @@ export async function MediaLibrary({
               ))}
             </select>
             <div className="flex gap-2">
-              <label className="flex h-8 items-center gap-2 rounded-lg border border-white/10 px-3 text-xs text-slate-300">
+              <label className="flex h-10 items-center gap-2 rounded-md border border-border px-3 text-xs text-foreground">
                 <input
                   type="checkbox"
                   name="orphaned"
@@ -250,9 +250,9 @@ export async function MediaLibrary({
           {mediaLibrary.items.map((item) => {
             const Icon = item.kind === "IMAGE" ? FileImage : File;
             return (
-              <Card key={item.id} className="bg-white/[0.035]">
+              <Card key={item.id} className="bg-card">
                 <CardHeader>
-                  <div className="mb-3 grid size-11 place-items-center rounded-xl bg-cyan-400/10 text-cyan-300">
+                  <div className="mb-3 grid size-11 place-items-center rounded-card bg-secondary text-link">
                     <Icon className="size-5" />
                   </div>
                   <CardTitle className="truncate">
@@ -275,13 +275,13 @@ export async function MediaLibrary({
                   </div>
                   <dl className="grid grid-cols-2 gap-3 text-xs">
                     <div>
-                      <dt className="text-slate-500">Size</dt>
+                      <dt className="text-muted-foreground">Size</dt>
                       <dd className="mt-1 font-mono">
                         {formatBytes(item.size)}
                       </dd>
                     </div>
                     <div>
-                      <dt className="text-slate-500">Dimensions</dt>
+                      <dt className="text-muted-foreground">Dimensions</dt>
                       <dd className="mt-1 font-mono">
                         {item.width && item.height
                           ? `${item.width}×${item.height}`
@@ -289,12 +289,12 @@ export async function MediaLibrary({
                       </dd>
                     </div>
                     <div className="col-span-2">
-                      <dt className="text-slate-500">Media ID</dt>
+                      <dt className="text-muted-foreground">Media ID</dt>
                       <dd className="mt-1 truncate font-mono">{item.id}</dd>
                     </div>
                   </dl>
                   {item.failureCode ? (
-                    <div className="flex items-center gap-2 rounded-lg border border-red-400/15 bg-red-400/5 p-2 text-xs text-red-300">
+                    <div className="flex items-center gap-2 rounded-md border border-destructive/15 bg-destructive/5 p-2 text-xs text-destructive">
                       <AlertTriangle className="size-4" />
                       {item.failureCode}
                     </div>

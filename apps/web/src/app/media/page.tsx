@@ -12,6 +12,7 @@
  * ===============================================================
  */
 
+import { DesignScope } from "@/components/ui/design-scope";
 import { MediaLibrary } from "@/components/media/media-library";
 import { DssApplicationShell } from "@/components/shell/session-application-shell";
 
@@ -29,7 +30,9 @@ type MediaPageProps = {
 export default async function MediaPage({ searchParams }: MediaPageProps) {
   return (
     <DssApplicationShell>
-      <MediaLibrary searchParams={await searchParams} />
+      <DesignScope revision="kanagawa">
+        <MediaLibrary searchParams={await searchParams} />
+      </DesignScope>
     </DssApplicationShell>
   );
 }
