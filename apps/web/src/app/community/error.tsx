@@ -34,7 +34,7 @@ export default function CommunityError({
   const [details, setDetails] = useState(false);
   return (
     <DesignScope revision="kanagawa" className="flex min-h-dvh items-center justify-center bg-background px-4 text-foreground">
-      <div className="w-full max-w-lg rounded-2xl border border-border bg-card">
+      <div className="w-full max-w-lg rounded-card border border-border bg-card">
         <ForumStatePanel
           headingLevel={1}
           tone="danger"
@@ -45,7 +45,7 @@ export default function CommunityError({
               <button
                 type="button"
                 onClick={() => retry()}
-                className="inline-flex h-10 items-center gap-2 rounded-md border border-border px-4 text-sm font-medium text-white hover:bg-secondary"
+                className="inline-flex h-10 items-center gap-2 rounded-md border border-border px-4 text-sm font-medium text-foreground hover:bg-secondary focus-visible:outline-2 focus-visible:outline-ring"
               >
                 <RotateCw className="size-4" aria-hidden="true" />
                 Оновити
@@ -54,7 +54,7 @@ export default function CommunityError({
                 type="button"
                 aria-expanded={details}
                 onClick={() => setDetails((open) => !open)}
-                className="inline-flex h-10 items-center gap-2 rounded-md border border-border px-4 text-sm font-medium text-white hover:bg-secondary"
+                className="inline-flex h-10 items-center gap-2 rounded-md border border-border px-4 text-sm font-medium text-foreground hover:bg-secondary focus-visible:outline-2 focus-visible:outline-ring"
               >
                 <Info className="size-4" aria-hidden="true" />
                 Деталі

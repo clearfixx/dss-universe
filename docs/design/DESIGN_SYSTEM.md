@@ -138,3 +138,9 @@ Profile settings and unavailable state, platform appearance form and notificatio
 ### DFR-04E — Command Deck internal surfaces
 
 Administrative feature views inherit the existing Kanagawa shell scope. Community administration, section settings, tags, moderator assignment, ranking and XP settings, bans, appeals, rules and static page management use semantic neutral surfaces, dividers, text and control radii. Native form submission, role checks, server actions and destructive/status distinctions remain intact. Rich editor implementation and UI Kit comparison scope are unchanged. CI and browser acceptance pending; remaining literal color and focus audit belongs to DFR-04F.
+
+### DFR-04F1 — Consistency audit and acceptance blockers
+
+Public static pages and placeholder module routes now explicitly opt into Kanagawa; community error controls use semantic foreground and focus. Source inspection confirms DesignScope defaults to v1 and uses React context for portals, and the public shell leaves route children outside its chrome scopes. Media Library still has literal legacy colors; AuthGateway uses separate CSS modules. Neither was migrated in this pass, pending a boundary review of media/upload and authentication surfaces. Editor document rendering remains unchanged.
+
+CI evidence: PR #253 is open/draft; at 9d9c02fc check-runs was empty and the latest listed Actions runs were for 8e74266c (successful). Quality Gate listens to pull_request and pushes to main/develop, not arbitrary feature-branch pushes. Missing PR-triggered runs are not evidence of passing checks; the exact cause is unconfirmed. Do not activate globally or merge until the current head passes CI and browser acceptance, including portal inheritance and upload regression.
