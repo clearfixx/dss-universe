@@ -156,6 +156,7 @@ query ForumCategories {
       position
       active
       allowsGatedContent
+      allowAttachments
       showCounts
       moderators {
         ...ForumMemberCard
@@ -171,6 +172,7 @@ query ForumCategories {
         position
         active
         allowsGatedContent
+        allowAttachments
         showCounts
         moderators {
           ...ForumMemberCard

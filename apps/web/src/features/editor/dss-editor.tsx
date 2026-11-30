@@ -76,6 +76,8 @@ import {
   type EditorMediaSelection,
   type EditorMentionSelection,
 } from "./editor-resource-dialog";
+import { EditorUploadQueue } from "./editor-upload-queue";
+import { useEditorUploads } from "./use-editor-uploads";
 import styles from "./dss-editor.module.css";
 
 type DialogToolId = Extract<
@@ -102,6 +104,8 @@ type DssEditorProps = {
   editable?: boolean;
   ariaLabel?: string;
   onDocumentChange?: (document: EditorDocument) => void;
+  /** True while a file is still on its way into the document. */
+  onUploadingChange?: (uploading: boolean) => void;
   /** Blocks to append; a new `key` appends again. */
   insertion?: { key: number; blocks: EditorNode[] } | null;
   onRequestAction?: (request: DssEditorActionRequest) => void;
@@ -145,9 +149,9 @@ const TOOL_PRESENTATION: Record<
   blockquote: { label: "Quote", icon: Quote },
   codeBlock: { label: "Code block", icon: Braces },
   mention: { label: "Mention user", icon: AtSign },
-  image: { label: "Insert image", icon: FileImage },
-  video: { label: "Insert video", icon: Video },
-  attachment: { label: "Attach file", icon: Paperclip },
+  image: { label: "Вставити зображення", icon: FileImage },
+  video: { label: "Вставити відео", icon: Video },
+  attachment: { label: "Прикріпити файл", icon: Paperclip },
   contentGate: { label: "Прихований вміст", icon: LockKeyhole },
   aiAssist: { label: "DSS AI Core", icon: Sparkles },
   table: { label: "Insert table", icon: Table2 },
@@ -168,6 +172,7 @@ export function DssEditor({
   onDocumentChange,
   insertion = null,
   onRequestAction,
+  onUploadingChange,
 }: DssEditorProps) {
   const [activeDialog, setActiveDialog] = useState<DialogToolId | null>(null);
   // The attached file the conditions dialog is open for.
@@ -193,6 +198,36 @@ export function DssEditor({
       });
     },
   });
+  const [dragging, setDragging] = useState(false);
+  const uploads = useEditorUploads((uploaded) => {
+    if (!editor || editor.isDestroyed) return;
+    // Appended at the end without moving the cursor: the author keeps typing.
+    // Before a trailing empty line, so several files leave no gaps between them.
+    const { doc } = editor.state;
+    const last = doc.lastChild;
+    const trailing =
+      last?.type.name === "paragraph" && last.content.size === 0
+        ? last.nodeSize
+        : 0;
+    editor.commands.insertContentAt(
+      doc.content.size - trailing,
+      mediaNode(uploaded.mode, uploaded.mediaId, uploaded.label),
+      { updateSelection: false },
+    );
+  }, onUploadingChange);
+  const takesFiles =
+    editable &&
+    !onRequestAction &&
+    resolved.toolbar.some((group) => group.tools.includes("attachment"));
+  /** Dropped and pasted files are attached; the picture button places inline. */
+  const addFiles = (files: File[]): void => {
+    uploads.add(files, activeDialog === "image" ? "image" : "attachment");
+    if (activeDialog === "image" || activeDialog === "attachment") {
+      setActiveDialog(null);
+    }
+  };
+  const carriesFiles = (event: React.DragEvent): boolean =>
+    takesFiles && Array.from(event.dataTransfer.types).includes("Files");
   const inserted = useRef(0);
   useEffect(() => {
     if (!editor || !insertion || inserted.current === insertion.key) return;
@@ -311,20 +346,11 @@ export function DssEditor({
   };
   const insertMedia = (selection: EditorMediaSelection): void => {
     if (!editor || !activeDialog) return;
-    const content =
-      activeDialog === "attachment"
-        ? {
-            type: "attachment",
-            attrs: { mediaId: selection.id, label: selection.label },
-          }
-        : {
-            type: "mediaReference",
-            attrs: {
-              mediaId: selection.id,
-              alt: selection.label,
-              caption: "",
-            },
-          };
+    const content = mediaNode(
+      activeDialog === "attachment" ? "attachment" : "image",
+      selection.id,
+      selection.label,
+    );
     editor.chain().focus().insertContent(content).run();
     setActiveDialog(null);
   };
@@ -514,7 +540,43 @@ export function DssEditor({
   };
 
   return (
-    <section className={styles.shell} aria-label={ariaLabel}>
+    <section
+      className={styles.shell}
+      aria-label={ariaLabel}
+      data-dragging={dragging || undefined}
+      // Capture phase: files never reach the text engine's own handlers.
+      onDragOverCapture={(event) => {
+        if (!carriesFiles(event)) return;
+        event.preventDefault();
+        setDragging(true);
+      }}
+      onDragLeave={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+          setDragging(false);
+        }
+      }}
+      onDropCapture={(event) => {
+        setDragging(false);
+        if (!carriesFiles(event)) return;
+        event.preventDefault();
+        event.stopPropagation();
+        addFiles(Array.from(event.dataTransfer.files));
+      }}
+      onPasteCapture={(event) => {
+        const files = Array.from(event.clipboardData.files);
+        // Office apps copy text together with a picture of it: keep the text.
+        if (
+          !takesFiles ||
+          !files.length ||
+          event.clipboardData.getData("text/plain")
+        ) {
+          return;
+        }
+        event.preventDefault();
+        event.stopPropagation();
+        addFiles(files);
+      }}
+    >
       {editable ? (
         <div
           className={styles.toolbar}
@@ -544,6 +606,12 @@ export function DssEditor({
         </div>
       ) : null}
       <EditorContent className={styles.surface} editor={editor} />
+      <EditorUploadQueue
+        uploads={uploads.uploads}
+        onConfirmImages={uploads.confirmImages}
+        onCancelImages={uploads.cancelImages}
+        onDismiss={uploads.remove}
+      />
       {editable &&
       (profile === "FORUM_TOPIC" || profile === "FORUM_REPLY") &&
       permissions.includes("CONTENT_GATE_CONFIGURE") ? (
@@ -604,10 +672,21 @@ export function DssEditor({
           mode={activeDialog}
           onClose={() => setActiveDialog(null)}
           onSelect={insertMedia}
+          onFiles={addFiles}
         />
       ) : null}
     </section>
   );
+}
+
+function mediaNode(
+  mode: "image" | "attachment",
+  mediaId: string,
+  label: string,
+) {
+  return mode === "attachment"
+    ? { type: "attachment", attrs: { mediaId, label } }
+    : { type: "mediaReference", attrs: { mediaId, alt: label, caption: "" } };
 }
 
 function tableCell(type: "tableHeader" | "tableCell", text: string) {

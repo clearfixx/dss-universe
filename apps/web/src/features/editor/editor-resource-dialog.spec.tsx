@@ -25,16 +25,11 @@ import {
   EditorMediaDialog,
   EditorMentionDialog,
 } from "./editor-resource-dialog";
-import {
-  searchEditorMedia,
-  searchMentionMembers,
-  uploadEditorMedia,
-} from "./editor-actions";
+import { searchEditorMedia, searchMentionMembers } from "./editor-actions";
 
 vi.mock("./editor-actions", () => ({
   searchEditorMedia: vi.fn(),
   searchMentionMembers: vi.fn(),
-  uploadEditorMedia: vi.fn(),
 }));
 
 afterEach(() => {
@@ -59,8 +54,14 @@ describe("DSS Editor resource dialogs", () => {
     });
     const select = vi.fn();
     render(
-      <EditorMediaDialog mode="image" onClose={vi.fn()} onSelect={select} />,
+      <EditorMediaDialog
+        mode="image"
+        onClose={vi.fn()}
+        onSelect={select}
+        onFiles={vi.fn()}
+      />,
     );
+    fireEvent.click(screen.getByRole("tab", { name: "Мої файли" }));
 
     expect(await screen.findByText("nebula.png")).toBeInTheDocument();
     expect(searchEditorMedia).toHaveBeenCalledWith({
@@ -81,72 +82,39 @@ describe("DSS Editor resource dialogs", () => {
       error: "SIGNED_OUT",
     });
     render(
-      <EditorMediaDialog mode="image" onClose={vi.fn()} onSelect={vi.fn()} />,
+      <EditorMediaDialog
+        mode="image"
+        onClose={vi.fn()}
+        onSelect={vi.fn()}
+        onFiles={vi.fn()}
+      />,
     );
+    fireEvent.click(screen.getByRole("tab", { name: "Мої файли" }));
     expect(await screen.findByText(/Сесія закінчилась/)).toBeInTheDocument();
   });
 
-  it("sends a new image through the Media upload server action", async () => {
-    vi.mocked(searchEditorMedia).mockResolvedValue({ ok: true, items: [] });
-    vi.mocked(uploadEditorMedia).mockResolvedValue({
-      sessionId: "session-1",
-      filename: "new-nebula.png",
-      status: "COMPLETED",
-    });
-    const { container } = render(
-      <EditorMediaDialog mode="image" onClose={vi.fn()} onSelect={vi.fn()} />,
-    );
-
-    const file = new File(["png"], "new-nebula.png", { type: "image/png" });
-    const input =
-      container.querySelector<HTMLInputElement>('input[type="file"]');
-    expect(input).not.toBeNull();
-    fireEvent.change(input!, {
-      target: { files: [file] },
-    });
-
-    await waitFor(() => expect(uploadEditorMedia).toHaveBeenCalledTimes(1));
-    const [mode, formData] = vi.mocked(uploadEditorMedia).mock.calls[0]!;
-    expect(mode).toBe("image");
-    expect((formData.get("file") as File).name).toBe("new-nebula.png");
-    expect(
-      await screen.findByText(/entered Media processing/),
-    ).toBeInTheDocument();
-  });
-
-  it("warns about metadata before attaching an image as a file", async () => {
-    vi.mocked(searchEditorMedia).mockResolvedValue({ ok: true, items: [] });
-    vi.mocked(uploadEditorMedia).mockResolvedValue({
-      sessionId: "session-2",
-      filename: "photo.jpg",
-      status: "COMPLETED",
-    });
+  it("starts on the upload tab and hands every chosen file to the editor", () => {
+    const files = vi.fn();
     const { container } = render(
       <EditorMediaDialog
         mode="attachment"
         onClose={vi.fn()}
         onSelect={vi.fn()}
+        onFiles={files}
       />,
     );
-    const input =
-      container.querySelector<HTMLInputElement>('input[type="file"]')!;
-    const pick = () =>
-      fireEvent.change(input, {
-        target: {
-          files: [new File(["jpg"], "photo.jpg", { type: "image/jpeg" })],
-        },
-      });
-
-    pick();
-    expect(screen.getByRole("alert")).toHaveTextContent("GPS-координати");
-    fireEvent.click(screen.getByRole("button", { name: "Скасувати" }));
-    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-    expect(uploadEditorMedia).not.toHaveBeenCalled();
-
-    pick();
-    fireEvent.click(screen.getByRole("button", { name: "Завантажити як є" }));
-    await waitFor(() => expect(uploadEditorMedia).toHaveBeenCalledTimes(1));
-    expect(vi.mocked(uploadEditorMedia).mock.calls[0]![0]).toBe("attachment");
+    expect(screen.getByRole("tab", { name: "Завантажити" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    const chosen = [new File(["a"], "a.zip"), new File(["b"], "b.md")];
+    fireEvent.change(
+      container.querySelector<HTMLInputElement>('input[type="file"]')!,
+      { target: { files: chosen } },
+    );
+    expect(files).toHaveBeenCalledWith(chosen);
+    // Earlier files are looked up only when their tab is opened.
+    expect(searchEditorMedia).not.toHaveBeenCalled();
   });
 
   it("debounces member search and returns a structured mention selection", async () => {

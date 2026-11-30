@@ -21,6 +21,10 @@ export class MediaUploadSessionGraphqlMapper {
       id: session.id,
       policyKey: session.policyKey,
       status: session.status,
+      mediaId:
+        typeof session.metadata?.mediaId === 'string'
+          ? session.metadata.mediaId
+          : null,
       originalFilename: session.originalFilename,
       declaredMimeType: session.declaredMimeType,
       declaredSize: session.declaredSize,

@@ -31,6 +31,7 @@ import { Button } from "@/components/ui/button";
 import { DssEditor } from "@/features/editor/dss-editor";
 
 import { createForumReply } from "./forum-actions";
+import { forumEditorPermissions } from "./forum-editor-permissions";
 import { forumQuotedNumbers } from "./forum-quote-model";
 import {
   FORUM_REPLY_EVENT,
@@ -42,6 +43,7 @@ export function ForumReplyComposer({
   path,
   lastPage,
   allowsGatedContent = false,
+  allowsAttachments = false,
 }: {
   topicId: string;
   path: string;
@@ -49,6 +51,8 @@ export function ForumReplyComposer({
   lastPage: string;
   /** The section lets posts hide content (Command Deck switch). */
   allowsGatedContent?: boolean;
+  /** The section lets posts carry files. */
+  allowsAttachments?: boolean;
 }) {
   const router = useRouter();
   const [document, setDocument] = useState<EditorDocument>(() =>
@@ -62,6 +66,7 @@ export function ForumReplyComposer({
   } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
+  const [uploading, setUploading] = useState(false);
 
   useEffect(() => {
     let key = 0;
@@ -126,7 +131,11 @@ export function ForumReplyComposer({
       <DssEditor
         key={version}
         profile="FORUM_REPLY"
-        permissions={allowsGatedContent ? ["CONTENT_GATE_CONFIGURE"] : []}
+        permissions={forumEditorPermissions(
+          allowsAttachments,
+          allowsGatedContent,
+        )}
+        onUploadingChange={setUploading}
         initialDocument={document}
         onDocumentChange={setDocument}
         insertion={insertion}
@@ -146,10 +155,14 @@ export function ForumReplyComposer({
           type="button"
           className="ml-auto"
           onClick={submit}
-          disabled={pending}
+          disabled={pending || uploading}
         >
           <Send className="size-4" aria-hidden="true" />
-          {pending ? "Надсилаємо…" : "Надіслати відповідь"}
+          {uploading
+            ? "Файли обробляються…"
+            : pending
+              ? "Надсилаємо…"
+              : "Надіслати відповідь"}
         </Button>
       </div>
     </section>

@@ -46,6 +46,8 @@ export class MediaUploadController {
   @UseInterceptors(
     FileInterceptor('file', {
       limits: { files: 1, fileSize: MAX_MULTIPART_FILE_SIZE },
+      // Without it a Cyrillic filename never matches its upload session.
+      defParamCharset: 'utf8',
     }),
   )
   async upload(
