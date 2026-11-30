@@ -19,6 +19,7 @@ import { Home } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { DesignScope } from "@/components/ui/design-scope";
 import { DssApplicationShell } from "@/components/shell/session-application-shell";
 import { ForumStatePanel } from "@/features/forum/forum-states";
 
@@ -32,11 +33,12 @@ export default function CommunityNotFound() {
         { label: "404" },
       ]}
     >
-      <div className="mx-auto mt-6 max-w-xl rounded-2xl border border-white/[0.07] bg-card">
+      <DesignScope revision="kanagawa">
+      <div className="mx-auto mt-6 max-w-xl rounded-2xl border border-border bg-card">
         <ForumStatePanel
           headingLevel={1}
           icon={
-            <span className="text-2xl font-bold tracking-tight text-violet-200">
+            <span className="text-2xl font-bold tracking-tight text-link">
               404
             </span>
           }
@@ -44,7 +46,7 @@ export default function CommunityNotFound() {
           actions={
             <Link
               href="/"
-              className="inline-flex h-10 items-center gap-2 rounded-lg border border-white/15 px-4 text-sm font-medium text-white hover:border-violet-400"
+              className="inline-flex h-10 items-center gap-2 rounded-md border border-border px-4 text-sm font-medium text-white hover:bg-secondary"
             >
               <Home className="size-4" aria-hidden="true" />
               На головну
@@ -55,6 +57,7 @@ export default function CommunityNotFound() {
           або приховано.
         </ForumStatePanel>
       </div>
+      </DesignScope>
     </DssApplicationShell>
   );
 }

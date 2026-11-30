@@ -75,7 +75,7 @@ export function ForumStatePanel({
           "flex size-16 items-center justify-center rounded-2xl [&_svg]:size-8",
           tone === "danger"
             ? "bg-destructive/10 text-destructive"
-            : "bg-primary/15 text-violet-300",
+            : "bg-primary/15 text-link",
         )}
         aria-hidden="true"
       >
@@ -83,7 +83,7 @@ export function ForumStatePanel({
       </span>
       <Heading className="text-lg font-semibold text-white">{title}</Heading>
       {children ? (
-        <div className="max-w-md text-sm text-slate-400">{children}</div>
+        <div className="max-w-md text-sm text-muted-foreground">{children}</div>
       ) : null}
       {actions ? (
         <div className="mt-2 flex flex-wrap justify-center gap-2">
@@ -110,7 +110,7 @@ export function ForumReadOnlyNotice({
   return (
     <div
       role="status"
-      className="flex items-start gap-3 rounded-xl border border-warning/40 bg-warning/10 p-4 text-sm text-amber-100"
+      className="flex items-start gap-3 rounded-card border border-warning/40 bg-warning/10 p-4 text-sm text-amber-100"
     >
       <Lock
         className="mt-0.5 size-5 shrink-0 text-warning"
@@ -142,7 +142,7 @@ function Bar({ className }: { className?: string }) {
   return (
     <span
       className={cn(
-        "block rounded-full bg-white/[0.07] motion-safe:animate-pulse",
+        "block rounded-full bg-secondary motion-safe:animate-pulse",
         className,
       )}
     />
@@ -152,13 +152,13 @@ function Bar({ className }: { className?: string }) {
 /** Topic list placeholder with the same row height as the real list. */
 export function ForumListSkeleton({ rows = 6 }: { rows?: number }) {
   return (
-    <ul className="overflow-hidden rounded-xl border border-white/[0.07] bg-card">
+    <ul className="overflow-hidden rounded-card border border-border bg-card">
       {Array.from({ length: rows }, (_, index) => (
         <li
           key={index}
-          className="flex items-center gap-3 border-t border-white/[0.05] px-4 py-3.5 first:border-t-0"
+          className="flex items-center gap-3 border-t border-border px-4 py-3.5 first:border-t-0"
         >
-          <span className="size-10 shrink-0 rounded-lg bg-white/[0.07] motion-safe:animate-pulse" />
+          <span className="size-10 shrink-0 rounded-md bg-secondary motion-safe:animate-pulse" />
           <span className="min-w-0 flex-1 space-y-2">
             <Bar className="h-3 w-2/5" />
             <Bar className="h-2.5 w-4/5" />
@@ -174,7 +174,7 @@ export function ForumListSkeleton({ rows = 6 }: { rows?: number }) {
 export function ForumPageSkeleton() {
   return (
     <div className="min-h-dvh bg-background text-foreground">
-      <div className="flex h-16 items-center gap-4 border-b border-white/[0.07] px-4 lg:px-6">
+      <div className="flex h-16 items-center gap-4 border-b border-border px-4 lg:px-6">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src="/brand/dss-logo-mark.svg"
@@ -184,8 +184,8 @@ export function ForumPageSkeleton() {
           className="h-8 w-9 opacity-80"
         />
         <Bar className="h-3 w-28" />
-        <Bar className="ml-auto hidden h-9 w-72 rounded-lg md:block" />
-        <span className="size-9 rounded-full bg-white/[0.07]" />
+        <Bar className="ml-auto hidden h-9 w-72 rounded-md md:block" />
+        <span className="size-9 rounded-full bg-secondary" />
       </div>
       <main
         className="mx-auto max-w-7xl space-y-5 px-4 py-6 lg:px-6"
@@ -197,9 +197,9 @@ export function ForumPageSkeleton() {
         <Bar className="h-3 w-48" />
         <Bar className="h-7 w-72 max-w-full" />
         <div className="flex gap-3">
-          <Bar className="h-8 w-28 rounded-lg bg-primary/25" />
-          <Bar className="h-8 w-24 rounded-lg" />
-          <Bar className="h-8 w-24 rounded-lg" />
+          <Bar className="h-8 w-28 rounded-md bg-primary/25" />
+          <Bar className="h-8 w-24 rounded-md" />
+          <Bar className="h-8 w-24 rounded-md" />
         </div>
         <ForumListSkeleton />
       </main>

@@ -23,6 +23,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { DesignScope } from "@/components/ui/design-scope";
 import { DssApplicationShell } from "@/components/shell/session-application-shell";
 import { forumCount, forumMemberName } from "@/features/forum/forum-format";
 import { searchPage } from "@/features/forum/forum-search-model";
@@ -90,10 +91,10 @@ export default async function StaffSanctionsRoute({ searchParams }: Props) {
     ? journal.items.find((item) => item.subjectId === member)?.subject
     : null;
   const pill = (active: boolean) =>
-    `inline-flex h-9 items-center rounded-lg border px-3 text-sm ${
+    `inline-flex h-9 items-center rounded-md border px-3 text-sm ${
       active
         ? "border-violet-500 bg-primary/20 font-semibold text-white"
-        : "border-white/10 text-slate-300 hover:border-violet-400/60"
+        : "border-border text-foreground hover:bg-secondary"
     }`;
 
   return (
@@ -105,16 +106,17 @@ export default async function StaffSanctionsRoute({ searchParams }: Props) {
         { label: "Журнал санкцій" },
       ]}
     >
+      <DesignScope revision="kanagawa">
       <div className="space-y-5">
         <header className="flex items-center gap-4">
-          <span className="hidden size-14 items-center justify-center rounded-2xl bg-primary/25 text-violet-200 sm:flex">
+          <span className="hidden size-14 items-center justify-center rounded-2xl bg-primary/25 text-link sm:flex">
             <ScrollText className="size-7" aria-hidden="true" />
           </span>
           <div>
             <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
               Журнал санкцій
             </h1>
-            <p className="text-sm text-slate-400">
+            <p className="text-sm text-muted-foreground">
               Попередження та режим «Лише читання» для учасників спільноти.
               Видно лише персоналу.
             </p>
@@ -123,14 +125,14 @@ export default async function StaffSanctionsRoute({ searchParams }: Props) {
 
         <nav
           aria-label="Журнал модерації"
-          className="flex overflow-x-auto border-b border-white/[0.07]"
+          className="flex overflow-x-auto border-b border-border"
         >
           <span
             aria-current="page"
-            className="relative inline-flex h-11 shrink-0 items-center gap-2 px-4 text-sm font-semibold text-white after:absolute after:inset-x-3 after:bottom-0 after:h-0.5 after:rounded-full after:bg-violet-500"
+            className="relative inline-flex h-11 shrink-0 items-center gap-2 px-4 text-sm font-semibold text-white after:absolute after:inset-x-3 after:bottom-0 after:h-0.5 after:rounded-full after:bg-primary"
           >
             Санкції
-            <span className="rounded-md bg-white/[0.07] px-1.5 text-xs">
+            <span className="rounded-md bg-secondary px-1.5 text-xs">
               {forumCount(journal.total)}
             </span>
           </span>
@@ -139,7 +141,7 @@ export default async function StaffSanctionsRoute({ searchParams }: Props) {
               key={label}
               title="Скоро"
               aria-disabled="true"
-              className="inline-flex h-11 shrink-0 items-center px-4 text-sm text-slate-500"
+              className="inline-flex h-11 shrink-0 items-center px-4 text-sm text-muted-foreground"
             >
               {label}
             </span>
@@ -172,7 +174,7 @@ export default async function StaffSanctionsRoute({ searchParams }: Props) {
           {member ? (
             <Link
               href={href({ member: null, page: 1 })}
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-white/[0.06] px-3 text-sm text-slate-200 hover:bg-white/[0.1]"
+              className="inline-flex h-9 items-center gap-1.5 rounded-md bg-secondary px-3 text-sm text-foreground hover:bg-secondary"
             >
               Учасник: {memberName ? forumMemberName(memberName) : "вибраний"}
               <X className="size-3.5" aria-label="Прибрати фільтр" />
@@ -181,7 +183,7 @@ export default async function StaffSanctionsRoute({ searchParams }: Props) {
         </div>
 
         {journal.items.length === 0 ? (
-          <div className="rounded-xl border border-white/[0.07] bg-card">
+          <div className="rounded-card border border-border bg-card">
             <ForumStatePanel icon={<ScrollText />} title="Записів немає">
               {kind || activeOnly || member
                 ? "Змініть фільтри, щоб побачити інші санкції."
@@ -209,19 +211,19 @@ export default async function StaffSanctionsRoute({ searchParams }: Props) {
               <Link
                 href={href({ page: page - 1 })}
                 aria-label="Попередня сторінка"
-                className="flex size-9 items-center justify-center rounded-lg border border-white/10 hover:border-violet-400"
+                className="flex size-9 items-center justify-center rounded-md border border-border hover:bg-secondary"
               >
                 <ChevronLeft className="size-4" aria-hidden="true" />
               </Link>
             ) : null}
-            <span className="text-sm text-slate-300">
+            <span className="text-sm text-foreground">
               Сторінка {page} з {pages}
             </span>
             {page < pages ? (
               <Link
                 href={href({ page: page + 1 })}
                 aria-label="Наступна сторінка"
-                className="flex size-9 items-center justify-center rounded-lg border border-white/10 hover:border-violet-400"
+                className="flex size-9 items-center justify-center rounded-md border border-border hover:bg-secondary"
               >
                 <ChevronRight className="size-4" aria-hidden="true" />
               </Link>
@@ -229,6 +231,7 @@ export default async function StaffSanctionsRoute({ searchParams }: Props) {
           </nav>
         ) : null}
       </div>
+      </DesignScope>
     </DssApplicationShell>
   );
 }

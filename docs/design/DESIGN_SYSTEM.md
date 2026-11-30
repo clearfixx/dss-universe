@@ -122,3 +122,7 @@ Topic detail opts into Kanagawa; post cards, quote blocks, action bars, rating, 
 ### DFR-04B3 — Community authoring and discovery
 
 New topic, search and following routes opt into Kanagawa. Topic composer and inline post editor use semantic field surfaces and visible keyboard focus; existing native form controls, query parameters, validation, permissions and submission logic are retained. Post permalink route remains a redirect. Rich editor source is unchanged; inherited scope and upload integration require browser regression checks. Prior B2 CI was not yet reported when this package was prepared.
+
+### DFR-04B4 — Community moderation and feedback
+
+Moderation overview, trash, sanctions, personal sanctions, not-found, error and hub loading opt into Kanagawa. Shared moderation controls, trash table and feedback surfaces use semantic neutral colors. Existing destructive/status distinctions, permission checks, restoration and sanction logic are retained. Native GET filters remain native. CI for B2/B3 was not available at preparation time; full visual acceptance remains outstanding.

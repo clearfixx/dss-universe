@@ -73,10 +73,10 @@ function Action({
     <button
       type="button"
       onClick={onClick}
-      className={`flex min-h-10 items-center gap-2 rounded-lg border px-3 text-left text-sm transition ${
+      className={`flex min-h-10 items-center gap-2 rounded-md border px-3 text-left text-sm transition ${
         danger
           ? "border-rose-500/30 text-rose-200 hover:bg-rose-500/10"
-          : "border-white/10 text-slate-200 hover:border-violet-400/40 hover:bg-white/5"
+          : "border-border text-foreground hover:bg-secondary hover:bg-secondary"
       }`}
     >
       {icon}
@@ -338,23 +338,23 @@ export function ForumTopicModeration({
       {abilities.moderate ? (
         <nav
           aria-label="Зона модерації"
-          className="mt-3 flex flex-wrap gap-x-4 gap-y-1 border-t border-white/[0.07] pt-3 text-sm"
+          className="mt-3 flex flex-wrap gap-x-4 gap-y-1 border-t border-border pt-3 text-sm"
         >
           <Link
             href="/community/moderation"
-            className="text-violet-300 hover:underline"
+            className="text-link hover:underline"
           >
             Зона модерації
           </Link>
           <Link
             href="/community/moderation/trash"
-            className="text-violet-300 hover:underline"
+            className="text-link hover:underline"
           >
             Кошик
           </Link>
           <Link
             href="/community/moderation/sanctions"
-            className="text-violet-300 hover:underline"
+            className="text-link hover:underline"
           >
             Санкції
           </Link>
