@@ -30,6 +30,8 @@ import {
   EyeOff,
   Fingerprint,
   Flag,
+  PenLine,
+  PenOff,
   MoreHorizontal,
   Pencil,
   Quote,
@@ -53,6 +55,7 @@ import {
 import type { ForumReportCategory } from "@/gql/graphql";
 import { cn } from "@/lib/utils";
 
+import { banSignature, liftSignatureBan } from "./forum-signature-actions";
 import { reportForumPost } from "./forum-report-actions";
 import { REPORT_REASONS } from "./forum-report-model";
 import { ForumActionDialog } from "./forum-action-dialog";
@@ -82,7 +85,9 @@ type DialogKey =
   | "purge"
   | "ban"
   | "network"
-  | "report";
+  | "report"
+  | "signatureBan"
+  | "signatureAllow";
 
 const plain =
   "inline-flex min-h-8 items-center gap-1.5 rounded-md px-2 text-[13px] text-slate-300 transition hover:bg-white/[0.06] hover:text-white disabled:pointer-events-none disabled:opacity-40";
@@ -110,6 +115,7 @@ export function ForumPostActionBar({
   canReply,
   ban = null,
   canReport = false,
+  signatureControl = null,
 }: {
   topicId: string;
   post: Readonly<{
@@ -135,6 +141,8 @@ export function ForumPostActionBar({
   canReply: boolean;
   /** A signed-in member looking at somebody else's post. */
   canReport?: boolean;
+  /** Set when the viewer may ban or restore the author's signature. */
+  signatureControl?: "CAN_BAN" | "BANNED" | null;
   /** Set when the viewer may ban this author permanently. */
   ban?: Readonly<{
     authorId: string;
@@ -155,6 +163,7 @@ export function ForumPostActionBar({
     canAccept ||
     staffMenu ||
     reportable ||
+    signatureControl !== null ||
     (abilities.purge && !purged) ||
     ban !== null;
 
@@ -278,6 +287,21 @@ export function ForumPostActionBar({
           <DropdownMenuContent align="start" className="w-56">
             {reportable
               ? menuItem("report", <Flag aria-hidden="true" />, "Поскаржитися")
+              : null}
+            {signatureControl === "CAN_BAN"
+              ? menuItem(
+                  "signatureBan",
+                  <PenOff aria-hidden="true" />,
+                  "Заборонити підпис",
+                  true,
+                )
+              : null}
+            {signatureControl === "BANNED"
+              ? menuItem(
+                  "signatureAllow",
+                  <PenLine aria-hidden="true" />,
+                  "Дозволити підпис",
+                )
               : null}
             {canAccept
               ? menuItem(
@@ -500,6 +524,48 @@ export function ForumPostActionBar({
         fields={reasonField}
         run={(values) => warnForumPostAuthor(post.id, values.reason)}
       />
+      {signatureControl && post.author ? (
+        <>
+          <ForumActionDialog
+            {...dialogProps("signatureBan")}
+            title="Заборонити підпис"
+            description="Підпис автора зникне з усіх дописів, і змінити його буде не можна. Причину автор побачить у налаштуваннях."
+            confirmLabel="Заборонити"
+            destructive
+            fields={[
+              {
+                name: "reason",
+                label: "Причина",
+                kind: "textarea",
+                required: true,
+              },
+              {
+                name: "days",
+                label: "Тривалість",
+                kind: "select",
+                required: true,
+                options: [
+                  { value: "1", label: "1 день" },
+                  { value: "7", label: "7 днів" },
+                  { value: "30", label: "30 днів" },
+                  { value: "365", label: "1 рік" },
+                  { value: "0", label: "Безстроково" },
+                ],
+              },
+            ]}
+            run={(values) =>
+              banSignature(post.author!.id, values.reason, values.days)
+            }
+          />
+          <ForumActionDialog
+            {...dialogProps("signatureAllow")}
+            title="Дозволити підпис?"
+            description="Заборону буде знято, а збережений підпис знову з’явиться під дописами."
+            confirmLabel="Дозволити"
+            run={() => liftSignatureBan(post.author!.id)}
+          />
+        </>
+      ) : null}
       <ForumActionDialog
         {...dialogProps("report")}
         title="Поскаржитися на допис"
