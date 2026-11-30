@@ -29,6 +29,7 @@ import { ForumModerationService } from '@api/modules/forum/infrastructure/prisma
 import { ForumReportCategory } from '@api/modules/forum/domain/types/forum-report.type';
 import { ForumReportsService } from '@api/modules/forum/infrastructure/prisma-forum-reports';
 import { ForumSignaturesService } from '@api/modules/forum/infrastructure/prisma-forum-signatures';
+import { ForumPremoderationService } from '@api/modules/forum/infrastructure/prisma-forum-premoderation';
 import { PrismaForumSearch } from '@api/modules/forum/infrastructure/prisma-forum-search';
 import { ForumStructureService } from '@api/modules/forum/infrastructure/prisma-forum-structure';
 import { ForumTopicsService } from '@api/modules/forum/infrastructure/prisma-forum-topics';
@@ -52,6 +53,7 @@ describe('Forum admin settings (e2e)', () => {
   let search: PrismaForumSearch;
   let reports: ForumReportsService;
   let signatures: ForumSignaturesService;
+  let premoderation: ForumPremoderationService;
   const facts = new Map<string, Partial<ForumViewerFacts>>();
 
   beforeAll(async () => {
@@ -112,6 +114,12 @@ describe('Forum admin settings (e2e)', () => {
     search = new PrismaForumSearch(fixture.prisma, viewers);
     reports = new ForumReportsService(fixture.prisma, audit, viewers, topics);
     signatures = new ForumSignaturesService(fixture.prisma, audit, viewers);
+    premoderation = new ForumPremoderationService(
+      fixture.prisma,
+      audit,
+      viewers,
+      topics,
+    );
   }, 60000);
 
   afterAll(async () => {
@@ -539,6 +547,112 @@ describe('Forum admin settings (e2e)', () => {
     await expect(shown()).resolves.toBeNull();
     await signatures.setEnabled(admin, true);
     await expect(shown()).resolves.toBe('Build.\nShare.');
+  });
+
+  it('creates a held post only when a moderator approves it', async () => {
+    const { admin, categoryId, forumId } = await section();
+    const keeper = await user();
+    await structure.assignModerator(admin, categoryId, keeper, forumId);
+    const author = await user();
+    const topic = await open(admin, forumId, 'Premoderated');
+    await expect(
+      premoderation.setSetting(keeper, forumId, 'ALL', 5),
+    ).rejects.toMatchObject({ code: 'ACCESS_DENIED' });
+    await premoderation.setSetting(admin, forumId, 'ALL', 5);
+    await rested(author);
+
+    const draft = {
+      topicId: topic.id,
+      documentJson: 'held reply',
+      replyToNumber: null,
+      quotedNumbers: [],
+    };
+    const replies = () =>
+      fixture.prisma.forumPost.count({ where: { topicId: topic.id } });
+    await expect(topics.reply(author, draft)).rejects.toMatchObject({
+      message: 'Posts in this forum wait for approval.',
+    });
+    // The team is never held, and cannot queue a post by mistake.
+    await expect(premoderation.submit(keeper, draft)).rejects.toMatchObject({
+      code: 'CONFLICT',
+    });
+    const id = await premoderation.submit(author, draft, {
+      ipAddress: '10.0.0.9',
+      userAgent: 'held-agent',
+    });
+    await expect(replies()).resolves.toBe(1);
+    await expect(premoderation.queue(author, 10)).resolves.toMatchObject({
+      total: 0,
+    });
+    await expect(premoderation.queue(keeper, 10)).resolves.toMatchObject({
+      total: 1,
+      items: [{ id, title: 'Premoderated', status: 'PENDING' }],
+    });
+    await expect(premoderation.approve(author, id)).rejects.toMatchObject({
+      code: 'ACCESS_DENIED',
+    });
+
+    const { postId } = await premoderation.approve(keeper, id);
+    await expect(replies()).resolves.toBe(2);
+    await expect(
+      fixture.prisma.forumPost.findUniqueOrThrow({ where: { id: postId } }),
+    ).resolves.toMatchObject({ authorId: author, state: 'VISIBLE' });
+    await expect(
+      fixture.prisma.forumSubmission.findUniqueOrThrow({ where: { id } }),
+    ).resolves.toMatchObject({
+      status: 'APPROVED',
+      ipAddress: null,
+      userAgent: null,
+    });
+    await expect(premoderation.approve(admin, id)).rejects.toMatchObject({
+      code: 'CONFLICT',
+    });
+
+    // Rejection keeps the text and the reason for the author alone.
+    const second = await premoderation.submit(author, draft);
+    await premoderation.revise(author, second, 'better reply');
+    await expect(
+      premoderation.reject(keeper, second, ' '),
+    ).rejects.toMatchObject({ code: 'INVALID_INPUT' });
+    await premoderation.reject(keeper, second, 'off topic');
+    await expect(
+      premoderation.mine(author, { topicId: topic.id }),
+    ).resolves.toMatchObject([
+      {
+        status: 'REJECTED',
+        rejectionReason: 'off topic',
+        documentJson: 'better reply',
+      },
+    ]);
+    await expect(
+      premoderation.revise(author, second, 'again'),
+    ).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    await expect(replies()).resolves.toBe(2);
+    await expect(premoderation.withdraw(keeper, second)).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+    });
+    await premoderation.withdraw(author, second);
+
+    // A failed publication leaves the post waiting.
+    const third = await premoderation.submit(author, draft);
+    await moderation.archiveTopic(admin, topic.id);
+    await expect(premoderation.approve(keeper, third)).rejects.toBeDefined();
+    await expect(
+      fixture.prisma.forumSubmission.findUniqueOrThrow({
+        where: { id: third },
+      }),
+    ).resolves.toMatchObject({ status: 'PENDING' });
+
+    // Newcomers wait only until they have enough published posts.
+    await premoderation.setSetting(admin, forumId, 'NEWCOMERS', 1);
+    await rested(author);
+    await expect(open(author, forumId, 'No longer new')).resolves.toBeDefined();
+    const newcomer = await user();
+    await expect(open(newcomer, forumId, 'First words')).rejects.toMatchObject({
+      message: 'Posts in this forum wait for approval.',
+    });
+    await premoderation.setSetting(admin, forumId, 'OFF', 5);
+    await expect(open(newcomer, forumId, 'Free')).resolves.toBeDefined();
   });
 
   it('keeps unlisted sections out of lists and unsearchable ones out of search', async () => {

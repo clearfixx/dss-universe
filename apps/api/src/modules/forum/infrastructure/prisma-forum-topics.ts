@@ -89,6 +89,11 @@ import {
   normalizeClientInfo,
   type ForumClientInfo,
 } from '../domain/forum-network.rules';
+import {
+  ForumHeldForReview,
+  isHeld,
+  type ForumCreationMode,
+} from '../domain/forum-premoderation.rules';
 import { FORUM_POST_MEDIA, type ForumPostMedia } from './forum-post-media.port';
 
 const PRODUCER = 'dss.api.forum';
@@ -181,6 +186,7 @@ export class ForumTopicsService implements ForumInteractionDecisions {
       documentJson: string;
     },
     client?: ForumClientInfo,
+    mode: ForumCreationMode = 'publish',
   ): Promise<{ topic: ForumTopicSummary; firstPostId: string }> {
     const viewer = await this.authenticated(actorId);
     const forum = await this.visibleForum(input.forumId, viewer);
@@ -205,7 +211,11 @@ export class ForumTopicsService implements ForumInteractionDecisions {
     const mediaIds = await this.attachableMedia(actorId, content.document, []);
     this.requireAttachmentsAllowed(forum, mediaIds);
     await this.requireAttachmentLimits(actorId, forum, mediaIds, []);
-    const exempt = await this.cooldownExempt(viewer, forum.categoryId);
+    await this.requireNotHeld(mode, viewer, forum.categoryId, forum);
+    // An approved post was written earlier: no cooldown applies to it.
+    const exempt =
+      mode === 'approve' ||
+      (await this.cooldownExempt(viewer, forum.categoryId));
     const topicId = randomUUID();
     const postId = randomUUID();
     const now = new Date();
@@ -268,12 +278,11 @@ export class ForumTopicsService implements ForumInteractionDecisions {
       quotedNumbers: number[];
     },
     client?: ForumClientInfo,
+    mode: ForumCreationMode = 'publish',
   ): Promise<ForumPostView> {
     const viewer = await this.authenticated(actorId);
-    const { categoryId, allowsGatedContent, forum } = await this.visibleTopic(
-      input.topicId,
-      viewer,
-    );
+    const { categoryId, allowsGatedContent, forum, topic } =
+      await this.visibleTopic(input.topicId, viewer);
     const closed =
       !forum.allowReplies &&
       !(await this.isModerator(viewer, categoryId, forum));
@@ -293,7 +302,16 @@ export class ForumTopicsService implements ForumInteractionDecisions {
     const mediaIds = await this.attachableMedia(actorId, content.document, []);
     this.requireAttachmentsAllowed(forum, mediaIds);
     await this.requireAttachmentLimits(actorId, forum, mediaIds, []);
-    const exempt = await this.cooldownExempt(viewer, categoryId);
+    // A reply that could never be published must not wait in the queue.
+    if (mode === 'submit' && topic.state !== 'OPEN') {
+      throw new ForumCommandError(
+        'CONFLICT',
+        'Replies are allowed only in open topics.',
+      );
+    }
+    await this.requireNotHeld(mode, viewer, categoryId, forum);
+    const exempt =
+      mode === 'approve' || (await this.cooldownExempt(viewer, categoryId));
     const postId = randomUUID();
     const now = new Date();
     await this.prisma.$transaction(async (tx) => {
@@ -1547,6 +1565,46 @@ export class ForumTopicsService implements ForumInteractionDecisions {
       throw new ForumCommandError('ACCESS_DENIED', 'Sign in to post.');
     }
     return viewer;
+  }
+
+  /**
+   * Premoderation: a held post is reported instead of created. `submit`
+   * only checks, so it never goes on to create anything.
+   */
+  private async requireNotHeld(
+    mode: ForumCreationMode,
+    viewer: ForumViewerFacts,
+    categoryId: string,
+    forum: { id: string; parentId: string | null; grant?: ForumAccessGrant },
+  ): Promise<void> {
+    if (mode === 'approve') return;
+    if (await this.heldForReview(viewer, categoryId, forum)) {
+      throw new ForumHeldForReview();
+    }
+    if (mode === 'submit') {
+      throw new ForumCommandError(
+        'CONFLICT',
+        'Your posts here do not wait for approval.',
+      );
+    }
+  }
+
+  async heldForReview(
+    viewer: ForumViewerFacts,
+    categoryId: string,
+    forum: { id: string; parentId: string | null; grant?: ForumAccessGrant },
+  ): Promise<boolean> {
+    const setting = await this.prisma.forumPremoderation.findUnique({
+      where: { forumId: forum.id },
+      select: { mode: true, threshold: true },
+    });
+    if (!setting || (await this.isModerator(viewer, categoryId, forum))) {
+      return false;
+    }
+    const published = await this.prisma.forumPost.count({
+      where: { authorId: viewer.subjectId!, state: 'VISIBLE' },
+    });
+    return isHeld(setting.mode, setting.threshold, published);
   }
 
   private async cooldownExempt(

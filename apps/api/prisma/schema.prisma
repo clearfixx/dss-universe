@@ -449,6 +449,7 @@ model User {
   pollBallots             PollBallot[]
   forumPostReports        ForumPostReport[]            @relation("ForumPostReporter")
   forumSignature          ForumSignature?
+  forumSubmissions        ForumSubmission[]
   forumSignatureBans      ForumSignatureBan[]
   forumModeratorRoles     ForumModeratorAssignment[]   @relation("ForumModerator")
   forumModeratorsAssigned ForumModeratorAssignment[]   @relation("ForumModeratorAssigner")
@@ -2941,6 +2942,8 @@ model Forum {
   parent               Forum?                     @relation("ForumSubforums", fields: [parentId], references: [id], onDelete: Restrict)
   subforums            Forum[]                    @relation("ForumSubforums")
   followers            ForumFollow[]
+  premoderation        ForumPremoderation?
+  submissions          ForumSubmission[]
 
   @@unique([categoryId, slug])
   @@index([categoryId, parentId, position, id])
@@ -3132,6 +3135,54 @@ model ForumPostReport {
   @@index([status, createdAt])
   @@index([postId, status])
   @@map("forum_post_reports")
+}
+
+enum ForumPremoderationMode {
+  NEWCOMERS
+  ALL
+}
+
+/// A forum with premoderation; no row means it is off.
+model ForumPremoderation {
+  forumId   String                 @id
+  mode      ForumPremoderationMode
+  threshold Int
+
+  forum Forum @relation(fields: [forumId], references: [id], onDelete: Cascade)
+
+  @@map("forum_premoderation")
+}
+
+enum ForumSubmissionStatus {
+  PENDING
+  PUBLISHING
+  APPROVED
+  REJECTED
+}
+
+/// A post waiting for approval; the real topic or reply is created only then.
+model ForumSubmission {
+  id              String                @id @default(uuid())
+  forumId         String
+  topicId         String?
+  authorId        String
+  status          ForumSubmissionStatus @default(PENDING)
+  payload         Json
+  excerpt         String
+  ipAddress       String?
+  userAgent       String?
+  createdAt       DateTime              @default(now())
+  decidedById     String?
+  decidedAt       DateTime?
+  rejectionReason String?
+  publishedPostId String?
+
+  forum  Forum @relation(fields: [forumId], references: [id], onDelete: Restrict)
+  author User  @relation(fields: [authorId], references: [id], onDelete: Restrict)
+
+  @@index([status, createdAt])
+  @@index([authorId, status])
+  @@map("forum_submissions")
 }
 
 model ForumSignature {
