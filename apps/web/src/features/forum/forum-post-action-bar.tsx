@@ -80,11 +80,11 @@ type DialogKey =
   | "network";
 
 const plain =
-  "inline-flex min-h-8 items-center gap-1.5 rounded-md px-2 text-[13px] text-slate-300 transition hover:bg-white/[0.06] hover:text-white disabled:pointer-events-none disabled:opacity-40";
+  "inline-flex min-h-8 items-center gap-1.5 rounded-md px-2 text-[13px] text-foreground transition hover:bg-secondary hover:text-white disabled:pointer-events-none disabled:opacity-40";
 const iconOnly =
-  "inline-flex size-8 items-center justify-center rounded-md text-slate-300 transition hover:bg-white/[0.06] hover:text-white disabled:cursor-default disabled:opacity-40";
+  "inline-flex size-8 items-center justify-center rounded-md text-foreground transition hover:bg-secondary hover:text-white disabled:cursor-default disabled:opacity-40";
 const staff =
-  "inline-flex min-h-7 items-center gap-1.5 rounded px-2 text-xs text-slate-300 transition hover:bg-white/[0.06] hover:text-white disabled:cursor-default disabled:opacity-40";
+  "inline-flex min-h-7 items-center gap-1.5 rounded px-2 text-xs text-foreground transition hover:bg-secondary hover:text-white disabled:cursor-default disabled:opacity-40";
 
 const reasonField = [
   {
@@ -168,7 +168,7 @@ export function ForumPostActionBar({
     <div
       role="toolbar"
       aria-label={`Дії з дописом #${post.number}`}
-      className="flex flex-wrap items-center gap-0.5 rounded-lg bg-white/[0.03] p-1"
+      className="flex flex-wrap items-center gap-0.5 rounded-md bg-secondary p-1"
     >
       <div
         className={cn(
@@ -329,11 +329,11 @@ export function ForumPostActionBar({
 
       {abilities.moderate ? (
         <div className="ml-auto flex items-center gap-2 pl-1">
-          <span className="text-xs text-slate-400">Модерація:</span>
+          <span className="text-xs text-muted-foreground">Модерація:</span>
           <div
             role="group"
             aria-label={`Модерація допису #${post.number}`}
-            className="flex items-center divide-x divide-white/10 rounded-md bg-white/[0.04]"
+            className="flex items-center divide-x divide-border rounded-md bg-secondary"
           >
             {!purged ? (
               <button

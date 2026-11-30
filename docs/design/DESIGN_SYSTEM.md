@@ -114,3 +114,7 @@ Public catalog, article, loading/error states, editorial list and existing edito
 ### DFR-04B1 — Community Hub browsing
 
 Hub and forum section routes opt into Kanagawa. Shared section and topic rows use semantic surfaces, dividers and text colors while preserving responsive columns, subforum disclosure, counts, links and visibility. Topic detail, composers, moderation and editor/upload surfaces remain separate migration targets. Newsroom scope assertion updated. CI and visual acceptance pending.
+
+### DFR-04B2 — Community topic detail
+
+Topic detail opts into Kanagawa; post cards, quote blocks, action bars, rating, polls and reply composer chrome use semantic neutral surfaces and text. Existing status colors and permission checks are retained. The rich editor implementation is unchanged, but its inherited topic scope requires visual regression checks including upload integration. No voting, moderation or submission logic changed. CI and browser acceptance pending.

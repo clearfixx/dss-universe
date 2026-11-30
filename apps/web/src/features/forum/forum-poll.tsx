@@ -67,14 +67,14 @@ export function ForumPoll({
   return (
     <section
       aria-labelledby={`poll-${poll.id}`}
-      className="rounded-xl bg-card p-4"
+      className="rounded-card bg-card p-4"
     >
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        <BarChart3 className="size-5 text-violet-300" aria-hidden="true" />
+        <BarChart3 className="size-5 text-link" aria-hidden="true" />
         <h2 id={`poll-${poll.id}`} className="font-semibold">
           {poll.question}
         </h2>
-        <span className="rounded-md bg-violet-500/20 px-2 py-0.5 text-xs text-violet-200">
+        <span className="rounded-md bg-violet-500/20 px-2 py-0.5 text-xs text-link">
           {poll.visibility === "ANONYMOUS"
             ? "Анонімне опитування"
             : "Відкрите опитування"}
@@ -94,17 +94,17 @@ export function ForumPoll({
                   <span className="flex items-center gap-1.5">
                     {mine ? (
                       <Check
-                        className="size-4 text-violet-300"
+                        className="size-4 text-link"
                         aria-label="Ваш вибір"
                       />
                     ) : null}
                     {option.label}
                   </span>
-                  <span className="text-slate-400">
+                  <span className="text-muted-foreground">
                     {share}% ({option.voteCount})
                   </span>
                 </div>
-                <div className="h-2 rounded-full bg-white/10">
+                <div className="h-2 rounded-full bg-secondary">
                   <div
                     className={`h-2 rounded-full ${mine ? "bg-violet-400" : "bg-violet-600"}`}
                     style={{ width: `${share}%` }}
@@ -120,14 +120,14 @@ export function ForumPoll({
           {options.map((option) => (
             <label
               key={option.id}
-              className="flex min-h-9 cursor-pointer items-center gap-3 rounded-md bg-white/[0.04] px-3 text-sm hover:bg-white/[0.07]"
+              className="flex min-h-9 cursor-pointer items-center gap-3 rounded-md bg-secondary px-3 text-sm hover:bg-secondary"
             >
               <input
                 type={single ? "radio" : "checkbox"}
                 name={`poll-${poll.id}`}
                 checked={chosen.includes(option.id)}
                 onChange={() => toggle(option.id)}
-                className="accent-violet-500"
+                className="accent-primary"
               />
               {option.label}
             </label>
@@ -136,7 +136,7 @@ export function ForumPoll({
       )}
 
       <div className="mt-4 flex flex-wrap items-center gap-3">
-        <p className="text-xs text-slate-500">
+        <p className="text-xs text-muted-foreground">
           {poll.totalBallots} голосів
           {single ? "" : ` · до ${poll.maxChoices} варіантів`} · голос не
           змінюється

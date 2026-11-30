@@ -48,14 +48,14 @@ export function ForumQuoteBlock({
   }, []);
 
   return (
-    <blockquote className="rounded-r-lg border-l-2 border-violet-400 bg-white/[0.03] py-2 pr-3 pl-4 text-slate-300">
+    <blockquote className="rounded-r-lg border-l-2 border-violet-400 bg-secondary py-2 pr-3 pl-4 text-foreground">
       {author ? (
-        <p className="mb-1 text-xs text-slate-400">
-          <span className="font-semibold text-slate-200">{author}</span>{" "}
+        <p className="mb-1 text-xs text-muted-foreground">
+          <span className="font-semibold text-foreground">{author}</span>{" "}
           {postId ? (
             <Link
               href={`/community/forum/posts/${postId}`}
-              className="text-violet-300 hover:underline"
+              className="text-link hover:underline"
             >
               #{number}
             </Link>
@@ -80,7 +80,7 @@ export function ForumQuoteBlock({
           type="button"
           aria-expanded={expanded}
           onClick={() => setExpanded(!expanded)}
-          className="mt-1 text-xs font-medium text-violet-300 hover:underline"
+          className="mt-1 text-xs font-medium text-link hover:underline"
         >
           {expanded ? "Згорнути" : "Показати все повідомлення"}
         </button>

@@ -103,14 +103,14 @@ export function ForumReplyComposer({
     <section
       id="forum-reply"
       aria-labelledby="forum-reply-title"
-      className="rounded-2xl border border-white/10 bg-slate-950/60 p-4 sm:p-5"
+      className="rounded-2xl border border-border bg-card p-4 sm:p-5"
     >
       <div className="mb-3 flex flex-wrap items-center gap-3">
         <h2 id="forum-reply-title" className="font-semibold">
           Ваша відповідь
         </h2>
         {target !== null ? (
-          <span className="inline-flex items-center gap-2 rounded-lg bg-violet-500/15 px-2.5 py-1 text-xs text-violet-200">
+          <span className="inline-flex items-center gap-2 rounded-md bg-violet-500/15 px-2.5 py-1 text-xs text-link">
             Відповідь на #{target}
             <button
               type="button"
@@ -138,7 +138,7 @@ export function ForumReplyComposer({
             {error}
           </p>
         ) : (
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-muted-foreground">
             Між дописами діє кулдаун 60 секунд.
           </p>
         )}
