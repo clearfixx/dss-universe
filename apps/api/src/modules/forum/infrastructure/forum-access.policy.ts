@@ -21,6 +21,7 @@
 import type { ForumAccessRule, Prisma } from '@prisma/client';
 import {
   effectiveAccess,
+  isTeamOnly,
   viewerGrant,
   type ForumAccessGrant,
   type ForumAccessMatrix,
@@ -96,6 +97,17 @@ export class ForumAccessPolicy {
         forum.id,
         viewerGrant(viewer, this.resolve(forum, rules)),
       ]),
+    );
+  }
+
+  /** Which of these sections only the team sees. */
+  async teamOnly(forums: readonly ForumRef[]): Promise<Set<string>> {
+    if (forums.length === 0) return new Set();
+    const rules = await this.prisma.forumAccessRule.findMany();
+    return new Set(
+      forums
+        .filter((forum) => isTeamOnly(this.resolve(forum, rules)))
+        .map(({ id }) => id),
     );
   }
 

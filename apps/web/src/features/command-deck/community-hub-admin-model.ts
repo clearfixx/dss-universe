@@ -81,3 +81,22 @@ export function toForumInput(draft: ForumDraft): ForumInput {
   void _id;
   return input;
 }
+
+export function findForumDraft(
+  categories: ReadonlyArray<{
+    forums: ReadonlyArray<
+      ForumDraft & { subforums: ReadonlyArray<ForumDraft> }
+    >;
+  }>,
+  forumId: string,
+): ForumDraft | null {
+  for (const { forums } of categories) {
+    for (const forum of forums) {
+      const found = [forum, ...forum.subforums].find(
+        ({ id }) => id === forumId,
+      );
+      if (found) return toForumDraft(found);
+    }
+  }
+  return null;
+}

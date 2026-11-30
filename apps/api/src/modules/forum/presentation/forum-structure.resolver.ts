@@ -196,8 +196,12 @@ export class ForumSubforumModel {
   @Field(() => Int) position!: number;
   @Field() active!: boolean;
   @Field() allowsGatedContent!: boolean;
-  @Field() allowTopics!: boolean;
-  @Field() allowReplies!: boolean;
+  @Field({ description: 'Only the team (moderator role and above) sees it.' })
+  teamOnly!: boolean;
+  @Field({ description: 'When false, only the team starts topics.' })
+  allowTopics!: boolean;
+  @Field({ description: 'When false, only the team replies.' })
+  allowReplies!: boolean;
   @Field() allowPolls!: boolean;
   @Field() allowAttachments!: boolean;
   @Field() listed!: boolean;
@@ -584,6 +588,7 @@ export class ForumStructureResolver {
         position: child.position,
         active: child.active,
         allowsGatedContent: child.allowsGatedContent,
+        teamOnly: child.teamOnly,
         allowTopics: child.allowTopics,
         allowReplies: child.allowReplies,
         allowPolls: child.allowPolls,

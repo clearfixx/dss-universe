@@ -38,6 +38,11 @@ import type { ReactNode } from "react";
 
 import { DssApplicationShell } from "@/components/shell/session-application-shell";
 import { loadAdminCommandDeckAccess } from "@/features/auth/admin-access";
+import { SectionQuickControls } from "@/features/command-deck/section-quick-controls";
+import {
+  ForumSectionBadges,
+  isReadOnlySection,
+} from "@/features/forum/forum-section-badges";
 import { QuickSettingsButton } from "@/features/command-deck/quick-settings-button";
 import { loadSessionViewer } from "@/features/auth/session-data";
 import { ForumStatePanel } from "@/features/forum/forum-states";
@@ -264,6 +269,11 @@ export default async function ForumSectionRoute({
         />
       </ForumTopicSlot>
     ) : null;
+  const mayStartTopic =
+    forum.allowTopics ||
+    administers ||
+    manageable.length > 0 ||
+    forum.moderators.some((member) => member.id === viewer?.id);
   const activeTags = tags.filter((tag) => tag.active);
   const filtered =
     filter !== "ALL" ||
@@ -358,7 +368,7 @@ export default async function ForumSectionRoute({
               <ForumSectionIcon slug={forum.slug} className="size-14" />
               <div className="min-w-0">
                 <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
-                  {forum.title}
+                  {forum.title} <ForumSectionBadges section={forum} />
                 </h1>
                 {forum.description ? (
                   <p className="mt-0.5 text-sm text-slate-400">
@@ -396,12 +406,19 @@ export default async function ForumSectionRoute({
               ))}
             </dl>
             {administers ? (
+              <SectionQuickControls
+                forumId={forumId}
+                title={forum.title}
+                readOnly={isReadOnlySection(forum)}
+              />
+            ) : null}
+            {administers ? (
               <QuickSettingsButton
                 target={{ kind: "forum", id: forumId }}
                 name={forum.title}
               />
             ) : null}
-            {viewer ? (
+            {viewer && !mayStartTopic ? null : viewer ? (
               <Link
                 href={`/community/forum/new?forum=${forumId}`}
                 className="inline-flex h-10 items-center gap-2 rounded-lg bg-violet-600 px-4 text-sm font-semibold text-white hover:bg-violet-500"
@@ -430,7 +447,20 @@ export default async function ForumSectionRoute({
               >
                 Підфоруми
               </h2>
-              <ForumSectionList sections={subforums} />
+              <ForumSectionList
+                sections={subforums}
+                controls={
+                  administers
+                    ? (section) => (
+                        <SectionQuickControls
+                          forumId={section.id}
+                          title={section.title}
+                          readOnly={isReadOnlySection(section)}
+                        />
+                      )
+                    : undefined
+                }
+              />
             </section>
           ) : null}
 
