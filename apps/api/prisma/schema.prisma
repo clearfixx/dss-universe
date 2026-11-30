@@ -394,91 +394,92 @@ model User {
   coverMedia          Media?               @relation("UserCover", fields: [coverMediaId], references: [id], onDelete: SetNull)
   mediaUploadSessions MediaUploadSession[]
 
-  roles                   UserRole[]
-  directPermissions       UserPermission[]
-  accessMemberships       AccessGroupMembership[]
-  sessions                Session[]
-  passwordReset           PasswordReset?
-  emailVerification       EmailVerification?
-  twoFactor               UserTwoFactor?
-  socialLinks             UserSocialLink[]
-  privacySettings         UserPrivacySettings?
-  followers               UserFollow[]                 @relation("UserFollowers")
-  following               UserFollow[]                 @relation("UserFollowing")
-  blockedUsers            UserBlock[]                  @relation("UserBlocker")
-  blockedByUsers          UserBlock[]                  @relation("UserBlocked")
-  editedCommunityRules    CommunityRule[]              @relation("CommunityRuleEditor")
-  accountBans             AccountBan[]                 @relation("AccountBanSubject")
-  issuedAccountBans       AccountBan[]                 @relation("AccountBanIssuer")
-  liftedAccountBans       AccountBan[]                 @relation("AccountBanLifter")
-  decidedBanAppeals       BanAppeal[]                  @relation("BanAppealDecider")
-  createdStaticPages      StaticPage[]                 @relation("StaticPageCreator")
-  updatedStaticPages      StaticPage[]                 @relation("StaticPageEditor")
-  wallPosts               UserWallPost[]               @relation("ProfileWallOwner")
-  authoredWallPosts       UserWallPost[]               @relation("ProfileWallAuthor")
-  notificationPreferences UserNotificationPreferences?
-  reputationGiven         ReputationEntry[]            @relation("ReputationActor")
-  reputationReceived      ReputationEntry[]            @relation("ReputationRecipient")
-  communityPointEntries   CommunityPointEntry[]        @relation("CommunityPointRecipient")
-  levelTransitions        LevelTransition[]
-  commentsAuthored        Comment[]                    @relation("CommentAuthor")
-  commentDrafts           CommentDraft[]
-  commentRevisions        CommentRevision[]            @relation("CommentRevisionEditor")
-  commentsDeleted         Comment[]                    @relation("CommentDeletedBy")
-  mentionsAuthored        Mention[]                    @relation("MentionActor")
-  mentionsReceived        Mention[]                    @relation("MentionRecipient")
-  mentionNotifications      MentionNotification[]       @relation("MentionNotificationRecipient")
-  sentMentionNotifications  MentionNotification[]       @relation("MentionNotificationActor")
-  reactions               Reaction[]
-  bookmarks               Bookmark[]
-  interactionViews        InteractionView[]
-  interactionShares       InteractionShare[]
-  titleGrants             UserTitleGrant[]
-  selectedTitle           UserTitleSelection?
-  achievementAwards       AchievementAward[]
-  activityFeedState       ActivityFeedState?
-  contentReports          ContentReport[]              @relation("ContentReportReporter")
-  contentReportsReviewed  ContentReport[]              @relation("ContentReportReviewer")
-  moderationAnnotations   ModerationAnnotation[]       @relation("ModerationAnnotationActor")
-  annotationsRevoked      ModerationAnnotation[]       @relation("ModerationAnnotationRevoker")
-  sanctionsReceived       ModerationSanction[]         @relation("ModerationSanctionSubject")
-  sanctionsIssued         ModerationSanction[]         @relation("ModerationSanctionIssuer")
-  sanctionsRevoked        ModerationSanction[]         @relation("ModerationSanctionRevoker")
-  sanctionPolicyUpdates   ModerationSanctionPolicy[]
-  pollsCreated            Poll[]
-  pollBallots             PollBallot[]
-  forumModeratorRoles     ForumModeratorAssignment[]   @relation("ForumModerator")
-  forumModeratorsAssigned ForumModeratorAssignment[]   @relation("ForumModeratorAssigner")
-  forumModeratorsRevoked  ForumModeratorAssignment[]   @relation("ForumModeratorRevoker")
-  forumTopics             ForumTopic[]                 @relation("ForumTopicAuthor")
-  forumTopicsCurated      ForumTopic[]                 @relation("ForumTopicCurator")
-  forumPosts              ForumPost[]                  @relation("ForumPostAuthor")
-  forumPostRevisions      ForumPostRevision[]
-  forumPostingCooldown    ForumPostingCooldown?
-  forumStaffNotes         ForumPostStaffNote[]         @relation("ForumStaffNoteAuthor")
-  forumStaffNotesRemoved  ForumPostStaffNote[]         @relation("ForumStaffNoteRemover")
-  forumVotes              ForumPostVote[]              @relation("ForumVoter")
-  forumVotesReversed      ForumPostVote[]              @relation("ForumVoteReverser")
-  forumTopicViews         ForumTopicView[]
-  forumTopicReadStates    ForumTopicReadState[]
-  forumSubscriptions      ForumTopicSubscription[]
-  forumFollows            ForumFollow[]
-  forumNewsLinks          ForumNewsDiscussion[]
-  communityMissions       CommunityMission[]
-  communityEvents         CommunityEvent[]
-  contentGates            ContentGate[]
-  newsArticles            NewsArticle[]                @relation("NewsAuthor")
-  newsRevisions           NewsRevision[]               @relation("NewsRevisionEditor")
-  newsEditorialDecisions  NewsEditorialDecision[]
-  newsScheduled           NewsArticle[]                @relation("NewsScheduler")
-  newsSettingsUpdated     NewsSettings[]               @relation("NewsSettingsUpdater")
-  newsLinksCreated        NewsInternalLink[]           @relation("NewsLinkCreator")
-  newsPins                NewsPin[]                    @relation("NewsPinActor")
-  researchPagesCreated    ResearchPage[]               @relation("ResearchPageCreator")
-  researchPagesTombstoned ResearchPage[]               @relation("ResearchPageTombstoneActor")
-  researchDrafts          ResearchDraft[]
-  researchRevisions       ResearchRevision[]           @relation("ResearchRevisionAuthor")
-  researchReviewDecisions ResearchReviewDecision[]     @relation("ResearchReviewActor")
+  roles                    UserRole[]
+  directPermissions        UserPermission[]
+  accessMemberships        AccessGroupMembership[]
+  sessions                 Session[]
+  passwordReset            PasswordReset?
+  emailVerification        EmailVerification?
+  twoFactor                UserTwoFactor?
+  socialLinks              UserSocialLink[]
+  privacySettings          UserPrivacySettings?
+  followers                UserFollow[]                 @relation("UserFollowers")
+  following                UserFollow[]                 @relation("UserFollowing")
+  blockedUsers             UserBlock[]                  @relation("UserBlocker")
+  blockedByUsers           UserBlock[]                  @relation("UserBlocked")
+  editedCommunityRules     CommunityRule[]              @relation("CommunityRuleEditor")
+  accountBans              AccountBan[]                 @relation("AccountBanSubject")
+  issuedAccountBans        AccountBan[]                 @relation("AccountBanIssuer")
+  liftedAccountBans        AccountBan[]                 @relation("AccountBanLifter")
+  decidedBanAppeals        BanAppeal[]                  @relation("BanAppealDecider")
+  createdStaticPages       StaticPage[]                 @relation("StaticPageCreator")
+  updatedStaticPages       StaticPage[]                 @relation("StaticPageEditor")
+  wallPosts                UserWallPost[]               @relation("ProfileWallOwner")
+  authoredWallPosts        UserWallPost[]               @relation("ProfileWallAuthor")
+  notificationPreferences  UserNotificationPreferences?
+  reputationGiven          ReputationEntry[]            @relation("ReputationActor")
+  reputationReceived       ReputationEntry[]            @relation("ReputationRecipient")
+  communityPointEntries    CommunityPointEntry[]        @relation("CommunityPointRecipient")
+  levelTransitions         LevelTransition[]
+  commentsAuthored         Comment[]                    @relation("CommentAuthor")
+  researchContributions    ResearchPageContributor[]
+  commentDrafts            CommentDraft[]
+  commentRevisions         CommentRevision[]            @relation("CommentRevisionEditor")
+  commentsDeleted          Comment[]                    @relation("CommentDeletedBy")
+  mentionsAuthored         Mention[]                    @relation("MentionActor")
+  mentionsReceived         Mention[]                    @relation("MentionRecipient")
+  mentionNotifications     MentionNotification[]        @relation("MentionNotificationRecipient")
+  sentMentionNotifications MentionNotification[]        @relation("MentionNotificationActor")
+  reactions                Reaction[]
+  bookmarks                Bookmark[]
+  interactionViews         InteractionView[]
+  interactionShares        InteractionShare[]
+  titleGrants              UserTitleGrant[]
+  selectedTitle            UserTitleSelection?
+  achievementAwards        AchievementAward[]
+  activityFeedState        ActivityFeedState?
+  contentReports           ContentReport[]              @relation("ContentReportReporter")
+  contentReportsReviewed   ContentReport[]              @relation("ContentReportReviewer")
+  moderationAnnotations    ModerationAnnotation[]       @relation("ModerationAnnotationActor")
+  annotationsRevoked       ModerationAnnotation[]       @relation("ModerationAnnotationRevoker")
+  sanctionsReceived        ModerationSanction[]         @relation("ModerationSanctionSubject")
+  sanctionsIssued          ModerationSanction[]         @relation("ModerationSanctionIssuer")
+  sanctionsRevoked         ModerationSanction[]         @relation("ModerationSanctionRevoker")
+  sanctionPolicyUpdates    ModerationSanctionPolicy[]
+  pollsCreated             Poll[]
+  pollBallots              PollBallot[]
+  forumModeratorRoles      ForumModeratorAssignment[]   @relation("ForumModerator")
+  forumModeratorsAssigned  ForumModeratorAssignment[]   @relation("ForumModeratorAssigner")
+  forumModeratorsRevoked   ForumModeratorAssignment[]   @relation("ForumModeratorRevoker")
+  forumTopics              ForumTopic[]                 @relation("ForumTopicAuthor")
+  forumTopicsCurated       ForumTopic[]                 @relation("ForumTopicCurator")
+  forumPosts               ForumPost[]                  @relation("ForumPostAuthor")
+  forumPostRevisions       ForumPostRevision[]
+  forumPostingCooldown     ForumPostingCooldown?
+  forumStaffNotes          ForumPostStaffNote[]         @relation("ForumStaffNoteAuthor")
+  forumStaffNotesRemoved   ForumPostStaffNote[]         @relation("ForumStaffNoteRemover")
+  forumVotes               ForumPostVote[]              @relation("ForumVoter")
+  forumVotesReversed       ForumPostVote[]              @relation("ForumVoteReverser")
+  forumTopicViews          ForumTopicView[]
+  forumTopicReadStates     ForumTopicReadState[]
+  forumSubscriptions       ForumTopicSubscription[]
+  forumFollows             ForumFollow[]
+  forumNewsLinks           ForumNewsDiscussion[]
+  communityMissions        CommunityMission[]
+  communityEvents          CommunityEvent[]
+  contentGates             ContentGate[]
+  newsArticles             NewsArticle[]                @relation("NewsAuthor")
+  newsRevisions            NewsRevision[]               @relation("NewsRevisionEditor")
+  newsEditorialDecisions   NewsEditorialDecision[]
+  newsScheduled            NewsArticle[]                @relation("NewsScheduler")
+  newsSettingsUpdated      NewsSettings[]               @relation("NewsSettingsUpdater")
+  newsLinksCreated         NewsInternalLink[]           @relation("NewsLinkCreator")
+  newsPins                 NewsPin[]                    @relation("NewsPinActor")
+  researchPagesCreated     ResearchPage[]               @relation("ResearchPageCreator")
+  researchPagesTombstoned  ResearchPage[]               @relation("ResearchPageTombstoneActor")
+  researchDrafts           ResearchDraft[]
+  researchRevisions        ResearchRevision[]           @relation("ResearchRevisionAuthor")
+  researchReviewDecisions  ResearchReviewDecision[]     @relation("ResearchReviewActor")
 
   refreshTokenHash String?
   emailVerifiedAt  DateTime?
@@ -979,6 +980,7 @@ model ResearchPage {
   slugAliases          ResearchSlugAlias[]
   outgoingLinks        ResearchInternalLink[]      @relation("ResearchOutgoingLinks")
   incomingLinks        ResearchInternalLink[]      @relation("ResearchIncomingLinks")
+  contributors         ResearchPageContributor[]
 
   @@unique([language, slug])
   @@unique([publishedRevisionId, id])
@@ -1263,6 +1265,24 @@ model ResearchInternalLink {
   @@index([sourcePageId, position, id])
   @@index([targetPageId, type, id])
   @@map("research_internal_links")
+}
+
+model ResearchPageContributor {
+  pageId                String
+  contributorId         String
+  firstRevisionId       String
+  latestRevisionId      String
+  acceptedRevisionCount Int      @default(1)
+  firstAcceptedAt       DateTime
+  lastAcceptedAt        DateTime
+
+  page        ResearchPage @relation(fields: [pageId], references: [id], onDelete: Cascade)
+  contributor User         @relation(fields: [contributorId], references: [id], onDelete: Restrict)
+
+  @@id([pageId, contributorId])
+  @@index([pageId, acceptedRevisionCount, firstAcceptedAt, contributorId], map: "research_page_contributors_page_order_idx")
+  @@index([contributorId, lastAcceptedAt, pageId], map: "research_page_contributors_actor_history_idx")
+  @@map("research_page_contributors")
 }
 
 model Reaction {

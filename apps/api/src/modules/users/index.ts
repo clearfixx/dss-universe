@@ -63,6 +63,11 @@ export {
   PROFILE_DISPLAY_READER,
   type ProfileDisplayReader,
 } from './contracts/profile-display-reader.contract';
+export {
+  PUBLIC_PROFILE_SUMMARY_READER,
+  type PublicProfileSummaryReader,
+  type PublicProfileSummary,
+} from './contracts/public-profile-summary-reader.contract';
 export { USER_ERRORS } from './domain/constants/user-errors.constant';
 
 /* -----------------------------------------------------------------------------

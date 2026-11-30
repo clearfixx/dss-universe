@@ -117,6 +117,79 @@ describe('Research Lab commands (e2e)', () => {
     };
   }
 
+  it('projects every accepted contributor without losing historical attribution', async () => {
+    const guardian = await user(true);
+    const author = await user();
+    const created = await service.createDraft({
+      actorId: guardian,
+      ...content('contributors-' + randomUUID()),
+    });
+    const first = await service.selfPublishDraft({
+      actorId: guardian,
+      pageId: created.pageId,
+      expectedVersion: created.version,
+      editSummary: 'Initial publication',
+      correlationId: randomUUID(),
+    });
+    const authorDraft = await service.startDraft(author, created.pageId);
+    const saved = await service.saveDraft({
+      actorId: author,
+      pageId: created.pageId,
+      expectedVersion: authorDraft.version,
+      ...content('contributors-' + randomUUID(), 'Accepted contribution'),
+    });
+    const submitted = await service.submitDraft({
+      actorId: author,
+      pageId: created.pageId,
+      expectedVersion: saved.version,
+      editSummary: 'Author contribution',
+      correlationId: randomUUID(),
+    });
+    await service.publishRevision({
+      actorId: guardian,
+      pageId: created.pageId,
+      revisionId: submitted.revisionId,
+      correlationId: randomUUID(),
+    });
+    const rollback = await service.rollback({
+      actorId: guardian,
+      pageId: created.pageId,
+      revisionId: first.revisionId,
+      expectedPublicationGeneration: 2,
+      reason: 'Restore initial content',
+      correlationId: randomUUID(),
+    });
+    expect(
+      await fixture.prisma.researchPageContributor.findMany({
+        where: { pageId: created.pageId },
+        select: {
+          contributorId: true,
+          firstRevisionId: true,
+          latestRevisionId: true,
+          acceptedRevisionCount: true,
+        },
+        orderBy: { contributorId: 'asc' },
+      }),
+    ).toEqual(
+      [
+        {
+          contributorId: guardian,
+          firstRevisionId: first.revisionId,
+          latestRevisionId: rollback.revisionId,
+          acceptedRevisionCount: 2,
+        },
+        {
+          contributorId: author,
+          firstRevisionId: submitted.revisionId,
+          latestRevisionId: submitted.revisionId,
+          acceptedRevisionCount: 1,
+        },
+      ].sort((left, right) =>
+        left.contributorId.localeCompare(right.contributorId),
+      ),
+    );
+  });
+
   it('retains READY cover and embedded files through draft and revision transitions', async () => {
     const author = await user();
     const other = await user();

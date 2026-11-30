@@ -20,6 +20,10 @@ import {
   RESEARCH_LAB_MEDIA,
   type ResearchLabMedia,
 } from './research-lab-media.port';
+import {
+  PUBLIC_PROFILE_SUMMARY_READER,
+  type PublicProfileSummaryReader,
+} from '@api/modules/users';
 
 @Injectable()
 export class ResearchLabDelivery {
@@ -31,6 +35,8 @@ export class ResearchLabDelivery {
     private readonly editor: EditorViewerDocumentProjector,
     @Inject(RESEARCH_LAB_MEDIA)
     private readonly media: ResearchLabMedia,
+    @Inject(PUBLIC_PROFILE_SUMMARY_READER)
+    private readonly profiles: PublicProfileSummaryReader,
   ) {}
 
   async publishedFile(
@@ -522,6 +528,57 @@ export class ResearchLabDelivery {
           ]
         : [],
     );
+  }
+
+  async contributors(
+    viewerId: string | null,
+    pageId: string,
+    offset: number,
+    limit: number,
+  ) {
+    const scope = await this.scope(viewerId);
+    const where: Prisma.ResearchPageContributorWhereInput = {
+      pageId,
+      page: scope.where,
+    };
+    const { total, rows } = await this.prisma.$transaction(
+      async (tx) => ({
+        total: await tx.researchPageContributor.count({ where }),
+        rows: await tx.researchPageContributor.findMany({
+          where,
+          select: {
+            contributorId: true,
+            firstRevisionId: true,
+            latestRevisionId: true,
+            acceptedRevisionCount: true,
+            firstAcceptedAt: true,
+            lastAcceptedAt: true,
+          },
+          orderBy: [
+            { acceptedRevisionCount: 'desc' },
+            { firstAcceptedAt: 'asc' },
+            { contributorId: 'asc' },
+          ],
+          skip: offset,
+          take: limit,
+        }),
+      }),
+      { isolationLevel: 'RepeatableRead' },
+    );
+    const profiles = new Map(
+      (await this.profiles.read(rows.map((row) => row.contributorId))).map(
+        (profile) => [profile.id, profile],
+      ),
+    );
+    return {
+      total,
+      offset,
+      limit,
+      items: rows.map((row) => ({
+        ...row,
+        profile: profiles.get(row.contributorId) ?? null,
+      })),
+    };
   }
   async history(
     viewerId: string | null,

@@ -3,6 +3,7 @@ import {
   Args,
   Context,
   Field,
+  GraphQLISODateTime,
   ID,
   Int,
   ObjectType,
@@ -124,6 +125,32 @@ class ResearchInternalLinkEntry {
   @Field(() => ResearchInternalLinkTarget) target!: ResearchInternalLinkTarget;
 }
 @ObjectType()
+class ResearchContributorProfile {
+  @Field(() => ID) id!: string;
+  @Field() username!: string;
+  @Field(() => String, { nullable: true }) displayName!: string | null;
+  @Field(() => String, { nullable: true }) avatarUrl!: string | null;
+  @Field(() => ID, { nullable: true }) avatarMediaId!: string | null;
+}
+@ObjectType()
+class ResearchContributorEntry {
+  @Field(() => ID) contributorId!: string;
+  @Field(() => ID) firstRevisionId!: string;
+  @Field(() => ID) latestRevisionId!: string;
+  @Field(() => Int) acceptedRevisionCount!: number;
+  @Field(() => GraphQLISODateTime) firstAcceptedAt!: Date;
+  @Field(() => GraphQLISODateTime) lastAcceptedAt!: Date;
+  @Field(() => ResearchContributorProfile, { nullable: true })
+  profile!: ResearchContributorProfile | null;
+}
+@ObjectType()
+class ResearchContributorConnection {
+  @Field(() => Int) total!: number;
+  @Field(() => Int) offset!: number;
+  @Field(() => Int) limit!: number;
+  @Field(() => [ResearchContributorEntry]) items!: ResearchContributorEntry[];
+}
+@ObjectType()
 class ResearchPublicIndexEntry {
   @Field(() => ID) id!: string;
   @Field() language!: string;
@@ -216,6 +243,22 @@ export class ResearchLabReadResolver {
     @Args('pageId', { type: () => ID }) pageId: string,
   ) {
     return this.delivery.internalLinks(ctx.req.user?.id ?? null, pageId);
+  }
+  @Query(() => ResearchContributorConnection)
+  researchPageContributors(
+    @Context() ctx: RequestContext,
+    @Args('pageId', { type: () => ID }) pageId: string,
+    @Args('offset', { type: () => Int, defaultValue: 0 }) offset: number,
+    @Args('limit', { type: () => Int, defaultValue: 20 }) limit: number,
+  ) {
+    if (offset < 0 || limit < 1 || limit > 100)
+      throw new BadRequestException('Invalid contributor pagination.');
+    return this.delivery.contributors(
+      ctx.req.user?.id ?? null,
+      pageId,
+      offset,
+      limit,
+    );
   }
   @Query(() => [ResearchHistoryEntry])
   researchRevisionHistory(

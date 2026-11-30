@@ -30,9 +30,10 @@ import { ResearchLabAuthorityAdapter } from './infrastructure/research-lab-autho
 import { ResearchLabFilesController } from './presentation/research-lab-files.controller';
 import { ResearchInternalLinkResolver } from './research-internal-link.resolver';
 import { ResearchInternalLinkService } from './infrastructure/research-internal-link.service';
+import { UsersModule } from '@api/modules/users';
 
 @Module({
-  imports: [AuthorizationModule, EditorModule],
+  imports: [AuthorizationModule, EditorModule, UsersModule],
   providers: [
     { provide: RESEARCH_SEARCH_SOURCE, useClass: ResearchLabSearch },
     {

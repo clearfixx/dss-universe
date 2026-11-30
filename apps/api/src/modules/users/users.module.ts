@@ -43,6 +43,8 @@ import { VIEWER_PROFILE_READER } from './contracts/viewer-profile.contract';
 import { PrismaViewerProfileReader } from './infrastructure/repositories/prisma-viewer-profile.reader';
 import { PROFILE_DISPLAY_READER } from './contracts/profile-display-reader.contract';
 import { PrismaProfileDisplayReader } from './infrastructure/repositories/prisma-profile-display.reader';
+import { PUBLIC_PROFILE_SUMMARY_READER } from './contracts/public-profile-summary-reader.contract';
+import { PrismaPublicProfileSummaryReader } from './infrastructure/repositories/prisma-public-profile-summary.reader';
 import { APP_INTERCEPTOR } from '@nestjs/core';
 
 import { PrismaModule } from '@api/core/database';
@@ -99,6 +101,10 @@ import { ProfileWallInteractionPolicy } from './application/services/profile-wal
     },
     { provide: VIEWER_PROFILE_READER, useClass: PrismaViewerProfileReader },
     { provide: PROFILE_DISPLAY_READER, useClass: PrismaProfileDisplayReader },
+    {
+      provide: PUBLIC_PROFILE_SUMMARY_READER,
+      useClass: PrismaPublicProfileSummaryReader,
+    },
     UsersService,
     ProfileGroupsService,
     UsersResolver,
@@ -153,6 +159,7 @@ import { ProfileWallInteractionPolicy } from './application/services/profile-wal
     PROFILE_EXISTENCE_READER,
     VIEWER_PROFILE_READER,
     PROFILE_DISPLAY_READER,
+    PUBLIC_PROFILE_SUMMARY_READER,
   ],
 })
 export class UsersModule {}

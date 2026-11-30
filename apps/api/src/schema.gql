@@ -2621,6 +2621,7 @@ type Query {
   researchPage(id: ID!): ResearchPublishedPage
   researchPageAudience(pageId: ID!): ResearchAudiencePolicy!
   researchPageByRoute(language: String!, slug: String!): ResearchPublishedPage
+  researchPageContributors(limit: Int! = 20, offset: Int! = 0, pageId: ID!): ResearchContributorConnection!
   researchPageSeo(pageId: ID!): ResearchPublicIndexEntry
   researchPendingRevision(pageId: ID!, revisionId: ID!): ResearchPendingRevision
   researchRelatedPages(limit: Int! = 10, pageId: ID!): [ResearchRelatedPage!]!
@@ -2830,6 +2831,31 @@ type ResearchContainerReceipt {
   id: ID!
   language: String!
   slug: String!
+}
+
+type ResearchContributorConnection {
+  items: [ResearchContributorEntry!]!
+  limit: Int!
+  offset: Int!
+  total: Int!
+}
+
+type ResearchContributorEntry {
+  acceptedRevisionCount: Int!
+  contributorId: ID!
+  firstAcceptedAt: DateTime!
+  firstRevisionId: ID!
+  lastAcceptedAt: DateTime!
+  latestRevisionId: ID!
+  profile: ResearchContributorProfile
+}
+
+type ResearchContributorProfile {
+  avatarMediaId: ID
+  avatarUrl: String
+  displayName: String
+  id: ID!
+  username: String!
 }
 
 input ResearchCreateCategoryInput {
