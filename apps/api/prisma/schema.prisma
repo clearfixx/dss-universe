@@ -448,6 +448,8 @@ model User {
   pollsCreated            Poll[]
   pollBallots             PollBallot[]
   forumPostReports        ForumPostReport[]            @relation("ForumPostReporter")
+  forumSignature          ForumSignature?
+  forumSignatureBans      ForumSignatureBan[]
   forumModeratorRoles     ForumModeratorAssignment[]   @relation("ForumModerator")
   forumModeratorsAssigned ForumModeratorAssignment[]   @relation("ForumModeratorAssigner")
   forumModeratorsRevoked  ForumModeratorAssignment[]   @relation("ForumModeratorRevoker")
@@ -3130,6 +3132,43 @@ model ForumPostReport {
   @@index([status, createdAt])
   @@index([postId, status])
   @@map("forum_post_reports")
+}
+
+model ForumSignature {
+  userId    String   @id
+  text      String
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("forum_signatures")
+}
+
+/// The platform switch; no row means signatures are allowed.
+model ForumSignatureSettings {
+  id          String   @id
+  enabled     Boolean
+  updatedById String
+  updatedAt   DateTime @updatedAt
+
+  @@map("forum_signature_settings")
+}
+
+/// A ban of one member's signature; no end date means until lifted.
+model ForumSignatureBan {
+  id          String    @id @default(uuid())
+  userId      String
+  reason      String
+  issuedById  String
+  issuedAt    DateTime  @default(now())
+  expiresAt   DateTime?
+  revokedAt   DateTime?
+  revokedById String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([userId, revokedAt])
+  @@map("forum_signature_bans")
 }
 
 model ForumPostNetwork {

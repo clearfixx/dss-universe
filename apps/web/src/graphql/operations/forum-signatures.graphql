@@ -1,0 +1,32 @@
+query ViewerForumSignature {
+  viewerForumSignature {
+    text
+    enabled
+    ban {
+      reason
+      expiresAt
+    }
+  }
+}
+
+mutation UpdateForumSignature($text: String!) {
+  updateForumSignature(text: $text) {
+    text
+  }
+}
+
+query ForumSignaturesEnabled {
+  forumSignaturesEnabled
+}
+
+mutation SetForumSignaturesEnabled($enabled: Boolean!) {
+  setForumSignaturesEnabled(enabled: $enabled)
+}
+
+mutation BanForumSignature($userId: ID!, $reason: String!, $until: DateTime) {
+  banForumSignature(userId: $userId, reason: $reason, until: $until)
+}
+
+mutation LiftForumSignatureBan($userId: ID!) {
+  liftForumSignatureBan(userId: $userId)
+}

@@ -28,6 +28,8 @@ import {
   loadSupermoderators,
 } from "@/features/command-deck/command-deck-data";
 import { CommunityHubSettings } from "@/features/command-deck/community-hub-settings";
+import { SignatureSwitch } from "@/features/command-deck/signature-switch";
+import { loadSignaturesEnabled } from "@/features/forum/forum-signature-actions";
 
 export const metadata: Metadata = {
   title: "Community Hub | Command Deck",
@@ -38,9 +40,10 @@ type Props = { searchParams: Promise<{ forum?: string; category?: string }> };
 export default async function CommunityHubAdminPage({ searchParams }: Props) {
   if (!(await loadAdminCommandDeckAccess())) notFound();
   const query = await searchParams;
-  const [data, ranking] = await Promise.all([
+  const [data, ranking, signaturesEnabled] = await Promise.all([
     loadCommunityHubAdmin(),
     loadRankingAdmin(),
+    loadSignaturesEnabled(),
   ]);
   const forumIds = new Set(
     data.forumCategories.flatMap((category) =>
@@ -90,6 +93,9 @@ export default async function CommunityHubAdminPage({ searchParams }: Props) {
         supermoderators={supermoderators}
         ranking={ranking}
       />
+      {!selected && signaturesEnabled !== null ? (
+        <SignatureSwitch initial={signaturesEnabled} />
+      ) : null}
     </CommandDeckFrame>
   );
 }

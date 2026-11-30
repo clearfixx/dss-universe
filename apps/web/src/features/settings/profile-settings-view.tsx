@@ -22,6 +22,7 @@ import {
   Laptop,
   Lock,
   Shield,
+  Signature,
   UserRound,
 } from "lucide-react";
 import Link from "next/link";
@@ -54,6 +55,7 @@ import {
   requestViewerEmailVerification,
 } from "../profile/profile-actions";
 import { BirthdaySettingsForm } from "./birthday-settings";
+import { SignatureSettingsForm } from "./signature-settings";
 import { TwoFactorSettings } from "./two-factor-settings";
 
 type Settings = ProfileSettingsQuery;
@@ -74,8 +76,10 @@ const notificationCategories: Array<{
 export function ProfileSettingsView({
   settings,
   birthday = null,
+  signature = null,
 }: {
   settings: Settings;
+  signature?: Parameters<typeof SignatureSettingsForm>[0]["initial"] | null;
   birthday?: {
     day: number | null;
     month: number | null;
@@ -254,6 +258,16 @@ export function ProfileSettingsView({
             </Button>
           </form>
         </SettingsCard>
+
+        {signature ? (
+          <SettingsCard
+            icon={Signature}
+            title="Підпис на форумі"
+            description="Короткий текст під вашими дописами."
+          >
+            <SignatureSettingsForm initial={signature} />
+          </SettingsCard>
+        ) : null}
 
         {birthday ? (
           <SettingsCard

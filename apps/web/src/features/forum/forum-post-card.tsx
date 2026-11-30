@@ -27,6 +27,7 @@ import { forumQuotedNumbers } from "./forum-quote-model";
 import { canEditForumPost, forumMemberName } from "./forum-format";
 import { ForumPostEditor } from "./forum-post-editor";
 import { ForumPostHistory } from "./forum-post-history";
+import { ForumSignature } from "./forum-signature";
 import { ForumPostFiles } from "./forum-post-files";
 import { ForumStaffNote } from "./forum-staff-note";
 import { staffTagRoles } from "./forum-staff-tags-model";
@@ -382,6 +383,8 @@ export function ForumPostCard({
             />
           ) : null}
 
+          {visible ? <ForumSignature text={post.authorSignature} /> : null}
+
           {visible ? <div className="pt-1">{rating}</div> : null}
 
           <ForumPostActionBar
@@ -391,6 +394,7 @@ export function ForumPostCard({
             isAccepted={accepted}
             path={path}
             canReply={canReply}
+            signatureControl={post.signatureControl ?? null}
             canReport={Boolean(viewerId) && post.author?.id !== viewerId}
             ban={
               banRules && post.author && post.author.id !== viewerId

@@ -1015,6 +1015,14 @@ type ForumModeratorAssignment {
   revokedAt: DateTime
 }
 
+type ForumOwnSignature {
+  ban: ForumSignatureBan
+
+  """The platform switch."""
+  enabled: Boolean!
+  text: String!
+}
+
 type ForumPopularTag {
   label: String!
   slug: String!
@@ -1025,6 +1033,9 @@ type ForumPost {
   attachments: [ForumPostAttachment!]!
   author: ForumMember
   authorId: ID!
+
+  """Null when empty, banned or signatures are switched off."""
+  authorSignature: String
   createdAt: DateTime!
 
   """Null for tombstones the viewer may not read."""
@@ -1046,6 +1057,9 @@ type ForumPost {
   ratingUp: Int!
   replyToNumber: Int
   revision: Int!
+
+  """Set when the viewer may ban or unban this signature."""
+  signatureControl: ForumSignatureControl
   staffNotes: [ForumStaffNote!]!
   state: ForumPostState!
   topicId: ID!
@@ -1218,6 +1232,16 @@ type ForumSectionAccess {
   """The section's own matrix; null when it inherits."""
   own: [ForumAccessRow!]
   source: ForumAccessSource!
+}
+
+type ForumSignatureBan {
+  expiresAt: DateTime
+  reason: String!
+}
+
+enum ForumSignatureControl {
+  BANNED
+  CAN_BAN
 }
 
 type ForumStaffNote {
@@ -1944,6 +1968,7 @@ type Mutation {
   assignForumModerator(categoryId: ID!, forumId: ID!, moderatorId: ID!): ForumModeratorAssignment!
   attachForumTopicPoll(input: ForumTopicPollInput!, topicId: ID!): ForumTopicPollReceipt!
   awardAchievement(input: ManualAchievementAwardInput!): AchievementAward!
+  banForumSignature(reason: String!, until: DateTime, userId: ID!): Boolean!
   beginViewerTwoFactorSetup: TwoFactorSetupModel!
   blockUser(userId: ID!): UserBlockResult!
   cancelNewsSchedule(input: NewsDecisionInput!): NewsEditorialTransition!
@@ -2006,6 +2031,7 @@ type Mutation {
   issueModerationReadOnly(input: IssueModerationReadOnlyInput!): ModerationSanctionReceipt!
   issueModerationWarning(input: IssueModerationWarningInput!): ModerationSanctionReceipt!
   liftAccountBan(banId: ID!, reason: String!): AccountBan!
+  liftForumSignatureBan(userId: ID!): Boolean!
   linkNewsDiscussion(articleId: ID!, topicId: ID!): ForumTopic!
   login(input: LoginInput!): AuthPayloadModel!
   logout: LogoutResultModel!
@@ -2086,6 +2112,7 @@ type Mutation {
   scheduleNews(input: ScheduleNewsInput!): NewsEditorialTransition!
   selectCustomTitle(grantId: ID!): UserTitleGrant!
   selfPublishResearchDraft(input: ResearchSubmitInput!): ResearchRevisionReceipt!
+  setForumSignaturesEnabled(enabled: Boolean!): Boolean!
   setForumTopicCurator(curatorId: ID, topicId: ID!): ForumTopic!
   setForumTopicPinned(pinned: Boolean!, topicId: ID!): ForumTopic!
   setForumTopicTags(tagIds: [ID!]!, topicId: ID!): ForumTopic!
@@ -2125,6 +2152,7 @@ type Mutation {
   updateForum(forumId: ID!, input: ForumInput!): Forum!
   updateForumCategory(categoryId: ID!, input: ForumCategoryInput!): ForumCategory!
   updateForumRankingSettings(input: ForumRankingSettingsInput!): ForumRankingSettings!
+  updateForumSignature(text: String!): ForumOwnSignature!
   updateForumTag(input: ForumTagInput!, tagId: ID!): ForumTag!
   updateLevelDefinition(input: UpdateLevelDefinitionInput!): LevelDefinition!
   updateModerationSanctionPolicy(input: ModerationSanctionPolicyInput!): ModerationSanctionPolicy!
@@ -2630,6 +2658,7 @@ type Query {
 
   """Structure managers: role matrix of a category or forum."""
   forumSectionAccess(categoryId: ID, forumId: ID): ForumSectionAccess!
+  forumSignaturesEnabled: Boolean!
 
   """
   Related topics the viewer can read: shared tags, then the same section.
@@ -2736,6 +2765,7 @@ type Query {
   viewerBirthday: BirthdaySettings!
   viewerBookmarks(pagination: BookmarksPageInput): BookmarkPage!
   viewerCommentDrafts(limit: Int! = 20): [CommentDraft!]!
+  viewerForumSignature: ForumOwnSignature!
 
   """
   Signed-in viewer: own (AUTHORED) or followed (SUBSCRIBED) topics, or live topics of followed sections (FOLLOWED_SECTIONS, newest first), across visible forums.

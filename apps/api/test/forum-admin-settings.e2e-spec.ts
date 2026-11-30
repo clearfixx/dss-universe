@@ -28,6 +28,7 @@ import {
 import { ForumModerationService } from '@api/modules/forum/infrastructure/prisma-forum-moderation';
 import { ForumReportCategory } from '@api/modules/forum/domain/types/forum-report.type';
 import { ForumReportsService } from '@api/modules/forum/infrastructure/prisma-forum-reports';
+import { ForumSignaturesService } from '@api/modules/forum/infrastructure/prisma-forum-signatures';
 import { PrismaForumSearch } from '@api/modules/forum/infrastructure/prisma-forum-search';
 import { ForumStructureService } from '@api/modules/forum/infrastructure/prisma-forum-structure';
 import { ForumTopicsService } from '@api/modules/forum/infrastructure/prisma-forum-topics';
@@ -50,6 +51,7 @@ describe('Forum admin settings (e2e)', () => {
   let moderation: ForumModerationService;
   let search: PrismaForumSearch;
   let reports: ForumReportsService;
+  let signatures: ForumSignaturesService;
   const facts = new Map<string, Partial<ForumViewerFacts>>();
 
   beforeAll(async () => {
@@ -109,6 +111,7 @@ describe('Forum admin settings (e2e)', () => {
     );
     search = new PrismaForumSearch(fixture.prisma, viewers);
     reports = new ForumReportsService(fixture.prisma, audit, viewers, topics);
+    signatures = new ForumSignaturesService(fixture.prisma, audit, viewers);
   }, 60000);
 
   afterAll(async () => {
@@ -474,6 +477,68 @@ describe('Forum admin settings (e2e)', () => {
         select: { status: true, resolvedById: true },
       }),
     ).resolves.toEqual([{ status: 'UPHELD', resolvedById: keeper }]);
+  });
+
+  it('hides a banned or switched-off signature without losing it', async () => {
+    const admin = await user({ seesAllCategories: true });
+    const supermoderator = await user({ moderatesAllCategories: true });
+    const writer = await user();
+    const shown = async () =>
+      (await signatures.visible([writer])).get(writer) ?? null;
+
+    await expect(signatures.save(writer, 'a\nb\nc\nd')).rejects.toMatchObject({
+      code: 'INVALID_INPUT',
+    });
+    await expect(
+      signatures.save(writer, 'x'.repeat(201)),
+    ).rejects.toMatchObject({ code: 'INVALID_INPUT' });
+    await signatures.save(writer, '  Build.\u202E \n\n Share.  ');
+    await expect(shown()).resolves.toBe('Build.\nShare.');
+
+    // A plain member decides nothing; staff of higher rank is protected.
+    await expect(
+      signatures.banSignature(await user(), writer, 'spam', null),
+    ).rejects.toMatchObject({ code: 'ACCESS_DENIED' });
+    await expect(
+      signatures.banSignature(supermoderator, admin, 'spam', null),
+    ).rejects.toMatchObject({ code: 'ACCESS_DENIED' });
+    await expect(
+      signatures.banSignature(admin, admin, 'spam', null),
+    ).rejects.toMatchObject({ code: 'ACCESS_DENIED' });
+
+    await signatures.banSignature(supermoderator, writer, 'spam link', null);
+    await expect(shown()).resolves.toBeNull();
+    await expect(signatures.save(writer, 'again')).rejects.toMatchObject({
+      code: 'ACCESS_DENIED',
+    });
+    await expect(signatures.own(writer)).resolves.toMatchObject({
+      text: 'Build.\nShare.',
+      ban: { reason: 'spam link', expiresAt: null },
+    });
+    await expect(
+      signatures.banSignature(admin, writer, 'twice', null),
+    ).rejects.toMatchObject({ code: 'CONFLICT' });
+    await expect(signatures.controls(admin, [writer, admin])).resolves.toEqual(
+      new Map([[writer, 'BANNED']]),
+    );
+    await signatures.liftBan(admin, writer);
+    await expect(shown()).resolves.toBe('Build.\nShare.');
+
+    // A ban with an end date stops by itself.
+    const soon = new Date(Date.now() + 60_000);
+    await signatures.banSignature(admin, writer, 'short', soon);
+    await expect(
+      signatures.visible([writer], new Date(soon.getTime() + 1)),
+    ).resolves.toEqual(new Map([[writer, 'Build.\nShare.']]));
+    await signatures.liftBan(admin, writer);
+
+    await expect(
+      signatures.setEnabled(supermoderator, false),
+    ).rejects.toMatchObject({ code: 'ACCESS_DENIED' });
+    await signatures.setEnabled(admin, false);
+    await expect(shown()).resolves.toBeNull();
+    await signatures.setEnabled(admin, true);
+    await expect(shown()).resolves.toBe('Build.\nShare.');
   });
 
   it('keeps unlisted sections out of lists and unsearchable ones out of search', async () => {
