@@ -17,6 +17,11 @@ import { ResearchCategoryCommandResolver } from './research-category-command.res
 import { ResearchCategoryService } from './infrastructure/research-category.service';
 import { ResearchContainerCommandResolver } from './research-container-command.resolver';
 import { ResearchContainerService } from './infrastructure/research-container.service';
+import { ResearchNavigationService } from './infrastructure/research-navigation.service';
+import {
+  ResearchNavigationCommandResolver,
+  ResearchNavigationReadResolver,
+} from './research-navigation.resolver';
 import { ResearchLabDelivery } from './infrastructure/research-lab-delivery';
 import { RESEARCH_INTERACTION_DECISIONS } from './contracts/research-interaction-decisions';
 import { RESEARCH_SEARCH_SOURCE } from './contracts/research-search-source';
@@ -45,6 +50,9 @@ import { UsersModule } from '@api/modules/users';
     ResearchCategoryService,
     ResearchContainerCommandResolver,
     ResearchContainerService,
+    ResearchNavigationService,
+    ResearchNavigationCommandResolver,
+    ResearchNavigationReadResolver,
     ResearchInternalLinkResolver,
     ResearchInternalLinkService,
     ResearchLabReadResolver,

@@ -996,6 +996,7 @@ model ResearchPage {
   technologies         ResearchPageTechnology[]
   manualChapters       ResearchManualChapter[]
   collectionItems      ResearchCollectionItem[]
+  navigationNodes      ResearchNavigationNode[]
   slugAliases          ResearchSlugAlias[]
   outgoingLinks        ResearchInternalLink[]      @relation("ResearchOutgoingLinks")
   incomingLinks        ResearchInternalLink[]      @relation("ResearchIncomingLinks")
@@ -1123,6 +1124,7 @@ model ResearchCategory {
   children     ResearchCategory[]     @relation("ResearchCategoryTree")
   primaryPages ResearchPage[]         @relation("ResearchPrimaryCategory")
   pages        ResearchPageCategory[]
+  navigationNodes ResearchNavigationNode[]
 
   @@unique([parentId, slug])
   @@index([parentId, isActive, sortOrder, id])
@@ -1203,6 +1205,7 @@ model ResearchManual {
   updatedAt   DateTime @updatedAt
 
   chapters ResearchManualChapter[]
+  navigationNodes ResearchNavigationNode[]
 
   @@unique([language, slug])
   @@index([isActive, title, id])
@@ -1234,6 +1237,7 @@ model ResearchCollection {
   updatedAt   DateTime @updatedAt
 
   items ResearchCollectionItem[]
+  navigationNodes ResearchNavigationNode[]
 
   @@unique([language, slug])
   @@index([isActive, title, id])
@@ -1252,6 +1256,33 @@ model ResearchCollectionItem {
   @@unique([collectionId, position])
   @@index([pageId, collectionId])
   @@map("research_collection_items")
+}
+
+model ResearchNavigationNode {
+  id           String   @id @default(uuid())
+  language     String
+  parentId     String?
+  categoryId   String?
+  manualId     String?
+  collectionId String?
+  pageId       String?
+  position     Int
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  parent     ResearchNavigationNode?  @relation("ResearchNavigationTree", fields: [parentId], references: [id], onDelete: Restrict)
+  children   ResearchNavigationNode[] @relation("ResearchNavigationTree")
+  category   ResearchCategory?       @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  manual     ResearchManual?         @relation(fields: [manualId], references: [id], onDelete: Restrict)
+  collection ResearchCollection?     @relation(fields: [collectionId], references: [id], onDelete: Restrict)
+  page       ResearchPage?           @relation(fields: [pageId], references: [id], onDelete: Restrict)
+
+  @@index([language, parentId, position, id], map: "research_navigation_nodes_language_parent_position_id_idx")
+  @@index([categoryId])
+  @@index([manualId])
+  @@index([collectionId])
+  @@index([pageId])
+  @@map("research_navigation_nodes")
 }
 
 model ResearchSlugAlias {

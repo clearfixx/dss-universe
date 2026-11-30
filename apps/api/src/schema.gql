@@ -2054,6 +2054,7 @@ type Mutation {
   createResearchCollection(input: ResearchCreateContainerInput!): ResearchContainerReceipt!
   createResearchDraft(input: ResearchDraftInput!): ResearchDraftReceipt!
   createResearchManual(input: ResearchCreateContainerInput!): ResearchContainerReceipt!
+  createResearchNavigationNode(input: ResearchCreateNavigationInput!): ResearchNavigationReceipt!
   createStaticPage(input: StaticPageInput!): AdminStaticPage!
   deactivateAccount(input: DeactivateAccountInput!): LogoutResultModel!
   decideBanAppeal(accept: Boolean!, appealId: ID!, reason: String!): BanAppeal!
@@ -2103,6 +2104,7 @@ type Mutation {
   mergeForumTopics(sourceTopicId: ID!, targetTopicId: ID!): ForumTopic!
   moveForumPosts(numbers: [Int!]!, sourceTopicId: ID!, targetTopicId: ID!): ForumTopic!
   moveForumTopic(targetForumId: ID!, topicId: ID!): ForumTopic!
+  moveResearchNavigationNode(input: ResearchMoveNavigationInput!): ResearchNavigationReceipt!
   publishNews(input: PublishNewsInput!): NewsEditorialTransition!
   publishResearchRevision(input: ResearchDecisionInput!): ResearchRevisionReceipt!
   publishStaticPage(expectedRevision: Int!, id: ID!): AdminStaticPage!
@@ -2122,6 +2124,7 @@ type Mutation {
   removeForumStaffNote(noteId: ID!): Boolean!
   removeNewsPin(articleId: ID!): RemoveNewsPinResult!
   removeProfileWallPost(postId: ID!, reason: String): ProfileWallPost!
+  removeResearchNavigationNode(input: ResearchRemoveNavigationInput!): Boolean!
   removeViewerAvatar: Viewer!
   removeViewerCover: Viewer!
   reopenForumTopic(topicId: ID!): ForumTopic!
@@ -2806,6 +2809,7 @@ type Query {
   researchInteractionSettings(pageId: ID!): ResearchInteractionSettings!
   researchInternalLinks(pageId: ID!): [ResearchInternalLinkEntry!]!
   researchManuals: [ResearchManualEntry!]!
+  researchNavigation(language: String!): [ResearchNavigationEntry!]!
   researchOwnDraft(pageId: ID!): ResearchOwnDraft
   researchOwnDrafts(limit: Int! = 50, offset: Int! = 0): [ResearchOwnDraftItem!]!
   researchPage(id: ID!): ResearchPublishedPage
@@ -3066,6 +3070,16 @@ input ResearchCreateContainerInput {
   title: String!
 }
 
+input ResearchCreateNavigationInput {
+  categoryId: ID
+  collectionId: ID
+  language: String!
+  manualId: ID
+  pageId: ID
+  parentId: ID
+  position: Int!
+}
+
 input ResearchDecisionInput {
   pageId: ID!
   reason: String
@@ -3180,6 +3194,32 @@ type ResearchManualEntry {
   title: String!
 }
 
+input ResearchMoveNavigationInput {
+  expectedParentId: ID
+  expectedPosition: Int!
+  id: ID!
+  parentId: ID
+  position: Int!
+}
+
+type ResearchNavigationEntry {
+  children: [ResearchNavigationEntry!]!
+  id: ID!
+  parentId: ID
+  position: Int!
+  slug: String!
+  targetId: ID!
+  targetKind: String!
+  title: String!
+}
+
+type ResearchNavigationReceipt {
+  id: ID!
+  language: String!
+  parentId: ID
+  position: Int!
+}
+
 type ResearchOwnDraft {
   basePublishedRevisionId: ID
   documentJson: String!
@@ -3246,6 +3286,12 @@ type ResearchRelatedPage {
   language: String!
   slug: String!
   title: String!
+}
+
+input ResearchRemoveNavigationInput {
+  expectedParentId: ID
+  expectedPosition: Int!
+  id: ID!
 }
 
 input ResearchReorderContainerInput {

@@ -98,6 +98,7 @@ describe('Research Lab foundation constraints (e2e)', () => {
       'research_internal_links',
       'research_manual_chapters',
       'research_manuals',
+      'research_navigation_nodes',
       'research_page_audience_groups',
       'research_page_categories',
       'research_page_contributors',
