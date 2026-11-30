@@ -39,6 +39,11 @@ import type { ReactNode } from "react";
 import { DssApplicationShell } from "@/components/shell/session-application-shell";
 import { loadSessionViewer } from "@/features/auth/session-data";
 import { ForumStatePanel } from "@/features/forum/forum-states";
+import {
+  ForumBulkProvider,
+  ForumBulkToolbar,
+  ForumTopicSlot,
+} from "@/features/forum/forum-bulk-actions";
 import { ForumTopicRow } from "@/features/forum/forum-topic-row";
 import { ForumTopicRowMenu } from "@/features/forum/forum-topic-row-menu";
 import {
@@ -240,14 +245,19 @@ export default async function ForumSectionRoute({
         category: item.category.title,
       }))
     : [];
+  const manageable = list.items.filter(
+    (topic) => topic.viewerAbilities.moderate && !topic.mergedIntoTopicId,
+  );
   const topicMenu = (topic: (typeof list.items)[number]) =>
-    topic.viewerAbilities.moderate && !topic.mergedIntoTopicId ? (
-      <ForumTopicRowMenu
-        topic={topic}
-        abilities={topic.viewerAbilities}
-        forums={moveTargets}
-        path={href({})}
-      />
+    manageable.includes(topic) ? (
+      <ForumTopicSlot topicId={topic.id} title={topic.title}>
+        <ForumTopicRowMenu
+          topic={topic}
+          abilities={topic.viewerAbilities}
+          forums={moveTargets}
+          path={href({})}
+        />
+      </ForumTopicSlot>
     ) : null;
   const activeTags = tags.filter((tag) => tag.active);
   const filtered =
@@ -484,115 +494,128 @@ export default async function ForumSectionRoute({
             </Link>
           </div>
 
-          {pinned.length ? (
-            <section
-              aria-labelledby="pinned-topics"
-              className="overflow-hidden rounded-xl border border-violet-500/30 bg-violet-950/30"
-            >
-              <h2
-                id="pinned-topics"
-                className="flex items-center gap-2 border-b border-violet-500/20 bg-violet-500/10 px-4 py-2.5 text-sm font-semibold"
-              >
-                <Pin className="size-4 text-violet-300" aria-hidden="true" />
-                Закріплені теми
-                <span className="rounded-md bg-white/10 px-1.5 text-xs">
-                  {pinned.length}
-                </span>
-              </h2>
-              <ul>
-                {pinned.map((topic) => (
-                  <ForumTopicRow
-                    key={topic.id}
-                    topic={topic}
-                    menu={topicMenu(topic)}
-                  />
-                ))}
-              </ul>
-            </section>
-          ) : null}
-
-          <section
-            aria-label="Теми"
-            className="overflow-hidden rounded-xl border border-white/[0.07] bg-card"
+          {/* A new page of results starts with nothing selected. */}
+          <ForumBulkProvider
+            key={href({})}
+            topics={manageable.map(({ id, title, state, pinned }) => ({
+              id,
+              title,
+              state,
+              pinned,
+            }))}
           >
-            {regular.length === 0 && !pinned.length && !filtered ? (
-              <ForumStatePanel
-                icon={<MessageSquareText />}
-                title="У цьому розділі ще немає тем"
-                actions={
-                  viewer ? (
-                    <Link
-                      href={`/community/forum/new?forum=${forumId}`}
-                      className="inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-white hover:bg-violet-500"
-                    >
-                      <Plus className="size-4" aria-hidden="true" />
-                      Створити тему
-                    </Link>
-                  ) : null
-                }
+            <ForumBulkToolbar forums={moveTargets} forumId={forumId} />
+
+            {pinned.length ? (
+              <section
+                aria-labelledby="pinned-topics"
+                className="overflow-hidden rounded-xl border border-violet-500/30 bg-violet-950/30"
               >
-                Стань першим, хто створить обговорення та запустить дискусію.
-              </ForumStatePanel>
-            ) : regular.length === 0 ? (
-              <p className="p-8 text-center text-sm text-slate-400">
-                {pinned.length
-                  ? "Інших тем на цій сторінці немає."
-                  : "Тем за цими умовами не знайдено."}
-              </p>
-            ) : (
-              <ul>
-                {regular.map((topic) => (
-                  <ForumTopicRow
-                    key={topic.id}
-                    topic={topic}
-                    menu={topicMenu(topic)}
-                  />
-                ))}
-              </ul>
-            )}
-            {list.total > 0 ? (
-              <nav
-                aria-label="Сторінки"
-                className="flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.07] px-4 py-2.5 text-sm"
-              >
-                <span className="text-slate-400">
-                  Показано {(page - 1) * FORUM_PAGE_SIZE + 1}–
-                  {Math.min(page * FORUM_PAGE_SIZE, list.total)} з {list.total}{" "}
-                  {forumPlural(list.total, TOPICS)}
-                </span>
-                {pages > 1 ? (
-                  <span className="flex items-center gap-1">
-                    {page > 1
-                      ? pageLink(
-                          page - 1,
-                          <ChevronLeft
-                            className="size-4"
-                            aria-label="Попередня"
-                          />,
-                        )
-                      : null}
-                    {shown.map((n, index) => (
-                      <span key={n} className="flex items-center gap-1">
-                        {index > 0 && n - shown[index - 1] > 1 ? (
-                          <span className="px-1 text-slate-500">…</span>
-                        ) : null}
-                        {pageLink(n, n, n === page)}
-                      </span>
-                    ))}
-                    {page < pages
-                      ? pageLink(
-                          page + 1,
-                          <ChevronRight
-                            className="size-4"
-                            aria-label="Наступна"
-                          />,
-                        )
-                      : null}
+                <h2
+                  id="pinned-topics"
+                  className="flex items-center gap-2 border-b border-violet-500/20 bg-violet-500/10 px-4 py-2.5 text-sm font-semibold"
+                >
+                  <Pin className="size-4 text-violet-300" aria-hidden="true" />
+                  Закріплені теми
+                  <span className="rounded-md bg-white/10 px-1.5 text-xs">
+                    {pinned.length}
                   </span>
-                ) : null}
-              </nav>
+                </h2>
+                <ul>
+                  {pinned.map((topic) => (
+                    <ForumTopicRow
+                      key={topic.id}
+                      topic={topic}
+                      menu={topicMenu(topic)}
+                    />
+                  ))}
+                </ul>
+              </section>
             ) : null}
-          </section>
+
+            <section
+              aria-label="Теми"
+              className="overflow-hidden rounded-xl border border-white/[0.07] bg-card"
+            >
+              {regular.length === 0 && !pinned.length && !filtered ? (
+                <ForumStatePanel
+                  icon={<MessageSquareText />}
+                  title="У цьому розділі ще немає тем"
+                  actions={
+                    viewer ? (
+                      <Link
+                        href={`/community/forum/new?forum=${forumId}`}
+                        className="inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-white hover:bg-violet-500"
+                      >
+                        <Plus className="size-4" aria-hidden="true" />
+                        Створити тему
+                      </Link>
+                    ) : null
+                  }
+                >
+                  Стань першим, хто створить обговорення та запустить дискусію.
+                </ForumStatePanel>
+              ) : regular.length === 0 ? (
+                <p className="p-8 text-center text-sm text-slate-400">
+                  {pinned.length
+                    ? "Інших тем на цій сторінці немає."
+                    : "Тем за цими умовами не знайдено."}
+                </p>
+              ) : (
+                <ul>
+                  {regular.map((topic) => (
+                    <ForumTopicRow
+                      key={topic.id}
+                      topic={topic}
+                      menu={topicMenu(topic)}
+                    />
+                  ))}
+                </ul>
+              )}
+              {list.total > 0 ? (
+                <nav
+                  aria-label="Сторінки"
+                  className="flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.07] px-4 py-2.5 text-sm"
+                >
+                  <span className="text-slate-400">
+                    Показано {(page - 1) * FORUM_PAGE_SIZE + 1}–
+                    {Math.min(page * FORUM_PAGE_SIZE, list.total)} з{" "}
+                    {list.total} {forumPlural(list.total, TOPICS)}
+                  </span>
+                  {pages > 1 ? (
+                    <span className="flex items-center gap-1">
+                      {page > 1
+                        ? pageLink(
+                            page - 1,
+                            <ChevronLeft
+                              className="size-4"
+                              aria-label="Попередня"
+                            />,
+                          )
+                        : null}
+                      {shown.map((n, index) => (
+                        <span key={n} className="flex items-center gap-1">
+                          {index > 0 && n - shown[index - 1] > 1 ? (
+                            <span className="px-1 text-slate-500">…</span>
+                          ) : null}
+                          {pageLink(n, n, n === page)}
+                        </span>
+                      ))}
+                      {page < pages
+                        ? pageLink(
+                            page + 1,
+                            <ChevronRight
+                              className="size-4"
+                              aria-label="Наступна"
+                            />,
+                          )
+                        : null}
+                    </span>
+                  ) : null}
+                </nav>
+              ) : null}
+            </section>
+          </ForumBulkProvider>
         </div>
 
         <aside className="min-w-0 space-y-4">
