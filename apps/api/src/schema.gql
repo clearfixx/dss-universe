@@ -2066,7 +2066,7 @@ type Mutation {
   removeForumStaffNote(noteId: ID!): Boolean!
   removeNewsPin(articleId: ID!): RemoveNewsPinResult!
   removeProfileWallPost(postId: ID!, reason: String): ProfileWallPost!
-  removeResearchNavigationNode(id: ID!): Boolean!
+  removeResearchNavigationNode(input: ResearchRemoveNavigationInput!): Boolean!
   removeViewerAvatar: Viewer!
   removeViewerCover: Viewer!
   reopenForumTopic(topicId: ID!): ForumTopic!
@@ -3216,6 +3216,12 @@ type ResearchRelatedPage {
   language: String!
   slug: String!
   title: String!
+}
+
+input ResearchRemoveNavigationInput {
+  expectedParentId: ID
+  expectedPosition: Int!
+  id: ID!
 }
 
 input ResearchReorderContainerInput {

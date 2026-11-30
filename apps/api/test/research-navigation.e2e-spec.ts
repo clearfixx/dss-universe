@@ -122,7 +122,20 @@ describe('Research navigation (e2e)', () => {
         position: 2,
       }),
     ).rejects.toMatchObject({ code: 'INVALID_STATE' });
-    await expect(navigation.remove(organizer, root.id)).rejects.toMatchObject({
+    await expect(
+      navigation.remove(organizer, {
+        id: root.id,
+        expectedParentId: null,
+        expectedPosition: 9,
+      }),
+    ).rejects.toMatchObject({ code: 'REVISION_CONFLICT' });
+    await expect(
+      navigation.remove(organizer, {
+        id: root.id,
+        expectedParentId: null,
+        expectedPosition: 0,
+      }),
+    ).rejects.toMatchObject({
       code: 'INVALID_STATE',
     });
 

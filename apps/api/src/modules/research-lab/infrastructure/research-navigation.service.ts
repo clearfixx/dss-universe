@@ -227,26 +227,49 @@ export class ResearchNavigationService {
     });
   }
 
-  async remove(actorId: string, id: string) {
+  async remove(
+    actorId: string,
+    input: {
+      id: string;
+      expectedParentId: string | null;
+      expectedPosition: number;
+    },
+  ) {
     await this.organizer(actorId);
+    this.validPosition(input.expectedPosition);
+    if (input.expectedParentId === undefined)
+      throw new ResearchLabCommandError(
+        'INVALID_STATE',
+        'Explicit parent identity is required.',
+      );
     return this.prisma.$transaction(async (tx) => {
       await this.lock(tx);
       const node = await tx.researchNavigationNode.findUnique({
-        where: { id },
-        select: { id: true },
+        where: { id: input.id },
+        select: { id: true, parentId: true, position: true },
       });
       if (!node)
         throw new ResearchLabCommandError(
           'NOT_FOUND',
           'Navigation node was not found.',
         );
-      if (await tx.researchNavigationNode.count({ where: { parentId: id } }))
+      if (
+        node.parentId !== input.expectedParentId ||
+        node.position !== input.expectedPosition
+      )
+        throw new ResearchLabCommandError(
+          'REVISION_CONFLICT',
+          'Navigation node changed.',
+        );
+      if (
+        await tx.researchNavigationNode.count({ where: { parentId: input.id } })
+      )
         throw new ResearchLabCommandError(
           'INVALID_STATE',
           'Move or remove child nodes first.',
         );
-      await tx.researchNavigationNode.delete({ where: { id } });
-      await this.record(tx, actorId, id, 'removed');
+      await tx.researchNavigationNode.delete({ where: { id: input.id } });
+      await this.record(tx, actorId, input.id, 'removed');
       return true;
     });
   }

@@ -86,6 +86,16 @@ class ResearchMoveNavigationInput {
   @Field(() => Int) @IsInt() @Min(0) position!: number;
 }
 
+@InputType()
+class ResearchRemoveNavigationInput {
+  @Field(() => ID) @IsString() id!: string;
+  @Field(() => ID, { nullable: true })
+  @IsOptional()
+  @IsString()
+  expectedParentId!: string | null;
+  @Field(() => Int) @IsInt() @Min(0) expectedPosition!: number;
+}
+
 @Resolver()
 @UseGuards(OptionalViewerJwtGuard)
 export class ResearchNavigationReadResolver {
@@ -152,8 +162,8 @@ export class ResearchNavigationCommandResolver {
   @Mutation(() => Boolean)
   removeResearchNavigationNode(
     @AuthUser() actor: AuthenticatedUser,
-    @Args('id', { type: () => ID }) id: string,
+    @Args('input') input: ResearchRemoveNavigationInput,
   ) {
-    return this.execute(this.navigation.remove(actor.id, id));
+    return this.execute(this.navigation.remove(actor.id, input));
   }
 }
