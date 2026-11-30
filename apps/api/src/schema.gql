@@ -1007,10 +1007,17 @@ type ForumPost {
 }
 
 type ForumPostAttachment {
-  downloadUrl: String!
+  attached: Boolean!
+  checksumMd5: String
+  checksumSha256: String!
+
+  """Null for guests: downloading needs an account."""
+  downloadUrl: String
+  extension: String!
   filename: String!
   mediaId: ID!
   mimeType: String!
+  previewUrl: String
   size: Int!
 }
 
@@ -1866,7 +1873,9 @@ type Mutation {
   createNewsDraft(input: CreateNewsDraftInput!): NewsEditorialArticle!
   createProfileWallPost(input: CreateWallPostInput!): ProfileWallPost!
   createResearchCategory(input: ResearchCreateCategoryInput!): ResearchCategoryEntry!
+  createResearchCollection(input: ResearchCreateContainerInput!): ResearchContainerReceipt!
   createResearchDraft(input: ResearchDraftInput!): ResearchDraftReceipt!
+  createResearchManual(input: ResearchCreateContainerInput!): ResearchContainerReceipt!
   createStaticPage(input: StaticPageInput!): AdminStaticPage!
   deactivateAccount(input: DeactivateAccountInput!): LogoutResultModel!
   decideBanAppeal(accept: Boolean!, appealId: ID!, reason: String!): BanAppeal!
@@ -1933,6 +1942,8 @@ type Mutation {
   removeViewerAvatar: Viewer!
   removeViewerCover: Viewer!
   reopenForumTopic(topicId: ID!): ForumTopic!
+  reorderResearchCollection(input: ResearchReorderContainerInput!): ResearchContainerReceipt!
+  reorderResearchManual(input: ResearchReorderContainerInput!): ResearchContainerReceipt!
   reportContent(input: ReportContentInput!): ContentReport!
   requestEmailVerification: LogoutResultModel!
   requestNewsChanges(input: NewsDecisionInput!): NewsEditorialTransition!
@@ -2800,12 +2811,26 @@ type ResearchContainerPage {
   title: String
 }
 
+type ResearchContainerReceipt {
+  id: ID!
+  language: String!
+  slug: String!
+}
+
 input ResearchCreateCategoryInput {
   description: String
   name: String!
   parentId: ID
   slug: String!
   sortOrder: Int
+}
+
+input ResearchCreateContainerInput {
+  description: String
+  language: String!
+  pageIds: [ID!]!
+  slug: String!
+  title: String!
 }
 
 input ResearchDecisionInput {
@@ -2821,6 +2846,7 @@ type ResearchDiscardReceipt {
 }
 
 input ResearchDraftInput {
+  coverMediaId: ID
   documentJson: String!
   proposedSlug: String!
   summary: String!
@@ -2933,14 +2959,19 @@ type ResearchPublicIndexEntry {
 }
 
 type ResearchPublishedPage {
+  categories: [ResearchCategoryEntry!]!
+  coverMediaId: ID
   documentJson: String!
   generation: Int!
   id: ID!
   language: String!
+  primaryCategory: ResearchCategoryEntry
   revisionId: ID!
   slug: String!
   state: String!
   summary: String!
+  tags: [ResearchTagEntry!]!
+  technologies: [ResearchTechnologyEntry!]!
   title: String!
 }
 
@@ -2949,6 +2980,12 @@ type ResearchRelatedPage {
   language: String!
   slug: String!
   title: String!
+}
+
+input ResearchReorderContainerInput {
+  expectedPageIds: [ID!]!
+  id: ID!
+  pageIds: [ID!]!
 }
 
 type ResearchReviewItem {
@@ -2978,6 +3015,7 @@ input ResearchRollbackInput {
 }
 
 input ResearchSaveDraftInput {
+  coverMediaId: ID
   documentJson: String!
   expectedVersion: Int!
   pageId: ID!

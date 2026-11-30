@@ -90,6 +90,11 @@ function projectNode(
     publicProjection.hasContentGates = true;
     return "\n";
   }
+  // A hidden file's name never reaches search, excerpts or history.
+  if (node.type === "attachment" && typeof node.attrs?.gateId === "string") {
+    if (publicProjection) publicProjection.hasContentGates = true;
+    return "\n";
+  }
   if (node.type === "text") return node.text ?? "";
   if (node.type === "hardBreak") return "\n";
   if (node.type === "mention") return `@${stringAttr(node, "username")}`;

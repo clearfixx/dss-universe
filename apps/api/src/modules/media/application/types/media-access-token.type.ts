@@ -17,6 +17,8 @@ export type MediaAccessTokenPayload = {
   variantName: string;
   subjectId: string;
   expiresAt: number;
+  /** Set for links tied to a resource's file reference. */
+  referenceId?: string;
 };
 
 export type IssuedMediaAccess = {

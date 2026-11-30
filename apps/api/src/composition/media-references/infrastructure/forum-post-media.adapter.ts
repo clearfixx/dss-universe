@@ -6,12 +6,12 @@
  * 📄 File: apps/api/src/composition/media-references/infrastructure/forum-post-media.adapter.ts
  *
  * 🎯 Purpose:
- * Binds Forum's FORUM_POST_MEDIA port to Media's attach policy, public
- * attachment reader and the shared reference sync.
+ * Binds Forum's FORUM_POST_MEDIA port to Media's attach policy, signed
+ * file links and the shared reference sync.
  *
  * ⚠️ Important:
- * Scope is (ForumPost, postId, forum.post.media). Only public READY files are
- * delivered, exactly like News attachments.
+ * Scope is (ForumPost, postId, forum.post.media). Files are delivered by
+ * short-lived signed links, so private files follow the post's own access.
  *
  * 🚀 Build. Share. Grow.
  * ===============================================================
@@ -20,9 +20,9 @@ import { Inject, Injectable } from '@nestjs/common';
 import { PrismaService, type TransactionClient } from '@api/core/database';
 import {
   MEDIA_ATTACHMENT_POLICY,
-  MEDIA_PUBLIC_ATTACHMENT_READER,
+  MEDIA_REFERENCED_LINKS,
   type MediaAttachmentPolicy,
-  type MediaPublicAttachmentReader,
+  type MediaReferencedLinks,
 } from '@api/modules/media';
 import {
   FORUM_POST_MEDIA_PURPOSE,
@@ -44,8 +44,8 @@ export class ForumPostMediaAdapter implements ForumPostMedia {
     private readonly prisma: PrismaService,
     @Inject(MEDIA_ATTACHMENT_POLICY)
     private readonly policy: MediaAttachmentPolicy,
-    @Inject(MEDIA_PUBLIC_ATTACHMENT_READER)
-    private readonly publicAttachments: MediaPublicAttachmentReader,
+    @Inject(MEDIA_REFERENCED_LINKS)
+    private readonly links: MediaReferencedLinks,
   ) {}
 
   async activeMediaIds(postId: string): Promise<string[]> {
@@ -88,26 +88,43 @@ export class ForumPostMediaAdapter implements ForumPostMedia {
 
   async attachments(
     postId: string,
-    mediaIds: readonly string[],
+    files: Readonly<{
+      inline: readonly string[];
+      attached: readonly string[];
+    }>,
+    viewerId: string | null,
   ): Promise<readonly ForumPostAttachment[]> {
-    const rows = await this.publicAttachments.read({
+    const mediaIds = [...new Set([...files.inline, ...files.attached])];
+    const links = await this.links.describe({
       ...scope(postId),
       mediaIds,
+      subjectId: viewerId ?? 'guest',
     });
-    const byId = new Map(rows.map((row) => [row.mediaId, row]));
+    const byId = new Map(links.map((link) => [link.mediaId, link]));
     return mediaIds.flatMap((mediaId) => {
-      const row = byId.get(mediaId);
-      return row
-        ? [
-            {
-              mediaId,
-              filename: row.filename,
-              mimeType: row.mimeType,
-              size: row.size,
-              downloadUrl: row.downloadUrl,
-            },
-          ]
-        : [];
+      const link = byId.get(mediaId);
+      if (!link) return [];
+      const inline = files.inline.includes(mediaId);
+      return [
+        {
+          mediaId,
+          filename: link.filename,
+          mimeType: link.mimeType,
+          extension: link.extension,
+          size: link.size,
+          checksumSha256: link.checksumSha256,
+          checksumMd5: link.checksumMd5,
+          attached: files.attached.includes(mediaId),
+          // A picture placed in the text is shown to everyone who reads it;
+          // a picture attached as a file shows only its reduced copy.
+          previewUrl: !link.isImage
+            ? null
+            : inline
+              ? link.originalUrl
+              : link.thumbnailUrl,
+          downloadUrl: viewerId ? link.originalUrl : null,
+        },
+      ];
     });
   }
 }

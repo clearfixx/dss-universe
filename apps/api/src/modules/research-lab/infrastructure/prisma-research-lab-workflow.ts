@@ -20,6 +20,7 @@ import type {
 } from '../domain/types/research-lab.type';
 import { researchAudience } from './research-audience';
 import { createHash, randomUUID } from 'node:crypto';
+import { collectEditorMediaIds, type EditorDocument } from '@dss/editor';
 import { Inject, Injectable } from '@nestjs/common';
 import { Prisma, type ResearchRevision } from '@prisma/client';
 import { AuditWriterService } from '@api/core/audit';
@@ -37,6 +38,10 @@ import {
   type ResearchLabAuthorityDecisions,
 } from '../contracts/research-lab-authority.contract';
 import { ResearchLabCommandError } from '../domain/errors/research-lab-command.error';
+import {
+  RESEARCH_LAB_MEDIA,
+  type ResearchLabMedia,
+} from './research-lab-media.port';
 import { assertResearchRevisionTransition } from '../domain/research-lab.lifecycle';
 import type {
   CreateResearchDraft,
@@ -63,6 +68,8 @@ export class ResearchLabService {
     private readonly outbox: OutboxWriterService,
     @Inject(EDITOR_DELIVERY_READER)
     private readonly delivery: EditorDeliveryReader,
+    @Inject(RESEARCH_LAB_MEDIA)
+    private readonly media: ResearchLabMedia,
   ) {}
 
   private editorGroups(groups: readonly string[]) {
@@ -324,6 +331,11 @@ export class ResearchLabService {
     await this.requireAuthenticated(command.actorId);
     const content = this.normalize(command);
     await this.requireDocumentAccess(command.actorId, content.document);
+    const mediaIds = await this.attachableMedia(
+      command.actorId,
+      content.document,
+      command.coverMediaId,
+    );
     const pageId = randomUUID();
     const targetId = randomUUID();
     const draftId = randomUUID();
@@ -361,6 +373,7 @@ export class ResearchLabService {
         },
         select: { id: true, version: true },
       });
+      await this.media.syncDraft(tx, draft.id, command.actorId, mediaIds);
       await this.record(tx, command.actorId, pageId, 'draft.created', {
         draftId: draft.id,
         version: draft.version,
@@ -384,7 +397,7 @@ export class ResearchLabService {
     };
     const stored = await this.prisma.researchDraft.findFirst({
       where,
-      select: { id: true, document: true },
+      select: { id: true, document: true, coverMediaId: true },
     });
     if (!stored)
       throw new ResearchLabCommandError(
@@ -393,26 +406,35 @@ export class ResearchLabService {
       );
     await this.requireDocumentAccess(command.actorId, stored.document);
     await this.requireDocumentAccess(command.actorId, content.document);
-    const updated = await this.prisma.researchDraft.updateManyAndReturn({
-      where: { ...where, id: stored.id },
-      data: {
-        ...this.draftData(command, content),
-        version: { increment: 1 },
-      },
-      select: { id: true, version: true },
+    const mediaIds = await this.attachableMedia(
+      command.actorId,
+      content.document,
+      command.coverMediaId,
+      this.mediaIds(stored.document, stored.coverMediaId),
+    );
+    return this.prisma.$transaction(async (tx) => {
+      const updated = await tx.researchDraft.updateManyAndReturn({
+        where: { ...where, id: stored.id },
+        data: {
+          ...this.draftData(command, content),
+          version: { increment: 1 },
+        },
+        select: { id: true, version: true },
+      });
+      if (updated.length !== 1) {
+        throw new ResearchLabCommandError(
+          'DRAFT_CONFLICT',
+          'The Research Lab draft changed or is no longer available.',
+        );
+      }
+      const [draft] = updated;
+      await this.media.syncDraft(tx, draft.id, command.actorId, mediaIds);
+      return {
+        pageId: command.pageId,
+        draftId: draft.id,
+        version: draft.version,
+      };
     });
-    if (updated.length !== 1) {
-      throw new ResearchLabCommandError(
-        'DRAFT_CONFLICT',
-        'The Research Lab draft changed or is no longer available.',
-      );
-    }
-    const [draft] = updated;
-    return {
-      pageId: command.pageId,
-      draftId: draft.id,
-      version: draft.version,
-    };
   }
 
   private async ownDraftScope(
@@ -446,6 +468,7 @@ export class ResearchLabService {
           'Draft changed or is no longer available.',
         );
       }
+      await this.media.syncDraft(tx, draftId, actorId, []);
       const emptyPage = await tx.researchPage.findFirst({
         where: {
           id: pageId,
@@ -556,6 +579,12 @@ export class ResearchLabService {
         },
         select: { id: true, version: true },
       });
+      await this.media.syncDraft(
+        tx,
+        draft.id,
+        actorId,
+        this.mediaIds(revision.document, revision.coverMediaId),
+      );
       return { pageId, draftId: draft.id, version: draft.version };
     });
   }
@@ -621,6 +650,12 @@ export class ResearchLabService {
           contentHash: this.contentHash(draft.document),
         },
       });
+      await this.media.syncRevision(
+        tx,
+        revision.id,
+        command.actorId,
+        this.mediaIds(draft.document, draft.coverMediaId),
+      );
       await tx.researchReviewDecision.create({
         data: {
           pageId: page.id,
@@ -637,6 +672,7 @@ export class ResearchLabService {
         },
       });
       await this.consumeDraft(tx, draft.id, command.expectedVersion);
+      await this.media.syncDraft(tx, draft.id, command.actorId, []);
       await this.record(tx, command.actorId, page.id, 'revision.submitted', {
         revisionId: revision.id,
         number: revision.number,
@@ -706,6 +742,7 @@ export class ResearchLabService {
           where: { id: page.publishedRevisionId },
           data: { state: 'SUPERSEDED' },
         });
+        await this.media.releaseRevision(tx, page.publishedRevisionId);
       }
       const now = new Date();
       const published = await tx.researchRevision.update({
@@ -792,11 +829,18 @@ export class ResearchLabService {
           contentHash: this.contentHash(draft.document),
         },
       });
+      await this.media.syncRevision(
+        tx,
+        revision.id,
+        command.actorId,
+        this.mediaIds(draft.document, draft.coverMediaId),
+      );
       if (page.publishedRevisionId) {
         await tx.researchRevision.update({
           where: { id: page.publishedRevisionId },
           data: { state: 'SUPERSEDED' },
         });
+        await this.media.releaseRevision(tx, page.publishedRevisionId);
       }
       const decisionData = {
         pageId: page.id,
@@ -835,6 +879,7 @@ export class ResearchLabService {
         },
       });
       await this.consumeDraft(tx, draft.id, command.expectedVersion);
+      await this.media.syncDraft(tx, draft.id, command.actorId, []);
       await this.record(
         tx,
         command.actorId,
@@ -989,10 +1034,17 @@ export class ResearchLabService {
           contentHash: source.contentHash,
         },
       });
+      await this.media.syncRevision(
+        tx,
+        revision.id,
+        command.actorId,
+        this.mediaIds(source.document, source.coverMediaId),
+      );
       await tx.researchRevision.update({
         where: { id: page.publishedRevisionId },
         data: { state: 'SUPERSEDED' },
       });
+      await this.media.releaseRevision(tx, page.publishedRevisionId);
       await tx.researchPage.update({
         where: { id: page.id },
         data: {
@@ -1054,6 +1106,21 @@ export class ResearchLabService {
           tombstoneReason: reason,
         },
       });
+      const [revisions, drafts] = await Promise.all([
+        tx.researchRevision.findMany({
+          where: { pageId: page.id },
+          select: { id: true },
+        }),
+        tx.researchDraft.findMany({
+          where: { pageId: page.id },
+          select: { id: true },
+        }),
+      ]);
+      await this.media.releasePage(
+        tx,
+        revisions.map(({ id }) => id),
+        drafts.map(({ id }) => id),
+      );
       await tx.interactionTarget.update({
         where: { id: page.interactionTargetId },
         data: { status: 'RETIRED' },
@@ -1106,7 +1173,7 @@ export class ResearchLabService {
       data: { state },
     });
     if (state === 'CHANGES_REQUESTED') {
-      await tx.researchDraft.upsert({
+      const draft = await tx.researchDraft.upsert({
         where: {
           pageId_authorId: {
             pageId: revision.pageId,
@@ -1128,7 +1195,14 @@ export class ResearchLabService {
           coverMediaId: revision.coverMediaId,
         },
       });
+      await this.media.syncDraft(
+        tx,
+        draft.id,
+        draft.authorId,
+        this.mediaIds(draft.document, draft.coverMediaId),
+      );
     }
+    await this.media.releaseRevision(tx, revision.id);
     await this.appendDecision(tx, command, state);
     await this.record(
       tx,
@@ -1423,6 +1497,32 @@ export class ResearchLabService {
   }
   private normalize(input: { documentJson: string }): ValidatedEditorDocument {
     return this.editor.normalizeWiki(input.documentJson);
+  }
+
+  private mediaIds(document: unknown, coverMediaId?: string | null): string[] {
+    return [
+      ...new Set([
+        ...collectEditorMediaIds(document as EditorDocument),
+        ...(coverMediaId ? [coverMediaId] : []),
+      ]),
+    ];
+  }
+
+  private async attachableMedia(
+    actorId: string,
+    document: unknown,
+    coverMediaId?: string | null,
+    previousIds: readonly string[] = [],
+  ): Promise<string[]> {
+    const ids = this.mediaIds(document, coverMediaId);
+    const added = ids.filter((id) => !previousIds.includes(id));
+    if (added.length && (await this.media.rejectedCount(actorId, added))) {
+      throw new ResearchLabCommandError(
+        'INVALID_STATE',
+        'A file is missing, still processing or not yours to attach.',
+      );
+    }
+    return ids;
   }
 
   private draftData(

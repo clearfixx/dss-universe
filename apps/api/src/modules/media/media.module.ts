@@ -35,6 +35,8 @@ import { PrismaMediaAttachmentPolicy } from './infrastructure/repositories/prism
 import { StorageModule } from '@api/core/storage';
 import { MEDIA_REFERENCED_FILES } from './contracts/referenced-files.contract';
 import { PrismaReferencedFiles } from './infrastructure/repositories/prisma-referenced-files';
+import { MEDIA_REFERENCED_LINKS } from './contracts/referenced-links.contract';
+import { PrismaReferencedLinks } from './infrastructure/repositories/prisma-referenced-links';
 import { MEDIA_APPEAL_SCREENSHOTS } from './contracts/appeal-screenshots.contract';
 import { MediaAppealScreenshotsService } from './application/services/media-appeal-screenshots.service';
 import { MEDIA_PROFILE_ASSET_COMMANDS } from './contracts/profile-asset-commands.contract';
@@ -114,6 +116,7 @@ import { PrismaCoverRepository } from './infrastructure/repositories/prisma-cove
         }),
     },
     { provide: MEDIA_REFERENCED_FILES, useClass: PrismaReferencedFiles },
+    { provide: MEDIA_REFERENCED_LINKS, useClass: PrismaReferencedLinks },
     MediaAppealScreenshotsService,
     {
       provide: MEDIA_APPEAL_SCREENSHOTS,
@@ -159,6 +162,7 @@ import { PrismaCoverRepository } from './infrastructure/repositories/prisma-cove
     MEDIA_IMAGE_ELIGIBILITY,
     MEDIA_APPEAL_SCREENSHOTS,
     MEDIA_REFERENCED_FILES,
+    MEDIA_REFERENCED_LINKS,
   ],
 })
 export class MediaModule {}

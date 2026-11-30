@@ -74,6 +74,8 @@ import { ForumPostMediaAdapter } from '../media-references/infrastructure/forum-
 import { ProfileActivityAdapter } from './infrastructure/profile-activity.adapter';
 import { MODERATION_MEMBER_CARDS } from '@api/modules/moderation';
 import { ModerationMemberCardsAdapter } from './infrastructure/moderation-member-cards.adapter';
+import { RESEARCH_LAB_MEDIA } from '@api/modules/research-lab/infrastructure/research-lab-media.port';
+import { ResearchLabMediaAdapter } from '../media-references/infrastructure/research-lab-media.adapter';
 
 @Global()
 @Module({
@@ -118,6 +120,7 @@ import { ModerationMemberCardsAdapter } from './infrastructure/moderation-member
     },
     { provide: FORUM_MEMBER_STATS, useClass: ForumMemberStatsAdapter },
     { provide: FORUM_POST_MEDIA, useClass: ForumPostMediaAdapter },
+    { provide: RESEARCH_LAB_MEDIA, useClass: ResearchLabMediaAdapter },
     { provide: NEWS_MEDIA_EVIDENCE, useClass: NewsMediaEvidenceAdapter },
     { provide: PROFILE_ACTIVITY_READER, useClass: ProfileActivityAdapter },
   ],
@@ -127,6 +130,7 @@ import { ModerationMemberCardsAdapter } from './infrastructure/moderation-member
     MODERATION_MEMBER_CARDS,
     FORUM_MEMBER_STATS,
     FORUM_POST_MEDIA,
+    RESEARCH_LAB_MEDIA,
     NEWS_ATTACHMENT_READER,
     ACTIVITY_VIEWER_CONTEXT,
     ACTIVITY_SUBJECT_VISIBILITY,

@@ -105,6 +105,12 @@ type MediaDialogProps = {
   onSelect: (selection: EditorMediaSelection) => void;
 };
 
+function isImageFile(file: File): boolean {
+  return (
+    file.type.startsWith("image/") || /.(jpe?g|png|webp)$/i.test(file.name)
+  );
+}
+
 export function EditorMediaDialog({
   mode,
   onClose,
@@ -114,6 +120,9 @@ export function EditorMediaDialog({
   const [uploading, setUploading] = useState(false);
   const [uploadNotice, setUploadNotice] = useState<string | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
+  // An image attached as a file waits here until the author accepts that its
+  // metadata stays inside.
+  const [pendingImage, setPendingImage] = useState<File | null>(null);
   const { items, loading, error, run } = useServerSearch<MediaItem>(
     "Не вдалося завантажити медіатеку.",
   );
@@ -174,11 +183,16 @@ export function EditorMediaDialog({
               accept={
                 mode === "image"
                   ? "image/jpeg,image/png,image/webp"
-                  : ".pdf,.zip,.txt,.md"
+                  : ".jpg,.jpeg,.png,.webp,.pdf,.zip,.txt,.md"
               }
               onChange={(event) => {
                 const file = event.target.files?.[0];
-                if (file) void upload(file);
+                if (file && mode === "attachment" && isImageFile(file)) {
+                  setPendingImage(file);
+                } else if (file) {
+                  setPendingImage(null);
+                  void upload(file);
+                }
                 event.target.value = "";
               }}
             />
@@ -192,6 +206,35 @@ export function EditorMediaDialog({
           <RefreshCw aria-hidden="true" size={15} /> Refresh
         </button>
       </div>
+      {pendingImage ? (
+        <div role="alert" className={styles.warning}>
+          <p>
+            <strong>{pendingImage.name}</strong> буде збережено без змін. Разом
+            із зображенням залишаться його метадані: зокрема GPS-координати
+            місця зйомки, дата та модель камери, якщо вони є у файлі.
+          </p>
+          <div>
+            <button
+              type="button"
+              className={styles.upload}
+              disabled={uploading}
+              onClick={() => {
+                setPendingImage(null);
+                void upload(pendingImage);
+              }}
+            >
+              Завантажити як є
+            </button>
+            <button
+              type="button"
+              className={styles.refresh}
+              onClick={() => setPendingImage(null)}
+            >
+              Скасувати
+            </button>
+          </div>
+        </div>
+      ) : null}
       {uploadNotice ? <p className={styles.notice}>{uploadNotice}</p> : null}
       {uploadError ? <p className={styles.error}>{uploadError}</p> : null}
       <ResourceState loading={loading} error={error} />

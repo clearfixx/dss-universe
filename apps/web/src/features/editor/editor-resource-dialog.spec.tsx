@@ -114,6 +114,41 @@ describe("DSS Editor resource dialogs", () => {
     ).toBeInTheDocument();
   });
 
+  it("warns about metadata before attaching an image as a file", async () => {
+    vi.mocked(searchEditorMedia).mockResolvedValue({ ok: true, items: [] });
+    vi.mocked(uploadEditorMedia).mockResolvedValue({
+      sessionId: "session-2",
+      filename: "photo.jpg",
+      status: "COMPLETED",
+    });
+    const { container } = render(
+      <EditorMediaDialog
+        mode="attachment"
+        onClose={vi.fn()}
+        onSelect={vi.fn()}
+      />,
+    );
+    const input =
+      container.querySelector<HTMLInputElement>('input[type="file"]')!;
+    const pick = () =>
+      fireEvent.change(input, {
+        target: {
+          files: [new File(["jpg"], "photo.jpg", { type: "image/jpeg" })],
+        },
+      });
+
+    pick();
+    expect(screen.getByRole("alert")).toHaveTextContent("GPS-координати");
+    fireEvent.click(screen.getByRole("button", { name: "Скасувати" }));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(uploadEditorMedia).not.toHaveBeenCalled();
+
+    pick();
+    fireEvent.click(screen.getByRole("button", { name: "Завантажити як є" }));
+    await waitFor(() => expect(uploadEditorMedia).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(uploadEditorMedia).mock.calls[0]![0]).toBe("attachment");
+  });
+
   it("debounces member search and returns a structured mention selection", async () => {
     const member = {
       id: "user-1",

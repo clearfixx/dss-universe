@@ -29,8 +29,16 @@ export type ForumPostAttachment = Readonly<{
   mediaId: string;
   filename: string;
   mimeType: string;
+  extension: string;
   size: number;
-  downloadUrl: string;
+  checksumSha256: string;
+  checksumMd5: string | null;
+  /** Listed under the post, in its attached files block. */
+  attached: boolean;
+  /** An image to show: inline pictures, or the thumbnail of a file. */
+  previewUrl: string | null;
+  /** Null for guests: downloading needs an account. */
+  downloadUrl: string | null;
 }>;
 
 export interface ForumPostMedia {
@@ -55,10 +63,18 @@ export interface ForumPostMedia {
     actorId: string,
     mediaIds: readonly string[],
   ): Promise<void>;
-  /** Deliverable (public, READY, still referenced) files for a viewer-safe ID list. */
+  /**
+   * READY files the post still references, for the IDs of the viewer-safe
+   * document only. Library visibility does not matter: whoever reads the
+   * block reads its files.
+   */
   attachments(
     postId: string,
-    mediaIds: readonly string[],
+    files: Readonly<{
+      inline: readonly string[];
+      attached: readonly string[];
+    }>,
+    viewerId: string | null,
   ): Promise<readonly ForumPostAttachment[]>;
 }
 

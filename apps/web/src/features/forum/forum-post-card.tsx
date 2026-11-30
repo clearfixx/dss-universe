@@ -1,23 +1,23 @@
 /**
  * ===============================================================
- * 🚀 DSS Universe
+ * ЁЯЪА DSS Universe
  * ---------------------------------------------------------------
- * 📦 Module: Web Forum
- * 📄 File: apps/web/src/features/forum/forum-post-card.tsx
+ * ЁЯУж Module: Web Forum
+ * ЁЯУД File: apps/web/src/features/forum/forum-post-card.tsx
  *
- * 🎯 Purpose:
+ * ЁЯОп Purpose:
  * One forum post in the owner-approved layout: author column, header with
  * #N and date, body, moderator note, attachments, the action bar, and the
  * rating column on the right (owner decision 2026-11-21).
  *
- * ⚠️ Important:
+ * тЪая╕П Important:
  * Hidden, deleted and purged posts arrive without content for ordinary
  * viewers; staff additionally receive the moderation reason.
  *
- * 🚀 Build. Share. Grow.
+ * ЁЯЪА Build. Share. Grow.
  * ===============================================================
  */
-import { CheckCircle2, EyeOff, Paperclip, Trash2 } from "lucide-react";
+import { CheckCircle2, EyeOff, Trash2 } from "lucide-react";
 import Link from "next/link";
 
 import type { ForumPostFieldsFragment } from "@/gql/graphql";
@@ -27,6 +27,7 @@ import { forumQuotedNumbers } from "./forum-quote-model";
 import { canEditForumPost, forumMemberName } from "./forum-format";
 import { ForumPostEditor } from "./forum-post-editor";
 import { ForumPostHistory } from "./forum-post-history";
+import { ForumPostFiles } from "./forum-post-files";
 import { ForumStaffNote } from "./forum-staff-note";
 import { staffTagRoles } from "./forum-staff-tags-model";
 import { ForumAuthorReputation } from "./forum-author-reputation";
@@ -46,9 +47,9 @@ const joinedFormatter = new Intl.DateTimeFormat("uk-UA", {
 });
 
 const TOMBSTONE: Record<string, string> = {
-  HIDDEN: "Допис приховано модератором.",
-  DELETED: "Допис видалено модератором.",
-  PURGED: "Допис остаточно видалено адміністратором.",
+  HIDDEN: "╨Ф╨╛╨┐╨╕╤Б ╨┐╤А╨╕╤Е╨╛╨▓╨░╨╜╨╛ ╨╝╨╛╨┤╨╡╤А╨░╤В╨╛╤А╨╛╨╝.",
+  DELETED: "╨Ф╨╛╨┐╨╕╤Б ╨▓╨╕╨┤╨░╨╗╨╡╨╜╨╛ ╨╝╨╛╨┤╨╡╤А╨░╤В╨╛╤А╨╛╨╝.",
+  PURGED: "╨Ф╨╛╨┐╨╕╤Б ╨╛╤Б╤В╨░╤В╨╛╤З╨╜╨╛ ╨▓╨╕╨┤╨░╨╗╨╡╨╜╨╛ ╨░╨┤╨╝╤Ц╨╜╤Ц╤Б╤В╤А╨░╤В╨╛╤А╨╛╨╝.",
 };
 
 function Initials({ name }: { name: string }) {
@@ -103,8 +104,8 @@ export function ForumPostCard({
   const own = viewerId !== null && post.author?.id === viewerId;
   const visible = post.state === "VISIBLE";
   const badges = [
-    post.author?.id === topicAuthorId ? "Автор теми" : null,
-    post.author?.id === curatorId ? "Куратор теми" : null,
+    post.author?.id === topicAuthorId ? "╨Р╨▓╤В╨╛╤А ╤В╨╡╨╝╨╕" : null,
+    post.author?.id === curatorId ? "╨Ъ╤Г╤А╨░╤В╨╛╤А ╤В╨╡╨╝╨╕" : null,
   ].filter(Boolean) as string[];
   const rating = (
     <ForumPostRating
@@ -115,9 +116,9 @@ export function ForumPostCard({
       canVote={viewerId !== null && !own}
       disabledReason={
         viewerId === null
-          ? "Увійдіть, щоб голосувати"
+          ? "╨г╨▓╤Ц╨╣╨┤╤Ц╤В╤М, ╤Й╨╛╨▒ ╨│╨╛╨╗╨╛╤Б╤Г╨▓╨░╤В╨╕"
           : own
-            ? "Свої дописи оцінювати не можна"
+            ? "╨б╨▓╨╛╤Ч ╨┤╨╛╨┐╨╕╤Б╨╕ ╨╛╤Ж╤Ц╨╜╤О╨▓╨░╤В╨╕ ╨╜╨╡ ╨╝╨╛╨╢╨╜╨░"
             : undefined
       }
       path={path}
@@ -161,7 +162,7 @@ export function ForumPostCard({
   return (
     <article
       id={`post-${post.number}`}
-      aria-label={`Допис #${post.number}, ${name}`}
+      aria-label={`╨Ф╨╛╨┐╨╕╤Б #${post.number}, ${name}`}
       className={`grid scroll-mt-24 sm:grid-cols-[10rem_minmax(0,1fr)] ${
         grouped ? "" : "overflow-hidden rounded-card border border-border"
       } ${
@@ -213,15 +214,15 @@ export function ForumPostCard({
           <div className="flex flex-wrap gap-1.5 sm:pl-[3.125rem]">
             {post.author ? (
               <span
-                title="Рівень учасника"
+                title="╨а╤Ц╨▓╨╡╨╜╤М ╤Г╤З╨░╤Б╨╜╨╕╨║╨░"
                 className="rounded bg-indigo-500/20 px-1.5 py-0.5 text-[11px] font-semibold text-indigo-200"
               >
-                Рів. {post.author.stats.level}
+                ╨а╤Ц╨▓. {post.author.stats.level}
               </span>
             ) : null}
             {post.author ? (
               <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground sm:hidden">
-                Реп.: {reputation}
+                ╨а╨╡╨┐.: {reputation}
               </span>
             ) : null}
             {badges.map((badge) => (
@@ -236,18 +237,18 @@ export function ForumPostCard({
         ) : null}
         {post.author ? (
           <dl className="hidden grid-cols-[auto_1fr] gap-x-2 gap-y-0.5 text-xs text-muted-foreground sm:grid">
-            <dt>Дописи:</dt>
+            <dt>╨Ф╨╛╨┐╨╕╤Б╨╕:</dt>
             <dd className="text-foreground tabular-nums">
               {numberFormatter.format(post.author.stats.postCount)}
             </dd>
-            <dt>Репутація:</dt>
+            <dt>╨а╨╡╨┐╤Г╤В╨░╤Ж╤Ц╤П:</dt>
             <dd>{reputation}</dd>
             <dt className="col-span-2 pt-0.5">
-              На сайті з{" "}
+              ╨Э╨░ ╤Б╨░╨╣╤В╤Ц ╨╖{" "}
               <span className="text-foreground">
                 {joinedFormatter
                   .format(new Date(String(post.author.joinedAt)))
-                  .replace(/s*р.$/, "")}
+                  .replace(/s*╤А.$/, "")}
               </span>
             </dt>
           </dl>
@@ -263,15 +264,15 @@ export function ForumPostCard({
             >
               #{post.number}
             </a>
-            <span aria-hidden="true">·</span>
+            <span aria-hidden="true">┬╖</span>
             <time dateTime={String(post.createdAt)}>
               {dateFormatter.format(new Date(String(post.createdAt)))}
             </time>
-            {post.editedAt ? <span>(відредаговано)</span> : null}
+            {post.editedAt ? <span>(╨▓╤Ц╨┤╤А╨╡╨┤╨░╨│╨╛╨▓╨░╨╜╨╛)</span> : null}
             {accepted ? (
               <span className="inline-flex items-center gap-1 rounded bg-emerald-500/15 px-1.5 py-0.5 font-medium text-emerald-300">
                 <CheckCircle2 className="size-3.5" aria-hidden="true" />
-                Прийнята відповідь
+                ╨Я╤А╨╕╨╣╨╜╤П╤В╨░ ╨▓╤Ц╨┤╨┐╨╛╨▓╤Ц╨┤╤М
               </span>
             ) : null}
             {post.replyToNumber ? (
@@ -279,7 +280,7 @@ export function ForumPostCard({
                 href={`#post-${post.replyToNumber}`}
                 className="text-link hover:underline"
               >
-                у відповідь на #{post.replyToNumber}
+                ╤Г ╨▓╤Ц╨┤╨┐╨╛╨▓╤Ц╨┤╤М ╨╜╨░ #{post.replyToNumber}
               </a>
             ) : null}
           </header>
@@ -288,7 +289,7 @@ export function ForumPostCard({
             <>
               {quotedElsewhere.length ? (
                 <p className="text-xs text-muted-foreground">
-                  Цитує{" "}
+                  ╨ж╨╕╤В╤Г╤Ф{" "}
                   {quotedElsewhere.map((number) => (
                     <a
                       key={number}
@@ -335,18 +336,18 @@ export function ForumPostCard({
               )}
               <div className="min-w-0 flex-1 space-y-1">
                 <p className="font-semibold">
-                  {TOMBSTONE[post.state] ?? "Допис недоступний."}
+                  {TOMBSTONE[post.state] ?? "╨Ф╨╛╨┐╨╕╤Б ╨╜╨╡╨┤╨╛╤Б╤В╤Г╨┐╨╜╨╕╨╣."}
                 </p>
                 {post.moderation ? (
                   <p className="text-foreground">
-                    Причина: {post.moderation.reason} ·{" "}
+                    ╨Я╤А╨╕╤З╨╕╨╜╨░: {post.moderation.reason} ┬╖{" "}
                     {dateFormatter.format(new Date(String(post.moderation.at)))}
                   </p>
                 ) : null}
                 {post.documentJson && abilities.moderate ? (
                   <details className="pt-2 text-foreground">
                     <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 rounded-md bg-secondary px-2.5 py-1 text-xs text-foreground hover:bg-secondary">
-                      Показати зміст
+                      ╨Я╨╛╨║╨░╨╖╨░╤В╨╕ ╨╖╨╝╤Ц╤Б╤В
                     </summary>
                     <div className="mt-3 rounded-md border border-border bg-card p-3">
                       <ForumDocument
@@ -360,24 +361,10 @@ export function ForumPostCard({
             </div>
           )}
 
-          {post.attachments.length ? (
-            <ul className="flex flex-wrap gap-2">
-              {post.attachments.map((file) => (
-                <li key={file.mediaId}>
-                  <a
-                    href={file.downloadUrl}
-                    className="inline-flex items-center gap-2 rounded-md border border-border bg-secondary px-3 py-1.5 text-sm text-foreground hover:border-border"
-                  >
-                    <Paperclip className="size-4" aria-hidden="true" />
-                    {file.filename}
-                    <span className="text-xs text-muted-foreground">
-                      {Math.max(1, Math.round(file.size / 1024))} КБ
-                    </span>
-                  </a>
-                </li>
-              ))}
-            </ul>
-          ) : null}
+          <ForumPostFiles
+            files={post.attachments}
+            documentJson={post.documentJson}
+          />
 
           {post.staffNotes.map((note) => (
             <ForumStaffNote key={note.id} note={note} />

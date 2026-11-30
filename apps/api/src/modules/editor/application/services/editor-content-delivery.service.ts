@@ -97,6 +97,23 @@ export class EditorContentDeliveryService {
       }
     }
 
+    if (node.type === 'attachment' && typeof node.attrs?.gateId === 'string') {
+      const gateId = node.attrs.gateId;
+      const evaluation = await this.evaluateOnce(
+        gateId,
+        viewerId,
+        evaluations,
+        decisions,
+      );
+      // No file id and no name: only what it takes to open it.
+      return evaluation.allowed
+        ? node
+        : {
+            type: 'attachment',
+            attrs: { gateId, unmet: [...evaluation.unmet] },
+          };
+    }
+
     if (!node.content) return node;
     const children = await Promise.allSettled(
       node.content.map((child) =>

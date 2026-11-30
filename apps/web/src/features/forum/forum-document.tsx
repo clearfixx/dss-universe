@@ -10,7 +10,8 @@
  *
  * ⚠️ Important:
  * The API already removed what the viewer may not read: a locked hidden block
- * arrives as an empty `contentGate` node and is shown as a lock card. Ordinary
+ * arrives as an empty `contentGate` node and is shown as a lock card.
+ * Attached files, locked or not, belong to the block under the post. Ordinary
  * blocks use the shared editor document view; quotes fold after ten lines.
  *
  * 🚀 Build. Share. Grow.
@@ -23,6 +24,7 @@ import {
   type QuoteRenderer,
 } from "@/features/editor/editor-document-view";
 
+import { forumFileUrl } from "./forum-file-url";
 import { ForumQuoteBlock } from "./forum-quote-block";
 
 type Node = {
@@ -31,6 +33,19 @@ type Node = {
   content?: Node[];
 };
 type Document = { content?: Node };
+
+/** Attached files, at any depth, are listed under the post instead. */
+function withoutAttachments(nodes: Node[]): Node[] {
+  return nodes.flatMap((node) =>
+    node.type === "attachment"
+      ? []
+      : [
+          node.content
+            ? { ...node, content: withoutAttachments(node.content) }
+            : node,
+        ],
+  );
+}
 
 /** The shared view walks an envelope, so each run becomes its own document. */
 function chunk(nodes: Node[]): string {
@@ -60,11 +75,17 @@ export function ForumDocument({
   files = [],
 }: {
   documentJson: string;
-  /** The post's files the viewer may open, for inline images and links. */
-  files?: ReadonlyArray<{ mediaId: string; downloadUrl: string }>;
+  /** The post's files, for pictures placed in the text. */
+  files?: ReadonlyArray<{
+    mediaId: string;
+    attached: boolean;
+    previewUrl?: string | null;
+  }>;
 }) {
-  const fileUrl = (mediaId: string) =>
-    files.find((file) => file.mediaId === mediaId)?.downloadUrl ?? null;
+  const fileUrl = (mediaId: string) => {
+    const path = files.find((file) => file.mediaId === mediaId)?.previewUrl;
+    return path ? forumFileUrl(path) : null;
+  };
   const view = (nodes: Node[]) => (
     <div className="space-y-4">
       <EditorDocumentView
@@ -80,7 +101,7 @@ export function ForumDocument({
   } catch {
     return null;
   }
-  const blocks = document.content?.content ?? [];
+  const blocks = withoutAttachments(document.content?.content ?? []);
   const parts: Array<{ key: string; gate?: Node; nodes?: Node[] }> = [];
   let run: Node[] = [];
   blocks.forEach((node, index) => {

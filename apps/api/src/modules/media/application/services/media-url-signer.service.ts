@@ -32,12 +32,16 @@ export class MediaUrlSignerService {
     variantName: string,
     subjectId: string,
     now = new Date(),
+    options: { referenceId?: string; ttlSeconds?: number } = {},
   ): { token: string; payload: MediaAccessTokenPayload } {
     const payload: MediaAccessTokenPayload = {
       mediaId,
       variantName,
       subjectId,
-      expiresAt: Math.floor(now.getTime() / 1000) + SIGNED_URL_TTL_SECONDS,
+      expiresAt:
+        Math.floor(now.getTime() / 1000) +
+        (options.ttlSeconds ?? SIGNED_URL_TTL_SECONDS),
+      ...(options.referenceId ? { referenceId: options.referenceId } : {}),
     };
     const encoded = Buffer.from(JSON.stringify(payload)).toString('base64url');
     return {
@@ -82,7 +86,8 @@ export class MediaUrlSignerService {
         typeof value.mediaId !== 'string' ||
         typeof value.variantName !== 'string' ||
         typeof value.subjectId !== 'string' ||
-        typeof value.expiresAt !== 'number'
+        typeof value.expiresAt !== 'number' ||
+        ('referenceId' in value && typeof value.referenceId !== 'string')
       ) {
         throw new Error('Invalid payload.');
       }

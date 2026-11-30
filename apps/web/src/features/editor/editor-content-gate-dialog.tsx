@@ -31,12 +31,12 @@ import styles from "./editor-content-gate-dialog.module.css";
 
 type Requirement = EditorContentGateInput["requirements"][number];
 const KINDS: Array<{ value: Requirement["kind"]; label: string }> = [
-  { value: "ACCOUNT_AGE_DAYS", label: "Account age (days)" },
-  { value: "COMMENTS", label: "Comments" },
-  { value: "FORUM_POSTS", label: "Forum topics" },
-  { value: "PUBLICATIONS", label: "Publications" },
-  { value: "REPUTATION", label: "Reputation" },
-  { value: "GROUP", label: "User group" },
+  { value: "ACCOUNT_AGE_DAYS", label: "Вік акаунта (днів)" },
+  { value: "COMMENTS", label: "Коментарі" },
+  { value: "FORUM_POSTS", label: "Теми на форумі" },
+  { value: "PUBLICATIONS", label: "Публікації" },
+  { value: "REPUTATION", label: "Репутація" },
+  { value: "GROUP", label: "Група користувачів" },
 ];
 
 export function EditorContentGateDialog({
@@ -65,10 +65,12 @@ export function EditorContentGateDialog({
       const gate = await createEditorContentGate({ operator, requirements });
       onSelect(gate.id);
     } catch (reason) {
+      // Server messages are English (and masked in production builds).
       setError(
-        reason instanceof Error
-          ? reason.message
-          : "Content Gate creation failed.",
+        reason instanceof Error &&
+          reason.message.includes("Insufficient permissions")
+          ? "У вас немає права створювати приховані блоки."
+          : "Не вдалося створити прихований блок. Перевірте умови й спробуйте ще раз.",
       );
     } finally {
       setSaving(false);
@@ -81,20 +83,21 @@ export function EditorContentGateDialog({
         className={styles.dialog}
         role="dialog"
         aria-modal="true"
-        aria-label="Configure hidden content"
+        aria-label="Налаштування прихованого вмісту"
         onMouseDown={(event) => event.stopPropagation()}
       >
         <header>
           <span>
-            <ShieldCheck aria-hidden="true" /> <strong>Content Gate</strong>
+            <ShieldCheck aria-hidden="true" /> <strong>Прихований вміст</strong>
           </span>
-          <button type="button" onClick={onClose} aria-label="Close dialog">
+          <button type="button" onClick={onClose} aria-label="Закрити вікно">
             ×
           </button>
         </header>
         <p>
-          Show the protected block when {operator === "ALL" ? "all" : "any"}{" "}
-          requirements pass.
+          {operator === "ALL"
+            ? "Блок побачить той, хто виконує всі умови."
+            : "Блок побачить той, хто виконує хоча б одну умову."}
         </p>
         <div className={styles.operator}>
           {(["ALL", "ANY"] as const).map((value) => (
@@ -104,7 +107,7 @@ export function EditorContentGateDialog({
               data-active={operator === value}
               onClick={() => setOperator(value)}
             >
-              {value === "ALL" ? "All requirements" : "Any requirement"}
+              {value === "ALL" ? "Усі умови" : "Будь-яка умова"}
             </button>
           ))}
         </div>
@@ -115,7 +118,7 @@ export function EditorContentGateDialog({
               key={`${requirement.kind}-${index}`}
             >
               <select
-                aria-label={`Requirement ${index + 1}`}
+                aria-label={`Умова ${index + 1}`}
                 value={requirement.kind}
                 onChange={(event) => {
                   const kind = event.target.value as Requirement["kind"];
@@ -135,7 +138,7 @@ export function EditorContentGateDialog({
               </select>
               {requirement.kind === "GROUP" ? (
                 <input
-                  aria-label="Required group"
+                  aria-label="Потрібна група"
                   value={requirement.groupKey ?? ""}
                   onChange={(event) =>
                     update(index, {
@@ -146,7 +149,7 @@ export function EditorContentGateDialog({
                 />
               ) : (
                 <input
-                  aria-label="Required value"
+                  aria-label="Потрібне значення"
                   type="number"
                   min={0}
                   value={requirement.threshold ?? 0}
@@ -160,7 +163,7 @@ export function EditorContentGateDialog({
               )}
               <button
                 type="button"
-                aria-label="Remove requirement"
+                aria-label="Прибрати умову"
                 disabled={requirements.length === 1}
                 onClick={() =>
                   setRequirements((current) =>
@@ -184,19 +187,19 @@ export function EditorContentGateDialog({
             ])
           }
         >
-          <Plus aria-hidden="true" size={16} /> Add requirement
+          <Plus aria-hidden="true" size={16} /> Додати умову
         </button>
         <aside>
-          Premium always bypasses ordinary gates with a visible notice.
-          Moderation restrictions will override it.
+          Premium відкриває такі блоки без виконання числових умов і бачить про
+          це позначку. Обмеження модерації мають пріоритет.
         </aside>
         {error ? <p className={styles.error}>{error}</p> : null}
         <footer>
           <button type="button" onClick={onClose}>
-            Cancel
+            Скасувати
           </button>
           <button type="button" disabled={saving} onClick={() => void save()}>
-            {saving ? "Creating…" : "Create gate"}
+            {saving ? "Створення…" : "Приховати"}
           </button>
         </footer>
       </section>

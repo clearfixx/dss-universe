@@ -135,6 +135,40 @@ describe('MediaBinaryUploadService', () => {
     );
   });
 
+  it('keeps an attached image as a document with a separate preview', async () => {
+    sessions.findOwned.mockResolvedValue({
+      ...SESSION,
+      originalFilename: 'photo.jpg',
+      declaredMimeType: 'image/jpeg',
+    });
+    mimeInspection.inspect.mockReturnValue('image/jpeg');
+
+    await service.accept(
+      'owner-1',
+      SESSION.id,
+      {
+        buffer: CONTENT,
+        size: CONTENT.length,
+        mimetype: 'image/jpeg',
+        originalname: 'photo.jpg',
+      },
+      new Date('2026-07-18T12:05:00.000Z'),
+    );
+
+    expect(queueAdd).toHaveBeenCalledWith(
+      'process-media-upload.v1',
+      expect.objectContaining({
+        processingKind: 'PASSTHROUGH',
+        destinationKey: expect.stringMatching(/original.jpg$/) as string,
+        variants: [expect.objectContaining({ name: 'content-640' })],
+      }),
+      expect.anything(),
+    );
+    expect(media.create).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: 'DOCUMENT', mimeType: 'image/jpeg' }),
+    );
+  });
+
   it('rejects a payload whose actual size differs from the declaration', async () => {
     await expect(
       service.accept(
