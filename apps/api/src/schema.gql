@@ -1114,6 +1114,13 @@ type ForumPostRating {
   ratingUp: Int!
 }
 
+type ForumPostReport {
+  category: ForumReportCategory!
+  comment: String
+  createdAt: DateTime!
+  reporter: ForumMember
+}
+
 type ForumPostRevision {
   createdAt: DateTime!
   editor: ForumMember
@@ -1169,6 +1176,35 @@ enum ForumReplySort {
   BEST
   NEWEST
   OLDEST
+}
+
+enum ForumReportCategory {
+  ABUSE
+  ILLEGAL
+  OFFTOPIC
+  OTHER
+  SPAM
+}
+
+type ForumReportQueue {
+  items: [ForumReportedPost!]!
+
+  """Reported posts waiting for a decision."""
+  total: Int!
+}
+
+type ForumReportedPost {
+  author: ForumMember
+
+  """The reason named most often."""
+  category: ForumReportCategory!
+  excerpt: String!
+  forumTitle: String!
+  postId: ID!
+  postNumber: Int!
+  reports: [ForumPostReport!]!
+  topicId: ID!
+  topicTitle: String!
 }
 
 type ForumSanctionReceipt {
@@ -1953,6 +1989,9 @@ type Mutation {
   disableViewerTwoFactor(input: DisableTwoFactorInput!): LogoutResultModel!
   discardCommentDraft(draftId: ID!): Boolean!
   discardResearchDraft(draftId: ID!, expectedVersion: Int!, pageId: ID!): ResearchDiscardReceipt!
+
+  """Closes the open reports of a post as unfounded."""
+  dismissForumPostReports(postId: ID!): Int!
   editComment(input: EditCommentInput!): Comment!
   editForumPost(input: EditForumPostInput!): ForumPost!
 
@@ -2006,6 +2045,7 @@ type Mutation {
   reorderResearchManual(input: ResearchReorderContainerInput!): ResearchContainerReceipt!
   replaceResearchInternalLinks(input: ResearchReplaceInternalLinksInput!): ResearchInternalLinkReceipt!
   reportContent(input: ReportContentInput!): ContentReport!
+  reportForumPost(category: ForumReportCategory!, comment: String, postId: ID!): Boolean!
   requestEmailVerification: LogoutResultModel!
   requestNewsChanges(input: NewsDecisionInput!): NewsEditorialTransition!
   requestPasswordRecovery(input: RequestPasswordRecoveryInput!): LogoutResultModel!
@@ -2584,6 +2624,9 @@ type Query {
   forumPostVotes(limit: Int! = 50, page: Int! = 1, postId: ID!): ForumPostVotePage!
   forumPosts(limit: Int! = 20, page: Int! = 1, sort: ForumReplySort! = OLDEST, topicId: ID!): ForumPostPage!
   forumRankingSettings: ForumRankingSettings!
+
+  """Only posts of sections the actor may moderate."""
+  forumReportQueue(limit: Int! = 10): ForumReportQueue!
 
   """Structure managers: role matrix of a category or forum."""
   forumSectionAccess(categoryId: ID, forumId: ID): ForumSectionAccess!

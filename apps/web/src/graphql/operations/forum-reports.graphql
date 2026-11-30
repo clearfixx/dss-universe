@@ -1,0 +1,39 @@
+mutation ReportForumPost(
+  $postId: ID!
+  $category: ForumReportCategory!
+  $comment: String
+) {
+  reportForumPost(postId: $postId, category: $category, comment: $comment)
+}
+
+mutation DismissForumPostReports($postId: ID!) {
+  dismissForumPostReports(postId: $postId)
+}
+
+query ForumReportQueue($limit: Int!) {
+  forumReportQueue(limit: $limit) {
+    total
+    items {
+      postId
+      postNumber
+      topicId
+      topicTitle
+      forumTitle
+      author {
+        username
+        displayName
+      }
+      excerpt
+      category
+      reports {
+        reporter {
+          username
+          displayName
+        }
+        category
+        comment
+        createdAt
+      }
+    }
+  }
+}

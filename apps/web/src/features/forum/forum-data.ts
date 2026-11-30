@@ -50,6 +50,7 @@ import {
   type ForumTopPeriod,
   type ForumViewerCollection,
   CommunityPulseDocument,
+  ForumReportQueueDocument,
 } from "@/gql/graphql";
 import { getClient } from "@/lib/apollo/rsc-client";
 
@@ -391,5 +392,18 @@ export async function loadCommunityPulse() {
       fetchPolicy: "no-cache",
     });
     return result.data?.communityPulse ?? null;
+  });
+}
+
+/** Moderators only: the posts waiting for their decision. */
+export async function loadForumReportQueue(limit = 5) {
+  return orNull(async () => {
+    const result = await getClient().query({
+      query: ForumReportQueueDocument,
+      variables: { limit },
+      context: await authContext(),
+      fetchPolicy: "no-cache",
+    });
+    return result.data?.forumReportQueue ?? null;
   });
 }

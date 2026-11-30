@@ -447,6 +447,7 @@ model User {
   sanctionPolicyUpdates   ModerationSanctionPolicy[]
   pollsCreated            Poll[]
   pollBallots             PollBallot[]
+  forumPostReports        ForumPostReport[]            @relation("ForumPostReporter")
   forumModeratorRoles     ForumModeratorAssignment[]   @relation("ForumModerator")
   forumModeratorsAssigned ForumModeratorAssignment[]   @relation("ForumModeratorAssigner")
   forumModeratorsRevoked  ForumModeratorAssignment[]   @relation("ForumModeratorRevoker")
@@ -3086,6 +3087,7 @@ model ForumPost {
   votes       ForumPostVote[]
   acceptedFor ForumTopic?          @relation("ForumAcceptedAnswer")
   network     ForumPostNetwork?
+  reports     ForumPostReport[]
 
   @@unique([topicId, number])
   @@index([authorId, createdAt])
@@ -3095,6 +3097,41 @@ model ForumPost {
 /// Network metadata of a post (P1 B11): the IP address and User-Agent the
 /// post was written from. Staff-only (forum.network.view), every read is
 /// audited; kept until an administrator deletes it (owner decision D6).
+enum ForumReportCategory {
+  SPAM
+  ABUSE
+  OFFTOPIC
+  ILLEGAL
+  OTHER
+}
+
+enum ForumReportStatus {
+  OPEN
+  UPHELD
+  DISMISSED
+}
+
+/// A member's report of a post. One open report per person and post is
+/// enforced by a partial unique index in the migration.
+model ForumPostReport {
+  id           String              @id @default(uuid())
+  postId       String
+  reporterId   String
+  category     ForumReportCategory
+  comment      String?
+  status       ForumReportStatus   @default(OPEN)
+  resolvedById String?
+  resolvedAt   DateTime?
+  createdAt    DateTime            @default(now())
+
+  post     ForumPost @relation(fields: [postId], references: [id], onDelete: Restrict)
+  reporter User      @relation("ForumPostReporter", fields: [reporterId], references: [id], onDelete: Restrict)
+
+  @@index([status, createdAt])
+  @@index([postId, status])
+  @@map("forum_post_reports")
+}
+
 model ForumPostNetwork {
   postId     String   @id
   ipAddress  String?

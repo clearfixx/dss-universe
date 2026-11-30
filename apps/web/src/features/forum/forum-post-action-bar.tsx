@@ -29,6 +29,7 @@ import {
   Eye,
   EyeOff,
   Fingerprint,
+  Flag,
   MoreHorizontal,
   Pencil,
   Quote,
@@ -49,8 +50,11 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import type { ForumReportCategory } from "@/gql/graphql";
 import { cn } from "@/lib/utils";
 
+import { reportForumPost } from "./forum-report-actions";
+import { REPORT_REASONS } from "./forum-report-model";
 import { ForumActionDialog } from "./forum-action-dialog";
 import {
   acceptForumAnswer,
@@ -77,7 +81,8 @@ type DialogKey =
   | "restrict"
   | "purge"
   | "ban"
-  | "network";
+  | "network"
+  | "report";
 
 const plain =
   "inline-flex min-h-8 items-center gap-1.5 rounded-md px-2 text-[13px] text-slate-300 transition hover:bg-white/[0.06] hover:text-white disabled:pointer-events-none disabled:opacity-40";
@@ -104,6 +109,7 @@ export function ForumPostActionBar({
   path,
   canReply,
   ban = null,
+  canReport = false,
 }: {
   topicId: string;
   post: Readonly<{
@@ -127,6 +133,8 @@ export function ForumPostActionBar({
   isAccepted: boolean;
   path: string;
   canReply: boolean;
+  /** A signed-in member looking at somebody else's post. */
+  canReport?: boolean;
   /** Set when the viewer may ban this author permanently. */
   ban?: Readonly<{
     authorId: string;
@@ -142,8 +150,13 @@ export function ForumPostActionBar({
   const canAccept =
     abilities.acceptAnswer && visible && post.number > 1 && !isAccepted;
   const staffMenu = abilities.moderate && !purged;
+  const reportable = canReport && visible;
   const hasMenu =
-    canAccept || staffMenu || (abilities.purge && !purged) || ban !== null;
+    canAccept ||
+    staffMenu ||
+    reportable ||
+    (abilities.purge && !purged) ||
+    ban !== null;
 
   const dialogProps = (key: DialogKey) => ({
     open: dialog === key,
@@ -263,6 +276,9 @@ export function ForumPostActionBar({
             </button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start" className="w-56">
+            {reportable
+              ? menuItem("report", <Flag aria-hidden="true" />, "Поскаржитися")
+              : null}
             {canAccept
               ? menuItem(
                   "accept",
@@ -483,6 +499,37 @@ export function ForumPostActionBar({
         confirmLabel="Видати попередження"
         fields={reasonField}
         run={(values) => warnForumPostAuthor(post.id, values.reason)}
+      />
+      <ForumActionDialog
+        {...dialogProps("report")}
+        title="Поскаржитися на допис"
+        description={`Допис #${post.number}. Скаргу побачать модератори розділу; автор не дізнається, хто її надіслав.`}
+        confirmLabel="Надіслати скаргу"
+        fields={[
+          {
+            name: "category",
+            label: "Причина",
+            kind: "select",
+            required: true,
+            options: REPORT_REASONS.map(({ id, label }) => ({
+              value: id,
+              label,
+            })),
+          },
+          {
+            name: "comment",
+            label: "Пояснення",
+            kind: "textarea",
+            hint: "Для причини «інше» пояснення обов’язкове. До 500 символів.",
+          },
+        ]}
+        run={(values) =>
+          reportForumPost(
+            post.id,
+            values.category as ForumReportCategory,
+            values.comment ?? "",
+          )
+        }
       />
       <ForumActionDialog
         {...dialogProps("restrict")}

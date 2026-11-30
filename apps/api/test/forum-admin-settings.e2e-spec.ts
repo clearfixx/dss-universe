@@ -26,6 +26,8 @@ import {
   type ForumAccessGrant,
 } from '@api/modules/forum/domain/forum-access.rules';
 import { ForumModerationService } from '@api/modules/forum/infrastructure/prisma-forum-moderation';
+import { ForumReportCategory } from '@api/modules/forum/domain/types/forum-report.type';
+import { ForumReportsService } from '@api/modules/forum/infrastructure/prisma-forum-reports';
 import { PrismaForumSearch } from '@api/modules/forum/infrastructure/prisma-forum-search';
 import { ForumStructureService } from '@api/modules/forum/infrastructure/prisma-forum-structure';
 import { ForumTopicsService } from '@api/modules/forum/infrastructure/prisma-forum-topics';
@@ -47,6 +49,7 @@ describe('Forum admin settings (e2e)', () => {
   let topics: ForumTopicsService;
   let moderation: ForumModerationService;
   let search: PrismaForumSearch;
+  let reports: ForumReportsService;
   const facts = new Map<string, Partial<ForumViewerFacts>>();
 
   beforeAll(async () => {
@@ -105,6 +108,7 @@ describe('Forum admin settings (e2e)', () => {
       topics,
     );
     search = new PrismaForumSearch(fixture.prisma, viewers);
+    reports = new ForumReportsService(fixture.prisma, audit, viewers, topics);
   }, 60000);
 
   afterAll(async () => {
@@ -387,6 +391,89 @@ describe('Forum admin settings (e2e)', () => {
       ],
     });
     await expect(flag()).resolves.toBe(true);
+  });
+
+  it('queues reports for the section’s moderators only', async () => {
+    const { admin, categoryId, forumId } = await section();
+    const sibling = await structure.createForum(admin, {
+      ...forumInput(categoryId, { slug: 'reported-sibling' }),
+    });
+    const keeper = await user();
+    await structure.assignModerator(admin, categoryId, keeper, forumId);
+    const author = await user();
+    const mine = await open(author, forumId, 'Reported here');
+    const theirs = await open(await user(), sibling.id, 'Reported there');
+    const postOf = (topicId: string) =>
+      fixture.prisma.forumPost.findFirstOrThrow({
+        where: { topicId, number: 1 },
+      });
+    const first = await postOf(mine.id);
+    const second = await postOf(theirs.id);
+    const [one, two] = [await user(), await user()];
+
+    await expect(
+      reports.report(author, first.id, ForumReportCategory.SPAM, null),
+    ).rejects.toMatchObject({ code: 'INVALID_INPUT' });
+    await expect(
+      reports.report(one, first.id, ForumReportCategory.OTHER, '  '),
+    ).rejects.toMatchObject({ code: 'INVALID_INPUT' });
+    await reports.report(one, first.id, ForumReportCategory.SPAM, null);
+    await expect(
+      reports.report(one, first.id, ForumReportCategory.ABUSE, null),
+    ).rejects.toMatchObject({ code: 'CONFLICT' });
+    await reports.report(two, first.id, ForumReportCategory.SPAM, 'links');
+    await reports.report(one, second.id, ForumReportCategory.OFFTOPIC, null);
+
+    await expect(reports.queue(keeper, 10)).resolves.toMatchObject({
+      total: 1,
+      items: [
+        {
+          postId: first.id,
+          category: 'SPAM',
+          topicTitle: 'Reported here',
+        },
+      ],
+    });
+    const everything = await reports.queue(admin, 50);
+    expect(everything.items.map(({ postId }) => postId)).toEqual(
+      expect.arrayContaining([first.id, second.id]),
+    );
+    // A member without moderation rights sees nothing and decides nothing.
+    await expect(reports.queue(one, 10)).resolves.toMatchObject({ total: 0 });
+    await expect(reports.dismiss(one, first.id)).rejects.toMatchObject({
+      code: 'ACCESS_DENIED',
+    });
+    await expect(reports.dismiss(keeper, second.id)).rejects.toMatchObject({
+      code: 'ACCESS_DENIED',
+    });
+
+    await expect(reports.dismiss(keeper, first.id)).resolves.toBe(2);
+    await expect(reports.queue(keeper, 10)).resolves.toMatchObject({
+      total: 0,
+    });
+    // A dismissed report does not stop a later one.
+    await expect(
+      reports.report(one, first.id, ForumReportCategory.SPAM, null),
+    ).resolves.toBe(true);
+
+    const reply = await (async () => {
+      const replier = await user();
+      await rested(replier);
+      return topics.reply(replier, {
+        topicId: mine.id,
+        documentJson: 'r',
+        replyToNumber: null,
+        quotedNumbers: [],
+      });
+    })();
+    await reports.report(one, reply.id, ForumReportCategory.ABUSE, null);
+    await moderation.hidePost(keeper, reply.id, 'abuse');
+    await expect(
+      fixture.prisma.forumPostReport.findMany({
+        where: { postId: reply.id },
+        select: { status: true, resolvedById: true },
+      }),
+    ).resolves.toEqual([{ status: 'UPHELD', resolvedById: keeper }]);
   });
 
   it('keeps unlisted sections out of lists and unsearchable ones out of search', async () => {
