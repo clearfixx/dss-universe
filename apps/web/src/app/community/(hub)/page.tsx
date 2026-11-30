@@ -41,6 +41,8 @@ import type { ReactNode } from "react";
 
 import { DssApplicationShell } from "@/components/shell/session-application-shell";
 import { loadAdminCommandDeckAccess } from "@/features/auth/admin-access";
+import { SectionQuickControls } from "@/features/command-deck/section-quick-controls";
+import { isReadOnlySection } from "@/features/forum/forum-section-badges";
 import { QuickSettingsButton } from "@/features/command-deck/quick-settings-button";
 import { loadSessionViewer } from "@/features/auth/session-data";
 import { ForumAvatar } from "@/features/forum/forum-avatar";
@@ -469,7 +471,20 @@ export default async function CommunityHubRoute({ searchParams }: Props) {
                       ) : null}
                     </summary>
                     {category.forums.length ? (
-                      <ForumSectionList sections={category.forums} />
+                      <ForumSectionList
+                        sections={category.forums}
+                        controls={
+                          administers
+                            ? (section) => (
+                                <SectionQuickControls
+                                  forumId={section.id}
+                                  title={section.title}
+                                  readOnly={isReadOnlySection(section)}
+                                />
+                              )
+                            : undefined
+                        }
+                      />
                     ) : (
                       <p className="p-4 text-sm text-slate-400">
                         У цій категорії ще немає розділів.

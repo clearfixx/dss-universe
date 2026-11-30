@@ -355,7 +355,7 @@ export class ForumTopicReadResolver extends ForumReadResolverBase {
       reopen: canReopenTopic(facts4rules, actor),
       reply:
         topic.state === 'OPEN' &&
-        (section?.allowReplies ?? true) &&
+        (moderator || (section?.allowReplies ?? true)) &&
         (section?.grant.reply ?? true),
       staffRole: staffRole(facts, { ...actor, curator }),
     };

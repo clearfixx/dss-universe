@@ -700,7 +700,11 @@ type Forum {
   activity: ForumActivityStats!
   allowAttachments: Boolean!
   allowPolls: Boolean!
+
+  """When false, only the team replies."""
   allowReplies: Boolean!
+
+  """When false, only the team starts topics."""
   allowTopics: Boolean!
   allowsGatedContent: Boolean!
   attachmentFormats: [String!]!
@@ -723,6 +727,9 @@ type Forum {
   showCounts: Boolean!
   slug: String!
   subforums: [ForumSubforum!]!
+
+  """Only the team (moderator role and above) sees it."""
+  teamOnly: Boolean!
   title: String!
 }
 
@@ -1154,7 +1161,11 @@ type ForumSubforum {
   activity: ForumActivityStats!
   allowAttachments: Boolean!
   allowPolls: Boolean!
+
+  """When false, only the team replies."""
   allowReplies: Boolean!
+
+  """When false, only the team starts topics."""
   allowTopics: Boolean!
   allowsGatedContent: Boolean!
   attachmentFormats: [String!]!
@@ -1176,6 +1187,9 @@ type ForumSubforum {
   searchable: Boolean!
   showCounts: Boolean!
   slug: String!
+
+  """Only the team (moderator role and above) sees it."""
+  teamOnly: Boolean!
   title: String!
 }
 

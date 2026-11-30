@@ -157,6 +157,9 @@ query ForumCategories {
       active
       allowsGatedContent
       allowAttachments
+      allowTopics
+      allowReplies
+      teamOnly
       showCounts
       moderators {
         ...ForumMemberCard
@@ -173,6 +176,9 @@ query ForumCategories {
         active
         allowsGatedContent
         allowAttachments
+        allowTopics
+        allowReplies
+        teamOnly
         showCounts
         moderators {
           ...ForumMemberCard

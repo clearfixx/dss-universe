@@ -184,7 +184,11 @@ export class ForumTopicsService implements ForumInteractionDecisions {
   ): Promise<{ topic: ForumTopicSummary; firstPostId: string }> {
     const viewer = await this.authenticated(actorId);
     const forum = await this.visibleForum(input.forumId, viewer);
-    if (!forum.allowTopics || !forum.grant.createTopics) {
+    // A read-only section stays open to the team that runs it.
+    const closed =
+      !forum.allowTopics &&
+      !(await this.isModerator(viewer, forum.categoryId, forum));
+    if (closed || !forum.grant.createTopics) {
       throw new ForumCommandError(
         'ACCESS_DENIED',
         'New topics are not accepted in this section.',
@@ -270,7 +274,10 @@ export class ForumTopicsService implements ForumInteractionDecisions {
       input.topicId,
       viewer,
     );
-    if (!forum.allowReplies || !forum.grant.reply) {
+    const closed =
+      !forum.allowReplies &&
+      !(await this.isModerator(viewer, categoryId, forum));
+    if (closed || !forum.grant.reply) {
       throw new ForumCommandError(
         'ACCESS_DENIED',
         'Replies are not accepted in this section.',
