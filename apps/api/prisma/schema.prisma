@@ -422,6 +422,7 @@ model User {
   communityPointEntries   CommunityPointEntry[]        @relation("CommunityPointRecipient")
   levelTransitions        LevelTransition[]
   commentsAuthored        Comment[]                    @relation("CommentAuthor")
+  researchContributions  ResearchPageContributor[]
   commentDrafts           CommentDraft[]
   commentRevisions        CommentRevision[]            @relation("CommentRevisionEditor")
   commentsDeleted         Comment[]                    @relation("CommentDeletedBy")
@@ -998,6 +999,7 @@ model ResearchPage {
   slugAliases          ResearchSlugAlias[]
   outgoingLinks        ResearchInternalLink[]      @relation("ResearchOutgoingLinks")
   incomingLinks        ResearchInternalLink[]      @relation("ResearchIncomingLinks")
+  contributors         ResearchPageContributor[]
 
   @@unique([language, slug])
   @@unique([publishedRevisionId, id])
@@ -1282,6 +1284,24 @@ model ResearchInternalLink {
   @@index([sourcePageId, position, id])
   @@index([targetPageId, type, id])
   @@map("research_internal_links")
+}
+
+model ResearchPageContributor {
+  pageId                String
+  contributorId         String
+  firstRevisionId       String
+  latestRevisionId      String
+  acceptedRevisionCount Int      @default(1)
+  firstAcceptedAt       DateTime
+  lastAcceptedAt        DateTime
+
+  page        ResearchPage @relation(fields: [pageId], references: [id], onDelete: Cascade)
+  contributor User         @relation(fields: [contributorId], references: [id], onDelete: Restrict)
+
+  @@id([pageId, contributorId])
+  @@index([pageId, acceptedRevisionCount, firstAcceptedAt, contributorId], map: "research_page_contributors_page_order_idx")
+  @@index([contributorId, lastAcceptedAt, pageId], map: "research_page_contributors_actor_history_idx")
+  @@map("research_page_contributors")
 }
 
 model Reaction {
