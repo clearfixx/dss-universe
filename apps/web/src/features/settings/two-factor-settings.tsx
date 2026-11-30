@@ -64,7 +64,7 @@ export function TwoFactorSettings({
 
   if (confirmation.status === "enabled") {
     return (
-      <div className="space-y-3 rounded-lg border border-warning/30 p-3">
+      <div className="space-y-3 rounded-md border border-warning/30 p-3">
         <p className="text-sm font-medium text-success">2FA увімкнено</p>
         <Alert variant="warning"><AlertTitle>Збережіть коди відновлення</AlertTitle><AlertDescription>Ці одноразові коди більше не показуватимуться після закриття.</AlertDescription></Alert>
         <pre className="whitespace-pre-wrap break-all rounded-md bg-muted p-3 text-xs">
@@ -75,7 +75,7 @@ export function TwoFactorSettings({
   }
 
   return (
-    <div className="space-y-3 rounded-lg border border-border p-3">
+    <div className="space-y-3 rounded-md border border-border p-3">
       <p className="text-sm font-medium">Двофакторна автентифікація</p>
       <p className="text-xs text-muted-foreground">
         Використовуйте TOTP-застосунок. Для налаштування доступні секретний ключ та URI.

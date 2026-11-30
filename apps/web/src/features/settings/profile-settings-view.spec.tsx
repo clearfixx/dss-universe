@@ -122,6 +122,7 @@ describe("ProfileSettingsView", () => {
     expect(
       screen.getByRole("link", { name: "Переглянути профіль" }),
     ).toHaveAttribute("href", "/profile/astro");
+    expect(screen.getByRole("heading", { name: "Налаштування профілю" }).closest('[data-dss-design="kanagawa"]')).not.toBeNull();
   });
 });
 

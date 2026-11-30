@@ -83,7 +83,7 @@ export function ProfileSettingsView({ settings }: { settings: Settings }) {
   } = settings;
 
   return (
-    <DesignScope className="mx-auto max-w-6xl min-w-0 space-y-6">
+    <DesignScope revision="kanagawa" className="mx-auto max-w-6xl min-w-0 space-y-6">
       <header className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
           <Badge variant="secondary">
@@ -296,7 +296,7 @@ export function ProfileSettingsView({ settings }: { settings: Settings }) {
                 key={session.id}
                 className="flex flex-wrap items-center gap-3 rounded-card border border-border p-3"
               >
-                <Laptop className="size-5 text-brand-cyan" />
+                <Laptop className="size-5 text-link" />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium">
                     {session.userAgent || "Невідомий пристрій"}
@@ -379,7 +379,7 @@ export function ProfileSettingsView({ settings }: { settings: Settings }) {
               enabled={twoFactor.enabled}
               recoveryCodesRemaining={twoFactor.recoveryCodesRemaining}
             />
-            <div className="rounded-lg border border-border p-3 text-sm">
+            <div className="rounded-md border border-border p-3 text-sm">
               <p>
                 Email:{" "}
                 {viewer.emailVerifiedAt ? "підтверджено" : "не підтверджено"}

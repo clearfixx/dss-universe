@@ -130,3 +130,7 @@ Moderation overview, trash, sanctions, personal sanctions, not-found, error and 
 ### DFR-04C — Profile and member discovery
 
 Profile view, loading and unavailable states, member directory and its unavailable state explicitly opt into Kanagawa. Profile links, interests, achievements, tabs and member card hover use semantic tokens. Forum author reputation dialog fields and journal dividers follow the same palette. Profile scope unit assertion updated. Existing profile visibility, wall actions, rankings and reputation permissions remain unchanged. Personal Hub menu and Mission Control were migrated in DFR-03. CI and browser acceptance pending.
+
+### DFR-04D — Settings and notifications
+
+Profile settings and unavailable state, platform appearance form and notification center opt into Kanagawa. Two-factor panels use consistent control radii; notification unread surfaces, markers, dividers and keyboard focus use semantic tokens. Existing native form controls retain their submission semantics. Authentication, privacy, session management, 2FA, shell variant persistence and notification read actions are unchanged. Added profile settings scope assertion. CI and browser acceptance pending.

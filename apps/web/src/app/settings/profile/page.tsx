@@ -36,7 +36,7 @@ export default async function ProfileSettingsPage() {
   if (!settings) {
     return (
       <DssApplicationShell>
-        <DesignScope className="mx-auto max-w-6xl"><Alert variant="warning" role="alert"><AlertTitle>Налаштування недоступні</AlertTitle><AlertDescription>Увійдіть у DSS Universe, щоб керувати профілем.</AlertDescription></Alert></DesignScope>
+        <DesignScope revision="kanagawa" className="mx-auto max-w-6xl"><Alert variant="warning" role="alert"><AlertTitle>Налаштування недоступні</AlertTitle><AlertDescription>Увійдіть у DSS Universe, щоб керувати профілем.</AlertDescription></Alert></DesignScope>
       </DssApplicationShell>
     );
   }
@@ -45,7 +45,7 @@ export default async function ProfileSettingsPage() {
     <DssApplicationShell>
       <ProfileSettingsView settings={settings} />
       {canManageAppearance && (
-        <DesignScope className="mx-auto mt-6 max-w-6xl"><div className="rounded-card border border-border bg-card p-5">
+        <DesignScope revision="kanagawa" className="mx-auto mt-6 max-w-6xl"><div className="rounded-card border border-border bg-card p-5">
           <h2 className="font-semibold">Адміністрування зовнішнього вигляду</h2>
           <p className="mt-1 text-sm text-muted-foreground">Глобальні варіанти навігації для всієї платформи.</p>
           <Link href="/settings/platform-appearance" className="mt-3 inline-block text-sm text-link underline-offset-4 hover:underline">Відкрити налаштування Shell</Link>

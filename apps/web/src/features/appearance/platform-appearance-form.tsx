@@ -49,7 +49,7 @@ export function PlatformAppearanceForm({ activeVariant }: { activeVariant: Shell
   }, [state.status, state.savedVariant, router]);
 
   return (
-    <DesignScope className="mx-auto max-w-4xl space-y-6">
+    <DesignScope revision="kanagawa" className="mx-auto max-w-4xl space-y-6">
       <header className="space-y-2">
         <h1 className="font-heading text-3xl font-semibold text-foreground">Application Shell</h1>
         <p className="text-sm text-muted-foreground">
@@ -62,7 +62,7 @@ export function PlatformAppearanceForm({ activeVariant }: { activeVariant: Shell
           {SHELL_VARIANTS.map((variant) => (
             <label
               key={variant}
-              className={`cursor-pointer rounded-card border p-4 transition-colors focus-within:outline-2 focus-within:outline-ring ${selected === variant ? "border-primary bg-secondary" : "border-border bg-card hover:bg-muted/50"}`}
+              className={`cursor-pointer rounded-card border p-4 transition-colors motion-reduce:transition-none focus-within:outline-2 focus-within:outline-ring ${selected === variant ? "border-primary bg-secondary" : "border-border bg-card hover:bg-secondary"}`}
             >
               <Radio
                 className="mr-2 align-middle"
@@ -82,7 +82,7 @@ export function PlatformAppearanceForm({ activeVariant }: { activeVariant: Shell
 
         <div className="rounded-card border border-border bg-card p-4">
           <p className="mb-3 text-sm font-medium">Попередній перегляд: {variants[selected].name}</p>
-          <div className="flex flex-wrap items-center gap-2 rounded-lg bg-background p-3">
+          <div className="flex flex-wrap items-center gap-2 rounded-md bg-background p-3">
             <span className="shrink-0 text-xs font-semibold">DSS</span>
             {selected === "MODULE_LAUNCHER" ? (
               <span className="rounded-md bg-secondary px-3 py-2 text-xs">Модулі ▾</span>
