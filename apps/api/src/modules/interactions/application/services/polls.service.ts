@@ -25,7 +25,10 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 
-import type { PollCommands } from '../../contracts/poll-commands.contract';
+import type {
+  PollCommands,
+  PollDraft,
+} from '../../contracts/poll-commands.contract';
 import {
   normalizeBallot,
   normalizePollDefinition,
@@ -49,6 +52,16 @@ export class PollsService implements PollCommands {
     private readonly polls: PollsRepository,
     private readonly targets: InteractionTargetsService,
   ) {}
+
+  checkPoll(draft: PollDraft): PollDraft {
+    const { question, options, visibility, maxChoices } =
+      normalizePollDefinition({
+        ...draft,
+        interactionTargetId: '',
+        createdById: '',
+      });
+    return { question, options, visibility, maxChoices };
+  }
 
   async createPoll(command: CreatePoll): Promise<{ pollId: string }> {
     const definition = normalizePollDefinition(command);

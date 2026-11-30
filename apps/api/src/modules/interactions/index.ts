@@ -33,6 +33,7 @@ export type {
 export {
   POLL_COMMANDS,
   type PollCommands,
+  type PollDraft,
 } from './contracts/poll-commands.contract';
 export type { CreatePoll, PollVisibility } from './domain/types/poll.type';
 export type {

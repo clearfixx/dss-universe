@@ -31,11 +31,20 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import type { ForumReportQueueQuery } from "@/gql/graphql";
+import type {
+  ForumReportQueueQuery,
+  ForumSubmissionQueueQuery,
+} from "@/gql/graphql";
 
 import { ForumActionDialog } from "./forum-action-dialog";
 import { moderateForumPost } from "./forum-actions";
+import { ForumDocument } from "./forum-document";
 import { forumWhen } from "./forum-format";
+import {
+  approveSubmission,
+  rejectSubmission,
+} from "./forum-premoderation-actions";
+import { ForumSubmissionExtras } from "./forum-submission-extras";
 import { dismissForumPostReports } from "./forum-report-actions";
 import { reportCount, reportReason } from "./forum-report-model";
 
@@ -168,17 +177,118 @@ function ReportRow({ item }: { item: Reported }) {
   );
 }
 
+type Submissions = ForumSubmissionQueueQuery["forumSubmissionQueue"];
+
+function SubmissionRow({ item }: { item: Submissions["items"][number] }) {
+  const [open, setOpen] = useState<"approve" | "reject" | null>(null);
+  const [full, setFull] = useState(false);
+  const dialog = (key: "approve" | "reject") => ({
+    open: open === key,
+    onOpenChange: (next: boolean) => setOpen(next ? key : null),
+  });
+  return (
+    <li className="space-y-2 border-b border-white/[0.06] px-4 py-3 last:border-b-0">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <div className="min-w-0 flex-1 basis-64">
+          <p className="flex flex-wrap items-center gap-x-2 text-xs text-slate-500">
+            <span className="rounded border border-sky-400/50 px-1.5 py-px text-sky-300">
+              {item.topicId ? "відповідь" : "нова тема"}
+            </span>
+            <span className="text-slate-200">{who(item.author)}</span>
+            <span>
+              · {item.forumTitle} · {item.title} ·{" "}
+              {forumWhen(item.createdAt as string)}
+            </span>
+          </p>
+          <p className="mt-1 truncate text-sm text-slate-200">
+            {item.excerpt || "Допис без тексту"}
+          </p>
+        </div>
+        <div className="flex gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            aria-expanded={full}
+            onClick={() => setFull(!full)}
+          >
+            {full ? "Згорнути" : "Прочитати"}
+          </Button>
+          <ForumActionDialog
+            {...dialog("approve")}
+            title="Опублікувати допис?"
+            description="Він з’явиться на форумі від імені автора."
+            confirmLabel="Схвалити"
+            run={() => approveSubmission(item.id)}
+            trigger={(show) => (
+              <Button type="button" size="sm" onClick={show}>
+                Схвалити
+              </Button>
+            )}
+          />
+          <ForumActionDialog
+            {...dialog("reject")}
+            title="Відхилити допис?"
+            description="Причину й свій текст бачитиме лише автор."
+            confirmLabel="Відхилити"
+            destructive
+            fields={[
+              {
+                name: "reason",
+                label: "Причина",
+                kind: "textarea",
+                required: true,
+              },
+            ]}
+            run={(values) => rejectSubmission(item.id, values.reason)}
+            trigger={(show) => (
+              <Button
+                type="button"
+                variant="destructive"
+                size="sm"
+                onClick={show}
+              >
+                Відхилити
+              </Button>
+            )}
+          />
+        </div>
+      </div>
+      <ForumSubmissionExtras tags={item.tags} poll={item.poll} />
+      {full ? (
+        <div className="rounded-lg border border-white/10 bg-slate-950/60 p-3">
+          <ForumDocument documentJson={item.documentJson} />
+        </div>
+      ) : null}
+    </li>
+  );
+}
+
 export function ForumModQueue({
   queue,
   appeals = null,
+  submissions = null,
 }: {
+  /** Posts waiting for approval, when any forum of the viewer holds them. */
+  submissions?: Submissions | null;
   queue: Queue;
   /** Ban appeals are decided by administrators only. */
   appeals?: ForumQueueAppeals | null;
 }) {
-  const [tab, setTab] = useState<"reports" | "appeals">("reports");
+  const [tab, setTab] = useState<"reports" | "premoderation" | "appeals">(
+    "reports",
+  );
   const tabs = [
     { id: "reports" as const, label: "Скарги", count: queue.total },
+    ...(submissions
+      ? [
+          {
+            id: "premoderation" as const,
+            label: "Премодерація",
+            count: submissions.total,
+          },
+        ]
+      : []),
     ...(appeals
       ? [{ id: "appeals" as const, label: "Апеляції", count: appeals.total }]
       : []),
@@ -235,6 +345,20 @@ export function ForumModQueue({
               після рішень щодо цих.
             </p>
           ) : null}
+        </div>
+      ) : tab === "premoderation" && submissions ? (
+        <div role="tabpanel">
+          {submissions.items.length ? (
+            <ul>
+              {submissions.items.map((item) => (
+                <SubmissionRow key={item.id} item={item} />
+              ))}
+            </ul>
+          ) : (
+            <p className="px-4 py-3 text-sm text-slate-400">
+              Дописів на перевірці немає.
+            </p>
+          )}
         </div>
       ) : appeals ? (
         <div role="tabpanel">

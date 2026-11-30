@@ -198,6 +198,8 @@ export class ForumSubforumModel {
   @Field() allowsGatedContent!: boolean;
   @Field({ description: 'Only the team (moderator role and above) sees it.' })
   teamOnly!: boolean;
+  @Field({ description: "Some authors' posts here wait for approval." })
+  premoderated!: boolean;
   @Field({ description: 'When false, only the team starts topics.' })
   allowTopics!: boolean;
   @Field({ description: 'When false, only the team replies.' })
@@ -589,6 +591,7 @@ export class ForumStructureResolver {
         active: child.active,
         allowsGatedContent: child.allowsGatedContent,
         teamOnly: child.teamOnly,
+        premoderated: child.premoderated,
         allowTopics: child.allowTopics,
         allowReplies: child.allowReplies,
         allowPolls: child.allowPolls,

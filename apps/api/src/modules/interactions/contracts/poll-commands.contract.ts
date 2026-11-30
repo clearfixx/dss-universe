@@ -18,7 +18,11 @@
  */
 import type { CreatePoll } from '../domain/types/poll.type';
 
+export type PollDraft = Omit<CreatePoll, 'interactionTargetId' | 'createdById'>;
+
 export interface PollCommands {
+  /** Validates and trims a definition that will be created later. */
+  checkPoll(draft: PollDraft): PollDraft;
   createPoll(command: CreatePoll): Promise<{ pollId: string }>;
 }
 

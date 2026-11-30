@@ -44,6 +44,7 @@ import { loadAdminCommandDeckAccess } from "@/features/auth/admin-access";
 import { SectionQuickControls } from "@/features/command-deck/section-quick-controls";
 import { isReadOnlySection } from "@/features/forum/forum-section-badges";
 import { loadBanAppeals } from "@/features/command-deck/command-deck-data";
+import { loadSubmissionQueue } from "@/features/forum/forum-premoderation-actions";
 import { ForumModQueue } from "@/features/forum/forum-mod-queue";
 import { QuickSettingsButton } from "@/features/command-deck/quick-settings-button";
 import { loadSessionViewer } from "@/features/auth/session-data";
@@ -248,9 +249,10 @@ export default async function CommunityHubRoute({ searchParams }: Props) {
       loadCommunityPulse(),
     ]);
   // The queue is for moderators; ban appeals are decided by administrators.
-  const [reportQueue, banAppeals] = await Promise.all([
+  const [reportQueue, banAppeals, submissions] = await Promise.all([
     moderation ? loadForumReportQueue(5) : null,
     administers ? loadBanAppeals("PENDING", 1).catch(() => null) : null,
+    moderation ? loadSubmissionQueue(5) : null,
   ]);
   const topScorers = (weeklyTop ?? []).filter(
     (entry) => entry.communityPoints > 0,
@@ -422,6 +424,7 @@ export default async function CommunityHubRoute({ searchParams }: Props) {
             {reportQueue ? (
               <ForumModQueue
                 queue={reportQueue}
+                submissions={submissions}
                 appeals={
                   banAppeals
                     ? {

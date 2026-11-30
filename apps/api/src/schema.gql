@@ -766,6 +766,9 @@ type Forum {
   parentId: ID
   pinnedLimit: Int
   position: Int!
+
+  """Some authors' posts here wait for approval."""
+  premoderated: Boolean!
   searchable: Boolean!
   showCounts: Boolean!
   slug: String!
@@ -1169,6 +1172,19 @@ type ForumPostVotePage {
   total: Int!
 }
 
+enum ForumPremoderationMode {
+  ALL
+  NEWCOMERS
+  OFF
+}
+
+type ForumPremoderationSetting {
+  mode: ForumPremoderationMode!
+
+  """Newcomers wait until they have this many published posts."""
+  threshold: Int!
+}
+
 type ForumPurgeResult {
   postId: ID!
 }
@@ -1287,6 +1303,9 @@ type ForumSubforum {
   parentId: ID
   pinnedLimit: Int
   position: Int!
+
+  """Some authors' posts here wait for approval."""
+  premoderated: Boolean!
   searchable: Boolean!
   showCounts: Boolean!
   slug: String!
@@ -1294,6 +1313,41 @@ type ForumSubforum {
   """Only the team (moderator role and above) sees it."""
   teamOnly: Boolean!
   title: String!
+}
+
+type ForumSubmission {
+  author: ForumMember
+  createdAt: DateTime!
+  documentJson: String!
+  excerpt: String!
+  forumId: ID!
+  forumTitle: String!
+  id: ID!
+  poll: ForumSubmissionPoll
+  rejectionReason: String
+  status: ForumSubmissionStatus!
+  tags: [String!]!
+  title: String!
+  topicId: ID
+}
+
+type ForumSubmissionPoll {
+  maxChoices: Int!
+  options: [String!]!
+  question: String!
+
+  """OPEN or ANONYMOUS"""
+  visibility: String!
+}
+
+type ForumSubmissionQueue {
+  items: [ForumSubmission!]!
+  total: Int!
+}
+
+enum ForumSubmissionStatus {
+  PENDING
+  REJECTED
 }
 
 type ForumTag {
@@ -1959,6 +2013,9 @@ type Mutation {
   abortMediaUpload(id: String!): MediaUploadSession!
   acceptForumAnswer(postId: ID!, topicId: ID!): ForumTopic!
   addForumStaffNote(body: String!, postId: ID!, role: ForumStaffRole): ForumStaffNote!
+
+  """Publishes and returns the post ID."""
+  approveForumSubmission(id: ID!): ID!
   approveNews(input: NewsDecisionInput!): NewsEditorialTransition!
   archiveForumTopic(topicId: ID!): ForumTopic!
   archiveResearchPage(input: ResearchLifecycleInput!): Boolean!
@@ -2058,6 +2115,7 @@ type Mutation {
   recordInteractionView(input: RecordViewInput!): AudienceEngagement!
   refreshTokens(input: RefreshTokenInput!): AuthPayloadModel!
   register(input: RegisterInput!): AuthPayloadModel!
+  rejectForumSubmission(id: ID!, reason: String!): Boolean!
   rejectQuarantinedMedia(mediaId: ID!): MediaQuarantineItem!
   rejectResearchRevision(input: ResearchDecisionInput!): ResearchRevisionReceipt!
   removeBanAppealFile(fileId: ID!, ticket: String!): Boolean!
@@ -2090,6 +2148,7 @@ type Mutation {
   reverseForumPostVote(postId: ID!, reason: String!, voterId: ID!): ForumPostRating!
   reverseReputation(input: ReverseReputationInput!): ReputationEntry!
   reviewContentReport(input: ReviewContentReportInput!): ContentReport!
+  reviseForumSubmission(documentJson: String!, id: ID!): Boolean!
   revokeAchievementAward(input: RevokeAchievementAwardInput!): AchievementAward!
   revokeCustomTitle(input: RevokeCustomTitleInput!): UserTitleGrant!
   revokeForumCategoryModerator(assignmentId: ID!): ForumModeratorAssignment!
@@ -2115,6 +2174,7 @@ type Mutation {
   scheduleNews(input: ScheduleNewsInput!): NewsEditorialTransition!
   selectCustomTitle(grantId: ID!): UserTitleGrant!
   selfPublishResearchDraft(input: ResearchSubmitInput!): ResearchRevisionReceipt!
+  setForumPremoderation(forumId: ID!, mode: ForumPremoderationMode!, threshold: Int!): ForumPremoderationSetting!
   setForumSignaturesEnabled(enabled: Boolean!): Boolean!
   setForumTopicCurator(curatorId: ID, topicId: ID!): ForumTopic!
   setForumTopicPinned(pinned: Boolean!, topicId: ID!): ForumTopic!
@@ -2130,6 +2190,10 @@ type Mutation {
   splitForumTopic(numbers: [Int!]!, sourceTopicId: ID!, title: String!): ForumTopic!
   startResearchDraft(pageId: ID!): ResearchDraftReceipt!
   submitBanAppeal(text: String!, ticket: String!): BanAppeal!
+  submitForumReply(input: CreateForumReplyInput!): ID!
+
+  """Queues a new topic of an author whose posts wait."""
+  submitForumTopic(input: CreateForumTopicInput!, poll: ForumTopicPollInput, tagIds: [ID!]): ID!
   submitNewsForReview(articleId: ID!): NewsEditorialTransition!
   submitResearchDraft(input: ResearchSubmitInput!): ResearchRevisionReceipt!
   subscribeForumTopic(topicId: ID!): Boolean!
@@ -2170,6 +2234,7 @@ type Mutation {
   verifyEmail(input: VerifyEmailInput!): LogoutResultModel!
   voteForumPost(postId: ID!, value: Int!): ForumPostRating!
   warnForumPostAuthor(postId: ID!, reason: String!): ForumSanctionReceipt!
+  withdrawForumSubmission(id: ID!): Boolean!
   withdrawResearchRevision(input: ResearchDecisionInput!): ResearchRevisionReceipt!
 }
 
@@ -2654,6 +2719,7 @@ type Query {
   forumPostRevisions(postId: ID!): [ForumPostRevision!]!
   forumPostVotes(limit: Int! = 50, page: Int! = 1, postId: ID!): ForumPostVotePage!
   forumPosts(limit: Int! = 20, page: Int! = 1, sort: ForumReplySort! = OLDEST, topicId: ID!): ForumPostPage!
+  forumPremoderation(forumId: ID!): ForumPremoderationSetting!
   forumRankingSettings: ForumRankingSettings!
 
   """Only posts of sections the actor may moderate."""
@@ -2667,6 +2733,7 @@ type Query {
   Related topics the viewer can read: shared tags, then the same section.
   """
   forumSimilarTopics(limit: Int! = 3, topicId: ID!): [ForumTopic!]!
+  forumSubmissionQueue(limit: Int! = 10): ForumSubmissionQueue!
   forumTags(forumId: ID!): [ForumTag!]!
   forumTopic(topicId: ID!): ForumTopic!
 
@@ -2712,6 +2779,9 @@ type Query {
   Staff sanctions journal across members, newest first. Optional filters: member, kind, active only.
   """
   moderationSanctions(activeOnly: Boolean! = false, kind: ModerationSanctionKind, limit: Int! = 20, page: Int! = 1, subjectId: ID): StaffSanctionJournal!
+
+  """The viewer's own waiting and rejected posts."""
+  myForumSubmissions(forumId: ID, topicId: ID): [ForumSubmission!]!
   myMentions(page: Int! = 1): MentionNotificationPage!
   myUnreadMentionCount: Int!
   news(input: NewsBrowseInput): NumberedNewsPage!
