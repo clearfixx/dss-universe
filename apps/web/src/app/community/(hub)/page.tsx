@@ -40,6 +40,8 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { DssApplicationShell } from "@/components/shell/session-application-shell";
+import { loadAdminCommandDeckAccess } from "@/features/auth/admin-access";
+import { QuickSettingsButton } from "@/features/command-deck/quick-settings-button";
 import { loadSessionViewer } from "@/features/auth/session-data";
 import { ForumAvatar } from "@/features/forum/forum-avatar";
 import {
@@ -225,6 +227,9 @@ function TopicLines({
 export default async function CommunityHubRoute({ searchParams }: Props) {
   const { category: categoryId } = await searchParams;
   const viewer = await loadSessionViewer();
+  const administers = viewer
+    ? Boolean(await loadAdminCommandDeckAccess())
+    : false;
   const [hub, categories, subscribed, sections, weeklyTop, moderation] =
     await Promise.all([
       loadForumHub(),
@@ -453,6 +458,15 @@ export default async function CommunityHubRoute({ searchParams }: Props) {
                         label="Модератори категорії"
                         className="w-full sm:ml-auto sm:w-auto"
                       />
+                      {administers ? (
+                        <span className="ml-auto sm:ml-0">
+                          <QuickSettingsButton
+                            compact
+                            target={{ kind: "category", id: category.id }}
+                            name={category.title}
+                          />
+                        </span>
+                      ) : null}
                     </summary>
                     {category.forums.length ? (
                       <ForumSectionList sections={category.forums} />
