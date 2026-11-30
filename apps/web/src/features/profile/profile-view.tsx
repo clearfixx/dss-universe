@@ -164,7 +164,7 @@ export function ProfileView({
   const showAbout = activeTab === "overview" || activeTab === "about";
 
   return (
-    <DesignScope className="mx-auto max-w-[1560px] min-w-0 space-y-4">
+    <DesignScope revision="kanagawa" className="mx-auto max-w-[1560px] min-w-0 space-y-4">
       <section className="overflow-hidden rounded-card border border-border bg-card">
         <div
           className="relative min-h-44 overflow-hidden border-b border-border bg-muted bg-cover bg-center sm:min-h-52"
@@ -291,7 +291,7 @@ export function ProfileView({
             onClick={() => setActiveTab(id)}
             aria-pressed={activeTab === id}
             className={cn(
-              "flex min-w-max items-center gap-2 rounded-lg px-4 py-2 text-sm text-muted-foreground transition-colors focus-visible:outline-2 focus-visible:outline-ring",
+              "flex min-w-max items-center gap-2 rounded-md px-4 py-2 text-sm text-muted-foreground transition-colors motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-ring",
               activeTab === id && "bg-secondary text-link",
             )}
           >
@@ -402,7 +402,7 @@ function AboutCard({ profile }: { profile: Profile }) {
           </p>
           <div className="flex flex-wrap gap-2">
             {profile.interests.map((interest) => (
-              <Badge key={interest} className="bg-brand-cyan/10 text-brand-cyan">
+              <Badge key={interest} className="bg-secondary text-link">
                 {interest}
               </Badge>
             ))}
@@ -433,7 +433,7 @@ function SocialLinksCard({ profile }: { profile: Profile }) {
               href={link.url}
               target="_blank"
               rel="noreferrer"
-              className="flex items-center gap-3 rounded-lg p-2 text-foreground transition hover:bg-muted"
+              className="flex items-center gap-3 rounded-md p-2 text-foreground transition-colors motion-reduce:transition-none hover:bg-secondary"
             >
               <Icon className="size-4 text-link" />
               <span className="min-w-0 flex-1 truncate">
@@ -448,9 +448,9 @@ function SocialLinksCard({ profile }: { profile: Profile }) {
             href={profile.website}
             target="_blank"
             rel="noreferrer"
-            className="flex items-center gap-3 rounded-lg p-2 text-foreground transition hover:bg-muted"
+            className="flex items-center gap-3 rounded-md p-2 text-foreground transition-colors motion-reduce:transition-none hover:bg-secondary"
           >
-            <Globe2 className="size-4 text-brand-cyan" />
+            <Globe2 className="size-4 text-link" />
             <span className="min-w-0 flex-1 truncate">{profile.website}</span>
           </a>
         ) : null}
@@ -588,7 +588,7 @@ function ActivityFeed({
         {activity?.items.length ? (
           activity.items.slice(0, compact ? 5 : 12).map((entry) => (
             <div key={entry.id} className="flex gap-3">
-              <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg bg-secondary text-link">
+              <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-md bg-secondary text-link">
                 <Activity className="size-4" />
               </span>
               <div className="min-w-0">
@@ -779,10 +779,10 @@ function ReputationCard({ profile }: { profile: Profile }) {
       <CardContent>
         <form action={action} className="space-y-3">
           <div className="grid grid-cols-2 gap-2">
-            <label className="flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-success/20 bg-success/5 px-3 py-2 text-sm text-success has-checked:ring-1 has-checked:ring-success">
+            <label className="flex cursor-pointer items-center justify-center gap-2 rounded-md border border-success/20 bg-success/5 px-3 py-2 text-sm text-success has-checked:ring-1 has-checked:ring-success">
               <Radio name="value" value="1" required /> +1
             </label>
-            <label className="flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-destructive/20 bg-destructive/5 px-3 py-2 text-sm text-destructive has-checked:ring-1 has-checked:ring-destructive">
+            <label className="flex cursor-pointer items-center justify-center gap-2 rounded-md border border-destructive/20 bg-destructive/5 px-3 py-2 text-sm text-destructive has-checked:ring-1 has-checked:ring-destructive">
               <Radio name="value" value="-1" required /> −1
             </label>
           </div>
@@ -815,7 +815,7 @@ function AchievementsCard({ gamification }: { gamification: Gamification }) {
       <CardHeader>
         <CardTitle className="flex items-center justify-between">
           <span className="flex items-center gap-2">
-            <Award className="size-5 text-brand-cyan" /> Досягнення
+            <Award className="size-5 text-link" /> Досягнення
           </span>
           <span className="text-sm font-normal text-muted-foreground">
             {awards.length}
@@ -872,9 +872,9 @@ function ProgressHistoryCard({ gamification }: { gamification: Gamification }) {
           <div key={entry.id} className="flex items-start gap-3">
             <span
               className={cn(
-                "grid min-w-10 place-items-center rounded-lg px-2 py-1 text-xs font-bold",
+                "grid min-w-10 place-items-center rounded-md px-2 py-1 text-xs font-bold",
                 entry.points >= 0
-                  ? "bg-brand-cyan/10 text-brand-cyan"
+                  ? "bg-secondary text-link"
                   : "bg-destructive/10 text-destructive",
               )}
             >

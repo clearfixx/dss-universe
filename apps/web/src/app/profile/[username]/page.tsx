@@ -41,7 +41,7 @@ export default async function ProfilePage({ params }: ProfilePageProps) {
   if (!data) {
     return (
       <DssApplicationShell>
-        <DesignScope className="mx-auto max-w-6xl"><Alert variant="warning" role="alert"><AlertTitle>Профіль недоступний</AlertTitle><AlertDescription>Перевірте ім’я користувача або налаштування приватності профілю.</AlertDescription></Alert></DesignScope>
+        <DesignScope revision="kanagawa" className="mx-auto max-w-6xl"><Alert variant="warning" role="alert"><AlertTitle>Профіль недоступний</AlertTitle><AlertDescription>Перевірте ім’я користувача або налаштування приватності профілю.</AlertDescription></Alert></DesignScope>
       </DssApplicationShell>
     );
   }

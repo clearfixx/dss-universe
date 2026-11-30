@@ -126,3 +126,7 @@ New topic, search and following routes opt into Kanagawa. Topic composer and inl
 ### DFR-04B4 — Community moderation and feedback
 
 Moderation overview, trash, sanctions, personal sanctions, not-found, error and hub loading opt into Kanagawa. Shared moderation controls, trash table and feedback surfaces use semantic neutral colors. Existing destructive/status distinctions, permission checks, restoration and sanction logic are retained. Native GET filters remain native. CI for B2/B3 was not available at preparation time; full visual acceptance remains outstanding.
+
+### DFR-04C — Profile and member discovery
+
+Profile view, loading and unavailable states, member directory and its unavailable state explicitly opt into Kanagawa. Profile links, interests, achievements, tabs and member card hover use semantic tokens. Forum author reputation dialog fields and journal dividers follow the same palette. Profile scope unit assertion updated. Existing profile visibility, wall actions, rankings and reputation permissions remain unchanged. Personal Hub menu and Mission Control were migrated in DFR-03. CI and browser acceptance pending.

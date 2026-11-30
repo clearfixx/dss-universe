@@ -184,7 +184,7 @@ export function MembersDirectory({ data, filters }: MembersDirectoryProps) {
   });
 
   return (
-    <DesignScope className="mx-auto max-w-[1500px] min-w-0 space-y-6">
+    <DesignScope revision="kanagawa" className="mx-auto max-w-[1500px] min-w-0 space-y-6">
       <header>
         <Badge variant="info">Community</Badge>
         <h1 className="mt-3 font-heading text-3xl font-semibold">Учасники спільноти</h1>
@@ -248,7 +248,7 @@ export function MembersDirectory({ data, filters }: MembersDirectoryProps) {
               <option value="USERNAME_ASC">Ім’я А–Я</option>
               <option value="USERNAME_DESC">Ім’я Я–А</option>
             </NativeSelect>
-            <label className="flex h-9 items-center gap-2 rounded-lg border border-border px-3 text-sm text-foreground">
+            <label className="flex h-9 items-center gap-2 rounded-md border border-border px-3 text-sm text-foreground">
               <Checkbox
                 name="onlineOnly"
                 value="true"
@@ -272,7 +272,7 @@ export function MembersDirectory({ data, filters }: MembersDirectoryProps) {
               Рейтинг формується лише з Community Points.
             </p>
           </div>
-          <div className="flex flex-wrap rounded-lg border border-border bg-muted p-1">
+          <div className="flex flex-wrap rounded-md border border-border bg-muted p-1">
             {(["MONTH", "YEAR", "ALL_TIME"] as const).map((period) => (
               <Button
                 key={period}
@@ -292,8 +292,8 @@ export function MembersDirectory({ data, filters }: MembersDirectoryProps) {
         <div className="grid gap-4 md:grid-cols-3">
           {data.leaderboard.items.map((member) => (
             <Link key={member.userId} href={`/profile/${member.username}`}>
-              <Card className="relative h-full overflow-hidden bg-card transition-colors hover:border-ring">
-                <span className="absolute right-3 top-3 grid size-8 place-items-center rounded-lg bg-warning/10 font-bold text-warning">
+              <Card className="relative h-full overflow-hidden bg-card transition-colors motion-reduce:transition-none hover:bg-secondary">
+                <span className="absolute right-3 top-3 grid size-8 place-items-center rounded-md bg-warning/10 font-bold text-warning">
                   {member.rank === 1 ? (
                     <Crown className="size-4" />
                   ) : (

@@ -66,7 +66,7 @@ export default async function MembersPage({ searchParams }: MembersPageProps) {
   if (!data) {
     return (
       <DssApplicationShell>
-        <DesignScope className="mx-auto max-w-6xl"><Alert variant="warning" role="alert"><AlertTitle>Каталог учасників недоступний</AlertTitle><AlertDescription>Увійдіть у DSS Universe або повторіть запит пізніше.</AlertDescription></Alert></DesignScope>
+        <DesignScope revision="kanagawa" className="mx-auto max-w-6xl"><Alert variant="warning" role="alert"><AlertTitle>Каталог учасників недоступний</AlertTitle><AlertDescription>Увійдіть у DSS Universe або повторіть запит пізніше.</AlertDescription></Alert></DesignScope>
       </DssApplicationShell>
     );
   }

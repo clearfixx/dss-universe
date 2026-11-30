@@ -17,7 +17,7 @@ import { LoadingState, Skeleton } from "@/components/ui/feedback";
 
 export default function ProfileLoading() {
   return (
-    <DesignScope className="mx-auto max-w-[1560px] p-4">
+    <DesignScope revision="kanagawa" className="mx-auto max-w-[1560px] p-4">
       <LoadingState aria-label="Завантажуємо профіль астронавта">
         <Skeleton className="h-52 rounded-card" />
         <div className="grid gap-4 xl:grid-cols-3">
