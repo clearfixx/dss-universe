@@ -10,7 +10,8 @@
  * unread dot, status icon, title, type, tags, counters and last activity.
  *
  * ⚠️ Important:
- * Server component; the whole row is a link to the topic.
+ * Server component; the whole row is a link to the topic, except the
+ * optional menu on its right.
  *
  * 🚀 Build. Share. Grow.
  * ===============================================================
@@ -25,6 +26,7 @@ import {
   Pin,
 } from "lucide-react";
 import Link from "next/link";
+import type { ReactNode } from "react";
 
 import { ForumAvatar } from "@/features/forum/forum-avatar";
 import {
@@ -63,12 +65,22 @@ function StatusIcon({ topic }: { topic: Topic }) {
   );
 }
 
-export function ForumTopicRow({ topic }: { topic: Topic }) {
+export function ForumTopicRow({
+  topic,
+  menu,
+}: {
+  topic: Topic;
+  /** Moderator actions; sits above the row link. */
+  menu?: ReactNode;
+}) {
   const unread = forumUnreadCount(topic);
   const replies = Math.max(0, topic.postCount - 1);
   const last = topic.lastPostAuthor ?? topic.author;
   return (
-    <li className="relative grid grid-cols-[0.5rem_1.5rem_minmax(0,1fr)] items-center gap-x-3 gap-y-1.5 border-b border-white/[0.06] px-3 py-2.5 last:border-b-0 hover:bg-white/[0.02] md:grid-cols-[0.5rem_1.5rem_minmax(0,1fr)_3.5rem_3.5rem_9.5rem] xl:grid-cols-[0.5rem_1.5rem_minmax(0,1fr)_minmax(0,10rem)_3rem_3rem_9rem]">
+    <li
+      data-menu={menu ? true : undefined}
+      className="relative grid data-[menu]:pr-12 grid-cols-[0.5rem_1.5rem_minmax(0,1fr)] items-center gap-x-3 gap-y-1.5 border-b border-white/[0.06] px-3 py-2.5 last:border-b-0 hover:bg-white/[0.02] md:grid-cols-[0.5rem_1.5rem_minmax(0,1fr)_3.5rem_3.5rem_9.5rem] 2xl:grid-cols-[0.5rem_1.5rem_minmax(0,1fr)_minmax(0,10rem)_3rem_3rem_9rem]"
+    >
       <span
         className={`size-2 rounded-full ${unread ? "bg-violet-400" : ""}`}
         aria-label={unread ? `${unread} непрочитаних` : undefined}
@@ -93,7 +105,7 @@ export function ForumTopicRow({ topic }: { topic: Topic }) {
           </span>
         </span>
       </div>
-      <ul className="hidden min-w-0 flex-wrap gap-1 xl:flex">
+      <ul className="hidden min-w-0 flex-wrap gap-1 2xl:flex">
         {topic.tags.slice(0, 3).map((tag) => (
           <li
             key={tag.id}
@@ -135,6 +147,11 @@ export function ForumTopicRow({ topic }: { topic: Topic }) {
           </span>
         </span>
       </span>
+      {menu ? (
+        <span className="absolute top-1/2 right-2 z-10 -translate-y-1/2">
+          {menu}
+        </span>
+      ) : null}
     </li>
   );
 }
