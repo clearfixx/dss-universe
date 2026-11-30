@@ -28,4 +28,13 @@ Interactions and published results to shared Search. Each search reads published
 pages in a single PostgreSQL snapshot so concurrent publication preserves
 consistent results, totals and category counts within the request.
 
+Curated navigation is a tree of references to one category, manual, collection,
+or page per node. Organizers create, move and remove nodes; moves compare the
+expected parent and position and reject cycles. Positions sort ascending with
+node ID as a stable tie-breaker. Removing a node requires its children to be
+moved or removed first. `researchNavigation(language)` filters page targets by
+the current viewer's audience and published active state, filters containers by
+their visible active pages, and omits descendants of hidden targets. Navigation
+does not grant access to the referenced content or change its ownership.
+
 🧭 A Wiki without history is just a text box with excellent confidence.

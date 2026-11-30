@@ -82,6 +82,91 @@ export class ResearchLabDelivery {
     });
   }
 
+  async navigation(viewerId: string | null, language: string) {
+    const [nodes, categories, manuals, collections, scope] = await Promise.all([
+      this.prisma.researchNavigationNode.findMany({
+        where: { language },
+        orderBy: [{ position: 'asc' }, { id: 'asc' }],
+      }),
+      this.categories(),
+      this.manuals(viewerId),
+      this.collections(viewerId),
+      this.scope(viewerId),
+    ]);
+    const pages = await this.prisma.researchPage.findMany({
+      where: {
+        ...scope.where,
+        state: 'ACTIVE',
+        language,
+        id: { in: nodes.flatMap((node) => (node.pageId ? [node.pageId] : [])) },
+      },
+      select: {
+        id: true,
+        slug: true,
+        publishedRevision: { select: { title: true } },
+      },
+    });
+    const categoryById = new Map(categories.map((item) => [item.id, item]));
+    const manualById = new Map(
+      manuals
+        .filter((item) => item.language === language)
+        .map((item) => [item.id, item]),
+    );
+    const collectionById = new Map(
+      collections
+        .filter((item) => item.language === language)
+        .map((item) => [item.id, item]),
+    );
+    const pageById = new Map(pages.map((item) => [item.id, item]));
+    const visible = nodes.flatMap((node) => {
+      const target = node.categoryId
+        ? categoryById.get(node.categoryId)
+        : node.manualId
+          ? manualById.get(node.manualId)
+          : node.collectionId
+            ? collectionById.get(node.collectionId)
+            : node.pageId
+              ? pageById.get(node.pageId)
+              : null;
+      if (!target) return [];
+      return [
+        {
+          id: node.id,
+          parentId: node.parentId,
+          position: node.position,
+          targetKind: node.categoryId
+            ? 'CATEGORY'
+            : node.manualId
+              ? 'MANUAL'
+              : node.collectionId
+                ? 'COLLECTION'
+                : 'PAGE',
+          targetId: target.id,
+          slug: target.slug,
+          title:
+            'name' in target
+              ? target.name
+              : 'title' in target
+                ? target.title
+                : (target.publishedRevision?.title ?? ''),
+        },
+      ];
+    });
+    const byId = new Map(
+      visible.map((node) => [
+        node.id,
+        { ...node, children: [] as typeof visible },
+      ]),
+    );
+    const roots: Array<typeof byId extends Map<string, infer T> ? T : never> =
+      [];
+    for (const node of byId.values()) {
+      if (!node.parentId) roots.push(node);
+      else byId.get(node.parentId)?.children.push(node);
+    }
+    return roots;
+  }
+
   async manuals(viewerId: string | null) {
     const scope = await this.scope(viewerId);
     const where = { ...scope.where, state: 'ACTIVE' as const };
