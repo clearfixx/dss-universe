@@ -34,7 +34,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version-file: .node-version
-      - run: node --test scripts/ci/classify-changes.test.mjs
+      - run: node --test scripts/ci/*.test.mjs
       - name: Classify complete PR diff
         id: scope
         env:
@@ -80,7 +80,7 @@ jobs:
   integration:
     name: Frontend integration pilot
     needs: fast
-    if: github.event_name == 'workflow_dispatch' && inputs.integration
+    if: (github.event_name == 'workflow_dispatch' && inputs.integration) || github.ref == 'refs/heads/feature/ci-optimization'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -131,9 +131,12 @@ jobs:
   merge-gate:
     name: Required Merge Gate
     needs: [classify, full-quality, full-native, full-containment]
-    if: always() && github.event_name == 'pull_request'
+    if: always()
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Require full successful evidence
         env:
           EVENT: ${{ github.event_name }}
@@ -143,10 +146,4 @@ jobs:
           QUALITY: ${{ needs.full-quality.result }}
           NATIVE: ${{ needs.full-native.result }}
           CONTAINMENT: ${{ needs.full-containment.result }}
-        run: |
-          if [[ "$EVENT" != pull_request || "$DRAFT" != false || "$MODE" != full ||
-                "$CLASSIFY" != success || "$QUALITY" != success ||
-                "$NATIVE" != success || "$CONTAINMENT" != success ]]; then
-            echo "::error::Merge requires a non-draft PR and all full checks to succeed."
-            exit 1
-          fi
+        run: bash scripts/ci/require-full-evidence.sh
