@@ -67,6 +67,20 @@ export const PRODUCER_PROFILES = [
     levels: false,
   },
   {
+    id: 'research.publication',
+    version: 1,
+    producer: 'dss.api.research-lab',
+    category: 'integration',
+    sourceType: 'ResearchPage',
+    events: [
+      'research-lab.publication.qualify.v1',
+      'research-lab.publication.withdraw.v1',
+    ],
+    recipients: ['authorId'],
+    points: true,
+    levels: false,
+  },
+  {
     id: 'points.ledger',
     version: 1,
     producer: 'dss.api.community-points',
@@ -91,9 +105,8 @@ export const CURRENT_PRODUCER_COORDINATES = Object.freeze(
   ),
 );
 
-// Existing migration defaults for modules that do not yet emit these events.
-// Their implementation must register producer evidence before enabling delivery.
-export const DORMANT_POINT_EVENTS = ['knowledge.article.published.v1'] as const;
+// All currently seeded point-rule events have registered producer evidence.
+export const DORMANT_POINT_EVENTS = [] as const;
 
 export function profileForEvent(
   eventName: string,

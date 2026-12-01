@@ -180,7 +180,10 @@ databaseDescribe("Research Lab subscription notifications (PostgreSQL)", () => {
         WHERE "retractedAt" IS NULL`)
       ).rowCount,
     ).toBe(0);
-    await projector.project(event(6, "QUALIFY"));
+    await projector.project({
+      ...event(6, "QUALIFY"),
+      eventName: "research-lab.publication.requalify.v1",
+    });
     expect(
       (
         await pool.query(`SELECT 1 FROM "research_subscription_notifications"

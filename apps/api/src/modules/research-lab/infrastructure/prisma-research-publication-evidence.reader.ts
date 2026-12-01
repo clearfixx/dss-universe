@@ -32,6 +32,8 @@ export class PrismaResearchPublicationEvidenceReader {
       select: {
         id: true,
         sequence: true,
+        generation: true,
+        cause: true,
         revisionId: true,
         actorId: true,
         occurredAt: true,
@@ -48,6 +50,8 @@ export class PrismaResearchPublicationEvidenceReader {
       select: {
         id: true,
         sequence: true,
+        generation: true,
+        cause: true,
         revisionId: true,
         actorId: true,
         occurredAt: true,
