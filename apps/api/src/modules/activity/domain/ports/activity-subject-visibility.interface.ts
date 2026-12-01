@@ -20,6 +20,7 @@ export type ActivitySubjectRef = Readonly<{
   module: string;
   subjectType: string;
   subjectId: string;
+  metadata?: Readonly<Record<string, string | number | boolean | null>> | null;
 }>;
 
 export interface ActivitySubjectVisibilityReader {

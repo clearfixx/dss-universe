@@ -244,6 +244,18 @@ describe('Research Lab commands (e2e)', () => {
         where: { id: { in: facts.map((fact) => fact.id) } },
       }),
     ).toBe(facts.length);
+    expect(
+      await fixture.prisma.outboxEvent.findUniqueOrThrow({
+        where: { id: facts[2].id },
+        select: { payload: true, actorId: true },
+      }),
+    ).toMatchObject({
+      actorId: guardian,
+      payload: {
+        sourceAuthorId: author,
+        sourceRevisionId: submitted.revisionId,
+      },
+    });
     await service.archive({
       actorId: guardian,
       pageId: created.pageId,

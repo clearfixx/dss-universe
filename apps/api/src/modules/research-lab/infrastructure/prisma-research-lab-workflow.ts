@@ -1669,7 +1669,7 @@ export class ResearchLabService {
   private async publicationSource(
     tx: TransactionClient,
     revisionId: string,
-  ): Promise<string> {
+  ): Promise<{ revisionId: string; authorId: string }> {
     let current = revisionId;
     const seen = new Set<string>();
     while (true) {
@@ -1681,9 +1681,10 @@ export class ResearchLabService {
       seen.add(current);
       const revision = await tx.researchRevision.findUniqueOrThrow({
         where: { id: current },
-        select: { rollbackFromRevisionId: true },
+        select: { rollbackFromRevisionId: true, authorId: true },
       });
-      if (!revision.rollbackFromRevisionId) return current;
+      if (!revision.rollbackFromRevisionId)
+        return { revisionId: current, authorId: revision.authorId };
       current = revision.rollbackFromRevisionId;
     }
   }
@@ -1705,7 +1706,8 @@ export class ResearchLabService {
         | 'TOMBSTONED';
     },
   ) {
-    const sourceRevisionId = await this.publicationSource(tx, input.revisionId);
+    const source = await this.publicationSource(tx, input.revisionId);
+    const sourceRevisionId = source.revisionId;
     const latest = await tx.researchPublicationFact.aggregate({
       where: { pageId: input.pageId },
       _max: { sequence: true },
@@ -1733,6 +1735,7 @@ export class ResearchLabService {
           pageId: input.pageId,
           revisionId: input.revisionId,
           sourceRevisionId,
+          sourceAuthorId: source.authorId,
           sequence: fact.sequence,
           generation: input.generation,
           action: input.action,
