@@ -388,6 +388,15 @@ export default async function ForumTopicRoute({ params, searchParams }: Props) {
 
           {canWrite ? (
             <ForumReplyComposer
+              author={
+                viewer && {
+                  ...viewer,
+                  // The generated placeholder is not served here; show initials.
+                  avatarUrl: viewer.avatarUrl?.includes("/avatars/fallback/")
+                    ? null
+                    : viewer.avatarUrl,
+                }
+              }
               topicId={topic.id}
               path={pageHref(page)}
               lastPage={sort === "OLDEST" ? pageHref(pages) : pageHref(1)}
