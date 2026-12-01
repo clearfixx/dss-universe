@@ -1,0 +1,56 @@
+// @vitest-environment node
+import { readFileSync } from "node:fs";
+
+import { describe, expect, it } from "vitest";
+
+import { kanagawaExtensionTokens, semanticTokens } from "./semantic-tokens";
+
+const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
+const sharedNames = Object.values(semanticTokens).flatMap((group) =>
+  Object.values(group),
+);
+const extensionNames = Object.values(kanagawaExtensionTokens);
+
+// Inspect declarations in the current token blocks, not arbitrary references
+// in component rules. This is a source contract test, not a browser cascade test.
+function declarations(selector: string): Map<string, string> {
+  const result = new Map<string, string>();
+  const blocks = css.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]+)\{([^{}]*)\}/g);
+
+  for (const [, prelude, body] of blocks) {
+    if (prelude.trim().replace(/\s+/g, " ") !== selector) continue;
+    for (const [, name, value] of body.matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)) {
+      result.set(name, value.trim());
+    }
+  }
+
+  return result;
+}
+
+const base = declarations('[data-dss-design="v1"], [data-dss-design="kanagawa"]');
+const kanagawa = declarations('[data-dss-design="kanagawa"]');
+const kanagawaControls = declarations(':where([data-dss-design="kanagawa"])');
+
+describe("semantic CSS token contract", () => {
+  it("uses unique CSS property names across the shared and extension contracts", () => {
+    const names = [...sharedNames, ...extensionNames];
+    expect(new Set(names).size).toBe(names.length);
+    for (const name of names) expect(name).toMatch(/^--[a-z][a-z0-9-]*$/);
+  });
+
+  it("declares every shared token in the common v1/Kanagawa baseline", () => {
+    expect(base.size).toBeGreaterThan(0);
+    expect(sharedNames.filter((name) => !base.get(name))).toEqual([]);
+  });
+
+  it("resolves shared names through the Kanagawa overrides or baseline", () => {
+    const effective = new Map([...base, ...kanagawa]);
+    expect(sharedNames.filter((name) => !effective.get(name))).toEqual([]);
+  });
+
+  it("keeps Kanagawa-only extensions outside the shared baseline", () => {
+    const effective = new Map([...kanagawa, ...kanagawaControls]);
+    expect(extensionNames.filter((name) => !effective.get(name))).toEqual([]);
+    expect(extensionNames.filter((name) => base.has(name))).toEqual([]);
+  });
+});
