@@ -49,6 +49,7 @@ import { createMediaProcessingProcessor } from "./media-processing.processor.js"
 import { PostgresMediaProcessingStore } from "./postgres-media-processing.store.js";
 import { ClamAvMediaMalwareScanner } from "./clamav-media-malware.scanner.js";
 import { PostgresActivityProjector } from "./postgres-activity.projector.js";
+import { PostgresResearchSubscriptionProjector } from "./postgres-research-subscription.projector.js";
 
 validateWorkerEnvironment(process.env);
 
@@ -150,11 +151,17 @@ const deadLetters = new DeadLetterService(
   INTEGRATION_EVENT_CONSUMER_NAME,
 );
 const activityProjector = new PostgresActivityProjector(pool);
+const researchSubscriptionProjector = new PostgresResearchSubscriptionProjector(
+  pool,
+);
 const worker = new Worker<IntegrationEventJob>(
   DSS_QUEUE_NAMES.INTEGRATION_EVENTS,
   createIntegrationEventProcessor(
     new PostgresProcessedEventStore(pool),
-    (event) => activityProjector.project(event),
+    async (event) => {
+      await activityProjector.project(event);
+      await researchSubscriptionProjector.project(event);
+    },
     INTEGRATION_EVENT_CONSUMER_NAME,
   ),
   { connection },

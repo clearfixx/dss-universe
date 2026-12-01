@@ -2243,6 +2243,9 @@ type Mutation {
 
   """Returns the unread count left."""
   markMentionRead(id: ID!): Int!
+
+  """Returns the unread count left."""
+  markResearchSubscriptionNotificationRead(id: ID!): Int!
   mergeForumTopics(sourceTopicId: ID!, targetTopicId: ID!): ForumTopic!
   moveForumPosts(numbers: [Int!]!, sourceTopicId: ID!, targetTopicId: ID!): ForumTopic!
   moveForumTopic(targetForumId: ID!, topicId: ID!): ForumTopic!
@@ -2347,6 +2350,7 @@ type Mutation {
   submitNewsForReview(articleId: ID!): NewsEditorialTransition!
   submitResearchDraft(input: ResearchSubmitInput!): ResearchRevisionReceipt!
   subscribeForumTopic(topicId: ID!): Boolean!
+  subscribeResearchTarget(targetId: ID!, targetType: ResearchSubscriptionTargetType!): Boolean!
   tombstoneResearchPage(input: ResearchLifecycleInput!): Boolean!
 
   """Browser presence signal; send the dss_presence cookie."""
@@ -2359,6 +2363,7 @@ type Mutation {
   unlinkNewsDiscussion(articleId: ID!): Boolean!
   unpublishStaticPage(id: ID!): AdminStaticPage!
   unsubscribeForumTopic(topicId: ID!): Boolean!
+  unsubscribeResearchTarget(targetId: ID!, targetType: ResearchSubscriptionTargetType!): Boolean!
   updateBirthday(input: BirthdayInput!): BirthdaySettings!
   updateCommunityEvent(id: ID!, input: CommunityEventInput!): CommunityEvent!
   updateCommunityMission(id: ID!, input: CommunityMissionInput!): CommunityMission!
@@ -2948,7 +2953,9 @@ type Query {
   """The viewer's own waiting and rejected posts."""
   myForumSubmissions(forumId: ID, topicId: ID): [ForumSubmission!]!
   myMentions(page: Int! = 1): MentionNotificationPage!
+  myResearchSubscriptionNotifications(limit: Int! = 20): ResearchSubscriptionNotificationPage!
   myUnreadMentionCount: Int!
+  myUnreadResearchSubscriptionCount: Int!
   news(input: NewsBrowseInput): NumberedNewsPage!
   newsComments(articleId: ID!, page: Int! = 1, pageSize: Int): NewsCommentsPage!
   newsDiscussionTopic(articleId: ID!): ForumTopic
@@ -2989,7 +2996,9 @@ type Query {
   researchRevisionHistory(limit: Int! = 20, offset: Int! = 0, pageId: ID!): [ResearchHistoryEntry!]!
   researchRevisionReviewHistory(limit: Int! = 50, offset: Int! = 0, pageId: ID!, revisionId: ID!): [ResearchEditorialDecision!]!
   researchSitemap(after: ID, limit: Int! = 50): [ResearchPublicIndexEntry!]!
+  researchSubscriptions(limit: Int): [ResearchSubscription!]!
   researchTags: [ResearchTagEntry!]!
+  researchTargetSubscribed(targetId: ID!, targetType: ResearchSubscriptionTargetType!): Boolean!
   researchTechnologies: [ResearchTechnologyEntry!]!
   search(page: Int! = 1, pageSize: Int! = 20, source: SharedSearchSource! = NEWS, term: String!): SearchPage!
   staticPage(slug: String!): StaticPage
@@ -3511,6 +3520,35 @@ input ResearchSubmitInput {
   editSummary: String!
   expectedVersion: Int!
   pageId: ID!
+}
+
+type ResearchSubscription {
+  createdAt: String!
+  id: ID!
+  targetId: ID!
+  targetType: ResearchSubscriptionTargetType!
+}
+
+type ResearchSubscriptionNotification {
+  id: ID!
+  occurredAt: DateTime!
+  pageId: ID!
+  readAt: DateTime
+}
+
+type ResearchSubscriptionNotificationPage {
+  items: [ResearchSubscriptionNotification!]!
+  total: Int!
+  unread: Int!
+}
+
+enum ResearchSubscriptionTargetType {
+  AUTHOR
+  CATEGORY
+  COLLECTION
+  MANUAL
+  PAGE
+  TECHNOLOGY
 }
 
 type ResearchTagEntry {

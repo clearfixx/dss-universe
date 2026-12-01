@@ -12,6 +12,12 @@
  * ===============================================================
  */
 export { MentionInboxModule } from './mention-inbox.module';
+export { ResearchSubscriptionInboxModule } from './research-subscription-inbox.module';
+export {
+  RESEARCH_SUBSCRIPTION_INBOX,
+  type ResearchSubscriptionInbox,
+  type ResearchSubscriptionInboxEntry,
+} from './contracts/research-subscription-inbox.contract';
 export {
   MENTION_INBOX,
   type MentionInbox,
