@@ -10,8 +10,8 @@ permissions:
 
 
 concurrency:
-  group: storage-security-${{ github.ref }}
-  cancel-in-progress: true
+  group: storage-security-${{ github.ref }}-${{ github.ref == 'refs/heads/main' && github.run_id || 'latest' }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   containment:
