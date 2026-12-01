@@ -544,6 +544,133 @@ describe('Research Lab commands (e2e)', () => {
     ]);
   });
 
+  it.each(['reference first', 'cleanup first'] as const)(
+    'serializes S3 Research Lab references with Media cleanup (%s)',
+    async (order) => {
+      const author = await user();
+      const storageKey = randomUUID();
+      const media = await fixture.prisma.media.create({
+        data: {
+          ownerId: author,
+          kind: 'DOCUMENT',
+          status: 'READY',
+          visibility: 'PRIVATE',
+          storageProvider: 'S3',
+          bucket: 'research-media-fixture',
+          storageKey,
+          originalFilename: 'race.png',
+          mimeType: 'image/png',
+          extension: 'png',
+          size: 10,
+          checksum: storageKey,
+        },
+      });
+      const adapter = new ResearchLabMediaAdapter(
+        new PrismaMediaAttachmentPolicy(fixture.prisma),
+        { open: () => Promise.resolve(null) },
+      );
+      const cleanup = new PrismaMediaLibraryOperations(
+        new AuditWriterService(new AuditRedactionService()),
+      );
+      const revisionId = randomUUID();
+      const cutoff = new Date(Date.now() + 60_000);
+      let release = () => {};
+      let signal = () => {};
+      const held = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const entered = new Promise<void>((resolve) => {
+        signal = resolve;
+      });
+      const attach = () =>
+        fixture.prisma.$transaction((tx) =>
+          adapter.syncRevision(tx, revisionId, author, [media.id]),
+        );
+      const claim = () =>
+        fixture.prisma.$transaction((tx) =>
+          cleanup.claimCleanupCandidates(tx, cutoff, 1, { id: media.id }),
+        );
+      if (order === 'reference first') {
+        const first = fixture.prisma.$transaction(async (tx) => {
+          await adapter.syncRevision(tx, revisionId, author, [media.id]);
+          signal();
+          await held;
+        });
+        try {
+          await entered;
+          const second = claim();
+          release();
+          await first;
+          expect(await second).toEqual([]);
+          expect(
+            await fixture.prisma.mediaReference.count({
+              where: {
+                mediaId: media.id,
+                targetId: revisionId,
+                removedAt: null,
+              },
+            }),
+          ).toBe(1);
+          expect(
+            (
+              await fixture.prisma.media.findUniqueOrThrow({
+                where: { id: media.id },
+              })
+            ).status,
+          ).toBe('READY');
+        } finally {
+          release();
+          await first.catch(() => undefined);
+        }
+      } else {
+        const first = fixture.prisma.$transaction(async (tx) => {
+          const candidates = await cleanup.claimCleanupCandidates(
+            tx,
+            cutoff,
+            1,
+            { id: media.id },
+          );
+          signal();
+          await held;
+          return candidates;
+        });
+        try {
+          await entered;
+          const second = attach();
+          release();
+          expect(await first).toEqual([
+            {
+              mediaId: media.id,
+              objects: [
+                { storageProvider: 'S3', bucket: media.bucket, storageKey },
+              ],
+            },
+          ]);
+          await expect(second).rejects.toMatchObject({ code: 'INVALID_STATE' });
+          expect(
+            await fixture.prisma.mediaReference.count({
+              where: {
+                mediaId: media.id,
+                targetId: revisionId,
+                removedAt: null,
+              },
+            }),
+          ).toBe(0);
+          expect(
+            (
+              await fixture.prisma.media.findUniqueOrThrow({
+                where: { id: media.id },
+              })
+            ).status,
+          ).toBe('DELETING');
+        } finally {
+          release();
+          await first.catch(() => undefined);
+        }
+      }
+    },
+  );
+
   it('releases an unsubmitted route only for the current draft and version', async () => {
     const author = await user(),
       other = await user();
