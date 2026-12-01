@@ -20,6 +20,7 @@ import type { ResearchLabAuthorityDecisions } from '@api/modules/research-lab';
 import { ResearchLabService } from '@api/modules/research-lab/infrastructure/prisma-research-lab-workflow';
 import { ResearchLabMediaAdapter } from '@api/composition/media-references/infrastructure/research-lab-media.adapter';
 import { PrismaMediaAttachmentPolicy } from '@api/modules/media/infrastructure/repositories/prisma-media-attachment-policy';
+import { PrismaMediaLibraryOperations } from '@api/modules/media/infrastructure/repositories/prisma-media-library.operations';
 import { createIsolatedApiSchemaFixture } from './helpers/migrated-api-schema.fixture';
 
 describe('Research Lab commands (e2e)', () => {
@@ -116,6 +117,169 @@ describe('Research Lab commands (e2e)', () => {
       documentJson: JSON.stringify(document),
     };
   }
+
+  it('projects every accepted contributor without losing historical attribution', async () => {
+    const guardian = await user(true);
+    const author = await user();
+    const created = await service.createDraft({
+      actorId: guardian,
+      ...content('contributors-' + randomUUID()),
+    });
+    const first = await service.selfPublishDraft({
+      actorId: guardian,
+      pageId: created.pageId,
+      expectedVersion: created.version,
+      editSummary: 'Initial publication',
+      correlationId: randomUUID(),
+    });
+    const authorDraft = await service.startDraft(author, created.pageId);
+    const saved = await service.saveDraft({
+      actorId: author,
+      pageId: created.pageId,
+      expectedVersion: authorDraft.version,
+      ...content('contributors-' + randomUUID(), 'Accepted contribution'),
+    });
+    const submitted = await service.submitDraft({
+      actorId: author,
+      pageId: created.pageId,
+      expectedVersion: saved.version,
+      editSummary: 'Author contribution',
+      correlationId: randomUUID(),
+    });
+    await service.publishRevision({
+      actorId: guardian,
+      pageId: created.pageId,
+      revisionId: submitted.revisionId,
+      correlationId: randomUUID(),
+    });
+    const rollback = await service.rollback({
+      actorId: guardian,
+      pageId: created.pageId,
+      revisionId: first.revisionId,
+      expectedPublicationGeneration: 2,
+      reason: 'Restore initial content',
+      correlationId: randomUUID(),
+    });
+    expect(
+      await fixture.prisma.researchPageContributor.findMany({
+        where: { pageId: created.pageId },
+        select: {
+          contributorId: true,
+          firstRevisionId: true,
+          latestRevisionId: true,
+          acceptedRevisionCount: true,
+        },
+        orderBy: { contributorId: 'asc' },
+      }),
+    ).toEqual(
+      [
+        {
+          contributorId: guardian,
+          firstRevisionId: first.revisionId,
+          latestRevisionId: rollback.revisionId,
+          acceptedRevisionCount: 2,
+        },
+        {
+          contributorId: author,
+          firstRevisionId: submitted.revisionId,
+          latestRevisionId: submitted.revisionId,
+          acceptedRevisionCount: 1,
+        },
+      ].sort((left, right) =>
+        left.contributorId.localeCompare(right.contributorId),
+      ),
+    );
+    const facts = await fixture.prisma.researchPublicationFact.findMany({
+      where: { pageId: created.pageId },
+      select: {
+        id: true,
+        sequence: true,
+        action: true,
+        cause: true,
+        sourceRevisionId: true,
+      },
+      orderBy: { sequence: 'asc' },
+    });
+    expect(
+      facts.map(({ sequence, action, cause, sourceRevisionId }) => ({
+        sequence,
+        action,
+        cause,
+        sourceRevisionId,
+      })),
+    ).toEqual([
+      {
+        sequence: 1,
+        action: 'QUALIFY',
+        cause: 'PUBLISHED',
+        sourceRevisionId: first.revisionId,
+      },
+      {
+        sequence: 2,
+        action: 'WITHDRAW',
+        cause: 'REPLACED',
+        sourceRevisionId: first.revisionId,
+      },
+      {
+        sequence: 3,
+        action: 'QUALIFY',
+        cause: 'PUBLISHED',
+        sourceRevisionId: submitted.revisionId,
+      },
+      {
+        sequence: 4,
+        action: 'WITHDRAW',
+        cause: 'ROLLED_BACK',
+        sourceRevisionId: submitted.revisionId,
+      },
+      {
+        sequence: 5,
+        action: 'QUALIFY',
+        cause: 'ROLLED_BACK',
+        sourceRevisionId: first.revisionId,
+      },
+    ]);
+    expect(
+      await fixture.prisma.outboxEvent.count({
+        where: { id: { in: facts.map((fact) => fact.id) } },
+      }),
+    ).toBe(facts.length);
+    await service.archive({
+      actorId: guardian,
+      pageId: created.pageId,
+      expectedPublicationGeneration: 3,
+      correlationId: randomUUID(),
+    });
+    await service.restore({
+      actorId: guardian,
+      pageId: created.pageId,
+      expectedPublicationGeneration: 3,
+      correlationId: randomUUID(),
+    });
+    expect(
+      await fixture.prisma.researchPublicationFact.findMany({
+        where: { pageId: created.pageId, sequence: { gt: 5 } },
+        select: { action: true, cause: true, sourceRevisionId: true },
+        orderBy: { sequence: 'asc' },
+      }),
+    ).toEqual([
+      {
+        action: 'WITHDRAW',
+        cause: 'ARCHIVED',
+        sourceRevisionId: first.revisionId,
+      },
+      {
+        action: 'QUALIFY',
+        cause: 'RESTORED',
+        sourceRevisionId: first.revisionId,
+      },
+    ]);
+    await expect(
+      fixture.prisma.researchPublicationFact.delete({
+        where: { id: facts[0].id },
+      }),
+    ).rejects.toThrow();
+  });
 
   it('retains READY cover and embedded files through draft and revision transitions', async () => {
     const author = await user();
@@ -307,6 +471,205 @@ describe('Research Lab commands (e2e)', () => {
       }),
     ).toBe(0);
   });
+
+  it('applies the same READY and reference rules to S3 media', async () => {
+    const author = await user();
+    const key = randomUUID();
+    const media = await fixture.prisma.media.create({
+      data: {
+        ownerId: author,
+        kind: 'DOCUMENT',
+        status: 'READY',
+        visibility: 'PRIVATE',
+        storageProvider: 'S3',
+        bucket: 'research-media-fixture',
+        storageKey: key,
+        originalFilename: 's3.png',
+        mimeType: 'image/png',
+        extension: 'png',
+        size: 10,
+        checksum: key,
+      },
+    });
+    const adapter = new ResearchLabMediaAdapter(
+      new PrismaMediaAttachmentPolicy(fixture.prisma),
+      { open: () => Promise.resolve(null) },
+    );
+    const revisionId = randomUUID();
+    await fixture.prisma.media.update({
+      where: { id: media.id },
+      data: { status: 'PENDING' },
+    });
+    await expect(
+      fixture.prisma.$transaction((tx) =>
+        adapter.syncRevision(tx, revisionId, author, [media.id]),
+      ),
+    ).rejects.toMatchObject({ code: 'INVALID_STATE' });
+    await fixture.prisma.media.update({
+      where: { id: media.id },
+      data: { status: 'READY' },
+    });
+    await fixture.prisma.$transaction((tx) =>
+      adapter.syncRevision(tx, revisionId, author, [media.id]),
+    );
+    expect(
+      await fixture.prisma.mediaReference.count({
+        where: { mediaId: media.id, targetId: revisionId, removedAt: null },
+      }),
+    ).toBe(1);
+    const cleanup = new PrismaMediaLibraryOperations(
+      new AuditWriterService(new AuditRedactionService()),
+    );
+    const cutoff = new Date(Date.now() + 60_000);
+    const claim = () =>
+      fixture.prisma.$transaction((tx) =>
+        cleanup.claimCleanupCandidates(tx, cutoff, 1, { id: media.id }),
+      );
+    expect(await claim()).toEqual([]);
+    await fixture.prisma.$transaction((tx) =>
+      adapter.releaseRevision(tx, revisionId),
+    );
+    expect(
+      await fixture.prisma.mediaReference.count({
+        where: { mediaId: media.id, targetId: revisionId, removedAt: null },
+      }),
+    ).toBe(0);
+    expect(await claim()).toEqual([
+      {
+        mediaId: media.id,
+        objects: [
+          { storageProvider: 'S3', bucket: media.bucket, storageKey: key },
+        ],
+      },
+    ]);
+  });
+
+  it.each(['reference first', 'cleanup first'] as const)(
+    'serializes S3 Research Lab references with Media cleanup (%s)',
+    async (order) => {
+      const author = await user();
+      const storageKey = randomUUID();
+      const media = await fixture.prisma.media.create({
+        data: {
+          ownerId: author,
+          kind: 'DOCUMENT',
+          status: 'READY',
+          visibility: 'PRIVATE',
+          storageProvider: 'S3',
+          bucket: 'research-media-fixture',
+          storageKey,
+          originalFilename: 'race.png',
+          mimeType: 'image/png',
+          extension: 'png',
+          size: 10,
+          checksum: storageKey,
+        },
+      });
+      const adapter = new ResearchLabMediaAdapter(
+        new PrismaMediaAttachmentPolicy(fixture.prisma),
+        { open: () => Promise.resolve(null) },
+      );
+      const cleanup = new PrismaMediaLibraryOperations(
+        new AuditWriterService(new AuditRedactionService()),
+      );
+      const revisionId = randomUUID();
+      const cutoff = new Date(Date.now() + 60_000);
+      let release = () => {};
+      let signal = () => {};
+      const held = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const entered = new Promise<void>((resolve) => {
+        signal = resolve;
+      });
+      const attach = () =>
+        fixture.prisma.$transaction((tx) =>
+          adapter.syncRevision(tx, revisionId, author, [media.id]),
+        );
+      const claim = () =>
+        fixture.prisma.$transaction((tx) =>
+          cleanup.claimCleanupCandidates(tx, cutoff, 1, { id: media.id }),
+        );
+      if (order === 'reference first') {
+        const first = fixture.prisma.$transaction(async (tx) => {
+          await adapter.syncRevision(tx, revisionId, author, [media.id]);
+          signal();
+          await held;
+        });
+        try {
+          await entered;
+          const second = claim();
+          release();
+          await first;
+          expect(await second).toEqual([]);
+          expect(
+            await fixture.prisma.mediaReference.count({
+              where: {
+                mediaId: media.id,
+                targetId: revisionId,
+                removedAt: null,
+              },
+            }),
+          ).toBe(1);
+          expect(
+            (
+              await fixture.prisma.media.findUniqueOrThrow({
+                where: { id: media.id },
+              })
+            ).status,
+          ).toBe('READY');
+        } finally {
+          release();
+          await first.catch(() => undefined);
+        }
+      } else {
+        const first = fixture.prisma.$transaction(async (tx) => {
+          const candidates = await cleanup.claimCleanupCandidates(
+            tx,
+            cutoff,
+            1,
+            { id: media.id },
+          );
+          signal();
+          await held;
+          return candidates;
+        });
+        try {
+          await entered;
+          const second = attach();
+          release();
+          expect(await first).toEqual([
+            {
+              mediaId: media.id,
+              objects: [
+                { storageProvider: 'S3', bucket: media.bucket, storageKey },
+              ],
+            },
+          ]);
+          await expect(second).rejects.toMatchObject({ code: 'INVALID_STATE' });
+          expect(
+            await fixture.prisma.mediaReference.count({
+              where: {
+                mediaId: media.id,
+                targetId: revisionId,
+                removedAt: null,
+              },
+            }),
+          ).toBe(0);
+          expect(
+            (
+              await fixture.prisma.media.findUniqueOrThrow({
+                where: { id: media.id },
+              })
+            ).status,
+          ).toBe('DELETING');
+        } finally {
+          release();
+          await first.catch(() => undefined);
+        }
+      }
+    },
+  );
 
   it('releases an unsubmitted route only for the current draft and version', async () => {
     const author = await user(),
@@ -760,9 +1123,41 @@ describe('Research Lab commands (e2e)', () => {
         publishedRevisionId: winner.revisionId,
         publicationGeneration: 3,
       });
-      expect(await Promise.all([outbox(), audit(), decisions()])).toEqual(
-        before.map((n) => n + 1),
-      );
+      expect(await Promise.all([outbox(), audit(), decisions()])).toEqual([
+        before[0] + 3,
+        before[1] + 1,
+        before[2] + 1,
+      ]);
+      const publicationFacts =
+        await fixture.prisma.researchPublicationFact.findMany({
+          where: { pageId, generation: 3 },
+          orderBy: { sequence: 'asc' },
+        });
+      expect(
+        publicationFacts.map(({ action, cause, sourceRevisionId }) => ({
+          action,
+          cause,
+          sourceRevisionId,
+        })),
+      ).toEqual([
+        {
+          action: 'WITHDRAW',
+          cause: rolledBack ? 'ROLLED_BACK' : 'REPLACED',
+          sourceRevisionId: current.revisionId,
+        },
+        {
+          action: 'QUALIFY',
+          cause: rolledBack ? 'ROLLED_BACK' : 'PUBLISHED',
+          sourceRevisionId: rolledBack
+            ? original.revisionId
+            : proposed.revisionId,
+        },
+      ]);
+      expect(
+        await fixture.prisma.outboxEvent.count({
+          where: { id: { in: publicationFacts.map(({ id }) => id) } },
+        }),
+      ).toBe(2);
     },
   );
 
@@ -1105,6 +1500,16 @@ describe('Research Lab commands (e2e)', () => {
     expect(
       await fixture.prisma.researchRevision.count({ where: { pageId } }),
     ).toBe(1);
+    expect(
+      await fixture.prisma.researchPublicationFact.findMany({
+        where: { pageId },
+        select: { action: true, cause: true, sourceRevisionId: true },
+        orderBy: { sequence: 'asc' },
+      }),
+    ).toEqual([
+      { action: 'QUALIFY', cause: 'PUBLISHED', sourceRevisionId: revisionId },
+      { action: 'WITHDRAW', cause: 'TOMBSTONED', sourceRevisionId: revisionId },
+    ]);
   });
 
   it('fails closed when Guardian authority is revoked before a read', async () => {

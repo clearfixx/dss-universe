@@ -34,12 +34,15 @@ import {
   getForumSectionTags,
   setForumTopicTags,
 } from "./forum-actions";
+import { submitTopicForReview } from "./forum-premoderation-actions";
+import { forumEditorPermissions } from "./forum-editor-permissions";
 
 export type ForumComposerSection = Readonly<{
   id: string;
   title: string;
   category: string;
   allowsGatedContent: boolean;
+  allowAttachments: boolean;
 }>;
 
 type Tag = { id: string; slug: string; label: string };
@@ -73,6 +76,7 @@ export function ForumTopicComposer({
   const [anonymous, setAnonymous] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
+  const [uploading, setUploading] = useState(false);
 
   const section = sections.find((s) => s.id === forumId) ?? null;
 
@@ -101,18 +105,47 @@ export function ForumTopicComposer({
   const pollOptions = options.map((o) => o.trim()).filter(Boolean);
   const pollInvalid = pollOn && (!question.trim() || pollOptions.length < 2);
   const invalid =
-    !section || title.trim().length < MIN_TITLE || pollInvalid || pending;
+    !section ||
+    title.trim().length < MIN_TITLE ||
+    pollInvalid ||
+    pending ||
+    uploading;
 
   function submit() {
     setError(null);
     start(async () => {
-      const created = await createForumTopic({
+      const input = {
         forumId,
         kind,
         title: title.trim(),
         documentJson: JSON.stringify(document),
-      });
+      };
+      const poll = pollOn
+        ? {
+            question: question.trim(),
+            options: pollOptions,
+            maxChoices: 1,
+            visibility: anonymous ? ("ANONYMOUS" as const) : ("OPEN" as const),
+          }
+        : null;
+      const created = await createForumTopic(input);
       if (!created.ok) {
+        // A forum with premoderation refuses to publish; try the queue,
+        // which keeps the tags and the poll until approval.
+        if (created.error.code === "CONFLICT") {
+          const queued = await submitTopicForReview(input, { tagIds, poll });
+          if (queued.ok) {
+            router.push(`/community/forum/${forumId}?sent=1`);
+            return;
+          }
+          // CONFLICT again means the post is not held at all.
+          setError(
+            queued.error.code === "CONFLICT"
+              ? created.error.message
+              : queued.error.message,
+          );
+          return;
+        }
         setError(created.error.message);
         return;
       }
@@ -122,14 +155,11 @@ export function ForumTopicComposer({
         const tagged = await setForumTopicTags(topicId, tagIds);
         if (!tagged.ok) followUps.push(`теги: ${tagged.error.message}`);
       }
-      if (pollOn) {
-        const poll = await attachForumTopicPoll(topicId, {
-          question: question.trim(),
-          options: pollOptions,
-          maxChoices: 1,
-          visibility: anonymous ? "ANONYMOUS" : "OPEN",
-        });
-        if (!poll.ok) followUps.push(`опитування: ${poll.error.message}`);
+      if (poll) {
+        const attached = await attachForumTopicPoll(topicId, poll);
+        if (!attached.ok) {
+          followUps.push(`опитування: ${attached.error.message}`);
+        }
       }
       if (followUps.length) {
         // The topic exists; tell the author what still needs attention.
@@ -235,13 +265,12 @@ export function ForumTopicComposer({
           Опис / зміст теми{required}
         </span>
         <DssEditor
-          key={section?.allowsGatedContent ? "gated" : "plain"}
           profile="FORUM_TOPIC"
-          permissions={
-            section?.allowsGatedContent
-              ? ["MEDIA_UPLOAD", "CONTENT_GATE_CONFIGURE"]
-              : ["MEDIA_UPLOAD"]
-          }
+          permissions={forumEditorPermissions(
+            section?.allowAttachments ?? false,
+            section?.allowsGatedContent ?? false,
+          )}
+          onUploadingChange={setUploading}
           initialDocument={document}
           onDocumentChange={setDocument}
           ariaLabel="Перший допис теми"
@@ -413,7 +442,11 @@ export function ForumTopicComposer({
           </Link>
           <Button type="submit" className="h-10 px-4" disabled={invalid}>
             <Send className="size-4" aria-hidden="true" />
-            {pending ? "Публікуємо…" : "Опублікувати тему"}
+            {uploading
+              ? "Файли обробляються…"
+              : pending
+                ? "Публікуємо…"
+                : "Опублікувати тему"}
           </Button>
         </div>
       </div>

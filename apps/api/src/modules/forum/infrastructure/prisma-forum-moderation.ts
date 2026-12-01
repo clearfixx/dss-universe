@@ -326,12 +326,15 @@ export class ForumModerationService {
           target === 'VISIBLE'
             ? {
                 state: 'VISIBLE',
+                autoHiddenAt: null,
                 moderatedAt: null,
                 moderatedById: null,
                 moderationReason: null,
               }
             : {
                 state: target,
+                // A moderator's decision replaces the automatic one.
+                autoHiddenAt: null,
                 moderatedAt: new Date(),
                 moderatedById: actorId,
                 moderationReason: normalized,
@@ -339,6 +342,17 @@ export class ForumModerationService {
       });
       if (updated.count !== 1) {
         throw new ForumCommandError('CONFLICT', 'The post state changed.');
+      }
+      // Removing a post answers its reports, wherever it was removed from.
+      if (target !== 'VISIBLE') {
+        await tx.forumPostReport.updateMany({
+          where: { postId, status: 'OPEN' },
+          data: {
+            status: 'UPHELD',
+            resolvedById: actorId,
+            resolvedAt: new Date(),
+          },
+        });
       }
       await this.record(
         tx,

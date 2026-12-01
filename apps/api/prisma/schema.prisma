@@ -348,6 +348,21 @@ enum ResearchReviewAction {
   RESTORED
 }
 
+enum ResearchPublicationFactAction {
+  QUALIFY
+  WITHDRAW
+}
+
+enum ResearchPublicationFactCause {
+  BASELINE
+  PUBLISHED
+  REPLACED
+  ROLLED_BACK
+  ARCHIVED
+  RESTORED
+  TOMBSTONED
+}
+
 enum ResearchProtectionLevel {
   OPEN
   TRUSTED
@@ -422,6 +437,7 @@ model User {
   communityPointEntries   CommunityPointEntry[]        @relation("CommunityPointRecipient")
   levelTransitions        LevelTransition[]
   commentsAuthored        Comment[]                    @relation("CommentAuthor")
+  researchContributions  ResearchPageContributor[]
   commentDrafts           CommentDraft[]
   commentRevisions        CommentRevision[]            @relation("CommentRevisionEditor")
   commentsDeleted         Comment[]                    @relation("CommentDeletedBy")
@@ -447,6 +463,11 @@ model User {
   sanctionPolicyUpdates   ModerationSanctionPolicy[]
   pollsCreated            Poll[]
   pollBallots             PollBallot[]
+  forumPostReports        ForumPostReport[]            @relation("ForumPostReporter")
+  forumPostBookmarks      ForumPostBookmark[]
+  forumSignature          ForumSignature?
+  forumSubmissions        ForumSubmission[]
+  forumSignatureBans      ForumSignatureBan[]
   forumModeratorRoles     ForumModeratorAssignment[]   @relation("ForumModerator")
   forumModeratorsAssigned ForumModeratorAssignment[]   @relation("ForumModeratorAssigner")
   forumModeratorsRevoked  ForumModeratorAssignment[]   @relation("ForumModeratorRevoker")
@@ -484,9 +505,15 @@ model User {
   emailVerifiedAt  DateTime?
   lastSeenAt       DateTime?
 
+  /// Day and month only; shown in the community block with consent.
+  birthDay     Int?
+  birthMonth   Int?
+  showBirthday Boolean @default(false)
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  @@index([birthMonth, birthDay], map: "users_birthMonth_birthDay_idx")
   @@index([loginLockedUntil], map: "users_loginLockedUntil_idx")
   @@index([status, deactivatedAt], map: "users_status_deactivatedAt_idx")
   @@map("users")
@@ -518,6 +545,15 @@ model ContentGateRequirement {
   @@unique([gateId, kind])
   @@index([gateId])
   @@map("content_gate_requirements")
+}
+
+/// The most visitors ever online at once.
+model PresenceRecord {
+  id        String   @id
+  count     Int
+  reachedAt DateTime
+
+  @@map("presence_records")
 }
 
 model UserNotificationPreferences {
@@ -976,9 +1012,12 @@ model ResearchPage {
   technologies         ResearchPageTechnology[]
   manualChapters       ResearchManualChapter[]
   collectionItems      ResearchCollectionItem[]
+  navigationNodes      ResearchNavigationNode[]
   slugAliases          ResearchSlugAlias[]
   outgoingLinks        ResearchInternalLink[]      @relation("ResearchOutgoingLinks")
   incomingLinks        ResearchInternalLink[]      @relation("ResearchIncomingLinks")
+  contributors         ResearchPageContributor[]
+  publicationFacts     ResearchPublicationFact[]
 
   @@unique([language, slug])
   @@unique([publishedRevisionId, id])
@@ -1045,6 +1084,8 @@ model ResearchRevision {
   draftsBasedOn         ResearchDraft[]          @relation("ResearchDraftBaseRevision")
   publishedByPage       ResearchPage?            @relation("ResearchPublishedRevision")
   reviewDecisions       ResearchReviewDecision[]
+  publicationFacts      ResearchPublicationFact[] @relation("ResearchFactRevision")
+  sourceFacts           ResearchPublicationFact[] @relation("ResearchFactSource")
 
   @@unique([pageId, number])
   @@unique([id, pageId])
@@ -1076,6 +1117,28 @@ model ResearchReviewDecision {
   @@map("research_review_decisions")
 }
 
+model ResearchPublicationFact {
+  id               String                       @id @default(uuid()) @db.Uuid
+  pageId           String
+  revisionId       String
+  sourceRevisionId String
+  sequence         Int
+  generation       Int
+  action           ResearchPublicationFactAction
+  cause            ResearchPublicationFactCause
+  actorId          String
+  occurredAt       DateTime                     @default(now())
+
+  page           ResearchPage     @relation(fields: [pageId], references: [id], onDelete: Restrict)
+  revision       ResearchRevision @relation("ResearchFactRevision", fields: [revisionId, pageId], references: [id, pageId], onDelete: Restrict)
+  sourceRevision ResearchRevision @relation("ResearchFactSource", fields: [sourceRevisionId, pageId], references: [id, pageId], onDelete: Restrict)
+
+  @@unique([pageId, sequence])
+  @@index([sourceRevisionId, sequence])
+  @@index([pageId, occurredAt, id])
+  @@map("research_publication_facts")
+}
+
 model ResearchPageAudienceGroup {
   pageId   String
   groupKey String
@@ -1102,6 +1165,7 @@ model ResearchCategory {
   children     ResearchCategory[]     @relation("ResearchCategoryTree")
   primaryPages ResearchPage[]         @relation("ResearchPrimaryCategory")
   pages        ResearchPageCategory[]
+  navigationNodes ResearchNavigationNode[]
 
   @@unique([parentId, slug])
   @@index([parentId, isActive, sortOrder, id])
@@ -1182,6 +1246,7 @@ model ResearchManual {
   updatedAt   DateTime @updatedAt
 
   chapters ResearchManualChapter[]
+  navigationNodes ResearchNavigationNode[]
 
   @@unique([language, slug])
   @@index([isActive, title, id])
@@ -1213,6 +1278,7 @@ model ResearchCollection {
   updatedAt   DateTime @updatedAt
 
   items ResearchCollectionItem[]
+  navigationNodes ResearchNavigationNode[]
 
   @@unique([language, slug])
   @@index([isActive, title, id])
@@ -1231,6 +1297,33 @@ model ResearchCollectionItem {
   @@unique([collectionId, position])
   @@index([pageId, collectionId])
   @@map("research_collection_items")
+}
+
+model ResearchNavigationNode {
+  id           String   @id @default(uuid())
+  language     String
+  parentId     String?
+  categoryId   String?
+  manualId     String?
+  collectionId String?
+  pageId       String?
+  position     Int
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  parent     ResearchNavigationNode?  @relation("ResearchNavigationTree", fields: [parentId], references: [id], onDelete: Restrict)
+  children   ResearchNavigationNode[] @relation("ResearchNavigationTree")
+  category   ResearchCategory?       @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  manual     ResearchManual?         @relation(fields: [manualId], references: [id], onDelete: Restrict)
+  collection ResearchCollection?     @relation(fields: [collectionId], references: [id], onDelete: Restrict)
+  page       ResearchPage?           @relation(fields: [pageId], references: [id], onDelete: Restrict)
+
+  @@index([language, parentId, position, id], map: "research_navigation_nodes_language_parent_position_id_idx")
+  @@index([categoryId])
+  @@index([manualId])
+  @@index([collectionId])
+  @@index([pageId])
+  @@map("research_navigation_nodes")
 }
 
 model ResearchSlugAlias {
@@ -1263,6 +1356,24 @@ model ResearchInternalLink {
   @@index([sourcePageId, position, id])
   @@index([targetPageId, type, id])
   @@map("research_internal_links")
+}
+
+model ResearchPageContributor {
+  pageId                String
+  contributorId         String
+  firstRevisionId       String
+  latestRevisionId      String
+  acceptedRevisionCount Int      @default(1)
+  firstAcceptedAt       DateTime
+  lastAcceptedAt        DateTime
+
+  page        ResearchPage @relation(fields: [pageId], references: [id], onDelete: Cascade)
+  contributor User         @relation(fields: [contributorId], references: [id], onDelete: Restrict)
+
+  @@id([pageId, contributorId])
+  @@index([pageId, acceptedRevisionCount, firstAcceptedAt, contributorId], map: "research_page_contributors_page_order_idx")
+  @@index([contributorId, lastAcceptedAt, pageId], map: "research_page_contributors_actor_history_idx")
+  @@map("research_page_contributors")
 }
 
 model Reaction {
@@ -2923,6 +3034,8 @@ model Forum {
   parent               Forum?                     @relation("ForumSubforums", fields: [parentId], references: [id], onDelete: Restrict)
   subforums            Forum[]                    @relation("ForumSubforums")
   followers            ForumFollow[]
+  premoderation        ForumPremoderation?
+  submissions          ForumSubmission[]
 
   @@unique([categoryId, slug])
   @@index([categoryId, parentId, position, id])
@@ -3057,6 +3170,8 @@ model ForumPost {
   moderatedAt       DateTime?
   moderatedById     String?
   moderationReason  String?
+  /// Set while enough reports keep the text from readers; the state stays.
+  autoHiddenAt      DateTime?
   purgedAt          DateTime?
   purgedById        String?
   purgeReason       String?
@@ -3071,6 +3186,8 @@ model ForumPost {
   votes       ForumPostVote[]
   acceptedFor ForumTopic?          @relation("ForumAcceptedAnswer")
   network     ForumPostNetwork?
+  reports     ForumPostReport[]
+  bookmarks   ForumPostBookmark[]
 
   @@unique([topicId, number])
   @@index([authorId, createdAt])
@@ -3080,6 +3197,151 @@ model ForumPost {
 /// Network metadata of a post (P1 B11): the IP address and User-Agent the
 /// post was written from. Staff-only (forum.network.view), every read is
 /// audited; kept until an administrator deletes it (owner decision D6).
+enum ForumReportCategory {
+  SPAM
+  ABUSE
+  OFFTOPIC
+  ILLEGAL
+  OTHER
+}
+
+enum ForumReportStatus {
+  OPEN
+  UPHELD
+  DISMISSED
+}
+
+/// A member's report of a post. One open report per person and post is
+/// enforced by a partial unique index in the migration.
+model ForumPostReport {
+  id           String              @id @default(uuid())
+  postId       String
+  reporterId   String
+  category     ForumReportCategory
+  comment      String?
+  status       ForumReportStatus   @default(OPEN)
+  resolvedById String?
+  resolvedAt   DateTime?
+  createdAt    DateTime            @default(now())
+
+  post     ForumPost @relation(fields: [postId], references: [id], onDelete: Restrict)
+  reporter User      @relation("ForumPostReporter", fields: [reporterId], references: [id], onDelete: Restrict)
+
+  @@index([status, createdAt])
+  @@index([postId, status])
+  @@map("forum_post_reports")
+}
+
+/// A member's private saved post.
+model ForumPostBookmark {
+  userId    String
+  postId    String
+  createdAt DateTime @default(now())
+
+  user User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  post ForumPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@id([userId, postId])
+  @@index([userId, createdAt])
+  @@index([postId])
+  @@map("forum_post_bookmarks")
+}
+
+enum ForumPremoderationMode {
+  NEWCOMERS
+  ALL
+}
+
+/// A forum with premoderation; no row means it is off.
+model ForumPremoderation {
+  forumId   String                 @id
+  mode      ForumPremoderationMode
+  threshold Int
+
+  forum Forum @relation(fields: [forumId], references: [id], onDelete: Cascade)
+
+  @@map("forum_premoderation")
+}
+
+enum ForumSubmissionStatus {
+  PENDING
+  PUBLISHING
+  APPROVED
+  REJECTED
+}
+
+/// A post waiting for approval; the real topic or reply is created only then.
+model ForumSubmission {
+  id              String                @id @default(uuid())
+  forumId         String
+  topicId         String?
+  authorId        String
+  status          ForumSubmissionStatus @default(PENDING)
+  payload         Json
+  excerpt         String
+  ipAddress       String?
+  userAgent       String?
+  createdAt       DateTime              @default(now())
+  decidedById     String?
+  decidedAt       DateTime?
+  rejectionReason String?
+  publishedPostId String?
+
+  forum  Forum @relation(fields: [forumId], references: [id], onDelete: Restrict)
+  author User  @relation(fields: [authorId], references: [id], onDelete: Restrict)
+
+  @@index([status, createdAt])
+  @@index([authorId, status])
+  @@map("forum_submissions")
+}
+
+model ForumSignature {
+  userId    String   @id
+  text      String
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("forum_signatures")
+}
+
+/// How many reporters hide a post; no row means the default, 0 turns it off.
+model ForumReportSettings {
+  id                String   @id
+  autoHideThreshold Int
+  updatedById       String
+  updatedAt         DateTime @updatedAt
+
+  @@map("forum_report_settings")
+}
+
+/// The platform switch; no row means signatures are allowed.
+model ForumSignatureSettings {
+  id          String   @id
+  enabled     Boolean
+  updatedById String
+  updatedAt   DateTime @updatedAt
+
+  @@map("forum_signature_settings")
+}
+
+/// A ban of one member's signature; no end date means until lifted.
+model ForumSignatureBan {
+  id          String    @id @default(uuid())
+  userId      String
+  reason      String
+  issuedById  String
+  issuedAt    DateTime  @default(now())
+  expiresAt   DateTime?
+  revokedAt   DateTime?
+  revokedById String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([userId, revokedAt])
+  @@map("forum_signature_bans")
+}
+
 model ForumPostNetwork {
   postId     String   @id
   ipAddress  String?

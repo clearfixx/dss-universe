@@ -39,6 +39,7 @@ import {
   MediaLibraryMetricsModel,
 } from '../models/media-library.model';
 import { MediaLibraryGraphqlMapper } from '../mappers/media-library-graphql.mapper';
+import { MediaStatus } from '../enums/media-graphql.enums';
 import { MediaJobService } from '../../../application/services/media-job.service';
 
 @Resolver()
@@ -160,6 +161,14 @@ export class MediaResolver {
         endCursor: result.endCursor,
       },
     };
+  }
+
+  @Query(() => MediaStatus)
+  editorMediaStatus(
+    @AuthUser() user: AuthenticatedUser,
+    @Args('mediaId', { type: () => ID }) mediaId: string,
+  ): Promise<MediaStatus> {
+    return this.library.ownStatus(user, mediaId);
   }
 
   @Query(() => MediaLibraryMetricsModel)

@@ -15,6 +15,10 @@ query EditorMedia($input: MediaLibraryInput) {
   }
 }
 
+query EditorMediaStatus($mediaId: ID!) {
+  editorMediaStatus(mediaId: $mediaId)
+}
+
 query EditorMentionSuggestions($input: MembersDirectoryInput) {
   members(input: $input) {
     items {

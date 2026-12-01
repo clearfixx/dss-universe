@@ -27,6 +27,7 @@ import { Button } from "@/components/ui/button";
 import { DssEditor } from "@/features/editor/dss-editor";
 
 import { addForumStaffNote, editForumPost } from "./forum-actions";
+import { forumEditorPermissions } from "./forum-editor-permissions";
 import { useForumPostEdit } from "./forum-post-edit-scope";
 import { STAFF_TAGS, type ForumStaffTagRole } from "./forum-staff-tags-model";
 
@@ -38,6 +39,7 @@ export function ForumPostEditor({
   path,
   staffRoles = [],
   allowsGatedContent = false,
+  allowsAttachments = false,
   children,
 }: {
   post: Readonly<{
@@ -52,6 +54,8 @@ export function ForumPostEditor({
   staffRoles?: readonly ForumStaffTagRole[];
   /** The section lets posts hide content (Command Deck switch). */
   allowsGatedContent?: boolean;
+  /** The section lets posts carry files. */
+  allowsAttachments?: boolean;
   /** The read-only rendering shown while not editing. */
   children: ReactNode;
 }) {
@@ -65,6 +69,7 @@ export function ForumPostEditor({
   const [tagText, setTagText] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
+  const [uploading, setUploading] = useState(false);
 
   function save() {
     setError(null);
@@ -119,7 +124,11 @@ export function ForumPostEditor({
       ) : null}
       <DssEditor
         profile={post.number === 1 ? "FORUM_TOPIC" : "FORUM_REPLY"}
-        permissions={allowsGatedContent ? ["CONTENT_GATE_CONFIGURE"] : []}
+        permissions={forumEditorPermissions(
+          allowsAttachments,
+          allowsGatedContent,
+        )}
+        onUploadingChange={setUploading}
         initialDocument={document}
         onDocumentChange={setDocument}
         ariaLabel={`Редагування допису #${post.number}`}
@@ -189,8 +198,12 @@ export function ForumPostEditor({
         >
           Скасувати
         </Button>
-        <Button type="button" onClick={save} disabled={pending}>
-          {pending ? "Зберігаємо…" : "Зберегти зміни"}
+        <Button type="button" onClick={save} disabled={pending || uploading}>
+          {uploading
+            ? "Файли обробляються…"
+            : pending
+              ? "Зберігаємо…"
+              : "Зберегти зміни"}
         </Button>
       </div>
     </div>

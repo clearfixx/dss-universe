@@ -1,0 +1,48 @@
+mutation ReportForumPost(
+  $postId: ID!
+  $category: ForumReportCategory!
+  $comment: String
+) {
+  reportForumPost(postId: $postId, category: $category, comment: $comment)
+}
+
+mutation DismissForumPostReports($postId: ID!) {
+  dismissForumPostReports(postId: $postId)
+}
+
+query ForumAutoHideThreshold {
+  forumAutoHideThreshold
+}
+
+mutation SetForumAutoHideThreshold($threshold: Int!) {
+  setForumAutoHideThreshold(threshold: $threshold)
+}
+
+query ForumReportQueue($limit: Int!, $autoHiddenOnly: Boolean) {
+  forumReportQueue(limit: $limit, autoHiddenOnly: $autoHiddenOnly) {
+    total
+    items {
+      postId
+      postNumber
+      topicId
+      topicTitle
+      forumTitle
+      author {
+        username
+        displayName
+      }
+      excerpt
+      autoHidden
+      category
+      reports {
+        reporter {
+          username
+          displayName
+        }
+        category
+        comment
+        createdAt
+      }
+    }
+  }
+}

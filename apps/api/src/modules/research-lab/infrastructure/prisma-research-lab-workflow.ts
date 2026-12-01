@@ -768,6 +768,24 @@ export class ResearchLabService {
         },
       });
       await this.appendDecision(tx, command, 'PUBLISHED');
+      await this.recordContributor(tx, published);
+      if (page.publishedRevisionId)
+        await this.publicationFact(tx, {
+          pageId: page.id,
+          revisionId: page.publishedRevisionId,
+          actorId: command.actorId,
+          generation: page.publicationGeneration + 1,
+          action: 'WITHDRAW',
+          cause: 'REPLACED',
+        });
+      await this.publicationFact(tx, {
+        pageId: page.id,
+        revisionId: revision.id,
+        actorId: command.actorId,
+        generation: page.publicationGeneration + 1,
+        action: 'QUALIFY',
+        cause: 'PUBLISHED',
+      });
       await this.record(tx, command.actorId, page.id, 'revision.published', {
         revisionId: revision.id,
         selfPublish: revision.authorId === command.actorId,
@@ -880,6 +898,24 @@ export class ResearchLabService {
       });
       await this.consumeDraft(tx, draft.id, command.expectedVersion);
       await this.media.syncDraft(tx, draft.id, command.actorId, []);
+      await this.recordContributor(tx, revision);
+      if (page.publishedRevisionId)
+        await this.publicationFact(tx, {
+          pageId: page.id,
+          revisionId: page.publishedRevisionId,
+          actorId: command.actorId,
+          generation: page.publicationGeneration + 1,
+          action: 'WITHDRAW',
+          cause: 'REPLACED',
+        });
+      await this.publicationFact(tx, {
+        pageId: page.id,
+        revisionId: revision.id,
+        actorId: command.actorId,
+        generation: page.publicationGeneration + 1,
+        action: 'QUALIFY',
+        cause: 'PUBLISHED',
+      });
       await this.record(
         tx,
         command.actorId,
@@ -1068,6 +1104,23 @@ export class ResearchLabService {
         revision.id,
         'ROLLED_BACK',
       );
+      await this.recordContributor(tx, revision);
+      await this.publicationFact(tx, {
+        pageId: page.id,
+        revisionId: page.publishedRevisionId,
+        actorId: command.actorId,
+        generation: page.publicationGeneration + 1,
+        action: 'WITHDRAW',
+        cause: 'ROLLED_BACK',
+      });
+      await this.publicationFact(tx, {
+        pageId: page.id,
+        revisionId: revision.id,
+        actorId: command.actorId,
+        generation: page.publicationGeneration + 1,
+        action: 'QUALIFY',
+        cause: 'ROLLED_BACK',
+      });
       await this.record(tx, command.actorId, page.id, 'revision.rolled_back', {
         revisionId: revision.id,
         rollbackFromRevisionId: source.id,
@@ -1125,6 +1178,15 @@ export class ResearchLabService {
         where: { id: page.interactionTargetId },
         data: { status: 'RETIRED' },
       });
+      if (page.state === 'ACTIVE' && page.publishedRevisionId)
+        await this.publicationFact(tx, {
+          pageId: page.id,
+          revisionId: page.publishedRevisionId,
+          actorId: command.actorId,
+          generation: page.publicationGeneration,
+          action: 'WITHDRAW',
+          cause: 'TOMBSTONED',
+        });
       await this.record(
         tx,
         command.actorId,
@@ -1303,6 +1365,14 @@ export class ResearchLabService {
           'RESTORED',
         );
       }
+      await this.publicationFact(tx, {
+        pageId: page.id,
+        revisionId: page.publishedRevisionId,
+        actorId: command.actorId,
+        generation: page.publicationGeneration,
+        action: state === 'ARCHIVED' ? 'WITHDRAW' : 'QUALIFY',
+        cause: state === 'ARCHIVED' ? 'ARCHIVED' : 'RESTORED',
+      });
       await this.record(
         tx,
         command.actorId,
@@ -1561,6 +1631,115 @@ export class ResearchLabService {
       number: revision.number,
       state: revision.state,
     };
+  }
+
+  private async recordContributor(
+    tx: TransactionClient,
+    revision: {
+      id: string;
+      pageId: string;
+      authorId: string;
+      createdAt: Date;
+    },
+  ): Promise<void> {
+    await tx.researchPageContributor.upsert({
+      where: {
+        pageId_contributorId: {
+          pageId: revision.pageId,
+          contributorId: revision.authorId,
+        },
+      },
+      create: {
+        pageId: revision.pageId,
+        contributorId: revision.authorId,
+        firstRevisionId: revision.id,
+        latestRevisionId: revision.id,
+        acceptedRevisionCount: 1,
+        firstAcceptedAt: revision.createdAt,
+        lastAcceptedAt: revision.createdAt,
+      },
+      update: {
+        latestRevisionId: revision.id,
+        acceptedRevisionCount: { increment: 1 },
+        lastAcceptedAt: revision.createdAt,
+      },
+    });
+  }
+
+  private async publicationSource(
+    tx: TransactionClient,
+    revisionId: string,
+  ): Promise<string> {
+    let current = revisionId;
+    const seen = new Set<string>();
+    while (true) {
+      if (seen.has(current))
+        throw new ResearchLabCommandError(
+          'REVISION_CONFLICT',
+          'Rollback source cycle is invalid.',
+        );
+      seen.add(current);
+      const revision = await tx.researchRevision.findUniqueOrThrow({
+        where: { id: current },
+        select: { rollbackFromRevisionId: true },
+      });
+      if (!revision.rollbackFromRevisionId) return current;
+      current = revision.rollbackFromRevisionId;
+    }
+  }
+
+  private async publicationFact(
+    tx: TransactionClient,
+    input: {
+      pageId: string;
+      revisionId: string;
+      actorId: string;
+      generation: number;
+      action: 'QUALIFY' | 'WITHDRAW';
+      cause:
+        | 'PUBLISHED'
+        | 'REPLACED'
+        | 'ROLLED_BACK'
+        | 'ARCHIVED'
+        | 'RESTORED'
+        | 'TOMBSTONED';
+    },
+  ) {
+    const sourceRevisionId = await this.publicationSource(tx, input.revisionId);
+    const latest = await tx.researchPublicationFact.aggregate({
+      where: { pageId: input.pageId },
+      _max: { sequence: true },
+    });
+    const fact = await tx.researchPublicationFact.create({
+      data: {
+        ...input,
+        sourceRevisionId,
+        sequence: (latest._max.sequence ?? 0) + 1,
+      },
+    });
+    await this.outbox.append(
+      tx,
+      createEventEnvelope({
+        id: fact.id,
+        occurredAt: fact.occurredAt,
+        name: `research-lab.publication.${input.action.toLowerCase()}.v1`,
+        version: 1,
+        category: 'integration',
+        producer: PRODUCER,
+        actorId: input.actorId,
+        aggregate: { type: 'ResearchPage', id: input.pageId },
+        payload: {
+          factId: fact.id,
+          pageId: input.pageId,
+          revisionId: input.revisionId,
+          sourceRevisionId,
+          sequence: fact.sequence,
+          generation: input.generation,
+          action: input.action,
+          cause: input.cause,
+        },
+      }),
+    );
   }
 
   private language(value?: string): string {

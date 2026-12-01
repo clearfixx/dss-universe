@@ -275,6 +275,22 @@ export class ForumStructureService {
       viewer,
       visibleCategories.flatMap(({ forums }) => forums),
     );
+    const teamOnly = await new ForumAccessPolicy(this.prisma).teamOnly(
+      visibleCategories.flatMap(({ forums }) => forums),
+    );
+    const premoderated = new Set(
+      (
+        await this.prisma.forumPremoderation.findMany({
+          select: { forumId: true },
+        })
+      ).map(({ forumId }) => forumId),
+    );
+    const mark = (nodes: ForumNode[]): ForumNode[] =>
+      nodes.map((node) => ({
+        ...node,
+        premoderated: premoderated.has(node.id),
+        subforums: mark(node.subforums),
+      }));
     return visibleCategories
       .map((category) => ({
         ...category,
@@ -297,7 +313,7 @@ export class ForumStructureService {
         audienceKeys: viewer.seesAllCategories
           ? category.audience.map(({ subjectKey }) => subjectKey).sort()
           : null,
-        forums: this.tree(category.forums),
+        forums: mark(this.tree(category.forums, teamOnly)),
       }));
   }
 
@@ -663,9 +679,12 @@ export class ForumStructureService {
     }
   }
 
-  private tree(rows: ForumRow[]): ForumNode[] {
+  private tree(rows: ForumRow[], teamOnly: ReadonlySet<string>): ForumNode[] {
     const nodes = new Map<string, ForumNode>(
-      rows.map((row) => [row.id, { ...this.toNode(row), subforums: [] }]),
+      rows.map((row) => [
+        row.id,
+        { ...this.toNode(row, teamOnly), subforums: [] },
+      ]),
     );
     const roots: ForumNode[] = [];
     for (const row of rows) {
@@ -678,8 +697,13 @@ export class ForumStructureService {
     return roots;
   }
 
-  private toNode(row: ForumRow): Omit<ForumNode, 'subforums'> {
+  private toNode(
+    row: ForumRow,
+    teamOnly: ReadonlySet<string>,
+  ): Omit<ForumNode, 'subforums'> {
     return {
+      teamOnly: teamOnly.has(row.id),
+      premoderated: false,
       id: row.id,
       categoryId: row.categoryId,
       parentId: row.parentId,
@@ -712,10 +736,14 @@ export class ForumStructureService {
       where: { parentId: id },
       orderBy: [{ position: 'asc' }, { id: 'asc' }],
     });
+    const teamOnly = await new ForumAccessPolicy(this.prisma).teamOnly([
+      row,
+      ...children,
+    ]);
     return {
-      ...this.toNode(row),
+      ...this.toNode(row, teamOnly),
       subforums: children.map((child) => ({
-        ...this.toNode(child),
+        ...this.toNode(child, teamOnly),
         subforums: [],
       })),
     };
@@ -740,7 +768,10 @@ export class ForumStructureService {
       audienceKeys: category.audience
         .map(({ subjectKey }) => subjectKey)
         .sort(),
-      forums: this.tree(category.forums),
+      forums: this.tree(
+        category.forums,
+        await new ForumAccessPolicy(this.prisma).teamOnly(category.forums),
+      ),
     };
   }
 

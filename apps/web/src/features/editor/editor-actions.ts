@@ -33,15 +33,17 @@ import {
   EditorMediaDocument,
   EditorMentionSuggestionsDocument,
   type MediaLibraryInput,
+  EditorMediaStatusDocument,
+  type MediaStatus,
 } from "@/gql/graphql";
 import { getClient } from "@/lib/apollo/rsc-client";
 import { siteConfig } from "@/config/site.config";
 
-export type EditorUploadResult = {
-  sessionId: string;
-  filename: string;
-  status: string;
-};
+import { uploadMimeType, type EditorUploadMode } from "./editor-upload-model";
+
+export type EditorUploadResult =
+  | { ok: true; mediaId: string }
+  | { ok: false; error: string };
 
 export type EditorContentGateInput = {
   operator: ContentGateOperator;
@@ -149,48 +151,74 @@ export async function createEditorContentGate(
   return { id: gate.id };
 }
 
+/**
+ * Sends one file to Media intake. Failures are returned, not thrown: a thrown
+ * server action loses its message in production.
+ */
 export async function uploadEditorMedia(
-  mode: "image" | "attachment",
+  mode: EditorUploadMode,
   formData: FormData,
 ): Promise<EditorUploadResult> {
   const file = formData.get("file");
-  if (!(file instanceof File) || file.size === 0) {
-    throw new Error("Choose a non-empty file.");
+  const mimeType = file instanceof File ? uploadMimeType(file.name) : null;
+  if (!(file instanceof File) || file.size === 0 || !mimeType) {
+    return { ok: false, error: "Цей файл не можна завантажити." };
   }
-
-  const token = (await cookies()).get("dss_access_token")?.value;
-  if (!token) throw new Error("Authentication is required.");
-  const authorization = { authorization: `Bearer ${token}` };
-  const result = await getClient().mutate({
-    mutation: InitiateEditorMediaUploadDocument,
-    variables: {
-      input: {
-        policyKey: mode === "image" ? "content-image" : "attachment",
-        originalFilename: file.name,
-        declaredMimeType: file.type || "application/octet-stream",
-        declaredSize: file.size,
-      },
-    },
-    context: { headers: authorization },
-  });
-  const session = result.data?.initiateMediaUpload;
-  if (!session) throw new Error("Media upload session was not created.");
-
-  const body = new FormData();
-  body.set("file", file);
-  const response = await fetch(
-    `${siteConfig.apiUrl}/media/uploads/${session.id}/content`,
-    { method: "PUT", headers: authorization, body, cache: "no-store" },
-  );
-  if (!response.ok) {
-    throw new Error(`Media intake failed with status ${response.status}.`);
+  const authorization = await sessionHeaders();
+  if (!authorization) {
+    return { ok: false, error: "Сесія закінчилась. Увійдіть знову." };
   }
-  const completed = (await response.json()) as { status: string };
-  return {
-    sessionId: session.id,
-    filename: session.originalFilename,
-    status: completed.status,
+  const rejected = {
+    ok: false as const,
+    error: "Сервер не прийняв файл. Перевірте його тип і розмір.",
   };
+  try {
+    const result = await getClient().mutate({
+      mutation: InitiateEditorMediaUploadDocument,
+      variables: {
+        input: {
+          policyKey: mode === "image" ? "content-image" : "attachment",
+          originalFilename: file.name,
+          declaredMimeType: mimeType,
+          declaredSize: file.size,
+        },
+      },
+      context: { headers: authorization },
+    });
+    const session = result.data?.initiateMediaUpload;
+    if (!session) return rejected;
+
+    const body = new FormData();
+    body.set("file", file);
+    const response = await fetch(
+      `${siteConfig.apiUrl}/media/uploads/${session.id}/content`,
+      { method: "PUT", headers: authorization, body, cache: "no-store" },
+    );
+    if (!response.ok) return rejected;
+    const { mediaId } = (await response.json()) as { mediaId?: string };
+    return mediaId ? { ok: true, mediaId } : rejected;
+  } catch {
+    return rejected;
+  }
+}
+
+/** Processing state of one of the actor's files; null when unavailable. */
+export async function editorMediaStatus(
+  mediaId: string,
+): Promise<MediaStatus | null> {
+  const authorization = await sessionHeaders();
+  if (!authorization) return null;
+  try {
+    const { data } = await getClient().query({
+      query: EditorMediaStatusDocument,
+      variables: { mediaId },
+      context: { headers: authorization },
+      fetchPolicy: "no-cache",
+    });
+    return data?.editorMediaStatus ?? null;
+  } catch {
+    return null;
+  }
 }
 
 /** Bytes travel through Media quarantine; the editor receives only a boarding pass. */

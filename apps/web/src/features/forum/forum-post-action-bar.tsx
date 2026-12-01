@@ -24,11 +24,13 @@
  */
 import {
   Ban,
-  Bookmark,
   CheckCircle2,
   Eye,
   EyeOff,
   Fingerprint,
+  Flag,
+  PenLine,
+  PenOff,
   MoreHorizontal,
   Pencil,
   Quote,
@@ -49,8 +51,12 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import type { ForumReportCategory } from "@/gql/graphql";
 import { cn } from "@/lib/utils";
 
+import { banSignature, liftSignatureBan } from "./forum-signature-actions";
+import { reportForumPost } from "./forum-report-actions";
+import { REPORT_REASONS } from "./forum-report-model";
 import { ForumActionDialog } from "./forum-action-dialog";
 import {
   acceptForumAnswer,
@@ -64,6 +70,7 @@ import { banForumAuthor } from "@/features/command-deck/ban-admin-actions";
 import { useForumPostEdit } from "./forum-post-edit-scope";
 import { forumMemberName } from "./forum-format";
 import { ForumPostNetworkDialog } from "./forum-post-network-dialog";
+import { ForumBookmarkButton } from "./forum-bookmark-button";
 import { forumQuoteNode, forumReplyMention } from "./forum-quote-model";
 import { targetForumReply } from "./forum-topic-controls";
 
@@ -77,7 +84,10 @@ type DialogKey =
   | "restrict"
   | "purge"
   | "ban"
-  | "network";
+  | "network"
+  | "report"
+  | "signatureBan"
+  | "signatureAllow";
 
 const plain =
   "inline-flex min-h-8 items-center gap-1.5 rounded-md px-2 text-[13px] text-foreground transition hover:bg-secondary hover:text-white disabled:pointer-events-none disabled:opacity-40";
@@ -104,6 +114,9 @@ export function ForumPostActionBar({
   path,
   canReply,
   ban = null,
+  canReport = false,
+  signedIn = false,
+  signatureControl = null,
 }: {
   topicId: string;
   post: Readonly<{
@@ -111,6 +124,7 @@ export function ForumPostActionBar({
     number: number;
     state: string;
     documentJson?: string | null;
+    viewerBookmarked?: boolean;
     author?: {
       id: string;
       username: string;
@@ -127,6 +141,12 @@ export function ForumPostActionBar({
   isAccepted: boolean;
   path: string;
   canReply: boolean;
+  /** A signed-in member looking at somebody else's post. */
+  canReport?: boolean;
+  /** Bookmarks need an account. */
+  signedIn?: boolean;
+  /** Set when the viewer may ban or restore the author's signature. */
+  signatureControl?: "CAN_BAN" | "BANNED" | null;
   /** Set when the viewer may ban this author permanently. */
   ban?: Readonly<{
     authorId: string;
@@ -142,8 +162,14 @@ export function ForumPostActionBar({
   const canAccept =
     abilities.acceptAnswer && visible && post.number > 1 && !isAccepted;
   const staffMenu = abilities.moderate && !purged;
+  const reportable = canReport && visible;
   const hasMenu =
-    canAccept || staffMenu || (abilities.purge && !purged) || ban !== null;
+    canAccept ||
+    staffMenu ||
+    reportable ||
+    signatureControl !== null ||
+    (abilities.purge && !purged) ||
+    ban !== null;
 
   const dialogProps = (key: DialogKey) => ({
     open: dialog === key,
@@ -211,15 +237,13 @@ export function ForumPostActionBar({
           <Quote className="size-4" aria-hidden="true" />
           Цитата
         </button>
-        <button
-          type="button"
+        <ForumBookmarkButton
+          postId={post.id}
+          postNumber={post.number}
+          saved={post.viewerBookmarked ?? false}
+          signedIn={signedIn && visible}
           className={iconOnly}
-          disabled
-          title="Закладки — скоро"
-          aria-label="Додати в закладки (скоро)"
-        >
-          <Bookmark className="size-4" aria-hidden="true" />
-        </button>
+        />
         <button
           type="button"
           className={iconOnly}
@@ -263,6 +287,24 @@ export function ForumPostActionBar({
             </button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start" className="w-56">
+            {reportable
+              ? menuItem("report", <Flag aria-hidden="true" />, "Поскаржитися")
+              : null}
+            {signatureControl === "CAN_BAN"
+              ? menuItem(
+                  "signatureBan",
+                  <PenOff aria-hidden="true" />,
+                  "Заборонити підпис",
+                  true,
+                )
+              : null}
+            {signatureControl === "BANNED"
+              ? menuItem(
+                  "signatureAllow",
+                  <PenLine aria-hidden="true" />,
+                  "Дозволити підпис",
+                )
+              : null}
             {canAccept
               ? menuItem(
                   "accept",
@@ -483,6 +525,79 @@ export function ForumPostActionBar({
         confirmLabel="Видати попередження"
         fields={reasonField}
         run={(values) => warnForumPostAuthor(post.id, values.reason)}
+      />
+      {signatureControl && post.author ? (
+        <>
+          <ForumActionDialog
+            {...dialogProps("signatureBan")}
+            title="Заборонити підпис"
+            description="Підпис автора зникне з усіх дописів, і змінити його буде не можна. Причину автор побачить у налаштуваннях."
+            confirmLabel="Заборонити"
+            destructive
+            fields={[
+              {
+                name: "reason",
+                label: "Причина",
+                kind: "textarea",
+                required: true,
+              },
+              {
+                name: "days",
+                label: "Тривалість",
+                kind: "select",
+                required: true,
+                options: [
+                  { value: "1", label: "1 день" },
+                  { value: "7", label: "7 днів" },
+                  { value: "30", label: "30 днів" },
+                  { value: "365", label: "1 рік" },
+                  { value: "0", label: "Безстроково" },
+                ],
+              },
+            ]}
+            run={(values) =>
+              banSignature(post.author!.id, values.reason, values.days)
+            }
+          />
+          <ForumActionDialog
+            {...dialogProps("signatureAllow")}
+            title="Дозволити підпис?"
+            description="Заборону буде знято, а збережений підпис знову з’явиться під дописами."
+            confirmLabel="Дозволити"
+            run={() => liftSignatureBan(post.author!.id)}
+          />
+        </>
+      ) : null}
+      <ForumActionDialog
+        {...dialogProps("report")}
+        title="Поскаржитися на допис"
+        description={`Допис #${post.number}. Скаргу побачать модератори розділу; автор не дізнається, хто її надіслав.`}
+        confirmLabel="Надіслати скаргу"
+        fields={[
+          {
+            name: "category",
+            label: "Причина",
+            kind: "select",
+            required: true,
+            options: REPORT_REASONS.map(({ id, label }) => ({
+              value: id,
+              label,
+            })),
+          },
+          {
+            name: "comment",
+            label: "Пояснення",
+            kind: "textarea",
+            hint: "Для причини «інше» пояснення обов’язкове. До 500 символів.",
+          },
+        ]}
+        run={(values) =>
+          reportForumPost(
+            post.id,
+            values.category as ForumReportCategory,
+            values.comment ?? "",
+          )
+        }
       />
       <ForumActionDialog
         {...dialogProps("restrict")}

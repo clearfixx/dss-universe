@@ -47,7 +47,13 @@ export class PrismaForumSubjectVisibility implements ForumSubjectVisibility {
     const posts = postIds.length
       ? await this.prisma.forumPost.findMany({
           where: { id: { in: postIds } },
-          select: { id: true, topicId: true, state: true },
+          select: {
+            id: true,
+            topicId: true,
+            state: true,
+            authorId: true,
+            autoHiddenAt: true,
+          },
         })
       : [];
     const topicIds = [
@@ -119,7 +125,15 @@ export class PrismaForumSubjectVisibility implements ForumSubjectVisibility {
       }
     }
     for (const post of posts) {
-      if (post.state === 'VISIBLE' && visibleTopics.has(post.topicId)) {
+      const readable =
+        post.autoHiddenAt === null ||
+        viewer.moderatesAllCategories ||
+        post.authorId === viewer.subjectId;
+      if (
+        post.state === 'VISIBLE' &&
+        readable &&
+        visibleTopics.has(post.topicId)
+      ) {
         visible.add('ForumPost:' + post.id);
       }
     }

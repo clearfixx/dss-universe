@@ -19,9 +19,14 @@
  */
 import { ShieldCheck } from "lucide-react";
 import Link from "next/link";
+import type { ReactNode } from "react";
 
 import { ForumAvatar } from "./forum-avatar";
 import { forumCount, forumPlural, forumWhen } from "./forum-format";
+import {
+  ForumSectionBadges,
+  type ForumSectionMarks,
+} from "./forum-section-badges";
 import { ForumSectionIcon } from "./forum-section-icon";
 import { sectionTotals } from "./forum-tree-model";
 
@@ -52,7 +57,7 @@ type Activity = {
   } | null;
 };
 
-export type ForumListSection = {
+export type ForumListSection = ForumSectionMarks & {
   id: string;
   slug: string;
   title: string;
@@ -163,7 +168,13 @@ function Subforums({
   );
 }
 
-function SectionRow({ section }: { section: ForumListSection }) {
+function SectionRow({
+  section,
+  controls,
+}: {
+  section: ForumListSection;
+  controls?: ReactNode;
+}) {
   const subforums = section.subforums ?? [];
   const { counts, latest } = sectionTotals(section, subforums);
   return (
@@ -173,12 +184,16 @@ function SectionRow({ section }: { section: ForumListSection }) {
       <div className="flex min-w-0 gap-3">
         <ForumSectionIcon slug={section.slug} className="size-11 shrink-0" />
         <div className="min-w-0 flex-1">
-          <Link
-            href={`/community/forum/${section.id}`}
-            className="font-semibold break-words text-white hover:text-link"
-          >
-            {section.title}
-          </Link>
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <Link
+              href={`/community/forum/${section.id}`}
+              className="font-semibold break-words text-foreground hover:text-link"
+            >
+              {section.title}
+            </Link>
+            <ForumSectionBadges section={section} />
+            {controls ? <span className="ml-auto">{controls}</span> : null}
+          </div>
           {section.description ? (
             <p className="line-clamp-2 text-xs text-muted-foreground">
               {section.description}
@@ -236,10 +251,13 @@ function SectionRow({ section }: { section: ForumListSection }) {
   );
 }
 
-export function ForumSectionList({
+export function ForumSectionList<S extends ForumListSection>({
   sections,
+  controls,
 }: {
-  sections: readonly ForumListSection[];
+  sections: readonly S[];
+  /** Administrator buttons of a row. */
+  controls?: (section: S) => ReactNode;
 }) {
   return (
     // Columns follow the width of the list, not of the window.
@@ -255,7 +273,11 @@ export function ForumSectionList({
       </div>
       <ul>
         {sections.map((section) => (
-          <SectionRow key={section.id} section={section} />
+          <SectionRow
+            key={section.id}
+            section={section}
+            controls={controls?.(section)}
+          />
         ))}
       </ul>
     </div>

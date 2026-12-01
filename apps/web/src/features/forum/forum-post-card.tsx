@@ -10,7 +10,7 @@
  * #N and date, body, moderator note, attachments, the action bar, and the
  * rating column on the right (owner decision 2026-11-21).
  *
- * тЪая╕П Important:
+ * ⚠️ Important:
  * Hidden, deleted and purged posts arrive without content for ordinary
  * viewers; staff additionally receive the moderation reason.
  *
@@ -27,6 +27,7 @@ import { forumQuotedNumbers } from "./forum-quote-model";
 import { canEditForumPost, forumMemberName } from "./forum-format";
 import { ForumPostEditor } from "./forum-post-editor";
 import { ForumPostHistory } from "./forum-post-history";
+import { ForumSignature } from "./forum-signature";
 import { ForumPostFiles } from "./forum-post-files";
 import { ForumStaffNote } from "./forum-staff-note";
 import { staffTagRoles } from "./forum-staff-tags-model";
@@ -47,9 +48,9 @@ const joinedFormatter = new Intl.DateTimeFormat("uk-UA", {
 });
 
 const TOMBSTONE: Record<string, string> = {
-  HIDDEN: "╨Ф╨╛╨┐╨╕╤Б ╨┐╤А╨╕╤Е╨╛╨▓╨░╨╜╨╛ ╨╝╨╛╨┤╨╡╤А╨░╤В╨╛╤А╨╛╨╝.",
-  DELETED: "╨Ф╨╛╨┐╨╕╤Б ╨▓╨╕╨┤╨░╨╗╨╡╨╜╨╛ ╨╝╨╛╨┤╨╡╤А╨░╤В╨╛╤А╨╛╨╝.",
-  PURGED: "╨Ф╨╛╨┐╨╕╤Б ╨╛╤Б╤В╨░╤В╨╛╤З╨╜╨╛ ╨▓╨╕╨┤╨░╨╗╨╡╨╜╨╛ ╨░╨┤╨╝╤Ц╨╜╤Ц╤Б╤В╤А╨░╤В╨╛╤А╨╛╨╝.",
+  HIDDEN: "Допис приховано модератором.",
+  DELETED: "Допис видалено модератором.",
+  PURGED: "Допис остаточно видалено адміністратором.",
 };
 
 function Initials({ name }: { name: string }) {
@@ -76,11 +77,13 @@ export function ForumPostCard({
   topicState,
   topicTitle,
   allowsGatedContent = false,
+  allowsAttachments = false,
   banRules = null,
 }: {
   topicState: string;
   topicTitle: string;
   allowsGatedContent?: boolean;
+  allowsAttachments?: boolean;
   /** Rules to ban for; null unless the viewer may ban accounts. */
   banRules?: ReadonlyArray<{ id: string; code: string; text: string }> | null;
   topicId: string;
@@ -104,8 +107,8 @@ export function ForumPostCard({
   const own = viewerId !== null && post.author?.id === viewerId;
   const visible = post.state === "VISIBLE";
   const badges = [
-    post.author?.id === topicAuthorId ? "╨Р╨▓╤В╨╛╤А ╤В╨╡╨╝╨╕" : null,
-    post.author?.id === curatorId ? "╨Ъ╤Г╤А╨░╤В╨╛╤А ╤В╨╡╨╝╨╕" : null,
+    post.author?.id === topicAuthorId ? "Автор теми" : null,
+    post.author?.id === curatorId ? "Куратор теми" : null,
   ].filter(Boolean) as string[];
   const rating = (
     <ForumPostRating
@@ -116,9 +119,9 @@ export function ForumPostCard({
       canVote={viewerId !== null && !own}
       disabledReason={
         viewerId === null
-          ? "╨г╨▓╤Ц╨╣╨┤╤Ц╤В╤М, ╤Й╨╛╨▒ ╨│╨╛╨╗╨╛╤Б╤Г╨▓╨░╤В╨╕"
+          ? "Увійдіть, щоб голосувати"
           : own
-            ? "╨б╨▓╨╛╤Ч ╨┤╨╛╨┐╨╕╤Б╨╕ ╨╛╤Ж╤Ц╨╜╤О╨▓╨░╤В╨╕ ╨╜╨╡ ╨╝╨╛╨╢╨╜╨░"
+            ? "Свої дописи оцінювати не можна"
             : undefined
       }
       path={path}
@@ -162,7 +165,7 @@ export function ForumPostCard({
   return (
     <article
       id={`post-${post.number}`}
-      aria-label={`╨Ф╨╛╨┐╨╕╤Б #${post.number}, ${name}`}
+      aria-label={`Допис #${post.number}, ${name}`}
       className={`grid scroll-mt-24 sm:grid-cols-[10rem_minmax(0,1fr)] ${
         grouped ? "" : "overflow-hidden rounded-card border border-border"
       } ${
@@ -194,7 +197,7 @@ export function ForumPostCard({
             {post.author ? (
               <Link
                 href={`/profile/${post.author.username}`}
-                className="block truncate text-sm font-semibold text-white hover:text-link"
+                className="block truncate text-sm font-semibold text-foreground hover:text-link"
               >
                 {name}
               </Link>
@@ -214,15 +217,15 @@ export function ForumPostCard({
           <div className="flex flex-wrap gap-1.5 sm:pl-[3.125rem]">
             {post.author ? (
               <span
-                title="╨а╤Ц╨▓╨╡╨╜╤М ╤Г╤З╨░╤Б╨╜╨╕╨║╨░"
+                title="Рівень учасника"
                 className="rounded bg-indigo-500/20 px-1.5 py-0.5 text-[11px] font-semibold text-indigo-200"
               >
-                ╨а╤Ц╨▓. {post.author.stats.level}
+                Рів. {post.author.stats.level}
               </span>
             ) : null}
             {post.author ? (
               <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground sm:hidden">
-                ╨а╨╡╨┐.: {reputation}
+                Реп.: {reputation}
               </span>
             ) : null}
             {badges.map((badge) => (
@@ -237,18 +240,18 @@ export function ForumPostCard({
         ) : null}
         {post.author ? (
           <dl className="hidden grid-cols-[auto_1fr] gap-x-2 gap-y-0.5 text-xs text-muted-foreground sm:grid">
-            <dt>╨Ф╨╛╨┐╨╕╤Б╨╕:</dt>
+            <dt>Дописи:</dt>
             <dd className="text-foreground tabular-nums">
               {numberFormatter.format(post.author.stats.postCount)}
             </dd>
-            <dt>╨а╨╡╨┐╤Г╤В╨░╤Ж╤Ц╤П:</dt>
+            <dt>Репутація:</dt>
             <dd>{reputation}</dd>
             <dt className="col-span-2 pt-0.5">
-              ╨Э╨░ ╤Б╨░╨╣╤В╤Ц ╨╖{" "}
+              На сайті з{" "}
               <span className="text-foreground">
                 {joinedFormatter
                   .format(new Date(String(post.author.joinedAt)))
-                  .replace(/s*╤А.$/, "")}
+                  .replace(/s*р.$/, "")}
               </span>
             </dt>
           </dl>
@@ -264,15 +267,15 @@ export function ForumPostCard({
             >
               #{post.number}
             </a>
-            <span aria-hidden="true">┬╖</span>
+            <span aria-hidden="true">·</span>
             <time dateTime={String(post.createdAt)}>
               {dateFormatter.format(new Date(String(post.createdAt)))}
             </time>
-            {post.editedAt ? <span>(╨▓╤Ц╨┤╤А╨╡╨┤╨░╨│╨╛╨▓╨░╨╜╨╛)</span> : null}
+            {post.editedAt ? <span>(відредаговано)</span> : null}
             {accepted ? (
               <span className="inline-flex items-center gap-1 rounded bg-emerald-500/15 px-1.5 py-0.5 font-medium text-emerald-300">
                 <CheckCircle2 className="size-3.5" aria-hidden="true" />
-                ╨Я╤А╨╕╨╣╨╜╤П╤В╨░ ╨▓╤Ц╨┤╨┐╨╛╨▓╤Ц╨┤╤М
+                Прийнята відповідь
               </span>
             ) : null}
             {post.replyToNumber ? (
@@ -280,16 +283,23 @@ export function ForumPostCard({
                 href={`#post-${post.replyToNumber}`}
                 className="text-link hover:underline"
               >
-                ╤Г ╨▓╤Ц╨┤╨┐╨╛╨▓╤Ц╨┤╤М ╨╜╨░ #{post.replyToNumber}
+                у відповідь на #{post.replyToNumber}
               </a>
             ) : null}
           </header>
+
+          {post.autoHidden && post.documentJson ? (
+            <p className="rounded-md bg-amber-400/10 px-3 py-2 text-sm text-amber-200 ring-1 ring-amber-400/30">
+              Приховано за скаргами до перевірки модератором. Текст бачать лише
+              автор і модератори.
+            </p>
+          ) : null}
 
           {visible && post.documentJson ? (
             <>
               {quotedElsewhere.length ? (
                 <p className="text-xs text-muted-foreground">
-                  ╨ж╨╕╤В╤Г╤Ф{" "}
+                  Цитує{" "}
                   {quotedElsewhere.map((number) => (
                     <a
                       key={number}
@@ -308,6 +318,7 @@ export function ForumPostCard({
                   path={path}
                   staffRoles={staffTagRoles(abilities.staffRole)}
                   allowsGatedContent={allowsGatedContent}
+                  allowsAttachments={allowsAttachments}
                 >
                   <ForumDocument
                     documentJson={post.documentJson}
@@ -324,30 +335,32 @@ export function ForumPostCard({
           ) : (
             <div
               className={`flex items-start gap-3 rounded-md p-3 text-sm ${
-                post.state === "HIDDEN"
+                post.state === "HIDDEN" || post.autoHidden
                   ? "bg-violet-500/10 text-violet-100 ring-1 ring-violet-500/30"
                   : "bg-rose-500/10 text-rose-100 ring-1 ring-rose-500/30"
               }`}
             >
-              {post.state === "HIDDEN" ? (
+              {post.state === "HIDDEN" || post.autoHidden ? (
                 <EyeOff className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
               ) : (
                 <Trash2 className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
               )}
               <div className="min-w-0 flex-1 space-y-1">
                 <p className="font-semibold">
-                  {TOMBSTONE[post.state] ?? "╨Ф╨╛╨┐╨╕╤Б ╨╜╨╡╨┤╨╛╤Б╤В╤Г╨┐╨╜╨╕╨╣."}
+                  {post.autoHidden
+                    ? "Допис приховано за скаргами до перевірки модератором."
+                    : (TOMBSTONE[post.state] ?? "Допис недоступний.")}
                 </p>
                 {post.moderation ? (
                   <p className="text-foreground">
-                    ╨Я╤А╨╕╤З╨╕╨╜╨░: {post.moderation.reason} ┬╖{" "}
+                    Причина: {post.moderation.reason} ·{" "}
                     {dateFormatter.format(new Date(String(post.moderation.at)))}
                   </p>
                 ) : null}
                 {post.documentJson && abilities.moderate ? (
                   <details className="pt-2 text-foreground">
                     <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 rounded-md bg-secondary px-2.5 py-1 text-xs text-foreground hover:bg-secondary">
-                      ╨Я╨╛╨║╨░╨╖╨░╤В╨╕ ╨╖╨╝╤Ц╤Б╤В
+                      Показати зміст
                     </summary>
                     <div className="mt-3 rounded-md border border-border bg-card p-3">
                       <ForumDocument
@@ -379,6 +392,10 @@ export function ForumPostCard({
             />
           ) : null}
 
+          {visible && post.documentJson ? (
+            <ForumSignature text={post.authorSignature} />
+          ) : null}
+
           {visible ? <div className="pt-1">{rating}</div> : null}
 
           <ForumPostActionBar
@@ -388,6 +405,9 @@ export function ForumPostCard({
             isAccepted={accepted}
             path={path}
             canReply={canReply}
+            signatureControl={post.signatureControl ?? null}
+            signedIn={Boolean(viewerId)}
+            canReport={Boolean(viewerId) && post.author?.id !== viewerId}
             ban={
               banRules && post.author && post.author.id !== viewerId
                 ? {

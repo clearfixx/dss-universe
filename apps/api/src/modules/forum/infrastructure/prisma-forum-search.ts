@@ -121,6 +121,7 @@ export class PrismaForumSearch implements ForumSearchSource {
         OR EXISTS (
           SELECT 1 FROM "forum_posts" p
           WHERE p."topicId" = t."id" AND p."state" = 'VISIBLE'
+            AND p."autoHiddenAt" IS NULL
             AND p."searchText" ILIKE ${pattern}
             AND p."document"::text NOT LIKE ${GATE_MARKER}
         )
@@ -138,6 +139,7 @@ export class PrismaForumSearch implements ForumSearchSource {
         LEFT JOIN LATERAL (
           SELECT p."plainText" FROM "forum_posts" p
           WHERE p."topicId" = t."id" AND p."state" = 'VISIBLE'
+            AND p."autoHiddenAt" IS NULL
             AND p."document"::text NOT LIKE ${GATE_MARKER}
             AND (p."searchText" ILIKE ${pattern} OR p."number" = 1)
           ORDER BY (p."searchText" ILIKE ${pattern}) DESC, p."number" ASC

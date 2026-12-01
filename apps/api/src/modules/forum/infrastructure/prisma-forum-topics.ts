@@ -89,6 +89,11 @@ import {
   normalizeClientInfo,
   type ForumClientInfo,
 } from '../domain/forum-network.rules';
+import {
+  ForumHeldForReview,
+  isHeld,
+  type ForumCreationMode,
+} from '../domain/forum-premoderation.rules';
 import { FORUM_POST_MEDIA, type ForumPostMedia } from './forum-post-media.port';
 
 const PRODUCER = 'dss.api.forum';
@@ -181,10 +186,15 @@ export class ForumTopicsService implements ForumInteractionDecisions {
       documentJson: string;
     },
     client?: ForumClientInfo,
+    mode: ForumCreationMode = 'publish',
   ): Promise<{ topic: ForumTopicSummary; firstPostId: string }> {
     const viewer = await this.authenticated(actorId);
     const forum = await this.visibleForum(input.forumId, viewer);
-    if (!forum.allowTopics || !forum.grant.createTopics) {
+    // A read-only section stays open to the team that runs it.
+    const closed =
+      !forum.allowTopics &&
+      !(await this.isModerator(viewer, forum.categoryId, forum));
+    if (closed || !forum.grant.createTopics) {
       throw new ForumCommandError(
         'ACCESS_DENIED',
         'New topics are not accepted in this section.',
@@ -201,7 +211,11 @@ export class ForumTopicsService implements ForumInteractionDecisions {
     const mediaIds = await this.attachableMedia(actorId, content.document, []);
     this.requireAttachmentsAllowed(forum, mediaIds);
     await this.requireAttachmentLimits(actorId, forum, mediaIds, []);
-    const exempt = await this.cooldownExempt(viewer, forum.categoryId);
+    await this.requireNotHeld(mode, viewer, forum.categoryId, forum);
+    // An approved post was written earlier: no cooldown applies to it.
+    const exempt =
+      mode === 'approve' ||
+      (await this.cooldownExempt(viewer, forum.categoryId));
     const topicId = randomUUID();
     const postId = randomUUID();
     const now = new Date();
@@ -264,13 +278,15 @@ export class ForumTopicsService implements ForumInteractionDecisions {
       quotedNumbers: number[];
     },
     client?: ForumClientInfo,
+    mode: ForumCreationMode = 'publish',
   ): Promise<ForumPostView> {
     const viewer = await this.authenticated(actorId);
-    const { categoryId, allowsGatedContent, forum } = await this.visibleTopic(
-      input.topicId,
-      viewer,
-    );
-    if (!forum.allowReplies || !forum.grant.reply) {
+    const { categoryId, allowsGatedContent, forum, topic } =
+      await this.visibleTopic(input.topicId, viewer);
+    const closed =
+      !forum.allowReplies &&
+      !(await this.isModerator(viewer, categoryId, forum));
+    if (closed || !forum.grant.reply) {
       throw new ForumCommandError(
         'ACCESS_DENIED',
         'Replies are not accepted in this section.',
@@ -286,7 +302,16 @@ export class ForumTopicsService implements ForumInteractionDecisions {
     const mediaIds = await this.attachableMedia(actorId, content.document, []);
     this.requireAttachmentsAllowed(forum, mediaIds);
     await this.requireAttachmentLimits(actorId, forum, mediaIds, []);
-    const exempt = await this.cooldownExempt(viewer, categoryId);
+    // A reply that could never be published must not wait in the queue.
+    if (mode === 'submit' && topic.state !== 'OPEN') {
+      throw new ForumCommandError(
+        'CONFLICT',
+        'Replies are allowed only in open topics.',
+      );
+    }
+    await this.requireNotHeld(mode, viewer, categoryId, forum);
+    const exempt =
+      mode === 'approve' || (await this.cooldownExempt(viewer, categoryId));
     const postId = randomUUID();
     const now = new Date();
     await this.prisma.$transaction(async (tx) => {
@@ -1146,7 +1171,7 @@ export class ForumTopicsService implements ForumInteractionDecisions {
     const items = await Promise.all(
       rows.map(async (row) =>
         this.redact(
-          this.postView(row, staff, notes.get(row.id) ?? []),
+          this.postView(row, staff, notes.get(row.id) ?? [], viewer.subjectId),
           // Below the section's hidden-content floor, hidden blocks stay
           // locked as for a guest (staff always see them).
           staff || atLeastRole(viewerRole(viewer), forum.gateViewRole)
@@ -1542,6 +1567,46 @@ export class ForumTopicsService implements ForumInteractionDecisions {
     return viewer;
   }
 
+  /**
+   * Premoderation: a held post is reported instead of created. `submit`
+   * only checks, so it never goes on to create anything.
+   */
+  private async requireNotHeld(
+    mode: ForumCreationMode,
+    viewer: ForumViewerFacts,
+    categoryId: string,
+    forum: { id: string; parentId: string | null; grant?: ForumAccessGrant },
+  ): Promise<void> {
+    if (mode === 'approve') return;
+    if (await this.heldForReview(viewer, categoryId, forum)) {
+      throw new ForumHeldForReview();
+    }
+    if (mode === 'submit') {
+      throw new ForumCommandError(
+        'CONFLICT',
+        'Your posts here do not wait for approval.',
+      );
+    }
+  }
+
+  async heldForReview(
+    viewer: ForumViewerFacts,
+    categoryId: string,
+    forum: { id: string; parentId: string | null; grant?: ForumAccessGrant },
+  ): Promise<boolean> {
+    const setting = await this.prisma.forumPremoderation.findUnique({
+      where: { forumId: forum.id },
+      select: { mode: true, threshold: true },
+    });
+    if (!setting || (await this.isModerator(viewer, categoryId, forum))) {
+      return false;
+    }
+    const published = await this.prisma.forumPost.count({
+      where: { authorId: viewer.subjectId!, state: 'VISIBLE' },
+    });
+    return isHeld(setting.mode, setting.threshold, published);
+  }
+
   private async cooldownExempt(
     viewer: ForumViewerFacts,
     categoryId: string,
@@ -1903,9 +1968,13 @@ export class ForumTopicsService implements ForumInteractionDecisions {
     row: ForumPost,
     staff: boolean,
     staffNotes: ForumStaffNoteView[],
+    viewerId: string | null = null,
   ): ForumPostView {
+    const autoHidden = row.state === 'VISIBLE' && row.autoHiddenAt !== null;
+    // While reports hide it, only the staff and the author read the text.
     const showContent =
-      row.state === 'VISIBLE' ||
+      (row.state === 'VISIBLE' &&
+        (!autoHidden || staff || row.authorId === viewerId)) ||
       (staff && (row.state === 'HIDDEN' || row.state === 'DELETED'));
     return {
       id: row.id,
@@ -1914,6 +1983,7 @@ export class ForumTopicsService implements ForumInteractionDecisions {
       authorId: row.authorId,
       state: row.state,
       documentJson: showContent ? JSON.stringify(row.document) : null,
+      autoHidden,
       replyToNumber: row.replyToNumber,
       quotedNumbers: row.quotedNumbers,
       revision: row.revision,

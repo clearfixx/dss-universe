@@ -148,6 +148,11 @@ export function effectiveAccess(
   );
 }
 
+/** No guest, member or contributor sees the section: it is for the team. */
+export function isTeamOnly(matrix: ForumAccessMatrix): boolean {
+  return !matrix.GUEST.view && !matrix.MEMBER.view && !matrix.CONTRIBUTOR.view;
+}
+
 export type ForumAccessViewer = {
   subjectId: string | null;
   accessRole?: ForumAccessRole;

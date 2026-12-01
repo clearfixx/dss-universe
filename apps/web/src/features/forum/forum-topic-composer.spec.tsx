@@ -1,4 +1,10 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("next/navigation", () => ({
@@ -11,6 +17,9 @@ vi.mock("@/features/editor/dss-editor", () => ({
       data-permissions={(permissions ?? []).join(",")}
     />
   ),
+}));
+vi.mock("./forum-premoderation-actions", () => ({
+  submitTopicForReview: vi.fn(),
 }));
 vi.mock("./forum-actions", () => ({
   createForumTopic: vi.fn(),
@@ -28,11 +37,32 @@ vi.mock("./forum-actions", () => ({
   ),
 }));
 
+import { attachForumTopicPoll, createForumTopic } from "./forum-actions";
+import { submitTopicForReview } from "./forum-premoderation-actions";
 import { ForumTopicComposer } from "./forum-topic-composer";
 
 const sections = [
-  { id: "plain", title: "Backend", category: "Dev", allowsGatedContent: false },
-  { id: "gated", title: "Premium", category: "Dev", allowsGatedContent: true },
+  {
+    id: "plain",
+    title: "Backend",
+    category: "Dev",
+    allowsGatedContent: false,
+    allowAttachments: true,
+  },
+  {
+    id: "gated",
+    title: "Premium",
+    category: "Dev",
+    allowsGatedContent: true,
+    allowAttachments: true,
+  },
+  {
+    id: "text",
+    title: "Talk",
+    category: "Dev",
+    allowsGatedContent: false,
+    allowAttachments: false,
+  },
 ];
 
 describe("ForumTopicComposer", () => {
@@ -63,6 +93,11 @@ describe("ForumTopicComposer", () => {
     expect(screen.getByTestId("editor").dataset.permissions).toBe(
       "MEDIA_UPLOAD,CONTENT_GATE_CONFIGURE",
     );
+    // A section without attachments offers no file tools.
+    fireEvent.change(screen.getByLabelText("Розділ (форум)"), {
+      target: { value: "text" },
+    });
+    expect(screen.getByTestId("editor").dataset.permissions).toBe("");
   });
 
   it("limits curated tags to five", async () => {
@@ -92,5 +127,48 @@ describe("ForumTopicComposer", () => {
       target: { value: "Next.js" },
     });
     expect(publish).toBeEnabled();
+  });
+
+  it("queues a held topic together with its tags and poll", async () => {
+    cleanup();
+    vi.mocked(createForumTopic).mockResolvedValue({
+      ok: false,
+      error: { code: "CONFLICT", message: "wait" },
+    });
+    vi.mocked(submitTopicForReview).mockResolvedValue({
+      ok: true,
+      data: "s1",
+    });
+    render(<ForumTopicComposer sections={sections} initialForumId="plain" />);
+    fireEvent.change(screen.getByLabelText(/Заголовок теми/), {
+      target: { value: "Опитування про стек" },
+    });
+    fireEvent.click(
+      (await screen.findAllByRole("button", { name: /^#tag/ }))[0],
+    );
+    fireEvent.click(screen.getByLabelText("Додати опитування"));
+    for (const [label, value] of [
+      ["Питання опитування", "Який стек?"],
+      ["Варіант 1", "NestJS"],
+      ["Варіант 2", "Next.js"],
+    ]) {
+      fireEvent.change(screen.getByLabelText(label), { target: { value } });
+    }
+    fireEvent.click(screen.getByRole("button", { name: /Опублікувати тему/ }));
+    await waitFor(() =>
+      expect(submitTopicForReview).toHaveBeenCalledWith(
+        expect.objectContaining({ forumId: "plain" }),
+        {
+          tagIds: ["t0"],
+          poll: {
+            question: "Який стек?",
+            options: ["NestJS", "Next.js"],
+            maxChoices: 1,
+            visibility: "OPEN",
+          },
+        },
+      ),
+    );
+    expect(attachForumTopicPoll).not.toHaveBeenCalled();
   });
 });

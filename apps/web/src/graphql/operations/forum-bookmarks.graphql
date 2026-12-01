@@ -1,0 +1,22 @@
+mutation SetForumPostBookmark($postId: ID!, $saved: Boolean!) {
+  setForumPostBookmark(postId: $postId, saved: $saved)
+}
+
+query MyForumBookmarks($page: Int!, $limit: Int!) {
+  myForumBookmarks(page: $page, limit: $limit) {
+    total
+    items {
+      postId
+      postNumber
+      topicId
+      topicTitle
+      forumTitle
+      author {
+        username
+        displayName
+      }
+      excerpt
+      savedAt
+    }
+  }
+}

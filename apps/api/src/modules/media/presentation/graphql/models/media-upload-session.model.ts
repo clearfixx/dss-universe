@@ -25,6 +25,12 @@ export class MediaUploadSessionModel {
   @Field()
   status!: string;
 
+  @Field(() => String, {
+    nullable: true,
+    description: 'The media created from the accepted content.',
+  })
+  mediaId!: string | null;
+
   @Field()
   originalFilename!: string;
 

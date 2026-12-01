@@ -20,6 +20,10 @@ import {
   RESEARCH_LAB_MEDIA,
   type ResearchLabMedia,
 } from './research-lab-media.port';
+import {
+  PUBLIC_PROFILE_SUMMARY_READER,
+  type PublicProfileSummaryReader,
+} from '@api/modules/users';
 
 @Injectable()
 export class ResearchLabDelivery {
@@ -31,6 +35,8 @@ export class ResearchLabDelivery {
     private readonly editor: EditorViewerDocumentProjector,
     @Inject(RESEARCH_LAB_MEDIA)
     private readonly media: ResearchLabMedia,
+    @Inject(PUBLIC_PROFILE_SUMMARY_READER)
+    private readonly profiles: PublicProfileSummaryReader,
   ) {}
 
   async publishedFile(
@@ -74,6 +80,91 @@ export class ResearchLabDelivery {
       }
       return true;
     });
+  }
+
+  async navigation(viewerId: string | null, language: string) {
+    const [nodes, categories, manuals, collections, scope] = await Promise.all([
+      this.prisma.researchNavigationNode.findMany({
+        where: { language },
+        orderBy: [{ position: 'asc' }, { id: 'asc' }],
+      }),
+      this.categories(),
+      this.manuals(viewerId),
+      this.collections(viewerId),
+      this.scope(viewerId),
+    ]);
+    const pages = await this.prisma.researchPage.findMany({
+      where: {
+        ...scope.where,
+        state: 'ACTIVE',
+        language,
+        id: { in: nodes.flatMap((node) => (node.pageId ? [node.pageId] : [])) },
+      },
+      select: {
+        id: true,
+        slug: true,
+        publishedRevision: { select: { title: true } },
+      },
+    });
+    const categoryById = new Map(categories.map((item) => [item.id, item]));
+    const manualById = new Map(
+      manuals
+        .filter((item) => item.language === language)
+        .map((item) => [item.id, item]),
+    );
+    const collectionById = new Map(
+      collections
+        .filter((item) => item.language === language)
+        .map((item) => [item.id, item]),
+    );
+    const pageById = new Map(pages.map((item) => [item.id, item]));
+    const visible = nodes.flatMap((node) => {
+      const target = node.categoryId
+        ? categoryById.get(node.categoryId)
+        : node.manualId
+          ? manualById.get(node.manualId)
+          : node.collectionId
+            ? collectionById.get(node.collectionId)
+            : node.pageId
+              ? pageById.get(node.pageId)
+              : null;
+      if (!target) return [];
+      return [
+        {
+          id: node.id,
+          parentId: node.parentId,
+          position: node.position,
+          targetKind: node.categoryId
+            ? 'CATEGORY'
+            : node.manualId
+              ? 'MANUAL'
+              : node.collectionId
+                ? 'COLLECTION'
+                : 'PAGE',
+          targetId: target.id,
+          slug: target.slug,
+          title:
+            'name' in target
+              ? target.name
+              : 'title' in target
+                ? target.title
+                : (target.publishedRevision?.title ?? ''),
+        },
+      ];
+    });
+    const byId = new Map(
+      visible.map((node) => [
+        node.id,
+        { ...node, children: [] as typeof visible },
+      ]),
+    );
+    const roots: Array<typeof byId extends Map<string, infer T> ? T : never> =
+      [];
+    for (const node of byId.values()) {
+      if (!node.parentId) roots.push(node);
+      else byId.get(node.parentId)?.children.push(node);
+    }
+    return roots;
   }
 
   async manuals(viewerId: string | null) {
@@ -480,6 +571,99 @@ export class ResearchLabDelivery {
       },
       { isolationLevel: 'RepeatableRead' },
     );
+  }
+
+  async internalLinks(viewerId: string | null, pageId: string) {
+    const scope = await this.scope(viewerId);
+    const where = { ...scope.where, state: 'ACTIVE' as const };
+    const source = await this.prisma.researchPage.findFirst({
+      where: { ...where, id: pageId },
+      select: {
+        outgoingLinks: {
+          where: { targetPage: where },
+          orderBy: [{ position: 'asc' }, { id: 'asc' }],
+          select: {
+            id: true,
+            type: true,
+            anchorText: true,
+            position: true,
+            targetPage: {
+              select: {
+                id: true,
+                language: true,
+                slug: true,
+                publishedRevision: { select: { title: true } },
+              },
+            },
+          },
+        },
+      },
+    });
+    if (!source) return [];
+    return source.outgoingLinks.flatMap(({ targetPage, ...link }) =>
+      targetPage.publishedRevision
+        ? [
+            {
+              ...link,
+              target: {
+                ...targetPage,
+                title: targetPage.publishedRevision.title,
+              },
+            },
+          ]
+        : [],
+    );
+  }
+
+  async contributors(
+    viewerId: string | null,
+    pageId: string,
+    offset: number,
+    limit: number,
+  ) {
+    const scope = await this.scope(viewerId);
+    const where: Prisma.ResearchPageContributorWhereInput = {
+      pageId,
+      page: scope.where,
+    };
+    const { total, rows } = await this.prisma.$transaction(
+      async (tx) => ({
+        total: await tx.researchPageContributor.count({ where }),
+        rows: await tx.researchPageContributor.findMany({
+          where,
+          select: {
+            contributorId: true,
+            firstRevisionId: true,
+            latestRevisionId: true,
+            acceptedRevisionCount: true,
+            firstAcceptedAt: true,
+            lastAcceptedAt: true,
+          },
+          orderBy: [
+            { acceptedRevisionCount: 'desc' },
+            { firstAcceptedAt: 'asc' },
+            { contributorId: 'asc' },
+          ],
+          skip: offset,
+          take: limit,
+        }),
+      }),
+      { isolationLevel: 'RepeatableRead' },
+    );
+    const profiles = new Map(
+      (await this.profiles.read(rows.map((row) => row.contributorId))).map(
+        (profile) => [profile.id, profile],
+      ),
+    );
+    return {
+      total,
+      offset,
+      limit,
+      items: rows.map((row) => ({
+        ...row,
+        profile: profiles.get(row.contributorId) ?? null,
+      })),
+    };
   }
   async history(
     viewerId: string | null,

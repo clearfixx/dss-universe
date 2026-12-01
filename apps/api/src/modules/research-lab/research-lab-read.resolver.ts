@@ -3,6 +3,7 @@ import {
   Args,
   Context,
   Field,
+  GraphQLISODateTime,
   ID,
   Int,
   ObjectType,
@@ -12,6 +13,7 @@ import {
 import type { AuthenticatedUser } from '@api/core/auth';
 import { OptionalViewerJwtGuard } from '@api/core/auth/guards/optional-viewer-jwt.guard';
 import { ResearchLabDelivery } from './infrastructure/research-lab-delivery';
+import { ResearchInternalLinkKind } from './domain/types/research-lab.type';
 
 type RequestContext = { req: { user?: AuthenticatedUser } };
 @ObjectType()
@@ -108,6 +110,47 @@ class ResearchRelatedPage {
   @Field() title!: string;
 }
 @ObjectType()
+class ResearchInternalLinkTarget {
+  @Field(() => ID) id!: string;
+  @Field() language!: string;
+  @Field() slug!: string;
+  @Field() title!: string;
+}
+@ObjectType()
+class ResearchInternalLinkEntry {
+  @Field(() => ID) id!: string;
+  @Field(() => ResearchInternalLinkKind) type!: ResearchInternalLinkKind;
+  @Field() anchorText!: string;
+  @Field(() => Int) position!: number;
+  @Field(() => ResearchInternalLinkTarget) target!: ResearchInternalLinkTarget;
+}
+@ObjectType()
+class ResearchContributorProfile {
+  @Field(() => ID) id!: string;
+  @Field() username!: string;
+  @Field(() => String, { nullable: true }) displayName!: string | null;
+  @Field(() => String, { nullable: true }) avatarUrl!: string | null;
+  @Field(() => ID, { nullable: true }) avatarMediaId!: string | null;
+}
+@ObjectType()
+class ResearchContributorEntry {
+  @Field(() => ID) contributorId!: string;
+  @Field(() => ID) firstRevisionId!: string;
+  @Field(() => ID) latestRevisionId!: string;
+  @Field(() => Int) acceptedRevisionCount!: number;
+  @Field(() => GraphQLISODateTime) firstAcceptedAt!: Date;
+  @Field(() => GraphQLISODateTime) lastAcceptedAt!: Date;
+  @Field(() => ResearchContributorProfile, { nullable: true })
+  profile!: ResearchContributorProfile | null;
+}
+@ObjectType()
+class ResearchContributorConnection {
+  @Field(() => Int) total!: number;
+  @Field(() => Int) offset!: number;
+  @Field(() => Int) limit!: number;
+  @Field(() => [ResearchContributorEntry]) items!: ResearchContributorEntry[];
+}
+@ObjectType()
 class ResearchPublicIndexEntry {
   @Field(() => ID) id!: string;
   @Field() language!: string;
@@ -193,6 +236,29 @@ export class ResearchLabReadResolver {
     if (limit < 1 || limit > 50)
       throw new BadRequestException('Invalid related page limit.');
     return this.delivery.related(ctx.req.user?.id ?? null, pageId, limit);
+  }
+  @Query(() => [ResearchInternalLinkEntry])
+  researchInternalLinks(
+    @Context() ctx: RequestContext,
+    @Args('pageId', { type: () => ID }) pageId: string,
+  ) {
+    return this.delivery.internalLinks(ctx.req.user?.id ?? null, pageId);
+  }
+  @Query(() => ResearchContributorConnection)
+  researchPageContributors(
+    @Context() ctx: RequestContext,
+    @Args('pageId', { type: () => ID }) pageId: string,
+    @Args('offset', { type: () => Int, defaultValue: 0 }) offset: number,
+    @Args('limit', { type: () => Int, defaultValue: 20 }) limit: number,
+  ) {
+    if (offset < 0 || limit < 1 || limit > 100)
+      throw new BadRequestException('Invalid contributor pagination.');
+    return this.delivery.contributors(
+      ctx.req.user?.id ?? null,
+      pageId,
+      offset,
+      limit,
+    );
   }
   @Query(() => [ResearchHistoryEntry])
   researchRevisionHistory(

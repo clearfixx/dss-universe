@@ -248,6 +248,18 @@ enum BanAppealStatus {
   REJECTED
 }
 
+input BirthdayInput {
+  day: Int
+  month: Int
+  visible: Boolean!
+}
+
+type BirthdaySettings {
+  day: Int
+  month: Int
+  visible: Boolean!
+}
+
 type Bookmark {
   createdAt: String!
   id: ID!
@@ -447,6 +459,37 @@ type CommunityPointRule {
 input CommunityPointsPageInput {
   limit: Int! = 20
   page: Int! = 1
+}
+
+type CommunityPresenceRecord {
+  count: Int!
+  reachedAt: DateTime!
+}
+
+type CommunityPulse {
+  birthdays: [CommunityPulseMember!]!
+  newestMember: CommunityPulseMember
+
+  """Online members the viewer may see by name, team first."""
+  online: [CommunityPulseMember!]!
+  onlineGuests: Int!
+  onlineMembers: Int!
+  record: CommunityPresenceRecord
+  totalOnline: Int!
+}
+
+type CommunityPulseMember {
+  displayName: String
+  id: ID!
+  role: CommunityPulseRole!
+  username: String!
+}
+
+enum CommunityPulseRole {
+  ADMIN
+  CONTRIBUTOR
+  MEMBER
+  MODERATOR
 }
 
 type CommunityRule {
@@ -700,7 +743,11 @@ type Forum {
   activity: ForumActivityStats!
   allowAttachments: Boolean!
   allowPolls: Boolean!
+
+  """When false, only the team replies."""
   allowReplies: Boolean!
+
+  """When false, only the team starts topics."""
   allowTopics: Boolean!
   allowsGatedContent: Boolean!
   attachmentFormats: [String!]!
@@ -719,10 +766,16 @@ type Forum {
   parentId: ID
   pinnedLimit: Int
   position: Int!
+
+  """Some authors' posts here wait for approval."""
+  premoderated: Boolean!
   searchable: Boolean!
   showCounts: Boolean!
   slug: String!
   subforums: [ForumSubforum!]!
+
+  """Only the team (moderator role and above) sees it."""
+  teamOnly: Boolean!
   title: String!
 }
 
@@ -774,6 +827,24 @@ type ForumActivityStats {
   """Posts without the topic openers."""
   replyCount: Int!
   topicCount: Int!
+}
+
+type ForumBookmark {
+  author: ForumMember
+
+  """Null for hidden blocks and text hidden by reports."""
+  excerpt: String
+  forumTitle: String!
+  postId: ID!
+  postNumber: Int!
+  savedAt: DateTime!
+  topicId: ID!
+  topicTitle: String!
+}
+
+type ForumBookmarkPage {
+  items: [ForumBookmark!]!
+  total: Int!
 }
 
 type ForumCategory {
@@ -965,6 +1036,14 @@ type ForumModeratorAssignment {
   revokedAt: DateTime
 }
 
+type ForumOwnSignature {
+  ban: ForumSignatureBan
+
+  """The platform switch."""
+  enabled: Boolean!
+  text: String!
+}
+
 type ForumPopularTag {
   label: String!
   slug: String!
@@ -975,6 +1054,12 @@ type ForumPost {
   attachments: [ForumPostAttachment!]!
   author: ForumMember
   authorId: ID!
+
+  """Null when empty, banned or signatures are switched off."""
+  authorSignature: String
+
+  """Hidden by reports until a moderator decides."""
+  autoHidden: Boolean!
   createdAt: DateTime!
 
   """Null for tombstones the viewer may not read."""
@@ -996,9 +1081,15 @@ type ForumPost {
   ratingUp: Int!
   replyToNumber: Int
   revision: Int!
+
+  """Set when the viewer may ban or unban this signature."""
+  signatureControl: ForumSignatureControl
   staffNotes: [ForumStaffNote!]!
   state: ForumPostState!
   topicId: ID!
+
+  """The signed-in viewer saved this post."""
+  viewerBookmarked: Boolean!
 
   """
   The signed-in viewer's active vote on this post: 1, -1 or null (none, reversed or guest).
@@ -1064,6 +1155,13 @@ type ForumPostRating {
   ratingUp: Int!
 }
 
+type ForumPostReport {
+  category: ForumReportCategory!
+  comment: String
+  createdAt: DateTime!
+  reporter: ForumMember
+}
+
 type ForumPostRevision {
   createdAt: DateTime!
   editor: ForumMember
@@ -1098,6 +1196,19 @@ type ForumPostVotePage {
   total: Int!
 }
 
+enum ForumPremoderationMode {
+  ALL
+  NEWCOMERS
+  OFF
+}
+
+type ForumPremoderationSetting {
+  mode: ForumPremoderationMode!
+
+  """Newcomers wait until they have this many published posts."""
+  threshold: Int!
+}
+
 type ForumPurgeResult {
   postId: ID!
 }
@@ -1121,6 +1232,38 @@ enum ForumReplySort {
   OLDEST
 }
 
+enum ForumReportCategory {
+  ABUSE
+  ILLEGAL
+  OFFTOPIC
+  OTHER
+  SPAM
+}
+
+type ForumReportQueue {
+  items: [ForumReportedPost!]!
+
+  """Reported posts waiting for a decision."""
+  total: Int!
+}
+
+type ForumReportedPost {
+  author: ForumMember
+
+  """The reports already hide the text from readers."""
+  autoHidden: Boolean!
+
+  """The reason named most often."""
+  category: ForumReportCategory!
+  excerpt: String!
+  forumTitle: String!
+  postId: ID!
+  postNumber: Int!
+  reports: [ForumPostReport!]!
+  topicId: ID!
+  topicTitle: String!
+}
+
 type ForumSanctionReceipt {
   escalatedSanctionId: ID
   sanctionId: ID!
@@ -1132,6 +1275,16 @@ type ForumSectionAccess {
   """The section's own matrix; null when it inherits."""
   own: [ForumAccessRow!]
   source: ForumAccessSource!
+}
+
+type ForumSignatureBan {
+  expiresAt: DateTime
+  reason: String!
+}
+
+enum ForumSignatureControl {
+  BANNED
+  CAN_BAN
 }
 
 type ForumStaffNote {
@@ -1154,7 +1307,11 @@ type ForumSubforum {
   activity: ForumActivityStats!
   allowAttachments: Boolean!
   allowPolls: Boolean!
+
+  """When false, only the team replies."""
   allowReplies: Boolean!
+
+  """When false, only the team starts topics."""
   allowTopics: Boolean!
   allowsGatedContent: Boolean!
   attachmentFormats: [String!]!
@@ -1173,10 +1330,51 @@ type ForumSubforum {
   parentId: ID
   pinnedLimit: Int
   position: Int!
+
+  """Some authors' posts here wait for approval."""
+  premoderated: Boolean!
   searchable: Boolean!
   showCounts: Boolean!
   slug: String!
+
+  """Only the team (moderator role and above) sees it."""
+  teamOnly: Boolean!
   title: String!
+}
+
+type ForumSubmission {
+  author: ForumMember
+  createdAt: DateTime!
+  documentJson: String!
+  excerpt: String!
+  forumId: ID!
+  forumTitle: String!
+  id: ID!
+  poll: ForumSubmissionPoll
+  rejectionReason: String
+  status: ForumSubmissionStatus!
+  tags: [String!]!
+  title: String!
+  topicId: ID
+}
+
+type ForumSubmissionPoll {
+  maxChoices: Int!
+  options: [String!]!
+  question: String!
+
+  """OPEN or ANONYMOUS"""
+  visibility: String!
+}
+
+type ForumSubmissionQueue {
+  items: [ForumSubmission!]!
+  total: Int!
+}
+
+enum ForumSubmissionStatus {
+  PENDING
+  REJECTED
 }
 
 type ForumTag {
@@ -1681,6 +1879,9 @@ type MediaUploadSession {
   declaredSize: Int!
   expiresAt: DateTime!
   id: String!
+
+  """The media created from the accepted content."""
+  mediaId: String
   originalFilename: String!
   policyKey: String!
   status: String!
@@ -1839,6 +2040,9 @@ type Mutation {
   abortMediaUpload(id: String!): MediaUploadSession!
   acceptForumAnswer(postId: ID!, topicId: ID!): ForumTopic!
   addForumStaffNote(body: String!, postId: ID!, role: ForumStaffRole): ForumStaffNote!
+
+  """Publishes and returns the post ID."""
+  approveForumSubmission(id: ID!): ID!
   approveNews(input: NewsDecisionInput!): NewsEditorialTransition!
   archiveForumTopic(topicId: ID!): ForumTopic!
   archiveResearchPage(input: ResearchLifecycleInput!): Boolean!
@@ -1848,6 +2052,7 @@ type Mutation {
   assignForumModerator(categoryId: ID!, forumId: ID!, moderatorId: ID!): ForumModeratorAssignment!
   attachForumTopicPoll(input: ForumTopicPollInput!, topicId: ID!): ForumTopicPollReceipt!
   awardAchievement(input: ManualAchievementAwardInput!): AchievementAward!
+  banForumSignature(reason: String!, until: DateTime, userId: ID!): Boolean!
   beginViewerTwoFactorSetup: TwoFactorSetupModel!
   blockUser(userId: ID!): UserBlockResult!
   cancelNewsSchedule(input: NewsDecisionInput!): NewsEditorialTransition!
@@ -1876,6 +2081,7 @@ type Mutation {
   createResearchCollection(input: ResearchCreateContainerInput!): ResearchContainerReceipt!
   createResearchDraft(input: ResearchDraftInput!): ResearchDraftReceipt!
   createResearchManual(input: ResearchCreateContainerInput!): ResearchContainerReceipt!
+  createResearchNavigationNode(input: ResearchCreateNavigationInput!): ResearchNavigationReceipt!
   createStaticPage(input: StaticPageInput!): AdminStaticPage!
   deactivateAccount(input: DeactivateAccountInput!): LogoutResultModel!
   decideBanAppeal(accept: Boolean!, appealId: ID!, reason: String!): BanAppeal!
@@ -1893,6 +2099,9 @@ type Mutation {
   disableViewerTwoFactor(input: DisableTwoFactorInput!): LogoutResultModel!
   discardCommentDraft(draftId: ID!): Boolean!
   discardResearchDraft(draftId: ID!, expectedVersion: Int!, pageId: ID!): ResearchDiscardReceipt!
+
+  """Closes the open reports of a post as unfounded."""
+  dismissForumPostReports(postId: ID!): Int!
   editComment(input: EditCommentInput!): Comment!
   editForumPost(input: EditForumPostInput!): ForumPost!
 
@@ -1907,6 +2116,7 @@ type Mutation {
   issueModerationReadOnly(input: IssueModerationReadOnlyInput!): ModerationSanctionReceipt!
   issueModerationWarning(input: IssueModerationWarningInput!): ModerationSanctionReceipt!
   liftAccountBan(banId: ID!, reason: String!): AccountBan!
+  liftForumSignatureBan(userId: ID!): Boolean!
   linkNewsDiscussion(articleId: ID!, topicId: ID!): ForumTopic!
   login(input: LoginInput!): AuthPayloadModel!
   logout: LogoutResultModel!
@@ -1921,6 +2131,7 @@ type Mutation {
   mergeForumTopics(sourceTopicId: ID!, targetTopicId: ID!): ForumTopic!
   moveForumPosts(numbers: [Int!]!, sourceTopicId: ID!, targetTopicId: ID!): ForumTopic!
   moveForumTopic(targetForumId: ID!, topicId: ID!): ForumTopic!
+  moveResearchNavigationNode(input: ResearchMoveNavigationInput!): ResearchNavigationReceipt!
   publishNews(input: PublishNewsInput!): NewsEditorialTransition!
   publishResearchRevision(input: ResearchDecisionInput!): ResearchRevisionReceipt!
   publishStaticPage(expectedRevision: Int!, id: ID!): AdminStaticPage!
@@ -1931,6 +2142,7 @@ type Mutation {
   recordInteractionView(input: RecordViewInput!): AudienceEngagement!
   refreshTokens(input: RefreshTokenInput!): AuthPayloadModel!
   register(input: RegisterInput!): AuthPayloadModel!
+  rejectForumSubmission(id: ID!, reason: String!): Boolean!
   rejectQuarantinedMedia(mediaId: ID!): MediaQuarantineItem!
   rejectResearchRevision(input: ResearchDecisionInput!): ResearchRevisionReceipt!
   removeBanAppealFile(fileId: ID!, ticket: String!): Boolean!
@@ -1939,12 +2151,15 @@ type Mutation {
   removeForumStaffNote(noteId: ID!): Boolean!
   removeNewsPin(articleId: ID!): RemoveNewsPinResult!
   removeProfileWallPost(postId: ID!, reason: String): ProfileWallPost!
+  removeResearchNavigationNode(input: ResearchRemoveNavigationInput!): Boolean!
   removeViewerAvatar: Viewer!
   removeViewerCover: Viewer!
   reopenForumTopic(topicId: ID!): ForumTopic!
   reorderResearchCollection(input: ResearchReorderContainerInput!): ResearchContainerReceipt!
   reorderResearchManual(input: ResearchReorderContainerInput!): ResearchContainerReceipt!
+  replaceResearchInternalLinks(input: ResearchReplaceInternalLinksInput!): ResearchInternalLinkReceipt!
   reportContent(input: ReportContentInput!): ContentReport!
+  reportForumPost(category: ForumReportCategory!, comment: String, postId: ID!): Boolean!
   requestEmailVerification: LogoutResultModel!
   requestNewsChanges(input: NewsDecisionInput!): NewsEditorialTransition!
   requestPasswordRecovery(input: RequestPasswordRecoveryInput!): LogoutResultModel!
@@ -1960,6 +2175,7 @@ type Mutation {
   reverseForumPostVote(postId: ID!, reason: String!, voterId: ID!): ForumPostRating!
   reverseReputation(input: ReverseReputationInput!): ReputationEntry!
   reviewContentReport(input: ReviewContentReportInput!): ContentReport!
+  reviseForumSubmission(documentJson: String!, id: ID!): Boolean!
   revokeAchievementAward(input: RevokeAchievementAwardInput!): AchievementAward!
   revokeCustomTitle(input: RevokeCustomTitleInput!): UserTitleGrant!
   revokeForumCategoryModerator(assignmentId: ID!): ForumModeratorAssignment!
@@ -1985,6 +2201,12 @@ type Mutation {
   scheduleNews(input: ScheduleNewsInput!): NewsEditorialTransition!
   selectCustomTitle(grantId: ID!): UserTitleGrant!
   selfPublishResearchDraft(input: ResearchSubmitInput!): ResearchRevisionReceipt!
+  setForumAutoHideThreshold(threshold: Int!): Int!
+
+  """Returns whether the post is saved afterwards."""
+  setForumPostBookmark(postId: ID!, saved: Boolean!): Boolean!
+  setForumPremoderation(forumId: ID!, mode: ForumPremoderationMode!, threshold: Int!): ForumPremoderationSetting!
+  setForumSignaturesEnabled(enabled: Boolean!): Boolean!
   setForumTopicCurator(curatorId: ID, topicId: ID!): ForumTopic!
   setForumTopicPinned(pinned: Boolean!, topicId: ID!): ForumTopic!
   setForumTopicTags(tagIds: [ID!]!, topicId: ID!): ForumTopic!
@@ -1999,10 +2221,17 @@ type Mutation {
   splitForumTopic(numbers: [Int!]!, sourceTopicId: ID!, title: String!): ForumTopic!
   startResearchDraft(pageId: ID!): ResearchDraftReceipt!
   submitBanAppeal(text: String!, ticket: String!): BanAppeal!
+  submitForumReply(input: CreateForumReplyInput!): ID!
+
+  """Queues a new topic of an author whose posts wait."""
+  submitForumTopic(input: CreateForumTopicInput!, poll: ForumTopicPollInput, tagIds: [ID!]): ID!
   submitNewsForReview(articleId: ID!): NewsEditorialTransition!
   submitResearchDraft(input: ResearchSubmitInput!): ResearchRevisionReceipt!
   subscribeForumTopic(topicId: ID!): Boolean!
   tombstoneResearchPage(input: ResearchLifecycleInput!): Boolean!
+
+  """Browser presence signal; send the dss_presence cookie."""
+  touchPresence: Boolean!
   trashForumTopic(topicId: ID!): ForumTopic!
   unarchiveForumTopic(topicId: ID!): ForumTopic!
   unblockUser(userId: ID!): UserBlockResult!
@@ -2011,6 +2240,7 @@ type Mutation {
   unlinkNewsDiscussion(articleId: ID!): Boolean!
   unpublishStaticPage(id: ID!): AdminStaticPage!
   unsubscribeForumTopic(topicId: ID!): Boolean!
+  updateBirthday(input: BirthdayInput!): BirthdaySettings!
   updateCommunityEvent(id: ID!, input: CommunityEventInput!): CommunityEvent!
   updateCommunityMission(id: ID!, input: CommunityMissionInput!): CommunityMission!
   updateCommunityPointRule(input: UpdateCommunityPointRuleInput!): CommunityPointRule!
@@ -2020,6 +2250,7 @@ type Mutation {
   updateForum(forumId: ID!, input: ForumInput!): Forum!
   updateForumCategory(categoryId: ID!, input: ForumCategoryInput!): ForumCategory!
   updateForumRankingSettings(input: ForumRankingSettingsInput!): ForumRankingSettings!
+  updateForumSignature(text: String!): ForumOwnSignature!
   updateForumTag(input: ForumTagInput!, tagId: ID!): ForumTag!
   updateLevelDefinition(input: UpdateLevelDefinitionInput!): LevelDefinition!
   updateModerationSanctionPolicy(input: ModerationSanctionPolicyInput!): ModerationSanctionPolicy!
@@ -2034,6 +2265,7 @@ type Mutation {
   verifyEmail(input: VerifyEmailInput!): LogoutResultModel!
   voteForumPost(postId: ID!, value: Int!): ForumPostRating!
   warnForumPostAuthor(postId: ID!, reason: String!): ForumSanctionReceipt!
+  withdrawForumSubmission(id: ID!): Boolean!
   withdrawResearchRevision(input: ResearchDecisionInput!): ResearchRevisionReceipt!
 }
 
@@ -2479,6 +2711,7 @@ type Query {
   communityMissionsAdmin: [CommunityMission!]!
   communityPointRules: [CommunityPointRule!]!
   communityPointsHistory(pagination: CommunityPointsPageInput, userId: ID!): CommunityPointHistory!
+  communityPulse: CommunityPulse!
   communityRules: [CommunityRule!]!
   contentReports(pagination: ModerationPageInput, status: ContentReportStatus): ContentReportPage!
   customTitleSettings: CustomTitleSettings!
@@ -2486,10 +2719,14 @@ type Query {
   customTitlesAdmin: [CustomTitle!]!
   deliverEditorDocument(input: PreviewEditorDocumentInput!): EditorDocumentDelivery!
   editorMedia(input: MediaLibraryInput): MediaLibraryConnection!
+  editorMediaStatus(mediaId: ID!): MediaStatus!
   editorialNews(input: NewsEditorialBrowseInput): NewsEditorialPage!
   evaluateContentGate(id: ID!): ContentGateEvaluationModel!
   followers(pagination: UsersPageInput, userId: ID!): UsersPageModel!
   following(pagination: UsersPageInput, userId: ID!): UsersPageModel!
+
+  """Reporters needed to hide a post; 0 means off."""
+  forumAutoHideThreshold: Int!
   forumCategories: [ForumCategory!]!
   forumCategoryModerators(categoryId: ID!): [ForumModeratorAssignment!]!
 
@@ -2516,15 +2753,21 @@ type Query {
   forumPostRevisions(postId: ID!): [ForumPostRevision!]!
   forumPostVotes(limit: Int! = 50, page: Int! = 1, postId: ID!): ForumPostVotePage!
   forumPosts(limit: Int! = 20, page: Int! = 1, sort: ForumReplySort! = OLDEST, topicId: ID!): ForumPostPage!
+  forumPremoderation(forumId: ID!): ForumPremoderationSetting!
   forumRankingSettings: ForumRankingSettings!
+
+  """Only posts of sections the actor may moderate."""
+  forumReportQueue(autoHiddenOnly: Boolean! = false, limit: Int! = 10): ForumReportQueue!
 
   """Structure managers: role matrix of a category or forum."""
   forumSectionAccess(categoryId: ID, forumId: ID): ForumSectionAccess!
+  forumSignaturesEnabled: Boolean!
 
   """
   Related topics the viewer can read: shared tags, then the same section.
   """
   forumSimilarTopics(limit: Int! = 3, topicId: ID!): [ForumTopic!]!
+  forumSubmissionQueue(limit: Int! = 10): ForumSubmissionQueue!
   forumTags(forumId: ID!): [ForumTag!]!
   forumTopic(topicId: ID!): ForumTopic!
 
@@ -2570,6 +2813,10 @@ type Query {
   Staff sanctions journal across members, newest first. Optional filters: member, kind, active only.
   """
   moderationSanctions(activeOnly: Boolean! = false, kind: ModerationSanctionKind, limit: Int! = 20, page: Int! = 1, subjectId: ID): StaffSanctionJournal!
+  myForumBookmarks(limit: Int! = 20, page: Int! = 1): ForumBookmarkPage!
+
+  """The viewer's own waiting and rejected posts."""
+  myForumSubmissions(forumId: ID, topicId: ID): [ForumSubmission!]!
   myMentions(page: Int! = 1): MentionNotificationPage!
   myUnreadMentionCount: Int!
   news(input: NewsBrowseInput): NumberedNewsPage!
@@ -2595,12 +2842,15 @@ type Query {
   researchCollections: [ResearchCollectionEntry!]!
   researchEditPolicy(pageId: ID!): ResearchEditPolicy!
   researchInteractionSettings(pageId: ID!): ResearchInteractionSettings!
+  researchInternalLinks(pageId: ID!): [ResearchInternalLinkEntry!]!
   researchManuals: [ResearchManualEntry!]!
+  researchNavigation(language: String!): [ResearchNavigationEntry!]!
   researchOwnDraft(pageId: ID!): ResearchOwnDraft
   researchOwnDrafts(limit: Int! = 50, offset: Int! = 0): [ResearchOwnDraftItem!]!
   researchPage(id: ID!): ResearchPublishedPage
   researchPageAudience(pageId: ID!): ResearchAudiencePolicy!
   researchPageByRoute(language: String!, slug: String!): ResearchPublishedPage
+  researchPageContributors(limit: Int! = 20, offset: Int! = 0, pageId: ID!): ResearchContributorConnection!
   researchPageSeo(pageId: ID!): ResearchPublicIndexEntry
   researchPendingRevision(pageId: ID!, revisionId: ID!): ResearchPendingRevision
   researchRelatedPages(limit: Int! = 10, pageId: ID!): [ResearchRelatedPage!]!
@@ -2622,8 +2872,10 @@ type Query {
   users(pagination: UsersPageInput): UsersPageModel!
   viewer: Viewer!
   viewerActivityFeed(input: ActivityFeedInput): ActivityFeedPage!
+  viewerBirthday: BirthdaySettings!
   viewerBookmarks(pagination: BookmarksPageInput): BookmarkPage!
   viewerCommentDrafts(limit: Int! = 20): [CommentDraft!]!
+  viewerForumSignature: ForumOwnSignature!
 
   """
   Public standing of the signed-in viewer: forum posts, reputation and level.
@@ -2817,6 +3069,31 @@ type ResearchContainerReceipt {
   slug: String!
 }
 
+type ResearchContributorConnection {
+  items: [ResearchContributorEntry!]!
+  limit: Int!
+  offset: Int!
+  total: Int!
+}
+
+type ResearchContributorEntry {
+  acceptedRevisionCount: Int!
+  contributorId: ID!
+  firstAcceptedAt: DateTime!
+  firstRevisionId: ID!
+  lastAcceptedAt: DateTime!
+  latestRevisionId: ID!
+  profile: ResearchContributorProfile
+}
+
+type ResearchContributorProfile {
+  avatarMediaId: ID
+  avatarUrl: String
+  displayName: String
+  id: ID!
+  username: String!
+}
+
 input ResearchCreateCategoryInput {
   description: String
   name: String!
@@ -2831,6 +3108,16 @@ input ResearchCreateContainerInput {
   pageIds: [ID!]!
   slug: String!
   title: String!
+}
+
+input ResearchCreateNavigationInput {
+  categoryId: ID
+  collectionId: ID
+  language: String!
+  manualId: ID
+  pageId: ID
+  parentId: ID
+  position: Int!
 }
 
 input ResearchDecisionInput {
@@ -2899,6 +3186,39 @@ type ResearchInteractionSettings {
   allowRating: Boolean!
 }
 
+type ResearchInternalLinkEntry {
+  anchorText: String!
+  id: ID!
+  position: Int!
+  target: ResearchInternalLinkTarget!
+  type: ResearchInternalLinkType!
+}
+
+input ResearchInternalLinkInput {
+  anchorText: String!
+  targetPageId: ID!
+  type: ResearchInternalLinkType!
+}
+
+type ResearchInternalLinkReceipt {
+  count: Float!
+  sourcePageId: ID!
+}
+
+type ResearchInternalLinkTarget {
+  id: ID!
+  language: String!
+  slug: String!
+  title: String!
+}
+
+enum ResearchInternalLinkType {
+  CONTEXTUAL
+  PREREQUISITE
+  RELATED
+  SEE_ALSO
+}
+
 input ResearchLifecycleInput {
   expectedPublicationGeneration: Int!
   pageId: ID!
@@ -2912,6 +3232,32 @@ type ResearchManualEntry {
   language: String!
   slug: String!
   title: String!
+}
+
+input ResearchMoveNavigationInput {
+  expectedParentId: ID
+  expectedPosition: Int!
+  id: ID!
+  parentId: ID
+  position: Int!
+}
+
+type ResearchNavigationEntry {
+  children: [ResearchNavigationEntry!]!
+  id: ID!
+  parentId: ID
+  position: Int!
+  slug: String!
+  targetId: ID!
+  targetKind: String!
+  title: String!
+}
+
+type ResearchNavigationReceipt {
+  id: ID!
+  language: String!
+  parentId: ID
+  position: Int!
 }
 
 type ResearchOwnDraft {
@@ -2982,10 +3328,22 @@ type ResearchRelatedPage {
   title: String!
 }
 
+input ResearchRemoveNavigationInput {
+  expectedParentId: ID
+  expectedPosition: Int!
+  id: ID!
+}
+
 input ResearchReorderContainerInput {
   expectedPageIds: [ID!]!
   id: ID!
   pageIds: [ID!]!
+}
+
+input ResearchReplaceInternalLinksInput {
+  expected: [ResearchInternalLinkInput!]!
+  links: [ResearchInternalLinkInput!]!
+  sourcePageId: ID!
 }
 
 type ResearchReviewItem {

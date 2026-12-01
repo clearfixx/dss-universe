@@ -17,6 +17,11 @@ import { ResearchCategoryCommandResolver } from './research-category-command.res
 import { ResearchCategoryService } from './infrastructure/research-category.service';
 import { ResearchContainerCommandResolver } from './research-container-command.resolver';
 import { ResearchContainerService } from './infrastructure/research-container.service';
+import { ResearchNavigationService } from './infrastructure/research-navigation.service';
+import {
+  ResearchNavigationCommandResolver,
+  ResearchNavigationReadResolver,
+} from './research-navigation.resolver';
 import { ResearchLabDelivery } from './infrastructure/research-lab-delivery';
 import { RESEARCH_INTERACTION_DECISIONS } from './contracts/research-interaction-decisions';
 import { RESEARCH_SEARCH_SOURCE } from './contracts/research-search-source';
@@ -28,9 +33,12 @@ import { ResearchLabService } from './infrastructure/prisma-research-lab-workflo
 import { RESEARCH_LAB_AUTHORITY_DECISIONS } from './contracts/research-lab-authority.contract';
 import { ResearchLabAuthorityAdapter } from './infrastructure/research-lab-authority.adapter';
 import { ResearchLabFilesController } from './presentation/research-lab-files.controller';
+import { ResearchInternalLinkResolver } from './research-internal-link.resolver';
+import { ResearchInternalLinkService } from './infrastructure/research-internal-link.service';
+import { UsersModule } from '@api/modules/users';
 
 @Module({
-  imports: [AuthorizationModule, EditorModule],
+  imports: [AuthorizationModule, EditorModule, UsersModule],
   providers: [
     { provide: RESEARCH_SEARCH_SOURCE, useClass: ResearchLabSearch },
     {
@@ -42,6 +50,11 @@ import { ResearchLabFilesController } from './presentation/research-lab-files.co
     ResearchCategoryService,
     ResearchContainerCommandResolver,
     ResearchContainerService,
+    ResearchNavigationService,
+    ResearchNavigationCommandResolver,
+    ResearchNavigationReadResolver,
+    ResearchInternalLinkResolver,
+    ResearchInternalLinkService,
     ResearchLabReadResolver,
     ResearchLabDelivery,
     ResearchLabService,

@@ -75,10 +75,14 @@ fragment ForumTopicSummary on ForumTopic {
 
 fragment ForumPostFields on ForumPost {
   id
+  authorSignature
+  signatureControl
   topicId
   number
   state
   documentJson
+  autoHidden
+  viewerBookmarked
   replyToNumber
   quotedNumbers
   revision
@@ -156,6 +160,11 @@ query ForumCategories {
       position
       active
       allowsGatedContent
+      allowAttachments
+      allowTopics
+      allowReplies
+      teamOnly
+      premoderated
       showCounts
       moderators {
         ...ForumMemberCard
@@ -171,6 +180,11 @@ query ForumCategories {
         position
         active
         allowsGatedContent
+        allowAttachments
+        allowTopics
+        allowReplies
+        teamOnly
+        premoderated
         showCounts
         moderators {
           ...ForumMemberCard

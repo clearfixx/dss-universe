@@ -31,6 +31,8 @@ import { Button } from "@/components/ui/button";
 import { DssEditor } from "@/features/editor/dss-editor";
 
 import { createForumReply } from "./forum-actions";
+import { forumEditorPermissions } from "./forum-editor-permissions";
+import { submitReplyForReview } from "./forum-premoderation-actions";
 import { forumQuotedNumbers } from "./forum-quote-model";
 import {
   FORUM_REPLY_EVENT,
@@ -42,6 +44,7 @@ export function ForumReplyComposer({
   path,
   lastPage,
   allowsGatedContent = false,
+  allowsAttachments = false,
 }: {
   topicId: string;
   path: string;
@@ -49,6 +52,8 @@ export function ForumReplyComposer({
   lastPage: string;
   /** The section lets posts hide content (Command Deck switch). */
   allowsGatedContent?: boolean;
+  /** The section lets posts carry files. */
+  allowsAttachments?: boolean;
 }) {
   const router = useRouter();
   const [document, setDocument] = useState<EditorDocument>(() =>
@@ -62,6 +67,8 @@ export function ForumReplyComposer({
   } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
+  const [uploading, setUploading] = useState(false);
+  const [sent, setSent] = useState(false);
 
   useEffect(() => {
     let key = 0;
@@ -78,24 +85,37 @@ export function ForumReplyComposer({
   function submit() {
     setError(null);
     start(async () => {
-      const result = await createForumReply(
-        {
-          topicId,
-          documentJson: JSON.stringify(document),
-          replyToNumber: target,
-          quotedNumbers: forumQuotedNumbers(document),
-        },
-        path,
-      );
+      const input = {
+        topicId,
+        documentJson: JSON.stringify(document),
+        replyToNumber: target,
+        quotedNumbers: forumQuotedNumbers(document),
+      };
+      const result = await createForumReply(input, path);
+      let held = false;
       if (!result.ok) {
-        setError(result.error.message);
-        return;
+        // A forum with premoderation refuses to publish; try the queue.
+        if (result.error.code === "CONFLICT") {
+          const queued = await submitReplyForReview(input);
+          held = queued.ok;
+          // CONFLICT again means the post is not held at all.
+          if (!queued.ok && queued.error.code !== "CONFLICT") {
+            setError(queued.error.message);
+            return;
+          }
+        }
+        if (!held) {
+          setError(result.error.message);
+          return;
+        }
       }
+      setSent(held);
       setDocument(createEmptyEditorDocument("FORUM_REPLY"));
       setVersion((value) => value + 1);
       setTarget(null);
       setInsertion(null);
-      router.push(`${lastPage}#post-${result.data.number}`);
+      if (result.ok) router.push(`${lastPage}#post-${result.data.number}`);
+      else router.refresh();
     });
   }
 
@@ -126,13 +146,22 @@ export function ForumReplyComposer({
       <DssEditor
         key={version}
         profile="FORUM_REPLY"
-        permissions={allowsGatedContent ? ["CONTENT_GATE_CONFIGURE"] : []}
+        permissions={forumEditorPermissions(
+          allowsAttachments,
+          allowsGatedContent,
+        )}
+        onUploadingChange={setUploading}
         initialDocument={document}
         onDocumentChange={setDocument}
         insertion={insertion}
         ariaLabel="Текст відповіді"
       />
       <div className="mt-3 flex flex-wrap items-center gap-3">
+        {sent ? (
+          <p role="status" className="text-sm text-amber-300">
+            Відповідь надіслано на перевірку. Вона з’явиться після схвалення.
+          </p>
+        ) : null}
         {error ? (
           <p role="alert" className="text-sm text-rose-300">
             {error}
@@ -146,10 +175,14 @@ export function ForumReplyComposer({
           type="button"
           className="ml-auto"
           onClick={submit}
-          disabled={pending}
+          disabled={pending || uploading}
         >
           <Send className="size-4" aria-hidden="true" />
-          {pending ? "Надсилаємо…" : "Надіслати відповідь"}
+          {uploading
+            ? "Файли обробляються…"
+            : pending
+              ? "Надсилаємо…"
+              : "Надіслати відповідь"}
         </Button>
       </div>
     </section>

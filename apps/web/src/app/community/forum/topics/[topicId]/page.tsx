@@ -46,6 +46,8 @@ import { forumMemberName } from "@/features/forum/forum-format";
 import type { ForumReplySort } from "@/gql/graphql";
 import { ForumPoll } from "@/features/forum/forum-poll";
 import { ForumPostCard } from "@/features/forum/forum-post-card";
+import { ForumMySubmissions } from "@/features/forum/forum-my-submissions";
+import { loadMySubmissions } from "@/features/forum/forum-premoderation-actions";
 import { ForumReplyComposer } from "@/features/forum/forum-reply-composer";
 import { ForumReadOnlyNotice } from "@/features/forum/forum-states";
 import { ForumTopicModeration } from "@/features/forum/forum-topic-moderation";
@@ -133,6 +135,7 @@ export default async function ForumTopicRoute({ params, searchParams }: Props) {
       topicState={topic.state}
       topicTitle={topic.title}
       allowsGatedContent={forum?.allowsGatedContent ?? false}
+      allowsAttachments={forum?.allowAttachments ?? false}
       banRules={banRules}
       accepted={post.id === topic.acceptedAnswerPostId}
       viewerId={viewer?.id ?? null}
@@ -369,12 +372,19 @@ export default async function ForumTopicRoute({ params, searchParams }: Props) {
             </nav>
           ) : null}
 
+          {viewer ? (
+            <ForumMySubmissions
+              items={(await loadMySubmissions({ topicId: topic.id })) ?? []}
+            />
+          ) : null}
+
           {canWrite ? (
             <ForumReplyComposer
               topicId={topic.id}
               path={pageHref(page)}
               lastPage={sort === "OLDEST" ? pageHref(pages) : pageHref(1)}
               allowsGatedContent={forum?.allowsGatedContent ?? false}
+              allowsAttachments={forum?.allowAttachments ?? false}
             />
           ) : readOnlyUntil && topic.state === "OPEN" ? (
             <div

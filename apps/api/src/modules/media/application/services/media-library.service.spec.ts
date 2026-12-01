@@ -55,6 +55,26 @@ function media(id: string, createdAt: Date): MediaEntity {
   });
 }
 
+describe('MediaLibraryService own status', () => {
+  const findById = jest.fn();
+  const service = new MediaLibraryService({ findById } as never);
+  const actor = { id: 'owner-1', permissions: [] } as never;
+
+  it('reports the state of the actor’s own file without library rights', async () => {
+    findById.mockResolvedValue({ ownerId: 'owner-1', status: 'PROCESSING' });
+    await expect(service.ownStatus(actor, 'm1')).resolves.toBe('PROCESSING');
+  });
+
+  it.each([
+    null,
+    { ownerId: 'someone-else', status: 'READY' },
+    { ownerId: 'owner-1', status: 'READY', isDeleted: true },
+  ])('hides a file that is not the actor’s to follow', async (found) => {
+    findById.mockResolvedValue(found);
+    await expect(service.ownStatus(actor, 'm1')).rejects.toThrow('not found');
+  });
+});
+
 describe('MediaLibraryService', () => {
   const repository = {
     browseLibrary: jest.fn(),

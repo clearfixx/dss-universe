@@ -35,11 +35,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { MediaKind } from "@/gql/graphql";
 
 import styles from "./editor-resource-dialog.module.css";
-import {
-  searchEditorMedia,
-  searchMentionMembers,
-  uploadEditorMedia,
-} from "./editor-actions";
+import { searchEditorMedia, searchMentionMembers } from "./editor-actions";
+import { uploadAccept } from "./editor-upload-model";
 
 export type EditorMediaSelection = {
   id: string;
@@ -103,28 +100,28 @@ type MediaDialogProps = {
   mode: "image" | "video" | "attachment";
   onClose: () => void;
   onSelect: (selection: EditorMediaSelection) => void;
+  /** New files go to the editor's upload queue; the dialog only picks them. */
+  onFiles: (files: File[]) => void;
 };
 
-function isImageFile(file: File): boolean {
-  return (
-    file.type.startsWith("image/") || /.(jpe?g|png|webp)$/i.test(file.name)
-  );
-}
+const DIALOG_TITLES = {
+  attachment: "Вкладення",
+  image: "Зображення",
+  video: "Відео",
+} as const;
 
 export function EditorMediaDialog({
   mode,
   onClose,
   onSelect,
+  onFiles,
 }: MediaDialogProps) {
+  const [tab, setTab] = useState<"upload" | "library">(
+    mode === "video" ? "library" : "upload",
+  );
   const [search, setSearch] = useState("");
-  const [uploading, setUploading] = useState(false);
-  const [uploadNotice, setUploadNotice] = useState<string | null>(null);
-  const [uploadError, setUploadError] = useState<string | null>(null);
-  // An image attached as a file waits here until the author accepts that its
-  // metadata stays inside.
-  const [pendingImage, setPendingImage] = useState<File | null>(null);
   const { items, loading, error, run } = useServerSearch<MediaItem>(
-    "Не вдалося завантажити медіатеку.",
+    "Не вдалося завантажити список файлів.",
   );
   const kind =
     mode === "image" ? "IMAGE" : mode === "video" ? "VIDEO" : undefined;
@@ -139,136 +136,109 @@ export function EditorMediaDialog({
     );
   }, [kind, run, search]);
 
-  const upload = async (file: File): Promise<void> => {
-    if (mode === "video") return;
-    setUploading(true);
-    setUploadError(null);
-    setUploadNotice(null);
-    try {
-      const formData = new FormData();
-      formData.set("file", file);
-      const result = await uploadEditorMedia(mode, formData);
-      setSearch(result.filename);
-      setUploadNotice(
-        `${result.filename} entered Media processing. Refresh when it is READY.`,
-      );
-    } catch (reason) {
-      setUploadError(
-        reason instanceof Error ? reason.message : "Media upload failed.",
-      );
-    } finally {
-      setUploading(false);
-    }
-  };
-
   useEffect(() => {
+    if (tab !== "library") return;
     const timer = window.setTimeout(load, search ? 250 : 0);
     return () => window.clearTimeout(timer);
-  }, [load, search]);
+  }, [load, search, tab]);
 
   return (
-    <DialogShell
-      title={mode === "attachment" ? "Attach from DSS Media" : `Insert ${mode}`}
-      onClose={onClose}
-    >
-      <SearchField value={search} onChange={setSearch} label="Search media" />
-      <div className={styles.actions}>
-        {mode !== "video" ? (
+    <DialogShell title={DIALOG_TITLES[mode]} onClose={onClose}>
+      {mode !== "video" ? (
+        <div role="tablist" aria-label="Джерело файлу" className={styles.tabs}>
+          {(
+            [
+              ["upload", "Завантажити"],
+              ["library", "Мої файли"],
+            ] as const
+          ).map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              role="tab"
+              aria-selected={tab === value}
+              onClick={() => setTab(value)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      ) : (
+        <p className={styles.hint}>Завантаження відео поки не підтримується.</p>
+      )}
+      {tab === "upload" && mode !== "video" ? (
+        <div role="tabpanel" className={styles.dropzone}>
+          <Upload aria-hidden="true" size={26} />
+          <p>Перетягніть файли сюди або вставте їх із буфера (Ctrl+V)</p>
           <label className={styles.upload}>
-            <Upload aria-hidden="true" size={16} />
-            <span>{uploading ? "Uploading…" : "Upload new"}</span>
+            <span>Вибрати файли</span>
             <input
               type="file"
-              disabled={uploading}
-              accept={
-                mode === "image"
-                  ? "image/jpeg,image/png,image/webp"
-                  : ".jpg,.jpeg,.png,.webp,.pdf,.zip,.txt,.md"
-              }
+              multiple
+              accept={uploadAccept(mode)}
               onChange={(event) => {
-                const file = event.target.files?.[0];
-                if (file && mode === "attachment" && isImageFile(file)) {
-                  setPendingImage(file);
-                } else if (file) {
-                  setPendingImage(null);
-                  void upload(file);
-                }
+                const files = Array.from(event.target.files ?? []);
                 event.target.value = "";
+                if (files.length) onFiles(files);
               }}
             />
           </label>
-        ) : (
-          <span className={styles.hint}>
-            Video upload policy is not enabled yet.
-          </span>
-        )}
-        <button type="button" className={styles.refresh} onClick={load}>
-          <RefreshCw aria-hidden="true" size={15} /> Refresh
-        </button>
-      </div>
-      {pendingImage ? (
-        <div role="alert" className={styles.warning}>
-          <p>
-            <strong>{pendingImage.name}</strong> буде збережено без змін. Разом
-            із зображенням залишаться його метадані: зокрема GPS-координати
-            місця зйомки, дата та модель камери, якщо вони є у файлі.
-          </p>
-          <div>
-            <button
-              type="button"
-              className={styles.upload}
-              disabled={uploading}
-              onClick={() => {
-                setPendingImage(null);
-                void upload(pendingImage);
-              }}
-            >
-              Завантажити як є
-            </button>
-            <button
-              type="button"
-              className={styles.refresh}
-              onClick={() => setPendingImage(null)}
-            >
-              Скасувати
+          <small>
+            {mode === "image"
+              ? "JPG, PNG або WebP, до 5 МБ."
+              : "JPG, PNG, WebP, PDF, ZIP, TXT або MD, до 25 МБ."}
+          </small>
+        </div>
+      ) : (
+        <div role="tabpanel">
+          <SearchField
+            value={search}
+            onChange={setSearch}
+            label="Пошук файлу"
+          />
+          <div className={styles.actions}>
+            <button type="button" className={styles.refresh} onClick={load}>
+              <RefreshCw aria-hidden="true" size={15} /> Оновити
             </button>
           </div>
+          <ResourceState loading={loading} error={error} />
+          {!loading && !error && items?.length === 0 ? (
+            <p className={styles.empty}>
+              {search.trim()
+                ? "Нічого не знайдено."
+                : "Тут з'являться файли, які ви вже завантажували."}
+            </p>
+          ) : null}
+          <div className={styles.grid}>
+            {items?.map((item) => {
+              const Icon =
+                item.kind === "IMAGE"
+                  ? ImageIcon
+                  : item.kind === "VIDEO"
+                    ? Video
+                    : FileText;
+              return (
+                <button
+                  type="button"
+                  className={styles.resource}
+                  key={item.id}
+                  onClick={() =>
+                    onSelect({
+                      id: item.id,
+                      kind: item.kind,
+                      label: item.originalFilename,
+                    })
+                  }
+                >
+                  <Icon aria-hidden="true" size={20} />
+                  <span>{item.originalFilename}</span>
+                  <small>{item.mimeType}</small>
+                </button>
+              );
+            })}
+          </div>
         </div>
-      ) : null}
-      {uploadNotice ? <p className={styles.notice}>{uploadNotice}</p> : null}
-      {uploadError ? <p className={styles.error}>{uploadError}</p> : null}
-      <ResourceState loading={loading} error={error} />
-      {!loading && !error && items?.length === 0 ? (
-        <p className={styles.empty}>No READY media matches this search.</p>
-      ) : null}
-      <div className={styles.grid}>
-        {items?.map((item) => {
-          const Icon =
-            item.kind === "IMAGE"
-              ? ImageIcon
-              : item.kind === "VIDEO"
-                ? Video
-                : FileText;
-          return (
-            <button
-              type="button"
-              className={styles.resource}
-              key={item.id}
-              onClick={() =>
-                onSelect({
-                  id: item.id,
-                  kind: item.kind,
-                  label: item.originalFilename,
-                })
-              }
-            >
-              <Icon aria-hidden="true" size={20} />
-              <span>{item.originalFilename}</span>
-              <small>{item.mimeType}</small>
-            </button>
-          );
-        })}
-      </div>
+      )}
     </DialogShell>
   );
 }
@@ -358,7 +328,7 @@ function DialogShell({
       >
         <header>
           <h2>{title}</h2>
-          <button type="button" onClick={onClose} aria-label="Close dialog">
+          <button type="button" onClick={onClose} aria-label="Закрити">
             ×
           </button>
         </header>
@@ -400,7 +370,7 @@ function ResourceState({
   loading: boolean;
   error?: string;
 }) {
-  if (loading) return <p className={styles.empty}>Scanning DSS resources…</p>;
+  if (loading) return <p className={styles.empty}>Шукаємо…</p>;
   if (error) return <p className={styles.error}>{error}</p>;
   return null;
 }

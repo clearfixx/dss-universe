@@ -43,6 +43,8 @@ import { VIEWER_PROFILE_READER } from './contracts/viewer-profile.contract';
 import { PrismaViewerProfileReader } from './infrastructure/repositories/prisma-viewer-profile.reader';
 import { PROFILE_DISPLAY_READER } from './contracts/profile-display-reader.contract';
 import { PrismaProfileDisplayReader } from './infrastructure/repositories/prisma-profile-display.reader';
+import { PUBLIC_PROFILE_SUMMARY_READER } from './contracts/public-profile-summary-reader.contract';
+import { PrismaPublicProfileSummaryReader } from './infrastructure/repositories/prisma-public-profile-summary.reader';
 import { APP_INTERCEPTOR } from '@nestjs/core';
 
 import { PrismaModule } from '@api/core/database';
@@ -69,6 +71,11 @@ import { PrismaUserBlockRepository } from './infrastructure/repositories/prisma-
 import { UserPresenceService } from './application/services/user-presence.service';
 import { UserPresenceInterceptor } from './presentation/interceptors/user-presence.interceptor';
 import { UserWallService } from './application/services/user-wall.service';
+import { CommunityPulseService } from './application/services/community-pulse.service';
+import { COMMUNITY_PULSE_REPOSITORY } from './domain/repositories/community-pulse.repository.interface';
+import { PrismaCommunityPulseRepository } from './infrastructure/repositories/prisma-community-pulse.repository';
+import { CommunityPulseResolver } from './presentation/graphql/resolvers/community-pulse.resolver';
+import { ViewerSocialLinksResolver } from './presentation/graphql/resolvers/viewer-social-links.resolver';
 import { USER_WALL_REPOSITORY } from './domain/repositories/user-wall.repository.interface';
 import { PrismaUserWallRepository } from './infrastructure/repositories/prisma-user-wall.repository';
 import { ProfileCompletionService } from './application/services/profile-completion.service';
@@ -99,6 +106,10 @@ import { ProfileWallInteractionPolicy } from './application/services/profile-wal
     },
     { provide: VIEWER_PROFILE_READER, useClass: PrismaViewerProfileReader },
     { provide: PROFILE_DISPLAY_READER, useClass: PrismaProfileDisplayReader },
+    {
+      provide: PUBLIC_PROFILE_SUMMARY_READER,
+      useClass: PrismaPublicProfileSummaryReader,
+    },
     UsersService,
     ProfileGroupsService,
     UsersResolver,
@@ -109,6 +120,13 @@ import { ProfileWallInteractionPolicy } from './application/services/profile-wal
     UserSocialGraphLoader,
     UserBlockService,
     UserPresenceService,
+    CommunityPulseService,
+    CommunityPulseResolver,
+    ViewerSocialLinksResolver,
+    {
+      provide: COMMUNITY_PULSE_REPOSITORY,
+      useClass: PrismaCommunityPulseRepository,
+    },
     UserWallService,
     ProfileCompletionService,
     UserActivityFeedService,
@@ -153,6 +171,7 @@ import { ProfileWallInteractionPolicy } from './application/services/profile-wal
     PROFILE_EXISTENCE_READER,
     VIEWER_PROFILE_READER,
     PROFILE_DISPLAY_READER,
+    PUBLIC_PROFILE_SUMMARY_READER,
   ],
 })
 export class UsersModule {}

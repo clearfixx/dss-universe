@@ -20,6 +20,8 @@ import { DesignScope } from "@/components/ui/design-scope";
 import { Alert, AlertTitle, AlertDescription } from "@/components/ui/feedback";
 import { loadProfileSettings } from "@/features/profile/profile-data";
 import { loadSessionViewer } from "@/features/auth/session-data";
+import { loadOwnSignature } from "@/features/forum/forum-signature-actions";
+import { loadBirthday } from "@/features/settings/birthday-actions";
 import { ProfileSettingsView } from "@/features/settings/profile-settings-view";
 
 export default async function ProfileSettingsPage() {
@@ -43,7 +45,11 @@ export default async function ProfileSettingsPage() {
 
   return (
     <DssApplicationShell>
-      <ProfileSettingsView settings={settings} />
+      <ProfileSettingsView
+        settings={settings}
+        birthday={await loadBirthday()}
+        signature={await loadOwnSignature()}
+      />
       {canManageAppearance && (
         <DesignScope revision="kanagawa" className="mx-auto mt-6 max-w-6xl"><div className="rounded-card border border-border bg-card p-5">
           <h2 className="font-semibold">Адміністрування зовнішнього вигляду</h2>

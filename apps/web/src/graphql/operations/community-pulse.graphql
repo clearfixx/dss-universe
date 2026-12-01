@@ -1,0 +1,43 @@
+fragment CommunityPulsePerson on CommunityPulseMember {
+  id
+  username
+  displayName
+  role
+}
+
+query CommunityPulse {
+  communityPulse {
+    totalOnline
+    onlineMembers
+    onlineGuests
+    online {
+      ...CommunityPulsePerson
+    }
+    record {
+      count
+      reachedAt
+    }
+    newestMember {
+      ...CommunityPulsePerson
+    }
+    birthdays {
+      ...CommunityPulsePerson
+    }
+  }
+}
+
+query ViewerBirthday {
+  viewerBirthday {
+    day
+    month
+    visible
+  }
+}
+
+mutation UpdateBirthday($input: BirthdayInput!) {
+  updateBirthday(input: $input) {
+    day
+    month
+    visible
+  }
+}

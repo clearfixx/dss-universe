@@ -1,0 +1,84 @@
+fragment ForumSubmissionFields on ForumSubmission {
+  id
+  forumId
+  forumTitle
+  topicId
+  title
+  status
+  documentJson
+  excerpt
+  tags
+  poll {
+    question
+    options
+    visibility
+    maxChoices
+  }
+  createdAt
+  rejectionReason
+  author {
+    username
+    displayName
+  }
+}
+
+query MyForumSubmissions($forumId: ID, $topicId: ID) {
+  myForumSubmissions(forumId: $forumId, topicId: $topicId) {
+    ...ForumSubmissionFields
+  }
+}
+
+query ForumSubmissionQueue($limit: Int!) {
+  forumSubmissionQueue(limit: $limit) {
+    total
+    items {
+      ...ForumSubmissionFields
+    }
+  }
+}
+
+query ForumPremoderation($forumId: ID!) {
+  forumPremoderation(forumId: $forumId) {
+    mode
+    threshold
+  }
+}
+
+mutation SetForumPremoderation(
+  $forumId: ID!
+  $mode: ForumPremoderationMode!
+  $threshold: Int!
+) {
+  setForumPremoderation(forumId: $forumId, mode: $mode, threshold: $threshold) {
+    mode
+    threshold
+  }
+}
+
+mutation SubmitForumTopic(
+  $input: CreateForumTopicInput!
+  $tagIds: [ID!]
+  $poll: ForumTopicPollInput
+) {
+  submitForumTopic(input: $input, tagIds: $tagIds, poll: $poll)
+}
+
+mutation SubmitForumReply($input: CreateForumReplyInput!) {
+  submitForumReply(input: $input)
+}
+
+mutation ReviseForumSubmission($id: ID!, $documentJson: String!) {
+  reviseForumSubmission(id: $id, documentJson: $documentJson)
+}
+
+mutation WithdrawForumSubmission($id: ID!) {
+  withdrawForumSubmission(id: $id)
+}
+
+mutation ApproveForumSubmission($id: ID!) {
+  approveForumSubmission(id: $id)
+}
+
+mutation RejectForumSubmission($id: ID!, $reason: String!) {
+  rejectForumSubmission(id: $id, reason: $reason)
+}

@@ -115,6 +115,32 @@ export class UserPresenceService {
     };
   }
 
+  /** Everybody online now; crawlers are not visitors. */
+  async online(): Promise<{ memberIds: string[]; guests: number }> {
+    const now = Date.now();
+    try {
+      await Promise.all(
+        [ACTIVE_USERS_KEY, ACTIVE_GUESTS_KEY].map((key) =>
+          this.redis.zremrangebyscore(key, '-inf', now),
+        ),
+      );
+      const [memberIds, guests] = await Promise.all([
+        this.redis.zrangebyscore(
+          ACTIVE_USERS_KEY,
+          now,
+          '+inf',
+          'LIMIT',
+          0,
+          10000,
+        ),
+        this.redis.zcard(ACTIVE_GUESTS_KEY),
+      ]);
+      return { memberIds, guests };
+    } catch {
+      return { memberIds: [], guests: 0 };
+    }
+  }
+
   async visibleStatuses(
     userIds: string[],
     viewerId?: string,
