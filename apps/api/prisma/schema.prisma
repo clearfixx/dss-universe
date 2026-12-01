@@ -2440,6 +2440,15 @@ model ActivityRetraction {
   @@map("activity_retractions")
 }
 
+model ActivityResearchPageCursor {
+  pageId        String   @id
+  sequence      Int
+  sourceEventId String
+  updatedAt     DateTime @updatedAt
+
+  @@map("activity_research_page_cursors")
+}
+
 model ActivityFeedState {
   userId        String   @id
   lastVisitedAt DateTime @default(now())

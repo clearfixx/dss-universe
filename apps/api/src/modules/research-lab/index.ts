@@ -3,6 +3,11 @@ export {
   type ResearchLabAuthorityDecisions,
 } from './contracts/research-lab-authority.contract';
 export { ResearchLabModule } from './research-lab.module';
+export {
+  RESEARCH_ACTIVITY_VISIBILITY,
+  type ResearchActivityVisibility,
+  type ResearchActivityPublicationRef,
+} from './contracts/research-activity-visibility';
 export type {
   CreateResearchDraft,
   SaveResearchDraft,

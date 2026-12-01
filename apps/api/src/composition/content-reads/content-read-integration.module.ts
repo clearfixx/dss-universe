@@ -76,6 +76,7 @@ import { MODERATION_MEMBER_CARDS } from '@api/modules/moderation';
 import { ModerationMemberCardsAdapter } from './infrastructure/moderation-member-cards.adapter';
 import { RESEARCH_LAB_MEDIA } from '@api/modules/research-lab/infrastructure/research-lab-media.port';
 import { ResearchLabMediaAdapter } from '../media-references/infrastructure/research-lab-media.adapter';
+import { ResearchLabModule } from '@api/modules/research-lab';
 
 @Global()
 @Module({
@@ -90,6 +91,7 @@ import { ResearchLabMediaAdapter } from '../media-references/infrastructure/rese
     ModerationModule,
     NewsDiscussionFactsModule,
     ForumFactsModule,
+    ResearchLabModule,
   ],
   providers: [
     { provide: MISSION_METRIC_READER, useClass: MissionMetricAdapter },

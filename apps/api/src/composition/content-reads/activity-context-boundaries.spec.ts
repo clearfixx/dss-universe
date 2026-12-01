@@ -17,7 +17,47 @@ import { ActivityModule, ACTOR_ACTIVITY_READER } from '@api/modules/activity';
 import { PrismaUserActivityContextReader } from '../../modules/users/infrastructure/repositories/prisma-user-activity-context.reader';
 import { PrismaActivityRepository } from '../../modules/activity/infrastructure/repositories/prisma-activity.repository';
 import { ActivityViewerContextAdapter } from './infrastructure/activity-viewer-context.adapter';
+import { ActivitySubjectVisibilityAdapter } from './infrastructure/activity-subject-visibility.adapter';
 describe('Activity viewer context boundaries', () => {
+  it('combines Forum and current Research Lab fact checks without accepting missing fact IDs', async () => {
+    const forum = {
+      visibleSubjects: jest
+        .fn()
+        .mockResolvedValue(new Set(['ForumTopic:topic'])),
+    };
+    const research = {
+      visiblePublications: jest
+        .fn()
+        .mockResolvedValue(new Set(['page:current'])),
+    };
+    const adapter = new ActivitySubjectVisibilityAdapter(forum, research);
+    expect(adapter.ownerCheckedModules).toEqual(
+      new Set(['FORUM', 'RESEARCH_LAB']),
+    );
+    expect(
+      await adapter.visibleKeys('viewer', [
+        { module: 'FORUM', subjectType: 'ForumTopic', subjectId: 'topic' },
+        {
+          module: 'RESEARCH_LAB',
+          subjectType: 'ResearchPage',
+          subjectId: 'page',
+          metadata: { factId: 'current' },
+        },
+        {
+          module: 'RESEARCH_LAB',
+          subjectType: 'ResearchPage',
+          subjectId: 'page',
+          metadata: null,
+        },
+      ]),
+    ).toEqual(new Set(['ForumTopic:topic', 'ResearchPage:page:current']));
+    expect(forum.visibleSubjects).toHaveBeenCalledWith('viewer', [
+      { subjectType: 'ForumTopic', subjectId: 'topic' },
+    ]);
+    expect(research.visiblePublications).toHaveBeenCalledWith('viewer', [
+      { pageId: 'page', factId: 'current' },
+    ]);
+  });
   function fixture() {
     const findUnique = jest.fn().mockResolvedValue({
       interests: ['TypeScript'],

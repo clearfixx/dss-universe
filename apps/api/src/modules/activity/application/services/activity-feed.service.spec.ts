@@ -29,7 +29,7 @@ describe('ActivityFeedService', () => {
   };
   const visibleForumKeys = new Set<string>();
   const subjects = {
-    ownerCheckedModules: new Set(['FORUM']),
+    ownerCheckedModules: new Set(['FORUM', 'RESEARCH_LAB']),
     visibleKeys: jest.fn<
       Promise<ReadonlySet<string>>,
       [string | null, readonly unknown[]]
@@ -204,6 +204,36 @@ describe('ActivityFeedService', () => {
       'visible',
     ]);
     expect(subjects.visibleKeys.mock.calls[0][0]).toBeNull();
+  });
+
+  it('shows only the currently qualified Research Lab fact for a page', async () => {
+    const entry = (factId: string) => ({
+      id: factId,
+      actorId: 'author',
+      module: 'RESEARCH_LAB',
+      action: 'RESEARCH_PAGE_PUBLISHED',
+      subjectType: 'ResearchPage',
+      subjectId: 'page',
+      visibility: 'PUBLIC' as const,
+      metadata: { factId },
+      occurredAt: new Date('2026-12-01T00:00:00Z'),
+    });
+    activity.findByActor.mockResolvedValue({
+      items: [entry('stale'), entry('current')],
+      total: 2,
+      page: 1,
+      limit: 20,
+      totalPages: 1,
+    });
+    subjects.visibleKeys.mockResolvedValue(
+      new Set(['ResearchPage:page:current']),
+    );
+    const result = await service.byActor('author');
+    expect(result.items.map(({ id }) => id)).toEqual(['current']);
+    expect(subjects.visibleKeys.mock.calls[0][1]).toEqual([
+      entry('stale'),
+      entry('current'),
+    ]);
   });
 });
 

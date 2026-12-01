@@ -18,8 +18,12 @@ Domain transaction
   → privacy-aware GraphQL boundary
 ```
 
-The initial producer is Profile Wall. Future modules may publish supported
-events without importing Activity or Users.
+Profile Wall, News, Forum and Research Lab supply supported events without
+importing Activity or Users. Research Lab qualification and withdrawal events
+advance a per-page Activity cursor. Older deliveries cannot recreate a stale
+entry after replacement, archive, restore or tombstone. The API checks each
+Research Lab entry against the latest qualification fact and current page
+audience before returning it, including while Worker delivery is pending.
 
 ## Safety rules
 

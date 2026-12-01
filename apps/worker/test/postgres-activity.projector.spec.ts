@@ -202,6 +202,105 @@ describe("PostgresActivityProjector", () => {
       ),
     ).rejects.toThrow("Forum activity metadata is incomplete.");
   });
+
+  const researchEvent = (
+    action: "QUALIFY" | "WITHDRAW",
+    sequence: number,
+    cause: string,
+  ): IntegrationEventJob => ({
+    eventId: `fact-${sequence}`,
+    eventName: `research-lab.publication.${action.toLowerCase()}.v1`,
+    eventVersion: 1,
+    category: "integration",
+    producer: "dss.api.research-lab",
+    actorId: "guardian",
+    aggregateType: "ResearchPage",
+    aggregateId: "page-1",
+    payload: {
+      factId: `fact-${sequence}`,
+      pageId: "page-1",
+      revisionId: "revision-1",
+      sourceRevisionId: "source-1",
+      sourceAuthorId: "author-1",
+      sequence,
+      generation: 2,
+      action,
+      cause,
+      document: "must not enter the feed",
+    },
+    occurredAt: "2026-12-01T00:00:00.000Z",
+  });
+
+  it("projects a Research Lab qualification with source author and safe metadata", async () => {
+    await projector.project(researchEvent("QUALIFY", 3, "PUBLISHED"));
+    const insert = query.mock.calls.find(([sql]) =>
+      String(sql).includes('INSERT INTO "activity_entries"'),
+    );
+    expect(insert?.[1]).toContain("author-1");
+    expect(insert?.[1]).toContain("RESEARCH_PAGE_PUBLISHED");
+    expect(insert?.[1]).toContain("fact-3");
+    expect(JSON.stringify(insert?.[1])).not.toContain(
+      "must not enter the feed",
+    );
+    expect(
+      query.mock.calls.some(([sql]) =>
+        String(sql).includes('INSERT INTO "activity_research_page_cursors"'),
+      ),
+    ).toBe(true);
+    expect(query.mock.calls.at(-1)?.[0]).toBe("COMMIT");
+  });
+
+  it("accepts an earlier V1 publication fact without sourceAuthorId", async () => {
+    const current = researchEvent("QUALIFY", 1, "PUBLISHED");
+    const payload = { ...(current.payload as Record<string, unknown>) };
+    delete payload.sourceAuthorId;
+    await projector.project({ ...current, payload });
+    const insert = query.mock.calls.find(([sql]) =>
+      String(sql).includes('INSERT INTO "activity_entries"'),
+    );
+    expect(insert?.[1]).toContain("guardian");
+  });
+
+  it("retracts on withdrawal and ignores older publication facts", async () => {
+    await projector.project(researchEvent("WITHDRAW", 4, "ARCHIVED"));
+    expect(
+      query.mock.calls.some(([sql]) =>
+        String(sql).includes('UPDATE "activity_entries"'),
+      ),
+    ).toBe(true);
+    expect(
+      query.mock.calls.some(([sql]) =>
+        String(sql).includes('INSERT INTO "activity_entries"'),
+      ),
+    ).toBe(false);
+    vi.clearAllMocks();
+    query.mockImplementation(async (sql) =>
+      String(sql).includes('SELECT "sequence"')
+        ? { rows: [{ sequence: 5 }] }
+        : { rowCount: 1 },
+    );
+    await projector.project(researchEvent("QUALIFY", 3, "PUBLISHED"));
+    expect(
+      query.mock.calls.some(([sql]) =>
+        String(sql).includes('UPDATE "activity_entries"'),
+      ),
+    ).toBe(false);
+    expect(
+      query.mock.calls.some(([sql]) =>
+        String(sql).includes('INSERT INTO "activity_entries"'),
+      ),
+    ).toBe(false);
+    expect(query.mock.calls.at(-1)?.[0]).toBe("COMMIT");
+  });
+
+  it("rejects forged Research Lab publication facts", async () => {
+    const forged = researchEvent("QUALIFY", 1, "PUBLISHED");
+    forged.producer = "dss.api.other";
+    await expect(projector.project(forged)).rejects.toThrow(
+      "Invalid Research Lab publication activity event.",
+    );
+    expect(query).not.toHaveBeenCalled();
+  });
 });
 
 /**

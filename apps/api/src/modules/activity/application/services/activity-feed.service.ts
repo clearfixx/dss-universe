@@ -134,7 +134,11 @@ export class ActivityFeedService {
     return entries.filter(
       (entry) =>
         !this.subjects.ownerCheckedModules.has(entry.module) ||
-        keys.has(entry.subjectType + ':' + entry.subjectId),
+        keys.has(
+          entry.module === 'RESEARCH_LAB'
+            ? `${entry.subjectType}:${entry.subjectId}:${entry.metadata?.factId ?? ''}`
+            : `${entry.subjectType}:${entry.subjectId}`,
+        ),
     );
   }
 

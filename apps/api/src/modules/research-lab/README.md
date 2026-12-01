@@ -38,4 +38,12 @@ the current viewer's audience and published active state, filters containers by
 their visible active pages, and omits descendants of hidden targets. Navigation
 does not grant access to the referenced content or change its ownership.
 
+Publication, replacement, rollback, archive, restore and tombstone append
+immutable, page-sequenced qualification facts in the same transaction as the
+page change and canonical Outbox event. Rollback retains the original source
+revision identity. Migration baseline facts anchor existing published pages
+without emitting retroactive reward events. Activity projects these facts and
+asks Research Lab to confirm both the latest fact and current audience at read
+time. Points and Achievements consumption remains a separate RL6 integration.
+
 🧭 A Wiki without history is just a text box with excellent confidence.
