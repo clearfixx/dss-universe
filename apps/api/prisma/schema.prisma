@@ -449,6 +449,7 @@ model User {
   pollsCreated            Poll[]
   pollBallots             PollBallot[]
   forumPostReports        ForumPostReport[]            @relation("ForumPostReporter")
+  forumPostBookmarks      ForumPostBookmark[]
   forumSignature          ForumSignature?
   forumSubmissions        ForumSubmission[]
   forumSignatureBans      ForumSignatureBan[]
@@ -3146,6 +3147,7 @@ model ForumPost {
   acceptedFor ForumTopic?          @relation("ForumAcceptedAnswer")
   network     ForumPostNetwork?
   reports     ForumPostReport[]
+  bookmarks   ForumPostBookmark[]
 
   @@unique([topicId, number])
   @@index([authorId, createdAt])
@@ -3188,6 +3190,21 @@ model ForumPostReport {
   @@index([status, createdAt])
   @@index([postId, status])
   @@map("forum_post_reports")
+}
+
+/// A member's private saved post.
+model ForumPostBookmark {
+  userId    String
+  postId    String
+  createdAt DateTime @default(now())
+
+  user User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  post ForumPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@id([userId, postId])
+  @@index([userId, createdAt])
+  @@index([postId])
+  @@map("forum_post_bookmarks")
 }
 
 enum ForumPremoderationMode {

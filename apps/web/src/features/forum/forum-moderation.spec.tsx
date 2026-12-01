@@ -7,6 +7,7 @@ vi.mock("next/navigation", () => ({
 vi.mock("./forum-actions", () => ({}));
 vi.mock("./forum-report-actions", () => ({}));
 vi.mock("./forum-signature-actions", () => ({}));
+vi.mock("./forum-bookmark-actions", () => ({}));
 vi.mock("./forum-network-actions", () => ({}));
 vi.mock("@/features/command-deck/ban-admin-actions", () => ({}));
 

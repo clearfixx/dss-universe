@@ -829,6 +829,24 @@ type ForumActivityStats {
   topicCount: Int!
 }
 
+type ForumBookmark {
+  author: ForumMember
+
+  """Null for hidden blocks and text hidden by reports."""
+  excerpt: String
+  forumTitle: String!
+  postId: ID!
+  postNumber: Int!
+  savedAt: DateTime!
+  topicId: ID!
+  topicTitle: String!
+}
+
+type ForumBookmarkPage {
+  items: [ForumBookmark!]!
+  total: Int!
+}
+
 type ForumCategory {
   active: Boolean!
 
@@ -1069,6 +1087,9 @@ type ForumPost {
   staffNotes: [ForumStaffNote!]!
   state: ForumPostState!
   topicId: ID!
+
+  """The signed-in viewer saved this post."""
+  viewerBookmarked: Boolean!
 
   """
   The signed-in viewer's active vote on this post: 1, -1 or null (none, reversed or guest).
@@ -2181,6 +2202,9 @@ type Mutation {
   selectCustomTitle(grantId: ID!): UserTitleGrant!
   selfPublishResearchDraft(input: ResearchSubmitInput!): ResearchRevisionReceipt!
   setForumAutoHideThreshold(threshold: Int!): Int!
+
+  """Returns whether the post is saved afterwards."""
+  setForumPostBookmark(postId: ID!, saved: Boolean!): Boolean!
   setForumPremoderation(forumId: ID!, mode: ForumPremoderationMode!, threshold: Int!): ForumPremoderationSetting!
   setForumSignaturesEnabled(enabled: Boolean!): Boolean!
   setForumTopicCurator(curatorId: ID, topicId: ID!): ForumTopic!
@@ -2789,6 +2813,7 @@ type Query {
   Staff sanctions journal across members, newest first. Optional filters: member, kind, active only.
   """
   moderationSanctions(activeOnly: Boolean! = false, kind: ModerationSanctionKind, limit: Int! = 20, page: Int! = 1, subjectId: ID): StaffSanctionJournal!
+  myForumBookmarks(limit: Int! = 20, page: Int! = 1): ForumBookmarkPage!
 
   """The viewer's own waiting and rejected posts."""
   myForumSubmissions(forumId: ID, topicId: ID): [ForumSubmission!]!

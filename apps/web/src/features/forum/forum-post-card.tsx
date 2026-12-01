@@ -406,6 +406,7 @@ export function ForumPostCard({
             path={path}
             canReply={canReply}
             signatureControl={post.signatureControl ?? null}
+            signedIn={Boolean(viewerId)}
             canReport={Boolean(viewerId) && post.author?.id !== viewerId}
             ban={
               banRules && post.author && post.author.id !== viewerId

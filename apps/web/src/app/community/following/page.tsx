@@ -11,8 +11,9 @@
  *
  * ⚠️ Important:
  * Signed-in only (guests go to login). Lists come from viewerForumTopics,
- * which already drops topics the viewer can no longer see. Tag
- * subscriptions have no API yet and stay «скоро».
+ * which already drops topics the viewer can no longer see. «Закладки» lists
+ * the member's saved posts (owner 2026-11-30). Tag subscriptions have no API
+ * yet and stay «скоро».
  *
  * 🚀 Build. Share. Grow.
  * ===============================================================
@@ -28,6 +29,8 @@ import {
   FORUM_PAGE_SIZE,
   loadViewerForumTopics,
 } from "@/features/forum/forum-data";
+import { loadForumBookmarks } from "@/features/forum/forum-bookmark-actions";
+import { ForumBookmarkList } from "@/features/forum/forum-bookmark-list";
 import { forumCount } from "@/features/forum/forum-format";
 import { searchPage } from "@/features/forum/forum-search-model";
 import { ForumStatePanel } from "@/features/forum/forum-states";
@@ -42,12 +45,13 @@ export const metadata: Metadata = {
   title: "Мої підписки | Спільнота DSS Universe",
 };
 
-type FollowTab = "topics" | "sections";
+type FollowTab = "topics" | "sections" | "bookmarks";
 
 const TABS: ReadonlyArray<{
   id: FollowTab;
   label: string;
-  collection: ForumViewerCollection;
+  /** Absent for bookmarks, which list posts rather than topics. */
+  collection?: ForumViewerCollection;
   empty: string;
 }> = [
   {
@@ -64,6 +68,12 @@ const TABS: ReadonlyArray<{
     empty:
       "Тут з’являться нові теми з розділів, за якими ви стежите. Натисніть «Стежити» на сторінці розділу.",
   },
+  {
+    id: "bookmarks",
+    label: "Закладки",
+    empty:
+      "У вас ще немає закладок. Натисніть значок закладки під дописом на форумі.",
+  },
 ];
 
 const PATH = "/community/following";
@@ -76,20 +86,24 @@ export default async function CommunityFollowingRoute({ searchParams }: Props) {
   const viewer = await loadSessionViewer();
   if (!viewer) redirect(`/login?returnTo=${encodeURIComponent(self)}`);
 
-  const [current, other] = await Promise.all([
-    loadViewerForumTopics(tab.collection, page),
+  // The open tab loads its page; the others only their totals.
+  const [topics, sections, bookmarks] = await Promise.all([
+    loadViewerForumTopics("SUBSCRIBED", tab.id === "topics" ? page : 1),
     loadViewerForumTopics(
-      TABS.find((item) => item.id !== tab.id)!.collection,
-      1,
+      "FOLLOWED_SECTIONS",
+      tab.id === "sections" ? page : 1,
     ),
+    loadForumBookmarks(tab.id === "bookmarks" ? page : 1, FORUM_PAGE_SIZE),
   ]);
   const totals: Record<FollowTab, number> = {
-    topics: tab.id === "topics" ? (current?.total ?? 0) : (other?.total ?? 0),
-    sections:
-      tab.id === "sections" ? (current?.total ?? 0) : (other?.total ?? 0),
+    topics: topics?.total ?? 0,
+    sections: sections?.total ?? 0,
+    bookmarks: bookmarks?.total ?? 0,
   };
-  const items = current?.items ?? [];
-  const pages = Math.max(1, Math.ceil((current?.total ?? 0) / FORUM_PAGE_SIZE));
+  const items = (tab.id === "topics" ? topics?.items : sections?.items) ?? [];
+  const saved = bookmarks?.items ?? [];
+  const empty = tab.id === "bookmarks" ? !saved.length : !items.length;
+  const pages = Math.max(1, Math.ceil(totals[tab.id] / FORUM_PAGE_SIZE));
   const href = (id: FollowTab, target = 1) => {
     const params = new URLSearchParams();
     if (id !== "topics") params.set("tab", id);
@@ -116,7 +130,7 @@ export default async function CommunityFollowingRoute({ searchParams }: Props) {
               Мої підписки
             </h1>
             <p className="text-sm text-slate-400">
-              Теми, за якими ви стежите, і нове в розділах, на які ви підписані.
+              Теми, за якими ви стежите, нове в розділах і збережені дописи.
             </p>
           </div>
         </header>
@@ -155,10 +169,12 @@ export default async function CommunityFollowingRoute({ searchParams }: Props) {
           aria-label={tab.label}
           className="overflow-hidden rounded-xl border border-white/[0.07] bg-card"
         >
-          {items.length === 0 ? (
+          {empty ? (
             <ForumStatePanel icon={<BellRing />} title="Поки що порожньо">
               {tab.empty}
             </ForumStatePanel>
+          ) : tab.id === "bookmarks" ? (
+            <ForumBookmarkList items={saved} />
           ) : (
             <ul>
               {items.map((topic) => (

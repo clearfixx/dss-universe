@@ -141,6 +141,7 @@ type Loaders = {
   section: DataLoader<string, SectionFacts | null>;
   cards: DataLoader<string, ForumMemberCard | null>;
   votes: DataLoader<string, number | null>;
+  bookmarks: DataLoader<string, boolean>;
   stats: DataLoader<string, ForumActivityStats>;
   forumModerators: DataLoader<string, string[]>;
   categoryModerators: DataLoader<string, string[]>;
@@ -195,6 +196,11 @@ export class ForumReadLoaders {
           if (!viewerId) return postIds.map(() => null);
           const votes = await this.reads.viewerVotes(viewerId, postIds);
           return postIds.map((id) => votes.get(id) ?? null);
+        }),
+        bookmarks: new DataLoader(async (postIds) => {
+          if (!viewerId) return postIds.map(() => false);
+          const saved = await this.reads.viewerBookmarks(viewerId, postIds);
+          return postIds.map((id) => saved.has(id));
         }),
         stats: new DataLoader(async (forumIds) => {
           const stats = await this.reads.forumStats(forumIds);
@@ -405,6 +411,16 @@ export class ForumPostReadResolver extends ForumReadResolverBase {
   })
   viewerVote(@Parent() post: ForumPostModel, @Context() ctx: RequestContext) {
     return this.loaders.for(ctx).votes.load(post.id);
+  }
+
+  @ResolveField(() => Boolean, {
+    description: 'The signed-in viewer saved this post.',
+  })
+  viewerBookmarked(
+    @Parent() post: ForumPostModel,
+    @Context() ctx: RequestContext,
+  ) {
+    return this.loaders.for(ctx).bookmarks.load(post.id);
   }
 
   @ResolveField(() => ForumMemberModel, {

@@ -24,7 +24,6 @@
  */
 import {
   Ban,
-  Bookmark,
   CheckCircle2,
   Eye,
   EyeOff,
@@ -71,6 +70,7 @@ import { banForumAuthor } from "@/features/command-deck/ban-admin-actions";
 import { useForumPostEdit } from "./forum-post-edit-scope";
 import { forumMemberName } from "./forum-format";
 import { ForumPostNetworkDialog } from "./forum-post-network-dialog";
+import { ForumBookmarkButton } from "./forum-bookmark-button";
 import { forumQuoteNode, forumReplyMention } from "./forum-quote-model";
 import { targetForumReply } from "./forum-topic-controls";
 
@@ -115,6 +115,7 @@ export function ForumPostActionBar({
   canReply,
   ban = null,
   canReport = false,
+  signedIn = false,
   signatureControl = null,
 }: {
   topicId: string;
@@ -123,6 +124,7 @@ export function ForumPostActionBar({
     number: number;
     state: string;
     documentJson?: string | null;
+    viewerBookmarked?: boolean;
     author?: {
       id: string;
       username: string;
@@ -141,6 +143,8 @@ export function ForumPostActionBar({
   canReply: boolean;
   /** A signed-in member looking at somebody else's post. */
   canReport?: boolean;
+  /** Bookmarks need an account. */
+  signedIn?: boolean;
   /** Set when the viewer may ban or restore the author's signature. */
   signatureControl?: "CAN_BAN" | "BANNED" | null;
   /** Set when the viewer may ban this author permanently. */
@@ -233,15 +237,13 @@ export function ForumPostActionBar({
           <Quote className="size-4" aria-hidden="true" />
           Цитата
         </button>
-        <button
-          type="button"
+        <ForumBookmarkButton
+          postId={post.id}
+          postNumber={post.number}
+          saved={post.viewerBookmarked ?? false}
+          signedIn={signedIn && visible}
           className={iconOnly}
-          disabled
-          title="Закладки — скоро"
-          aria-label="Додати в закладки (скоро)"
-        >
-          <Bookmark className="size-4" aria-hidden="true" />
-        </button>
+        />
         <button
           type="button"
           className={iconOnly}

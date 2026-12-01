@@ -92,6 +92,19 @@ export class PrismaForumReadModels {
     return new Map(rows.map((row) => [row.postId, row.value]));
   }
 
+  /** Which of the posts the viewer has saved. */
+  async viewerBookmarks(
+    viewerId: string,
+    postIds: readonly string[],
+  ): Promise<Set<string>> {
+    if (postIds.length === 0) return new Set();
+    const rows = await this.prisma.forumPostBookmark.findMany({
+      where: { userId: viewerId, postId: { in: [...postIds] } },
+      select: { postId: true },
+    });
+    return new Set(rows.map((row) => row.postId));
+  }
+
   /**
    * Visible posts per author in live topics (not trashed or merged away).
    * Hidden, deleted and purged posts do not count.

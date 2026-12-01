@@ -82,6 +82,7 @@ fragment ForumPostFields on ForumPost {
   state
   documentJson
   autoHidden
+  viewerBookmarked
   replyToNumber
   quotedNumbers
   revision
