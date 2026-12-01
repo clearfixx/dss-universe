@@ -249,8 +249,9 @@ export default async function CommunityHubRoute({ searchParams }: Props) {
       loadCommunityPulse(),
     ]);
   // The queue is for moderators; ban appeals are decided by administrators.
-  const [reportQueue, banAppeals, submissions] = await Promise.all([
+  const [reportQueue, autoHidden, banAppeals, submissions] = await Promise.all([
     moderation ? loadForumReportQueue(5) : null,
+    moderation ? loadForumReportQueue(5, true) : null,
     administers ? loadBanAppeals("PENDING", 1).catch(() => null) : null,
     moderation ? loadSubmissionQueue(5) : null,
   ]);
@@ -424,6 +425,7 @@ export default async function CommunityHubRoute({ searchParams }: Props) {
             {reportQueue ? (
               <ForumModQueue
                 queue={reportQueue}
+                autoHidden={autoHidden}
                 submissions={submissions}
                 appeals={
                   banAppeals

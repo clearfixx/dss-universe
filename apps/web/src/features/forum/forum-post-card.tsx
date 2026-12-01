@@ -288,6 +288,13 @@ export function ForumPostCard({
             ) : null}
           </header>
 
+          {post.autoHidden && post.documentJson ? (
+            <p className="rounded-lg bg-amber-400/10 px-3 py-2 text-sm text-amber-200 ring-1 ring-amber-400/30">
+              Приховано за скаргами до перевірки модератором. Текст бачать лише
+              автор і модератори.
+            </p>
+          ) : null}
+
           {visible && post.documentJson ? (
             <>
               {quotedElsewhere.length ? (
@@ -328,19 +335,21 @@ export function ForumPostCard({
           ) : (
             <div
               className={`flex items-start gap-3 rounded-lg p-3 text-sm ${
-                post.state === "HIDDEN"
+                post.state === "HIDDEN" || post.autoHidden
                   ? "bg-violet-500/10 text-violet-100 ring-1 ring-violet-500/30"
                   : "bg-rose-500/10 text-rose-100 ring-1 ring-rose-500/30"
               }`}
             >
-              {post.state === "HIDDEN" ? (
+              {post.state === "HIDDEN" || post.autoHidden ? (
                 <EyeOff className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
               ) : (
                 <Trash2 className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
               )}
               <div className="min-w-0 flex-1 space-y-1">
                 <p className="font-semibold">
-                  {TOMBSTONE[post.state] ?? "Допис недоступний."}
+                  {post.autoHidden
+                    ? "Допис приховано за скаргами до перевірки модератором."
+                    : (TOMBSTONE[post.state] ?? "Допис недоступний.")}
                 </p>
                 {post.moderation ? (
                   <p className="text-slate-300">
@@ -383,7 +392,9 @@ export function ForumPostCard({
             />
           ) : null}
 
-          {visible ? <ForumSignature text={post.authorSignature} /> : null}
+          {visible && post.documentJson ? (
+            <ForumSignature text={post.authorSignature} />
+          ) : null}
 
           {visible ? <div className="pt-1">{rating}</div> : null}
 

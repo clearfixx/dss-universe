@@ -3129,6 +3129,8 @@ model ForumPost {
   moderatedAt       DateTime?
   moderatedById     String?
   moderationReason  String?
+  /// Set while enough reports keep the text from readers; the state stays.
+  autoHiddenAt      DateTime?
   purgedAt          DateTime?
   purgedById        String?
   purgeReason       String?
@@ -3244,6 +3246,16 @@ model ForumSignature {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("forum_signatures")
+}
+
+/// How many reporters hide a post; no row means the default, 0 turns it off.
+model ForumReportSettings {
+  id                String   @id
+  autoHideThreshold Int
+  updatedById       String
+  updatedAt         DateTime @updatedAt
+
+  @@map("forum_report_settings")
 }
 
 /// The platform switch; no row means signatures are allowed.

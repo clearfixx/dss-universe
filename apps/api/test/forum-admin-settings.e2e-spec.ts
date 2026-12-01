@@ -570,6 +570,87 @@ describe('Forum admin settings (e2e)', () => {
     await expect(shown()).resolves.toBe('Build.\nShare.');
   });
 
+  it('hides a post once enough established members report it', async () => {
+    const { admin, categoryId, forumId } = await section();
+    const keeper = await user();
+    await structure.assignModerator(admin, categoryId, keeper, forumId);
+    const author = await user();
+    await rested(author);
+    const topic = await open(author, forumId, 'Reported opening post');
+    const { id: postId } = await fixture.prisma.forumPost.findFirstOrThrow({
+      where: { topicId: topic.id, number: 1 },
+      select: { id: true },
+    });
+    const established = async () => {
+      const id = await user();
+      await fixture.prisma.user.update({
+        where: { id },
+        data: { createdAt: new Date(Date.now() - 8 * 86_400_000) },
+      });
+      return id;
+    };
+    const flag = (id: string, post = postId) =>
+      reports.report(id, post, ForumReportCategory.SPAM, null);
+    const read = async (viewerId: string | null) =>
+      (await topics.posts(viewerId, topic.id, 1, 20)).items[0];
+
+    await expect(reports.setAutoHideThreshold(keeper, 2)).rejects.toMatchObject(
+      { code: 'ACCESS_DENIED' },
+    );
+    await expect(reports.autoHideThreshold()).resolves.toBe(3);
+    await reports.setAutoHideThreshold(admin, 2);
+
+    // A fresh account reaches the queue but does not count.
+    const first = await established();
+    await flag(first);
+    await flag(await user());
+    await expect(read(null)).resolves.toMatchObject({ autoHidden: false });
+
+    const second = await established();
+    await flag(second);
+    await expect(read(null)).resolves.toMatchObject({
+      autoHidden: true,
+      documentJson: null,
+      state: 'VISIBLE',
+    });
+    for (const insider of [author, keeper]) {
+      const seen = await read(insider);
+      expect(seen.documentJson).not.toBeNull();
+    }
+    await expect(reports.queue(keeper, 10)).resolves.toMatchObject({
+      items: [{ postId, autoHidden: true }],
+    });
+
+    await expect(reports.queue(keeper, 10, true)).resolves.toMatchObject({
+      total: 1,
+    });
+
+    // A dismissal gives the text back, and the same people cannot re-hide it.
+    await reports.dismiss(keeper, postId);
+    await expect(read(null)).resolves.toMatchObject({ autoHidden: false });
+    await flag(first);
+    await flag(second);
+    await expect(read(null)).resolves.toMatchObject({ autoHidden: false });
+    await flag(await established());
+    await flag(await established());
+    await expect(read(null)).resolves.toMatchObject({ autoHidden: true });
+
+    // A post of the team is only queued.
+    const teamTopic = await open(keeper, forumId, 'Reported team post');
+    const teamPost = await fixture.prisma.forumPost.findFirstOrThrow({
+      where: { topicId: teamTopic.id },
+      select: { id: true },
+    });
+    await flag(await established(), teamPost.id);
+    await flag(await established(), teamPost.id);
+    await expect(
+      fixture.prisma.forumPost.findUniqueOrThrow({
+        where: { id: teamPost.id },
+      }),
+    ).resolves.toMatchObject({ autoHiddenAt: null });
+    await reports.setAutoHideThreshold(admin, 0);
+  });
+
   it('keeps the tags and the poll of a held topic', async () => {
     const { admin, forumId } = await section();
     const author = await user();

@@ -326,12 +326,15 @@ export class ForumModerationService {
           target === 'VISIBLE'
             ? {
                 state: 'VISIBLE',
+                autoHiddenAt: null,
                 moderatedAt: null,
                 moderatedById: null,
                 moderationReason: null,
               }
             : {
                 state: target,
+                // A moderator's decision replaces the automatic one.
+                autoHiddenAt: null,
                 moderatedAt: new Date(),
                 moderatedById: actorId,
                 moderationReason: normalized,

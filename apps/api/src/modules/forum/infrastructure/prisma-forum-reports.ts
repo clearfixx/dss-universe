@@ -12,11 +12,13 @@
  * 🧠 Responsibilities:
  * • a member reports a visible post of someone else once while it is open;
  * • each moderator sees only posts of sections they may moderate;
+ * • hides the text of a post once enough different members report it;
  * • every decision is audited.
  *
  * ⚠️ Important:
  * Hiding or deleting a post closes its open reports as upheld inside the
- * moderation transaction. Reporter names are for moderators only.
+ * moderation transaction. Reporter names are for moderators only. Auto-hiding
+ * never changes the post state, so counters and the topic stay as they are.
  *
  * 🚀 Build. Share. Grow.
  * ===============================================================
@@ -33,10 +35,16 @@ import {
   type ForumViewerFactsReader,
 } from '../contracts/forum-viewer-facts.contract';
 import { ForumCommandError } from '../domain/errors/forum-command.error';
+import {
+  AUTOHIDE_DEFAULT_THRESHOLD,
+  AUTOHIDE_MAX_THRESHOLD,
+  reporterCountsSince,
+} from '../domain/forum-autohide.rules';
 import type { ForumViewerFacts } from '../domain/types/forum-structure.type';
 import { ForumTopicsService } from './prisma-forum-topics';
 
 export const REPORT_COMMENT_MAX = 500;
+const SETTINGS_ID = 'forum';
 /** Newest open reports considered by the queue. */
 const QUEUE_WINDOW = 500;
 const EXCERPT_LENGTH = 200;
@@ -56,6 +64,8 @@ export type ForumReportedPost = {
   forumTitle: string;
   authorId: string;
   excerpt: string;
+  /** The text is already hidden from readers by the reports. */
+  autoHidden: boolean;
   /** The reason named most often. */
   category: ForumReportCategory;
   reports: ForumReportView[];
@@ -70,6 +80,53 @@ export class ForumReportsService {
     private readonly viewers: ForumViewerFactsReader,
     private readonly topics: ForumTopicsService,
   ) {}
+
+  async autoHideThreshold(): Promise<number> {
+    const row = await this.prisma.forumReportSettings.findUnique({
+      where: { id: SETTINGS_ID },
+      select: { autoHideThreshold: true },
+    });
+    return row?.autoHideThreshold ?? AUTOHIDE_DEFAULT_THRESHOLD;
+  }
+
+  /** Administrators choose the threshold; 0 turns auto-hiding off. */
+  async setAutoHideThreshold(
+    actorId: string,
+    threshold: number,
+  ): Promise<number> {
+    const viewer = await this.viewer(actorId);
+    if (!viewer.seesAllCategories) this.denied();
+    if (
+      !Number.isInteger(threshold) ||
+      threshold < 0 ||
+      threshold > AUTOHIDE_MAX_THRESHOLD
+    ) {
+      throw new ForumCommandError(
+        'INVALID_INPUT',
+        `The threshold is 0 to ${AUTOHIDE_MAX_THRESHOLD}.`,
+      );
+    }
+    await this.prisma.$transaction(async (tx) => {
+      await tx.forumReportSettings.upsert({
+        where: { id: SETTINGS_ID },
+        create: {
+          id: SETTINGS_ID,
+          autoHideThreshold: threshold,
+          updatedById: actorId,
+        },
+        update: { autoHideThreshold: threshold, updatedById: actorId },
+      });
+      await this.audit.append(tx, {
+        action: 'forum.report_settings_updated',
+        actorType: 'USER',
+        actorId,
+        targetType: 'ForumReportSettings',
+        targetId: SETTINGS_ID,
+        metadata: { autoHideThreshold: threshold },
+      });
+    });
+    return threshold;
+  }
 
   async report(
     actorId: string,
@@ -102,7 +159,16 @@ export class ForumReportsService {
     if (category === ForumReportCategory.OTHER && !text) {
       throw new ForumCommandError('INVALID_INPUT', 'Explain the reason.');
     }
+    // Posts of the team are only queued, never hidden automatically.
+    const threshold = (await this.moderates(
+      await this.viewers.read(post.authorId, new Date()),
+      post.topicId,
+    ))
+      ? 0
+      : await this.autoHideThreshold();
     await this.prisma.$transaction(async (tx) => {
+      // Serialises reports of one post, so the count below is complete.
+      await tx.$queryRaw`SELECT "id" FROM "forum_posts" WHERE "id" = ${postId} FOR UPDATE`;
       // The partial unique index settles concurrent duplicates.
       const created = await tx.forumPostReport.createMany({
         data: [
@@ -126,20 +192,65 @@ export class ForumReportsService {
         category,
         number: post.number,
       });
+      if (threshold > 0) {
+        await this.autoHide(tx, actorId, postId, post.number, threshold);
+      }
     });
     return true;
+  }
+
+  /**
+   * Counts the different members with an open report who are old enough.
+   * Someone whose report of this post was once found false does not count,
+   * so the same group cannot hide it again.
+   */
+  private async autoHide(
+    tx: TransactionClient,
+    actorId: string,
+    postId: string,
+    number: number,
+    threshold: number,
+  ) {
+    const dismissed = await tx.forumPostReport.findMany({
+      where: { postId, status: 'DISMISSED' },
+      select: { reporterId: true },
+    });
+    const reporters = await tx.forumPostReport.count({
+      where: {
+        postId,
+        status: 'OPEN',
+        reporterId: { notIn: dismissed.map(({ reporterId }) => reporterId) },
+        reporter: { createdAt: { lte: reporterCountsSince(new Date()) } },
+      },
+    });
+    if (reporters < threshold) return;
+    const hidden = await tx.forumPost.updateMany({
+      where: { id: postId, state: 'VISIBLE', autoHiddenAt: null },
+      data: { autoHiddenAt: new Date() },
+    });
+    if (hidden.count !== 1) return;
+    await this.record(tx, actorId, postId, 'forum.post_auto_hidden', {
+      reporters,
+      threshold,
+      number,
+    });
   }
 
   /** Reported posts the actor may moderate, most reported first. */
   async queue(
     actorId: string,
     limit: number,
+    autoHiddenOnly = false,
   ): Promise<{ total: number; items: ForumReportedPost[] }> {
     const viewer = await this.viewer(actorId);
     const rows = await this.prisma.forumPostReport.findMany({
       where: {
         status: 'OPEN',
-        post: { state: 'VISIBLE', topic: { state: { not: 'TRASHED' } } },
+        post: {
+          state: 'VISIBLE',
+          topic: { state: { not: 'TRASHED' } },
+          ...(autoHiddenOnly ? { autoHiddenAt: { not: null } } : {}),
+        },
       },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       take: QUEUE_WINDOW,
@@ -155,6 +266,7 @@ export class ForumReportsService {
             topicId: true,
             authorId: true,
             plainText: true,
+            autoHiddenAt: true,
             topic: {
               select: { title: true, forum: { select: { title: true } } },
             },
@@ -183,6 +295,7 @@ export class ForumReportsService {
           .replace(/\s+/g, ' ')
           .trim()
           .slice(0, EXCERPT_LENGTH),
+        autoHidden: post.autoHiddenAt !== null,
         category: row.category,
         reports: [],
       };
@@ -224,6 +337,11 @@ export class ForumReportsService {
       if (closed.count === 0) {
         throw new ForumCommandError('CONFLICT', 'No open reports remain.');
       }
+      // A false report gives the text back to readers.
+      await tx.forumPost.updateMany({
+        where: { id: postId },
+        data: { autoHiddenAt: null },
+      });
       await this.record(tx, actorId, postId, 'forum.post_reports_dismissed', {
         count: closed.count,
         number: post.number,

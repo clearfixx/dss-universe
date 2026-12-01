@@ -28,6 +28,8 @@ import {
   loadSupermoderators,
 } from "@/features/command-deck/command-deck-data";
 import { CommunityHubSettings } from "@/features/command-deck/community-hub-settings";
+import { AutoHideCard } from "@/features/command-deck/auto-hide-card";
+import { loadAutoHideThreshold } from "@/features/forum/forum-report-actions";
 import { PremoderationCard } from "@/features/command-deck/premoderation-card";
 import { loadPremoderation } from "@/features/forum/forum-premoderation-actions";
 import { SignatureSwitch } from "@/features/command-deck/signature-switch";
@@ -81,6 +83,8 @@ export default async function CommunityHubAdminPage({ searchParams }: Props) {
   const premoderation =
     selected?.kind === "forum" ? await loadPremoderation(selected.id) : null;
 
+  const autoHideThreshold = selected ? null : await loadAutoHideThreshold();
+
   return (
     <CommandDeckFrame
       breadcrumbs={[
@@ -107,6 +111,9 @@ export default async function CommunityHubAdminPage({ searchParams }: Props) {
       ) : null}
       {!selected && signaturesEnabled !== null ? (
         <SignatureSwitch initial={signaturesEnabled} />
+      ) : null}
+      {autoHideThreshold !== null ? (
+        <AutoHideCard initial={autoHideThreshold} />
       ) : null}
     </CommandDeckFrame>
   );

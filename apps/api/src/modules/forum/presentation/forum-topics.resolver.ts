@@ -274,6 +274,10 @@ export class ForumPostModel {
     description: 'Null for tombstones the viewer may not read.',
   })
   documentJson!: string | null;
+  @Field({
+    description: 'Hidden by reports until a moderator decides.',
+  })
+  autoHidden!: boolean;
   @Field(() => Int, { nullable: true }) replyToNumber!: number | null;
   @Field(() => [Int]) quotedNumbers!: number[];
   @Field(() => Int) revision!: number;
