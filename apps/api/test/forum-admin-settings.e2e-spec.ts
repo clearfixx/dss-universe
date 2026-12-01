@@ -25,6 +25,7 @@ import {
   FORUM_ACCESS_ROLES,
   type ForumAccessGrant,
 } from '@api/modules/forum/domain/forum-access.rules';
+import { ForumBookmarksService } from '@api/modules/forum/infrastructure/prisma-forum-bookmarks';
 import { ForumCurationService } from '@api/modules/forum/infrastructure/prisma-forum-curation';
 import { ForumModerationService } from '@api/modules/forum/infrastructure/prisma-forum-moderation';
 import { ForumReportCategory } from '@api/modules/forum/domain/types/forum-report.type';
@@ -568,6 +569,65 @@ describe('Forum admin settings (e2e)', () => {
     await expect(shown()).resolves.toBeNull();
     await signatures.setEnabled(admin, true);
     await expect(shown()).resolves.toBe('Build.\nShare.');
+  });
+
+  it('keeps private bookmarks of posts the member may still read', async () => {
+    const { admin, forumId } = await section();
+    const bookmarks = new ForumBookmarksService(
+      fixture.prisma,
+      {
+        read: (subjectId: string | null) =>
+          Promise.resolve({
+            subjectId,
+            accessRole: 'MEMBER' as const,
+            audienceKeys: [],
+            seesAllCategories: false,
+            moderatesAllCategories: false,
+            canAssignModerators: false,
+            canPurgeContent: false,
+            ...(subjectId ? facts.get(subjectId) : {}),
+          }),
+      },
+      topics,
+    );
+    const reader = await user();
+    const topic = await open(admin, forumId, 'Worth saving');
+    const { id: postId } = await fixture.prisma.forumPost.findFirstOrThrow({
+      where: { topicId: topic.id },
+      select: { id: true },
+    });
+
+    await expect(bookmarks.set(reader, postId, true)).resolves.toBe(true);
+    await expect(bookmarks.set(reader, postId, true)).resolves.toBe(true);
+    await expect(bookmarks.list(reader, 1, 20)).resolves.toMatchObject({
+      total: 1,
+      items: [{ postId, topicTitle: 'Worth saving' }],
+    });
+    await expect(bookmarks.list(admin, 1, 20)).resolves.toMatchObject({
+      total: 0,
+    });
+
+    // Text hidden by reports is not repeated in the list.
+    await fixture.prisma.forumPost.update({
+      where: { id: postId },
+      data: { autoHiddenAt: new Date() },
+    });
+    await expect(bookmarks.list(reader, 1, 20)).resolves.toMatchObject({
+      items: [{ excerpt: null }],
+    });
+
+    // A topic in the trash leaves the list; the mark can still be removed.
+    await moderation.trashTopic(admin, topic.id);
+    await expect(bookmarks.list(reader, 1, 20)).resolves.toMatchObject({
+      total: 0,
+    });
+    await expect(bookmarks.set(reader, postId, true)).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+    });
+    await expect(bookmarks.set(reader, postId, false)).resolves.toBe(false);
+    await expect(
+      fixture.prisma.forumPostBookmark.count({ where: { userId: reader } }),
+    ).resolves.toBe(0);
   });
 
   it('hides a post once enough established members report it', async () => {
