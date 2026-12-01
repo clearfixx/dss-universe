@@ -363,6 +363,15 @@ enum ResearchPublicationFactCause {
   TOMBSTONED
 }
 
+enum ResearchSubscriptionTargetType {
+  PAGE
+  CATEGORY
+  MANUAL
+  COLLECTION
+  TECHNOLOGY
+  AUTHOR
+}
+
 enum ResearchProtectionLevel {
   OPEN
   TRUSTED
@@ -500,6 +509,7 @@ model User {
   researchDrafts          ResearchDraft[]
   researchRevisions       ResearchRevision[]           @relation("ResearchRevisionAuthor")
   researchReviewDecisions ResearchReviewDecision[]     @relation("ResearchReviewActor")
+  researchSubscriptions   ResearchSubscription[]
 
   refreshTokenHash String?
   emailVerifiedAt  DateTime?
@@ -1137,6 +1147,21 @@ model ResearchPublicationFact {
   @@index([sourceRevisionId, sequence])
   @@index([pageId, occurredAt, id])
   @@map("research_publication_facts")
+}
+
+model ResearchSubscription {
+  id           String                         @id @default(uuid()) @db.Uuid
+  subscriberId String
+  targetType   ResearchSubscriptionTargetType
+  targetId     String
+  createdAt    DateTime                       @default(now())
+
+  subscriber User @relation(fields: [subscriberId], references: [id], onDelete: Cascade)
+
+  @@unique([subscriberId, targetType, targetId])
+  @@index([targetType, targetId, createdAt, id])
+  @@index([subscriberId, createdAt, id])
+  @@map("research_subscriptions")
 }
 
 model ResearchPageAudienceGroup {
