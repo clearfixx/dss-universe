@@ -49,6 +49,15 @@ applied there. Whether the reader may still see the source is decided at read
 time by root composition, so an entry never reveals a hidden post. Forum
 posts are the only producer so far.
 
+Research Lab publication notifications use a separate inbox projected by the
+Worker from canonical publication facts. A page sequence cursor makes replay
+and out-of-order delivery idempotent. The event contains only stable IDs and
+the page's subscription targets at publication time; subscribers added later
+do not receive older facts. A withdrawal retracts active entries. The
+`SUBSCRIPTIONS` in-app preference is checked when projecting. The GraphQL feed
+uses Research Lab's current publication and audience decision before showing
+an entry or counting it as unread.
+
 ## Future Phase 15 boundary
 
 This module will later own:

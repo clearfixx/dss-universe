@@ -37,6 +37,7 @@ import {
   FORUM_PAGE_SIZE,
   loadAccountBanRules,
   loadForumCategories,
+  loadForumGates,
   loadForumThread,
   loadForumTopicPoll,
   loadForumTopicViewerState,
@@ -46,6 +47,8 @@ import { forumMemberName } from "@/features/forum/forum-format";
 import type { ForumReplySort } from "@/gql/graphql";
 import { ForumPoll } from "@/features/forum/forum-poll";
 import { ForumPostCard } from "@/features/forum/forum-post-card";
+import { lockedForumGateIds } from "@/features/forum/forum-gate-model";
+import { ForumGates } from "@/features/forum/forum-gate-notice";
 import { ForumMySubmissions } from "@/features/forum/forum-my-submissions";
 import { loadMySubmissions } from "@/features/forum/forum-premoderation-actions";
 import { ForumReplyComposer } from "@/features/forum/forum-reply-composer";
@@ -115,6 +118,9 @@ export default async function ForumTopicRoute({ params, searchParams }: Props) {
   const lastNumber = Math.max(0, ...posts.items.map((post) => post.number));
   const openingPost = posts.items.find((post) => post.number === 1);
   const replyPosts = posts.items.filter((post) => post.number !== 1);
+  const gates = await loadForumGates(
+    lockedForumGateIds(posts.items.map((post) => post.documentJson)),
+  );
   const pageHref = (target: number, order: ForumReplySort = sort) => {
     const next = new URLSearchParams();
     if (order !== "OLDEST") next.set("sort", order);
@@ -310,7 +316,9 @@ export default async function ForumTopicRoute({ params, searchParams }: Props) {
             <ForumPoll poll={poll} signedIn={viewer !== null} path={path} />
           ) : null}
 
-          {openingPost ? renderPost(openingPost) : null}
+          <ForumGates signedIn={viewer !== null} byId={gates}>
+            {openingPost ? renderPost(openingPost) : null}
+          </ForumGates>
 
           <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
             <h2 className="text-base font-semibold">
@@ -344,7 +352,9 @@ export default async function ForumTopicRoute({ params, searchParams }: Props) {
               aria-label="Відповіді"
               className="divide-y divide-border overflow-hidden rounded-card border border-border bg-card"
             >
-              {replyPosts.map((post) => renderPost(post, true))}
+              <ForumGates signedIn={viewer !== null} byId={gates}>
+                {replyPosts.map((post) => renderPost(post, true))}
+              </ForumGates>
             </section>
           ) : null}
 
@@ -380,6 +390,15 @@ export default async function ForumTopicRoute({ params, searchParams }: Props) {
 
           {canWrite ? (
             <ForumReplyComposer
+              author={
+                viewer && {
+                  ...viewer,
+                  // The generated placeholder is not served here; show initials.
+                  avatarUrl: viewer.avatarUrl?.includes("/avatars/fallback/")
+                    ? null
+                    : viewer.avatarUrl,
+                }
+              }
               topicId={topic.id}
               path={pageHref(page)}
               lastPage={sort === "OLDEST" ? pageHref(pages) : pageHref(1)}

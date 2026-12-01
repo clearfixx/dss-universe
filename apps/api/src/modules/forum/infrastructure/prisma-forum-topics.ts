@@ -107,6 +107,7 @@ const MODERATION_AUDIT_ACTIONS = [
   'forum.post_restored',
   'forum.post_purged',
   'forum.topic_trashed',
+  'forum.topic_purged',
   'forum.topic_restored',
   'forum.topic_archived',
   'forum.topic_unarchived',
@@ -623,6 +624,7 @@ export class ForumTopicsService implements ForumInteractionDecisions {
     const where: Prisma.ForumTopicWhereInput = {
       forumId: { in: forumId !== null ? [forumId] : moderated },
       state: 'TRASHED',
+      purgedAt: null,
       mergedIntoTopicId: null,
       ...(term ? { title: { contains: term, mode: 'insensitive' } } : {}),
     };
@@ -674,6 +676,7 @@ export class ForumTopicsService implements ForumInteractionDecisions {
         where: {
           forumId: { in: moderated },
           state: 'TRASHED',
+          purgedAt: null,
           mergedIntoTopicId: null,
         },
       }),
@@ -737,7 +740,7 @@ export class ForumTopicsService implements ForumInteractionDecisions {
   }
 
   /** Visible sections the viewer moderates (every one for supermoderators). */
-  private async moderatedForumIds(viewer: ForumViewerFacts): Promise<string[]> {
+  async moderatedForumIds(viewer: ForumViewerFacts): Promise<string[]> {
     if (viewer.subjectId === null) return [];
     const visible = await this.visibleForumIds(viewer);
     if (viewer.seesAllCategories || viewer.moderatesAllCategories) {
@@ -1959,6 +1962,8 @@ export class ForumTopicsService implements ForumInteractionDecisions {
       mergedIntoTopicId: row.mergedIntoTopicId,
       trashedAt: row.state === 'TRASHED' ? row.trashedAt : null,
       trashedById: row.state === 'TRASHED' ? row.trashedById : null,
+      trashReason: row.state === 'TRASHED' ? row.trashReason : null,
+      trashComment: row.state === 'TRASHED' ? row.trashComment : null,
       tags,
       createdAt: row.createdAt,
     };

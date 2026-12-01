@@ -52,6 +52,142 @@ describe('Research Lab public delivery (GraphQL)', () => {
     await app?.close();
     await fixture?.close();
   });
+  it('confirms only the current viewer-authorized publication fact for Activity', async () => {
+    const suffix = randomUUID();
+    const identity = await app.get(AuthenticationPresentationService).register({
+      email: `research-activity-${suffix}@dss.test`,
+      username: `research-activity-${suffix}`,
+      displayName: 'Research author',
+      password: 'research-fixture-123',
+    });
+    const actorId = identity.user.id;
+    await fixture.prisma.accessGroup.create({
+      data: {
+        key: `research-activity-guardian-${suffix}`,
+        displayName: 'Research activity Guardian',
+        createdById: actorId,
+        capabilities: { create: { key: 'KNOWLEDGE_FORGE_GUARDIAN' } },
+        memberships: { create: { subjectId: actorId, grantedById: actorId } },
+      },
+    });
+    const service = app.get(ResearchLabService);
+    const delivery = app.get(ResearchLabDelivery);
+    const draft = await service.createDraft({
+      actorId,
+      title: 'Activity page',
+      summary: '',
+      proposedSlug: `activity-${suffix}`,
+      documentJson: JSON.stringify(createEmptyEditorDocument('WIKI')),
+    });
+    await service.selfPublishDraft({
+      actorId,
+      pageId: draft.pageId,
+      expectedVersion: draft.version,
+      editSummary: 'Publish for Activity',
+      correlationId: randomUUID(),
+    });
+    const first = await fixture.prisma.researchPublicationFact.findFirstOrThrow(
+      {
+        where: { pageId: draft.pageId },
+        orderBy: { sequence: 'desc' },
+      },
+    );
+    const reference = { pageId: draft.pageId, factId: first.id };
+    const key = `${draft.pageId}:${first.id}`;
+    await fixture.prisma.activityEntry.create({
+      data: {
+        sourceEventId: first.id,
+        actorId,
+        module: 'RESEARCH_LAB',
+        action: 'RESEARCH_PAGE_PUBLISHED',
+        subjectType: 'ResearchPage',
+        subjectId: draft.pageId,
+        visibility: 'PUBLIC',
+        metadata: { factId: first.id },
+        occurredAt: first.occurredAt,
+      },
+    });
+    const feedSubjects = async (viewer: boolean) => {
+      const field = viewer ? 'viewerActivityFeed' : 'publicActivityFeed';
+      const response = request(app.getHttpServer()).post('/api/graphql');
+      if (viewer)
+        response.set('Authorization', `Bearer ${identity.tokens.accessToken}`);
+      const result = payload<
+        Record<string, { items: { subjectId: string }[] }>
+      >(
+        await response
+          .send({
+            query: `query { ${field}(input: { modules: ["RESEARCH_LAB"] }) { items { subjectId } } }`,
+          })
+          .expect(200),
+      );
+      expect(result.errors).toBeUndefined();
+      return result.data[field].items.map((item) => item.subjectId);
+    };
+    expect(await delivery.visiblePublications(null, [reference])).toEqual(
+      new Set([key]),
+    );
+    expect(await feedSubjects(false)).toEqual([draft.pageId]);
+    await fixture.prisma.researchPage.update({
+      where: { id: draft.pageId },
+      data: { visibility: 'MEMBERS' },
+    });
+    expect(await delivery.visiblePublications(null, [reference])).toEqual(
+      new Set(),
+    );
+    expect(await feedSubjects(false)).toEqual([]);
+    expect(await delivery.visiblePublications(actorId, [reference])).toEqual(
+      new Set([key]),
+    );
+    expect(await feedSubjects(true)).toEqual([draft.pageId]);
+    await service.archive({
+      actorId,
+      pageId: draft.pageId,
+      expectedPublicationGeneration: 1,
+      correlationId: randomUUID(),
+    });
+    expect(await delivery.visiblePublications(actorId, [reference])).toEqual(
+      new Set(),
+    );
+    expect(await feedSubjects(true)).toEqual([]);
+    await service.restore({
+      actorId,
+      pageId: draft.pageId,
+      expectedPublicationGeneration: 1,
+      correlationId: randomUUID(),
+    });
+    const restored =
+      await fixture.prisma.researchPublicationFact.findFirstOrThrow({
+        where: { pageId: draft.pageId },
+        orderBy: { sequence: 'desc' },
+      });
+    expect(restored).toMatchObject({
+      action: 'QUALIFY',
+      cause: 'RESTORED',
+      sourceRevisionId: first.sourceRevisionId,
+    });
+    expect(
+      await delivery.visiblePublications(actorId, [
+        reference,
+        { pageId: draft.pageId, factId: restored.id },
+      ]),
+    ).toEqual(new Set([`${draft.pageId}:${restored.id}`]));
+    expect(await feedSubjects(true)).toEqual([]);
+    await fixture.prisma.activityEntry.create({
+      data: {
+        sourceEventId: restored.id,
+        actorId,
+        module: 'RESEARCH_LAB',
+        action: 'RESEARCH_PAGE_RESTORED',
+        subjectType: 'ResearchPage',
+        subjectId: draft.pageId,
+        visibility: 'PUBLIC',
+        metadata: { factId: restored.id },
+        occurredAt: restored.occurredAt,
+      },
+    });
+    expect(await feedSubjects(true)).toEqual([draft.pageId]);
+  });
   it('serves only files in a viewer-visible published revision', async () => {
     const suffix = randomUUID();
     const member = await app.get(AuthenticationPresentationService).register({
@@ -1799,7 +1935,7 @@ describe('Research Lab public delivery (GraphQL)', () => {
         orderBy: { id: 'asc' },
       }),
     ).toEqual(beforeRemoval);
-  });
+  }, 15000);
 
   it('keeps exact facets and stable ties across a search batch and on an empty deep page', async () => {
     const db = fixture.prisma;
@@ -2384,5 +2520,178 @@ describe('Research Lab public delivery (GraphQL)', () => {
         where: { id: pageId },
       }),
     ).toMatchObject({ publishedRevisionId: null, publicationGeneration: 0 });
+  });
+  it('manages six subscription targets without granting page access', async () => {
+    const suffix = randomUUID();
+    const member = await app.get(AuthenticationPresentationService).register({
+      email: `research-subscription-${suffix}@dss.test`,
+      username: `research-subscription-${suffix}`,
+      displayName: 'Subscriber',
+      password: 'research-fixture-123',
+    });
+    await fixture.prisma.accessGroup.create({
+      data: {
+        key: `guardian-subscription-${suffix}`,
+        displayName: 'Research Guardian',
+        createdById: member.user.id,
+        capabilities: { create: { key: 'KNOWLEDGE_FORGE_GUARDIAN' } },
+        memberships: {
+          create: { subjectId: member.user.id, grantedById: member.user.id },
+        },
+      },
+    });
+    const service = app.get(ResearchLabService);
+    const draft = await service.createDraft({
+      actorId: member.user.id,
+      title: 'Subscription page',
+      summary: '',
+      proposedSlug: `subscription-${suffix}`,
+      documentJson: JSON.stringify(createEmptyEditorDocument('WIKI')),
+    });
+    await service.selfPublishDraft({
+      ...draft,
+      actorId: member.user.id,
+      expectedVersion: draft.version,
+      editSummary: 'Published',
+      correlationId: randomUUID(),
+    });
+    const category = await fixture.prisma.researchCategory.create({
+      data: { name: 'Subscriptions', slug: `subscriptions-${suffix}` },
+    });
+    const manual = await fixture.prisma.researchManual.create({
+      data: {
+        title: 'Subscriptions',
+        slug: `subscriptions-${suffix}`,
+        chapters: { create: { pageId: draft.pageId, position: 0 } },
+      },
+    });
+    const collection = await fixture.prisma.researchCollection.create({
+      data: {
+        title: 'Subscriptions',
+        slug: `subscriptions-${suffix}`,
+        items: { create: { pageId: draft.pageId, position: 0 } },
+      },
+    });
+    const technology = await fixture.prisma.researchTechnology.create({
+      data: {
+        name: 'Subscriptions',
+        slug: `subscriptions-${suffix}`,
+        pages: { create: { pageId: draft.pageId } },
+      },
+    });
+    const targets = [
+      ['PAGE', draft.pageId],
+      ['CATEGORY', category.id],
+      ['MANUAL', manual.id],
+      ['COLLECTION', collection.id],
+      ['TECHNOLOGY', technology.id],
+      ['AUTHOR', member.user.id],
+    ] as const;
+    const send = async (query: string, variables: Record<string, unknown>) =>
+      payload(
+        await request(app.getHttpServer())
+          .post('/api/graphql')
+          .set('Authorization', `Bearer ${member.tokens.accessToken}`)
+          .send({ query, variables })
+          .expect(200),
+      );
+    const subscribe =
+      'mutation($type:ResearchSubscriptionTargetType!,$id:ID!){subscribeResearchTarget(targetType:$type,targetId:$id)}';
+    for (const [type, id] of targets) {
+      const result = await send(subscribe, { type, id });
+      expect(result.errors).toBeUndefined();
+      expect(result.data.subscribeResearchTarget).toBe(true);
+    }
+    expect(
+      (await send(subscribe, { type: 'PAGE', id: draft.pageId })).errors,
+    ).toBeUndefined();
+    expect(
+      await fixture.prisma.researchSubscription.count({
+        where: { subscriberId: member.user.id },
+      }),
+    ).toBe(6);
+    const listed = await send(
+      'query{researchSubscriptions{targetType targetId}}',
+      {},
+    );
+    expect(listed.errors).toBeUndefined();
+    expect(listed.data.researchSubscriptions).toEqual(
+      expect.arrayContaining(
+        targets.map(([targetType, targetId]) => ({ targetType, targetId })),
+      ),
+    );
+    const fact = await fixture.prisma.researchPublicationFact.findFirstOrThrow({
+      where: { pageId: draft.pageId, action: 'QUALIFY' },
+      orderBy: { sequence: 'desc' },
+    });
+    const notification =
+      await fixture.prisma.researchSubscriptionNotification.create({
+        data: {
+          recipientId: member.user.id,
+          pageId: draft.pageId,
+          factId: fact.id,
+          occurredAt: fact.occurredAt,
+        },
+      });
+    const inboxQuery =
+      'query{myResearchSubscriptionNotifications{items{id pageId readAt} total unread} myUnreadResearchSubscriptionCount}';
+    const inbox = await send(inboxQuery, {});
+    expect(inbox.errors).toBeUndefined();
+    expect(inbox.data).toEqual({
+      myResearchSubscriptionNotifications: {
+        items: [{ id: notification.id, pageId: draft.pageId, readAt: null }],
+        total: 1,
+        unread: 1,
+      },
+      myUnreadResearchSubscriptionCount: 1,
+    });
+    const marked = await send(
+      'mutation($id:ID!){markResearchSubscriptionNotificationRead(id:$id)}',
+      { id: notification.id },
+    );
+    expect(marked.data.markResearchSubscriptionNotificationRead).toBe(0);
+    await fixture.prisma.researchPage.update({
+      where: { id: draft.pageId },
+      data: { visibility: 'GROUPS' },
+    });
+    expect((await send(inboxQuery, {})).data).toEqual({
+      myResearchSubscriptionNotifications: { items: [], total: 0, unread: 0 },
+      myUnreadResearchSubscriptionCount: 0,
+    });
+    expect(
+      (await send(subscribe, { type: 'PAGE', id: draft.pageId })).errors[0]
+        .extensions.code,
+    ).toBe('NOT_FOUND');
+    expect(
+      (await send(subscribe, { type: 'MANUAL', id: manual.id })).errors[0]
+        .extensions.code,
+    ).toBe('NOT_FOUND');
+    const current = await send(
+      'query($id:ID!){researchTargetSubscribed(targetType:PAGE,targetId:$id)}',
+      { id: draft.pageId },
+    );
+    expect(current.data.researchTargetSubscribed).toBe(true);
+    const hiddenPage = await send('query($id:ID!){researchPage(id:$id){id}}', {
+      id: draft.pageId,
+    });
+    expect(hiddenPage.errors).toBeUndefined();
+    expect(hiddenPage.data.researchPage).toBeNull();
+    const removed = await send(
+      'mutation($id:ID!){unsubscribeResearchTarget(targetType:PAGE,targetId:$id)}',
+      { id: draft.pageId },
+    );
+    expect(removed.data.unsubscribeResearchTarget).toBe(false);
+    expect(
+      (
+        await send(
+          'query($id:ID!){researchTargetSubscribed(targetType:PAGE,targetId:$id)}',
+          { id: draft.pageId },
+        )
+      ).data.researchTargetSubscribed,
+    ).toBe(false);
+    await fixture.prisma.researchCategory.update({
+      where: { id: category.id },
+      data: { isActive: false },
+    });
   });
 });

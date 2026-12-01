@@ -75,13 +75,17 @@ import {
   type ForumTopicScope,
   type ForumTopicSort,
   type ForumTopicState,
+  type ForumRemovalReason,
 } from '../domain/types/forum-topic.type';
 import { ForumTopicsService } from '../infrastructure/prisma-forum-topics';
 import {
   FORUM_TOP_PERIODS,
   type ForumTopPeriod,
 } from '../domain/forum-rating.rules';
-import { ForumStaffNoteModel } from './forum-shared.models';
+import {
+  ForumRemovalReasonEnum,
+  ForumStaffNoteModel,
+} from './forum-shared.models';
 
 const enumOf = <T extends string>(values: readonly T[]) =>
   Object.fromEntries(values.map((value) => [value, value])) as Record<T, T>;
@@ -219,6 +223,9 @@ export class ForumTopicModel {
   })
   trashedAt!: Date | null;
   @Field(() => ID, { nullable: true }) trashedById!: string | null;
+  @Field(() => ForumRemovalReasonEnum, { nullable: true })
+  trashReason!: ForumRemovalReason | null;
+  @Field(() => String, { nullable: true }) trashComment!: string | null;
   @Field(() => [ForumTopicTagModel]) tags!: ForumTopicTagModel[];
 }
 

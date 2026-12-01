@@ -38,4 +38,23 @@ the current viewer's audience and published active state, filters containers by
 their visible active pages, and omits descendants of hidden targets. Navigation
 does not grant access to the referenced content or change its ownership.
 
+Publication, replacement, rollback, archive, restore and tombstone append
+immutable, page-sequenced qualification facts in the same transaction as the
+page change and canonical Outbox event. Rollback retains the original source
+revision identity. Migration baseline facts anchor existing published pages
+without emitting retroactive reward events. Activity projects these facts and
+asks Research Lab to confirm both the latest fact and current audience at read
+time. Points and Achievements consumption remains a separate RL6 integration.
+
+Members manage Research Lab notification subscriptions with
+`subscribeResearchTarget`, `unsubscribeResearchTarget`,
+`researchTargetSubscribed`, and `researchSubscriptions`. Targets are pages,
+categories, manuals, collections, technologies, or authors. Subscribe validates
+the current target and audience; unsubscribe remains possible after the target
+becomes hidden. The list contains only the member's target IDs and types.
+Subscriptions never grant page access. Notification consumers must check the
+current page audience when delivering a notification.
+Qualification events snapshot category, manual, collection and technology IDs
+for deterministic notification projection after delayed Outbox delivery.
+
 🧭 A Wiki without history is just a text box with excellent confidence.

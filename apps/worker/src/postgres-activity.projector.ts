@@ -24,6 +24,9 @@ import type { IntegrationEventJob } from "@dss/jobs";
 const WALL_POST_CREATED_EVENT = "users.profile-wall.post-created.v1";
 const WALL_POST_RETRACTED_EVENT = "users.profile-wall.post-retracted.v1";
 const NEWS_PUBLISHED_EVENT = "news.article.published.v1";
+const RESEARCH_PRODUCER = "dss.api.research-lab";
+const RESEARCH_QUALIFY_EVENT = "research-lab.publication.qualify.v1";
+const RESEARCH_WITHDRAW_EVENT = "research-lab.publication.withdraw.v1";
 const FORUM_PRODUCER = "dss.api.forum";
 /**
  * Forum entries are always MEMBERS-level; Activity additionally asks Forum at
@@ -65,8 +68,122 @@ export class PostgresActivityProjector {
       await this.projectPublishedNews(event);
       return;
     }
+    if (
+      event.eventName === RESEARCH_QUALIFY_EVENT ||
+      event.eventName === RESEARCH_WITHDRAW_EVENT
+    ) {
+      await this.projectResearchPublication(event);
+      return;
+    }
     if (Object.hasOwn(FORUM_EVENTS, event.eventName)) {
       await this.projectForum(event, FORUM_EVENTS[event.eventName]);
+    }
+  }
+
+  private async projectResearchPublication(
+    event: IntegrationEventJob,
+  ): Promise<void> {
+    const payload = this.payload(event.payload);
+    const pageId = this.optionalString(payload.pageId);
+    const revisionId = this.optionalString(payload.revisionId);
+    const sourceRevisionId = this.optionalString(payload.sourceRevisionId);
+    // V1 facts emitted before sourceAuthorId was added retain the publisher actor.
+    const sourceAuthorId =
+      this.optionalString(payload.sourceAuthorId) ?? event.actorId;
+    const cause = this.optionalString(payload.cause);
+    const action =
+      event.eventName === RESEARCH_QUALIFY_EVENT ? "QUALIFY" : "WITHDRAW";
+    const sequence = payload.sequence;
+    const generation = payload.generation;
+    if (
+      event.producer !== RESEARCH_PRODUCER ||
+      event.category !== "integration" ||
+      event.eventVersion !== 1 ||
+      event.aggregateType !== "ResearchPage" ||
+      !pageId ||
+      pageId !== event.aggregateId ||
+      payload.factId !== event.eventId ||
+      payload.action !== action ||
+      !revisionId ||
+      !sourceRevisionId ||
+      !sourceAuthorId ||
+      !cause ||
+      !Number.isSafeInteger(sequence) ||
+      Number(sequence) < 1 ||
+      !Number.isSafeInteger(generation) ||
+      Number(generation) < 0
+    )
+      throw new Error("Invalid Research Lab publication activity event.");
+
+    const client = await this.pool.connect();
+    let discard = false;
+    try {
+      await client.query("BEGIN");
+      try {
+        await client.query(
+          "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))",
+          [`activity-research:${pageId}`],
+        );
+        const cursor = await client.query<{ sequence: number }>(
+          'SELECT "sequence" FROM "activity_research_page_cursors" WHERE "pageId" = $1',
+          [pageId],
+        );
+        if ((cursor.rows?.[0]?.sequence ?? 0) < Number(sequence)) {
+          await client.query(
+            `UPDATE "activity_entries" SET "retractedAt" = $1::timestamptz AT TIME ZONE 'UTC', "updatedAt" = NOW()
+             WHERE "subjectType" = 'ResearchPage' AND "subjectId" = $2 AND "retractedAt" IS NULL`,
+            [event.occurredAt, pageId],
+          );
+          if (action === "QUALIFY") {
+            await client.query(
+              `INSERT INTO "activity_entries"
+               ("id", "sourceEventId", "actorId", "module", "action",
+                "subjectType", "subjectId", "visibility", "metadata",
+                "occurredAt", "createdAt", "updatedAt")
+               VALUES ($1, $2, $3, 'RESEARCH_LAB', $4, 'ResearchPage', $5,
+                       'PUBLIC', $6::jsonb, $7::timestamptz AT TIME ZONE 'UTC', NOW(), NOW())
+               ON CONFLICT ("sourceEventId") DO NOTHING`,
+              [
+                randomUUID(),
+                event.eventId,
+                sourceAuthorId,
+                cause === "RESTORED"
+                  ? "RESEARCH_PAGE_RESTORED"
+                  : cause === "ROLLED_BACK"
+                    ? "RESEARCH_PAGE_ROLLED_BACK"
+                    : "RESEARCH_PAGE_PUBLISHED",
+                pageId,
+                JSON.stringify({
+                  factId: event.eventId,
+                  revisionId,
+                  sourceRevisionId,
+                  generation,
+                  cause,
+                }),
+                event.occurredAt,
+              ],
+            );
+          }
+          await client.query(
+            `INSERT INTO "activity_research_page_cursors" ("pageId", "sequence", "sourceEventId", "updatedAt")
+             VALUES ($1, $2, $3, NOW())
+             ON CONFLICT ("pageId") DO UPDATE SET "sequence" = EXCLUDED."sequence",
+               "sourceEventId" = EXCLUDED."sourceEventId", "updatedAt" = NOW()
+             WHERE "activity_research_page_cursors"."sequence" < EXCLUDED."sequence"`,
+            [pageId, sequence, event.eventId],
+          );
+        }
+        await client.query("COMMIT");
+      } catch (error) {
+        try {
+          await client.query("ROLLBACK");
+        } catch {
+          discard = true;
+        }
+        throw error;
+      }
+    } finally {
+      client.release(discard);
     }
   }
 

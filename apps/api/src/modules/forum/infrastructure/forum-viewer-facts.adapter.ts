@@ -14,7 +14,8 @@
  * 🚀 Build. Share. Grow.
  * ===============================================================
  */
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import {
   ACCESS_CAPABILITY_DECISIONS,
   Permission,
@@ -43,6 +44,7 @@ export class ForumViewerFactsAdapter implements ForumViewerFactsReader {
     private readonly access: AccessCapabilityDecisions,
     @Inject(SUBJECT_ACCESS_READER)
     private readonly subjects: SubjectAccessReader,
+    @Optional() private readonly config?: ConfigService,
   ) {}
 
   async read(subjectId: string | null, at: Date): Promise<ForumViewerFacts> {
@@ -58,8 +60,10 @@ export class ForumViewerFactsAdapter implements ForumViewerFactsReader {
       seesAllCategories: permissions.has(Permission.ForumStructureManage),
       moderatesAllCategories: permissions.has(Permission.ForumModerateAll),
       canAssignModerators: permissions.has(Permission.ForumModeratorsAssign),
-      // Enable only with a verified, immutable owner subject. Roles are delegable.
-      canPurgeContent: false,
+      // Only the one account named by the server operator: roles are
+      // delegable, so no role or permission can grant this. Unset means nobody.
+      canPurgeContent:
+        subjectId === this.config?.get<string>('FORUM_PURGE_OWNER_ID')?.trim(),
       canViewNetwork: permissions.has(Permission.ForumNetworkView),
       canDeleteNetwork: permissions.has(Permission.ForumNetworkDelete),
     };

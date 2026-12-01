@@ -51,6 +51,7 @@ import {
   setForumTopicTrashed,
   splitForumTopic,
 } from "./forum-actions";
+import { REMOVAL_FIELDS, removalFrom, removalProblem } from "./forum-removal";
 
 type Abilities = Readonly<{
   moderate: boolean;
@@ -306,7 +307,7 @@ export function ForumTopicModeration({
               <ForumActionDialog
                 title="Відновити тему з кошика?"
                 confirmLabel="Відновити"
-                run={() => setForumTopicTrashed(topic.id, false, path)}
+                run={() => setForumTopicTrashed(topic.id, null, path)}
                 trigger={(open) => (
                   <Action
                     icon={<Undo2 className={icon} aria-hidden="true" />}
@@ -321,7 +322,11 @@ export function ForumTopicModeration({
                 description="Учасники її не бачитимуть; модератори можуть відновити будь-коли."
                 confirmLabel="У кошик"
                 destructive
-                run={() => setForumTopicTrashed(topic.id, true, path)}
+                fields={REMOVAL_FIELDS}
+                run={async (values) =>
+                  removalProblem(values) ??
+                  setForumTopicTrashed(topic.id, removalFrom(values), path)
+                }
                 trigger={(open) => (
                   <Action
                     icon={<Trash2 className={icon} aria-hidden="true" />}

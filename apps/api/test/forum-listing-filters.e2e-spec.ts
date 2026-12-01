@@ -254,7 +254,7 @@ describe('Forum listing filters (e2e)', () => {
 
     // Losing access hides the restricted topic; trashed topics disappear too.
     facts.set(me, { audienceKeys: [] });
-    await moderation.trashTopic(open.moderator, followed.id);
+    await moderation.trashTopic(open.moderator, followed.id, 'RULES');
     expect(titles(await topics.viewerTopics(me, 'SUBSCRIBED', 1, 20))).toEqual(
       [],
     );

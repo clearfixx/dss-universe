@@ -25,6 +25,7 @@ import {
 } from "@/features/editor/editor-document-view";
 
 import { forumFileUrl } from "./forum-file-url";
+import { ForumGateNotice } from "./forum-gate-notice";
 import { ForumQuoteBlock } from "./forum-quote-block";
 
 type Node = {
@@ -132,16 +133,24 @@ export function ForumDocument({
           ) : (
             <div
               key={part.key}
-              className="flex items-center gap-3 rounded-xl border border-dashed border-white/15 bg-white/5 p-4 text-sm text-slate-400"
+              className="flex items-start gap-3 rounded-xl border border-dashed border-white/15 bg-white/5 p-4 text-sm text-slate-400"
             >
               <LockKeyhole
-                className="size-5 text-violet-300"
+                className="mt-0.5 size-5 shrink-0 text-violet-300"
                 aria-hidden="true"
               />
-              <span>
-                <strong className="text-slate-200">Прихований блок.</strong>{" "}
-                Відкриється, коли виконаєте умову автора.
-              </span>
+              <div className="min-w-0">
+                <p className="font-semibold text-slate-200">
+                  Прихований контент.
+                </p>
+                <ForumGateNotice
+                  gateId={
+                    typeof part.gate.attrs?.gateId === "string"
+                      ? part.gate.attrs.gateId
+                      : null
+                  }
+                />
+              </div>
             </div>
           )
         ) : (

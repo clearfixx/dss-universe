@@ -168,7 +168,7 @@ describe('Forum UI read models (e2e)', () => {
         documentJson: 'x',
       })
     ).topic;
-    await moderation.trashTopic(f.moderator, trashed.id);
+    await moderation.trashTopic(f.moderator, trashed.id, 'RULES');
     const replier = await user();
     await topics.reply(replier, {
       topicId: first.id,
@@ -442,7 +442,7 @@ describe('Forum UI read models (e2e)', () => {
         documentJson: 'x',
       })
     ).topic;
-    await moderation.trashTopic(f.moderator, trashed.id);
+    await moderation.trashTopic(f.moderator, trashed.id, 'RULES');
 
     const counts = await reads.memberPostCounts([author, other, author]);
     expect(kept.number).toBe(2);
@@ -565,7 +565,7 @@ describe('Forum UI read models (e2e)', () => {
     const oneTag = await make(other.forumId, 'One tag');
     const unrelated = await make(other.forumId, 'Unrelated');
     const trashed = await make(f.forumId, 'Trashed');
-    await moderation.trashTopic(f.moderator, trashed.id);
+    await moderation.trashTopic(f.moderator, trashed.id, 'RULES');
 
     const tag = async (forumId: string, slug: string, topicIds: string[]) => {
       const created = await fixture.prisma.forumTag.create({

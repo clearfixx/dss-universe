@@ -971,6 +971,46 @@ input ForumInput {
   title: String!
 }
 
+type ForumJournalEntry {
+  """e.g. post_hidden, topic_trashed."""
+  action: String!
+  actor: ForumMember
+
+  """Done by the system, not by a person."""
+  automatic: Boolean!
+  comment: String
+  forumId: ID!
+  fromForumId: ID
+  id: ID!
+  occurredAt: DateTime!
+  postNumber: Int
+  reason: String
+  toForumId: ID
+  topicId: ID
+  topicTitle: String
+}
+
+enum ForumJournalKind {
+  ALL
+  POSTS
+  TOPICS
+}
+
+type ForumJournalPage {
+  items: [ForumJournalEntry!]!
+  limit: Int!
+  page: Int!
+  total: Int!
+}
+
+type ForumJournalSummary {
+  last30Days: Int!
+  moderators: [ForumMember!]!
+  previous30Days: Int!
+  topAction: String
+  total: Int!
+}
+
 type ForumLastActivity {
   author: ForumMember
   lastPostAt: DateTime!
@@ -1213,6 +1253,30 @@ type ForumPurgeResult {
   postId: ID!
 }
 
+"""What was erased, by whom and why. The content is gone."""
+type ForumPurgedEntry {
+  forumId: ID!
+  id: ID!
+  kind: ForumPurgedKind!
+  postNumber: Int
+  purgedAt: DateTime!
+  purgedBy: ForumMember
+  reason: String
+  topicId: ID!
+}
+
+enum ForumPurgedKind {
+  POST
+  TOPIC
+}
+
+type ForumPurgedPage {
+  items: [ForumPurgedEntry!]!
+  limit: Int!
+  page: Int!
+  total: Int!
+}
+
 type ForumRankingSettings {
   hotGravitySeconds: Int!
   hotReplyWeight: Int!
@@ -1221,6 +1285,15 @@ type ForumRankingSettings {
 input ForumRankingSettingsInput {
   hotGravitySeconds: Int!
   hotReplyWeight: Int!
+}
+
+enum ForumRemovalReason {
+  ADVERTISING
+  FORBIDDEN
+  OTHER
+  PERSONAL_DATA
+  RULES
+  SPAM
 }
 
 """
@@ -1421,6 +1494,8 @@ type ForumTopic {
   state: ForumTopicState!
   tags: [ForumTopicTag!]!
   title: String!
+  trashComment: String
+  trashReason: ForumRemovalReason
 
   """When the topic was moved to the trash; null outside it."""
   trashedAt: DateTime
@@ -1553,6 +1628,35 @@ type ForumTopicViewerAbilities {
 
   """Role the viewer signs staff notes with in this topic."""
   staffRole: ForumStaffRole
+}
+
+type ForumTrashRetention {
+  """The viewer is the platform owner."""
+  canManage: Boolean!
+  enabledAt: DateTime
+
+  """Days kept; 0 means forever."""
+  retentionDays: Int!
+}
+
+type ForumTrashedPost {
+  author: ForumMember
+  deletedAt: DateTime
+  deletedBy: ForumMember
+  excerpt: String!
+  forumId: ID!
+  number: Int!
+  postId: ID!
+  reason: String
+  topicId: ID!
+  topicTitle: String!
+}
+
+type ForumTrashedPostPage {
+  items: [ForumTrashedPost!]!
+  limit: Int!
+  page: Int!
+  total: Int!
 }
 
 enum ForumViewerCollection {
@@ -2128,6 +2232,9 @@ type Mutation {
 
   """Returns the unread count left."""
   markMentionRead(id: ID!): Int!
+
+  """Returns the unread count left."""
+  markResearchSubscriptionNotificationRead(id: ID!): Int!
   mergeForumTopics(sourceTopicId: ID!, targetTopicId: ID!): ForumTopic!
   moveForumPosts(numbers: [Int!]!, sourceTopicId: ID!, targetTopicId: ID!): ForumTopic!
   moveForumTopic(targetForumId: ID!, topicId: ID!): ForumTopic!
@@ -2136,6 +2243,9 @@ type Mutation {
   publishResearchRevision(input: ResearchDecisionInput!): ResearchRevisionReceipt!
   publishStaticPage(expectedRevision: Int!, id: ID!): AdminStaticPage!
   purgeForumPost(postId: ID!, reason: String!): ForumPurgeResult!
+
+  """Erases a trashed topic for good. Platform owner only."""
+  purgeForumTopic(reason: String!, topicId: ID!): Boolean!
   reactivateAccount(input: LoginInput!): AuthPayloadModel!
   recordForumTopicView(topicId: ID!): Boolean!
   recordInteractionShare(input: RecordShareInput!): AudienceEngagement!
@@ -2210,6 +2320,7 @@ type Mutation {
   setForumTopicCurator(curatorId: ID, topicId: ID!): ForumTopic!
   setForumTopicPinned(pinned: Boolean!, topicId: ID!): ForumTopic!
   setForumTopicTags(tagIds: [ID!]!, topicId: ID!): ForumTopic!
+  setForumTrashRetention(days: Int!): ForumTrashRetention!
   setNewsPin(input: SetNewsPinInput!): ManagedNewsPin!
   setReaction(input: SetReactionInput!): SetReactionPayload!
   setResearchEditProtection(level: ResearchEditProtection!, pageId: ID!): ResearchEditPolicy!
@@ -2228,11 +2339,12 @@ type Mutation {
   submitNewsForReview(articleId: ID!): NewsEditorialTransition!
   submitResearchDraft(input: ResearchSubmitInput!): ResearchRevisionReceipt!
   subscribeForumTopic(topicId: ID!): Boolean!
+  subscribeResearchTarget(targetId: ID!, targetType: ResearchSubscriptionTargetType!): Boolean!
   tombstoneResearchPage(input: ResearchLifecycleInput!): Boolean!
 
   """Browser presence signal; send the dss_presence cookie."""
   touchPresence: Boolean!
-  trashForumTopic(topicId: ID!): ForumTopic!
+  trashForumTopic(comment: String, reason: ForumRemovalReason!, topicId: ID!): ForumTopic!
   unarchiveForumTopic(topicId: ID!): ForumTopic!
   unblockUser(userId: ID!): UserBlockResult!
   unfollowForum(forumId: ID!): Boolean!
@@ -2240,6 +2352,7 @@ type Mutation {
   unlinkNewsDiscussion(articleId: ID!): Boolean!
   unpublishStaticPage(id: ID!): AdminStaticPage!
   unsubscribeForumTopic(topicId: ID!): Boolean!
+  unsubscribeResearchTarget(targetId: ID!, targetType: ResearchSubscriptionTargetType!): Boolean!
   updateBirthday(input: BirthdayInput!): BirthdaySettings!
   updateCommunityEvent(id: ID!, input: CommunityEventInput!): CommunityEvent!
   updateCommunityMission(id: ID!, input: CommunityMissionInput!): CommunityMission!
@@ -2738,6 +2851,12 @@ type Query {
   forumHubStats: ForumHubStats!
 
   """
+  Forum moderation events of the sections the viewer moderates, newest first.
+  """
+  forumModerationJournal(action: String, days: Int, forumId: ID, kind: ForumJournalKind! = ALL, limit: Int! = 20, moderatorId: ID, page: Int! = 1, search: String): ForumJournalPage!
+  forumModerationJournalSummary: ForumJournalSummary!
+
+  """
   Moderator area overview: moderated sections, trash size and the latest moderator actions there. Moderators only.
   """
   forumModerationOverview: ForumModerationOverview!
@@ -2754,6 +2873,7 @@ type Query {
   forumPostVotes(limit: Int! = 50, page: Int! = 1, postId: ID!): ForumPostVotePage!
   forumPosts(limit: Int! = 20, page: Int! = 1, sort: ForumReplySort! = OLDEST, topicId: ID!): ForumPostPage!
   forumPremoderation(forumId: ID!): ForumPremoderationSetting!
+  forumPurgedLog(limit: Int! = 20, page: Int! = 1): ForumPurgedPage!
   forumRankingSettings: ForumRankingSettings!
 
   """Only posts of sections the actor may moderate."""
@@ -2792,6 +2912,10 @@ type Query {
   Forum trash: trashed topics of the sections the viewer moderates, most recently trashed first. Moderators only.
   """
   forumTrash(forumId: ID, limit: Int! = 20, page: Int! = 1, search: String): ForumTopicPage!
+
+  """Deleted replies of the sections the viewer moderates."""
+  forumTrashPosts(forumId: ID, limit: Int! = 20, page: Int! = 1, search: String): ForumTrashedPostPage!
+  forumTrashRetention: ForumTrashRetention!
   fullNews(language: String!, slug: String!): FullNews
   interactionTarget(id: ID!): InteractionTarget!
   interactionTargetAccess(capability: InteractionCapability!, targetId: ID!): InteractionAccessDecision!
@@ -2818,7 +2942,9 @@ type Query {
   """The viewer's own waiting and rejected posts."""
   myForumSubmissions(forumId: ID, topicId: ID): [ForumSubmission!]!
   myMentions(page: Int! = 1): MentionNotificationPage!
+  myResearchSubscriptionNotifications(limit: Int! = 20): ResearchSubscriptionNotificationPage!
   myUnreadMentionCount: Int!
+  myUnreadResearchSubscriptionCount: Int!
   news(input: NewsBrowseInput): NumberedNewsPage!
   newsComments(articleId: ID!, page: Int! = 1, pageSize: Int): NewsCommentsPage!
   newsDiscussionTopic(articleId: ID!): ForumTopic
@@ -2859,7 +2985,9 @@ type Query {
   researchRevisionHistory(limit: Int! = 20, offset: Int! = 0, pageId: ID!): [ResearchHistoryEntry!]!
   researchRevisionReviewHistory(limit: Int! = 50, offset: Int! = 0, pageId: ID!, revisionId: ID!): [ResearchEditorialDecision!]!
   researchSitemap(after: ID, limit: Int! = 50): [ResearchPublicIndexEntry!]!
+  researchSubscriptions(limit: Int): [ResearchSubscription!]!
   researchTags: [ResearchTagEntry!]!
+  researchTargetSubscribed(targetId: ID!, targetType: ResearchSubscriptionTargetType!): Boolean!
   researchTechnologies: [ResearchTechnologyEntry!]!
   search(page: Int! = 1, pageSize: Int! = 20, source: SharedSearchSource! = NEWS, term: String!): SearchPage!
   staticPage(slug: String!): StaticPage
@@ -3386,6 +3514,35 @@ input ResearchSubmitInput {
   editSummary: String!
   expectedVersion: Int!
   pageId: ID!
+}
+
+type ResearchSubscription {
+  createdAt: String!
+  id: ID!
+  targetId: ID!
+  targetType: ResearchSubscriptionTargetType!
+}
+
+type ResearchSubscriptionNotification {
+  id: ID!
+  occurredAt: DateTime!
+  pageId: ID!
+  readAt: DateTime
+}
+
+type ResearchSubscriptionNotificationPage {
+  items: [ResearchSubscriptionNotification!]!
+  total: Int!
+  unread: Int!
+}
+
+enum ResearchSubscriptionTargetType {
+  AUTHOR
+  CATEGORY
+  COLLECTION
+  MANUAL
+  PAGE
+  TECHNOLOGY
 }
 
 type ResearchTagEntry {

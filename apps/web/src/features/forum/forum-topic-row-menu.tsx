@@ -56,6 +56,7 @@ import {
   setForumTopicPinned,
   setForumTopicTrashed,
 } from "./forum-actions";
+import { REMOVAL_FIELDS, removalFrom, removalProblem } from "./forum-removal";
 import type { ForumResult } from "./forum-errors";
 
 export type ForumMoveTarget = Readonly<{
@@ -203,7 +204,10 @@ export function ForumTopicRowMenu({
       description: `${named}. Учасники її не бачитимуть; модератори можуть відновити будь-коли.`,
       confirmLabel: "У кошик",
       danger: true,
-      run: () => setForumTopicTrashed(topic.id, true, path),
+      fields: REMOVAL_FIELDS,
+      run: async (values) =>
+        removalProblem(values) ??
+        setForumTopicTrashed(topic.id, removalFrom(values), path),
     },
   ];
 

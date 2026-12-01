@@ -16,6 +16,10 @@ import {
   type ResearchLabAuthorityDecisions,
 } from '../contracts/research-lab-authority.contract';
 import { researchAudience } from './research-audience';
+import type {
+  ResearchActivityPublicationRef,
+  ResearchActivityVisibility,
+} from '../contracts/research-activity-visibility';
 import {
   RESEARCH_LAB_MEDIA,
   type ResearchLabMedia,
@@ -26,7 +30,7 @@ import {
 } from '@api/modules/users';
 
 @Injectable()
-export class ResearchLabDelivery {
+export class ResearchLabDelivery implements ResearchActivityVisibility {
   constructor(
     private readonly prisma: PrismaService,
     @Inject(RESEARCH_LAB_AUTHORITY_DECISIONS)
@@ -38,6 +42,37 @@ export class ResearchLabDelivery {
     @Inject(PUBLIC_PROFILE_SUMMARY_READER)
     private readonly profiles: PublicProfileSummaryReader,
   ) {}
+
+  async visiblePublications(
+    viewerId: string | null,
+    references: readonly ResearchActivityPublicationRef[],
+  ): Promise<ReadonlySet<string>> {
+    if (references.length === 0) return new Set<string>();
+    const scope = await this.scope(viewerId);
+    const ids = [...new Set(references.map((reference) => reference.pageId))];
+    const pages = await this.prisma.researchPage.findMany({
+      where: { ...scope.where, state: 'ACTIVE', id: { in: ids } },
+      select: {
+        id: true,
+        publicationFacts: {
+          orderBy: { sequence: 'desc' },
+          take: 1,
+          select: { id: true, action: true },
+        },
+      },
+    });
+    const latest = new Map(
+      pages.map((page) => [page.id, page.publicationFacts[0]]),
+    );
+    return new Set(
+      references
+        .filter((reference) => {
+          const fact = latest.get(reference.pageId);
+          return fact?.action === 'QUALIFY' && fact.id === reference.factId;
+        })
+        .map((reference) => `${reference.pageId}:${reference.factId}`),
+    );
+  }
 
   async publishedFile(
     viewerId: string | null,

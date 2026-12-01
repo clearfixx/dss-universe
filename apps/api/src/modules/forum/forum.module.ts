@@ -38,6 +38,13 @@ import { ForumSignaturesService } from './infrastructure/prisma-forum-signatures
 import { ForumSignaturesResolver } from './presentation/forum-signatures.resolver';
 import { ForumPremoderationService } from './infrastructure/prisma-forum-premoderation';
 import { ForumPremoderationResolver } from './presentation/forum-premoderation.resolver';
+import {
+  ForumTrashPurgeRunner,
+  ForumTrashService,
+} from './infrastructure/prisma-forum-trash';
+import { ForumTrashResolver } from './presentation/forum-trash.resolver';
+import { ForumJournalService } from './infrastructure/prisma-forum-journal';
+import { ForumJournalResolver } from './presentation/forum-journal.resolver';
 import { ForumBookmarksService } from './infrastructure/prisma-forum-bookmarks';
 import { ForumBookmarksResolver } from './presentation/forum-bookmarks.resolver';
 import { ForumPostNetworkService } from './infrastructure/prisma-forum-post-network';
@@ -89,6 +96,11 @@ import {
     ForumSignaturesResolver,
     ForumPremoderationService,
     ForumPremoderationResolver,
+    ForumTrashService,
+    ForumTrashPurgeRunner,
+    ForumTrashResolver,
+    ForumJournalService,
+    ForumJournalResolver,
     ForumBookmarksService,
     ForumBookmarksResolver,
     ForumPostNetworkService,

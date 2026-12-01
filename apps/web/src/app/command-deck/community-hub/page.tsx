@@ -29,6 +29,8 @@ import {
 } from "@/features/command-deck/command-deck-data";
 import { CommunityHubSettings } from "@/features/command-deck/community-hub-settings";
 import { AutoHideCard } from "@/features/command-deck/auto-hide-card";
+import { TrashRetentionCard } from "@/features/command-deck/trash-retention-card";
+import { loadForumTrashRetention } from "@/features/forum/forum-data";
 import { loadAutoHideThreshold } from "@/features/forum/forum-report-actions";
 import { PremoderationCard } from "@/features/command-deck/premoderation-card";
 import { loadPremoderation } from "@/features/forum/forum-premoderation-actions";
@@ -84,6 +86,7 @@ export default async function CommunityHubAdminPage({ searchParams }: Props) {
     selected?.kind === "forum" ? await loadPremoderation(selected.id) : null;
 
   const autoHideThreshold = selected ? null : await loadAutoHideThreshold();
+  const trashRetention = selected ? null : await loadForumTrashRetention();
 
   return (
     <CommandDeckFrame
@@ -114,6 +117,14 @@ export default async function CommunityHubAdminPage({ searchParams }: Props) {
       ) : null}
       {autoHideThreshold !== null ? (
         <AutoHideCard initial={autoHideThreshold} />
+      ) : null}
+      {trashRetention &&
+      trashRetention !== "DENIED" &&
+      trashRetention !== "OUT_OF_SCOPE" ? (
+        <TrashRetentionCard
+          initial={trashRetention.retentionDays}
+          canManage={trashRetention.canManage}
+        />
       ) : null}
     </CommandDeckFrame>
   );

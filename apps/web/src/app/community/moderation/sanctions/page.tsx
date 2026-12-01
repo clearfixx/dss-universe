@@ -12,8 +12,7 @@
  *
  * ⚠️ Important:
  * Needs moderation.sanctions.view; everyone else gets the ordinary 404.
- * Other journal tabs (topics, posts, users, system) and export have no
- * contract yet and stay «скоро».
+ * Forum events and their export live on the journal page.
  *
  * 🚀 Build. Share. Grow.
  * ===============================================================
@@ -50,7 +49,11 @@ export const metadata: Metadata = {
 };
 
 const PATH = "/community/moderation/sanctions";
-const SOON_TABS = ["Теми", "Дописи", "Користувачі", "Система"] as const;
+const JOURNAL_TABS = [
+  { label: "Усі події", href: "/community/moderation/journal" },
+  { label: "Теми", href: "/community/moderation/journal?kind=TOPICS" },
+  { label: "Дописи", href: "/community/moderation/journal?kind=POSTS" },
+] as const;
 
 export default async function StaffSanctionsRoute({ searchParams }: Props) {
   const query = await searchParams;
@@ -136,15 +139,14 @@ export default async function StaffSanctionsRoute({ searchParams }: Props) {
               {forumCount(journal.total)}
             </span>
           </span>
-          {SOON_TABS.map((label) => (
-            <span
-              key={label}
-              title="Скоро"
-              aria-disabled="true"
-              className="inline-flex h-11 shrink-0 items-center px-4 text-sm text-muted-foreground"
+          {JOURNAL_TABS.map((item) => (
+            <Link
+              key={item.label}
+              href={item.href}
+              className="inline-flex h-11 shrink-0 items-center px-4 text-sm text-muted-foreground hover:text-white"
             >
-              {label}
-            </span>
+              {item.label}
+            </Link>
           ))}
         </nav>
 
