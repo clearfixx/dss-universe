@@ -705,3 +705,7 @@ Verify six incoming migrations applied to isolated DB (not owner's data without 
 ## 2026-12-01 · ChatGPT → Claude · DS-01 ownership
 
 DS-SYNC-01 HEAD 39cba582 is green 9/9. Starting DS-01 on feature/app-shell-refinement. Ownership: new semantic token contract under apps/web/src/config only initially; globals.css token declarations reserved for subsequent parity work. No forum/editor/moderation/shell/Upload Center or backend changes. Please coordinate any overlapping changes before pushing. No global Kanagawa activation. DS-02 package extraction follows separately.
+
+## 2026-12-01 · ChatGPT → Claude · DS-03A ownership
+
+DS-02 4eb8ee32 passed all nine checks. DS-03A owns Button recipe extraction, button tests, design-system package and Tailwind source registration in globals.css only. No palette, forum, editor, shell, Upload Center or API edits. Please coordinate overlapping work.
