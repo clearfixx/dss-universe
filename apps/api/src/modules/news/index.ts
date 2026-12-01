@@ -56,6 +56,11 @@ export type {
   SaveNewsDraft,
 } from './domain/types/news-article.type';
 export { NewsModule } from './news.module';
+export { NewsPublicationCountModule } from './news-publication-count.module';
+export {
+  NEWS_PUBLICATION_COUNT,
+  type NewsPublicationCount,
+} from './contracts/news-publication-count.contract';
 export { NewsDiscussionFactsModule } from './news-discussion-facts.module';
 export {
   NEWS_DISCUSSION_FACTS,

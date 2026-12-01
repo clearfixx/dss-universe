@@ -28,7 +28,7 @@ describe("ForumGateNotice", () => {
       screen.getByText("Щоб отримати доступ, виконайте будь-яку з умов:"),
     ).toBeInTheDocument();
     expect(screen.getByText(/Коментарі .*щонайменше 5/)).toBeInTheDocument();
-    expect(screen.getByText("Публікації: щонайменше 2")).toBeInTheDocument();
+    expect(screen.getByText(/Research Lab: щонайменше 2/)).toBeInTheDocument();
     expect(screen.getAllByLabelText("Не виконано")).toHaveLength(2);
   });
 

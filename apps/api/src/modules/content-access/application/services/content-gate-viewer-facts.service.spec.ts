@@ -19,12 +19,14 @@ describe('ContentGateViewerFactsService', () => {
   const reputation = { totalFor: jest.fn() };
   const restriction = { isReadOnly: jest.fn() };
   const forumPosts = { countByAuthor: jest.fn() };
+  const publications = { countByAuthor: jest.fn() };
   const service = new ContentGateViewerFactsService(
     accounts,
     comments,
     reputation,
     restriction,
     forumPosts,
+    publications,
   );
   beforeEach(() => {
     jest.resetAllMocks();
@@ -38,13 +40,14 @@ describe('ContentGateViewerFactsService', () => {
     reputation.totalFor.mockResolvedValue(-3);
     restriction.isReadOnly.mockResolvedValue(false);
     forumPosts.countByAuthor.mockResolvedValue(4);
+    publications.countByAuthor.mockResolvedValue(2);
   });
-  it('returns five statistics plus read-only state, floors days and retains explicit zero placeholders', async () => {
+  it('returns five statistics plus read-only state, floors days and counts publications', async () => {
     expect(await service.read('subject', now)).toEqual({
       accountAgeDays: 3,
       comments: 12,
       forumPosts: 4,
-      publications: 0,
+      publications: 2,
       reputation: -3,
       readOnly: false,
     });
