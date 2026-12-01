@@ -1,0 +1,15 @@
+query ForumGateConditions($id: ID!) {
+  evaluateContentGate(id: $id) {
+    allowed
+    notice
+    unmet
+    gate {
+      operator
+      requirements {
+        kind
+        threshold
+        groupKey
+      }
+    }
+  }
+}

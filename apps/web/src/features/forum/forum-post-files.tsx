@@ -33,6 +33,7 @@ import { FileIcon, defaultStyles } from "react-file-icon";
 import type { ForumPostFieldsFragment } from "@/gql/graphql";
 
 import { forumFileUrl } from "./forum-file-url";
+import { ForumGateNotice } from "./forum-gate-notice";
 
 type PostFile = ForumPostFieldsFragment["attachments"][number];
 
@@ -103,15 +104,6 @@ function Checksum({ label, value }: { label: string; value: string }) {
   );
 }
 
-const REQUIREMENTS: Record<string, string> = {
-  ACCOUNT_AGE_DAYS: "вік акаунта",
-  COMMENTS: "коментарі",
-  FORUM_POSTS: "теми на форумі",
-  PUBLICATIONS: "публікації",
-  REPUTATION: "репутація",
-  GROUP: "група користувачів",
-};
-
 type GateNode = {
   type?: string;
   attrs?: { mediaId?: unknown; gateId?: unknown; unmet?: unknown };
@@ -121,14 +113,13 @@ type GateNode = {
 /** Which files carry conditions: opened ones by file id, locked ones listed. */
 export function forumFileGates(documentJson: string | null | undefined) {
   const opened = new Set<string>();
-  const locked: string[][] = [];
+  const locked: string[] = [];
   const visit = (node: GateNode): void => {
     if (node.type === "attachment" && typeof node.attrs?.gateId === "string") {
       if (typeof node.attrs.mediaId === "string") {
         opened.add(node.attrs.mediaId);
       } else {
-        const unmet = Array.isArray(node.attrs.unmet) ? node.attrs.unmet : [];
-        locked.push(unmet.map(String));
+        locked.push(node.attrs.gateId);
       }
     }
     node.content?.forEach(visit);
@@ -227,7 +218,7 @@ export function ForumPostFiles({
             </div>
           </li>
         ))}
-        {locked.map((unmet, index) => (
+        {locked.map((gateId, index) => (
           <li key={`locked-${index}`} className="flex gap-3 px-4 py-3">
             <div className="flex w-14 shrink-0 items-start justify-center">
               <LockKeyhole
@@ -239,13 +230,9 @@ export function ForumPostFiles({
               <p className="text-sm font-medium text-slate-100">
                 Прихований файл
               </p>
-              <p className="text-xs text-slate-400">
-                {unmet.length
-                  ? `Не виконано умови: ${unmet
-                      .map((kind) => REQUIREMENTS[kind] ?? "умова автора")
-                      .join(", ")}.`
-                  : "Відкриється, коли виконаєте умови автора."}
-              </p>
+              <div className="text-xs text-slate-400">
+                <ForumGateNotice gateId={gateId} />
+              </div>
             </div>
           </li>
         ))}

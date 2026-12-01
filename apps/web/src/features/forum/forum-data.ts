@@ -28,6 +28,7 @@ import {
   CommunitySearchDocument,
   ForumCategoriesDocument,
   NewsDiscussionDocument,
+  ForumGateConditionsDocument,
   ForumModerationJournalDocument,
   type ForumModerationJournalQueryVariables,
   ForumModerationJournalSummaryDocument,
@@ -62,6 +63,7 @@ import {
 import { getClient } from "@/lib/apollo/rsc-client";
 
 import { toForumError } from "./forum-errors";
+import type { ForumGate } from "./forum-gate-model";
 
 export const FORUM_PAGE_SIZE = 20;
 
@@ -345,7 +347,7 @@ async function moderatorQuery<T>(read: () => Promise<T>) {
   }
 }
 
-async function moderatorData<TData, TVariables extends object>(
+async function sessionData<TData, TVariables extends object>(
   document: TypedDocumentNode<TData, TVariables>,
   variables: TVariables,
 ): Promise<TData> {
@@ -367,7 +369,7 @@ export function loadForumTrashPosts(input: {
   return moderatorQuery(
     async () =>
       (
-        await moderatorData(ForumTrashPostsDocument, {
+        await sessionData(ForumTrashPostsDocument, {
           ...input,
           limit: FORUM_PAGE_SIZE,
         })
@@ -379,7 +381,7 @@ export function loadForumPurgedLog(page: number) {
   return moderatorQuery(
     async () =>
       (
-        await moderatorData(ForumPurgedLogDocument, {
+        await sessionData(ForumPurgedLogDocument, {
           page,
           limit: FORUM_PAGE_SIZE,
         })
@@ -390,15 +392,14 @@ export function loadForumPurgedLog(page: number) {
 export function loadForumTrashRetention() {
   return moderatorQuery(
     async () =>
-      (await moderatorData(ForumTrashRetentionDocument, {}))
-        .forumTrashRetention,
+      (await sessionData(ForumTrashRetentionDocument, {})).forumTrashRetention,
   );
 }
 
 export function loadForumJournal(input: ForumModerationJournalQueryVariables) {
   return moderatorQuery(
     async () =>
-      (await moderatorData(ForumModerationJournalDocument, input))
+      (await sessionData(ForumModerationJournalDocument, input))
         .forumModerationJournal,
   );
 }
@@ -406,9 +407,41 @@ export function loadForumJournal(input: ForumModerationJournalQueryVariables) {
 export function loadForumJournalSummary() {
   return moderatorQuery(
     async () =>
-      (await moderatorData(ForumModerationJournalSummaryDocument, {}))
+      (await sessionData(ForumModerationJournalSummaryDocument, {}))
         .forumModerationJournalSummary,
   );
+}
+
+const MAX_GATES = 30;
+
+/**
+ * Exact conditions of locked content, for signed-in readers. A policy that
+ * cannot be read is left out and its block keeps the general wording.
+ */
+export async function loadForumGates(
+  ids: readonly string[],
+): Promise<Record<string, ForumGate>> {
+  if (!ids.length || !(await hasSession())) return {};
+  const loaded = await Promise.all(
+    ids.slice(0, MAX_GATES).map(async (id) => {
+      try {
+        const { evaluateContentGate: result } = await sessionData(
+          ForumGateConditionsDocument,
+          { id },
+        );
+        const gate: ForumGate = {
+          operator: result.gate.operator,
+          requirements: result.gate.requirements,
+          unmet: result.unmet,
+          notice: result.notice,
+        };
+        return [id, gate] as const;
+      } catch {
+        return null;
+      }
+    }),
+  );
+  return Object.fromEntries(loaded.filter((entry) => entry !== null));
 }
 
 /** The forum topic linked to a news article as its discussion (P1 A12). */

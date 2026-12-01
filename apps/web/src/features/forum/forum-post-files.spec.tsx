@@ -71,7 +71,9 @@ describe("ForumPostFiles", () => {
       />,
     );
     expect(screen.getByText("Вкладені файли (1)")).toBeTruthy();
-    expect(screen.getByText("Не виконано умови: репутація.")).toBeTruthy();
+    expect(
+      screen.getByText("Відкриється, коли виконаєте умови автора."),
+    ).toBeTruthy();
     expect(screen.queryByRole("link")).toBeNull();
   });
 
