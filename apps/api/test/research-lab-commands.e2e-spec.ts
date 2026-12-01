@@ -20,6 +20,7 @@ import type { ResearchLabAuthorityDecisions } from '@api/modules/research-lab';
 import { ResearchLabService } from '@api/modules/research-lab/infrastructure/prisma-research-lab-workflow';
 import { ResearchLabMediaAdapter } from '@api/composition/media-references/infrastructure/research-lab-media.adapter';
 import { PrismaMediaAttachmentPolicy } from '@api/modules/media/infrastructure/repositories/prisma-media-attachment-policy';
+import { PrismaMediaLibraryOperations } from '@api/modules/media/infrastructure/repositories/prisma-media-library.operations';
 import { createIsolatedApiSchemaFixture } from './helpers/migrated-api-schema.fixture';
 
 describe('Research Lab commands (e2e)', () => {
@@ -379,6 +380,78 @@ describe('Research Lab commands (e2e)', () => {
         where: scope('ResearchRevision', restoredRevision.revisionId),
       }),
     ).toBe(0);
+  });
+
+  it('applies the same READY and reference rules to S3 media', async () => {
+    const author = await user();
+    const key = randomUUID();
+    const media = await fixture.prisma.media.create({
+      data: {
+        ownerId: author,
+        kind: 'DOCUMENT',
+        status: 'READY',
+        visibility: 'PRIVATE',
+        storageProvider: 'S3',
+        bucket: 'research-media-fixture',
+        storageKey: key,
+        originalFilename: 's3.png',
+        mimeType: 'image/png',
+        extension: 'png',
+        size: 10,
+        checksum: key,
+      },
+    });
+    const adapter = new ResearchLabMediaAdapter(
+      new PrismaMediaAttachmentPolicy(fixture.prisma),
+      { open: () => Promise.resolve(null) },
+    );
+    const revisionId = randomUUID();
+    await fixture.prisma.media.update({
+      where: { id: media.id },
+      data: { status: 'PENDING' },
+    });
+    await expect(
+      fixture.prisma.$transaction((tx) =>
+        adapter.syncRevision(tx, revisionId, author, [media.id]),
+      ),
+    ).rejects.toMatchObject({ code: 'INVALID_STATE' });
+    await fixture.prisma.media.update({
+      where: { id: media.id },
+      data: { status: 'READY' },
+    });
+    await fixture.prisma.$transaction((tx) =>
+      adapter.syncRevision(tx, revisionId, author, [media.id]),
+    );
+    expect(
+      await fixture.prisma.mediaReference.count({
+        where: { mediaId: media.id, targetId: revisionId, removedAt: null },
+      }),
+    ).toBe(1);
+    const cleanup = new PrismaMediaLibraryOperations(
+      new AuditWriterService(new AuditRedactionService()),
+    );
+    const cutoff = new Date(Date.now() + 60_000);
+    const claim = () =>
+      fixture.prisma.$transaction((tx) =>
+        cleanup.claimCleanupCandidates(tx, cutoff, 1, { id: media.id }),
+      );
+    expect(await claim()).toEqual([]);
+    await fixture.prisma.$transaction((tx) =>
+      adapter.releaseRevision(tx, revisionId),
+    );
+    expect(
+      await fixture.prisma.mediaReference.count({
+        where: { mediaId: media.id, targetId: revisionId, removedAt: null },
+      }),
+    ).toBe(0);
+    expect(await claim()).toEqual([
+      {
+        mediaId: media.id,
+        objects: [
+          { storageProvider: 'S3', bucket: media.bucket, storageKey: key },
+        ],
+      },
+    ]);
   });
 
   it('releases an unsubmitted route only for the current draft and version', async () => {
