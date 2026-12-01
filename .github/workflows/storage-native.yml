@@ -1,15 +1,16 @@
 name: Storage native P1
 
 on:
-  pull_request:
+  workflow_call:
   push:
     branches: [main, develop]
 
 permissions:
   contents: read
 
+
 concurrency:
-  group: storage-native-${{ github.workflow }}-${{ github.ref }}
+  group: storage-native-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
