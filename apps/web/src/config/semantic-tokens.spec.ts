@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
-import { kanagawaExtensionTokens, semanticTokens } from "./semantic-tokens";
+import { kanagawaExtensionTokens, semanticTokens } from "@dss/design-system";
 
 const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
 const sharedNames = Object.values(semanticTokens).flatMap((group) =>
