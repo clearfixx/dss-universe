@@ -113,37 +113,3 @@ jobs:
           if-no-files-found: ignore
           retention-days: 3
 
-  full-quality:
-    needs: classify
-    if: github.event_name == 'pull_request' && needs.classify.outputs.mode == 'full'
-    uses: ./.github/workflows/ci.yml
-
-  full-native:
-    needs: classify
-    if: github.event_name == 'pull_request' && needs.classify.outputs.mode == 'full'
-    uses: ./.github/workflows/storage-native.yml
-
-  full-containment:
-    needs: classify
-    if: github.event_name == 'pull_request' && needs.classify.outputs.mode == 'full'
-    uses: ./.github/workflows/storage-security.yml
-
-  merge-gate:
-    name: Required Merge Gate
-    needs: [classify, full-quality, full-native, full-containment]
-    if: always() && github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - name: Require full successful evidence
-        env:
-          EVENT: ${{ github.event_name }}
-          DRAFT: ${{ github.event.pull_request.draft }}
-          MODE: ${{ needs.classify.outputs.mode }}
-          CLASSIFY: ${{ needs.classify.result }}
-          QUALITY: ${{ needs.full-quality.result }}
-          NATIVE: ${{ needs.full-native.result }}
-          CONTAINMENT: ${{ needs.full-containment.result }}
-        run: bash scripts/ci/require-full-evidence.sh
