@@ -2,13 +2,16 @@ name: Storage security
 
 on:
   workflow_call:
-  pull_request:
   push:
     branches: [main, develop]
 
 permissions:
   contents: read
 
+
+concurrency:
+  group: storage-security-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   containment:
