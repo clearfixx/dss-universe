@@ -18,6 +18,8 @@ import { ResearchCategoryService } from './infrastructure/research-category.serv
 import { ResearchContainerCommandResolver } from './research-container-command.resolver';
 import { ResearchContainerService } from './infrastructure/research-container.service';
 import { ResearchNavigationService } from './infrastructure/research-navigation.service';
+import { ResearchSubscriptionsService } from './infrastructure/research-subscriptions.service';
+import { ResearchSubscriptionsResolver } from './research-subscriptions.resolver';
 import {
   ResearchNavigationCommandResolver,
   ResearchNavigationReadResolver,
@@ -56,6 +58,8 @@ import { UsersModule } from '@api/modules/users';
     ResearchContainerCommandResolver,
     ResearchContainerService,
     ResearchNavigationService,
+    ResearchSubscriptionsService,
+    ResearchSubscriptionsResolver,
     ResearchNavigationCommandResolver,
     ResearchNavigationReadResolver,
     ResearchInternalLinkResolver,

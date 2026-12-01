@@ -46,4 +46,13 @@ without emitting retroactive reward events. Activity projects these facts and
 asks Research Lab to confirm both the latest fact and current audience at read
 time. Points and Achievements consumption remains a separate RL6 integration.
 
+Members manage Research Lab notification subscriptions with
+`subscribeResearchTarget`, `unsubscribeResearchTarget`,
+`researchTargetSubscribed`, and `researchSubscriptions`. Targets are pages,
+categories, manuals, collections, technologies, or authors. Subscribe validates
+the current target and audience; unsubscribe remains possible after the target
+becomes hidden. The list contains only the member's target IDs and types.
+Subscriptions never grant page access. Notification consumers must check the
+current page audience when delivering a notification.
+
 🧭 A Wiki without history is just a text box with excellent confidence.

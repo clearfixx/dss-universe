@@ -2228,6 +2228,7 @@ type Mutation {
   submitNewsForReview(articleId: ID!): NewsEditorialTransition!
   submitResearchDraft(input: ResearchSubmitInput!): ResearchRevisionReceipt!
   subscribeForumTopic(topicId: ID!): Boolean!
+  subscribeResearchTarget(targetId: ID!, targetType: ResearchSubscriptionTargetType!): Boolean!
   tombstoneResearchPage(input: ResearchLifecycleInput!): Boolean!
 
   """Browser presence signal; send the dss_presence cookie."""
@@ -2240,6 +2241,7 @@ type Mutation {
   unlinkNewsDiscussion(articleId: ID!): Boolean!
   unpublishStaticPage(id: ID!): AdminStaticPage!
   unsubscribeForumTopic(topicId: ID!): Boolean!
+  unsubscribeResearchTarget(targetId: ID!, targetType: ResearchSubscriptionTargetType!): Boolean!
   updateBirthday(input: BirthdayInput!): BirthdaySettings!
   updateCommunityEvent(id: ID!, input: CommunityEventInput!): CommunityEvent!
   updateCommunityMission(id: ID!, input: CommunityMissionInput!): CommunityMission!
@@ -2859,7 +2861,9 @@ type Query {
   researchRevisionHistory(limit: Int! = 20, offset: Int! = 0, pageId: ID!): [ResearchHistoryEntry!]!
   researchRevisionReviewHistory(limit: Int! = 50, offset: Int! = 0, pageId: ID!, revisionId: ID!): [ResearchEditorialDecision!]!
   researchSitemap(after: ID, limit: Int! = 50): [ResearchPublicIndexEntry!]!
+  researchSubscriptions(limit: Int): [ResearchSubscription!]!
   researchTags: [ResearchTagEntry!]!
+  researchTargetSubscribed(targetId: ID!, targetType: ResearchSubscriptionTargetType!): Boolean!
   researchTechnologies: [ResearchTechnologyEntry!]!
   search(page: Int! = 1, pageSize: Int! = 20, source: SharedSearchSource! = NEWS, term: String!): SearchPage!
   staticPage(slug: String!): StaticPage
@@ -3381,6 +3385,22 @@ input ResearchSubmitInput {
   editSummary: String!
   expectedVersion: Int!
   pageId: ID!
+}
+
+type ResearchSubscription {
+  createdAt: String!
+  id: ID!
+  targetId: ID!
+  targetType: ResearchSubscriptionTargetType!
+}
+
+enum ResearchSubscriptionTargetType {
+  AUTHOR
+  CATEGORY
+  COLLECTION
+  MANUAL
+  PAGE
+  TECHNOLOGY
 }
 
 type ResearchTagEntry {
