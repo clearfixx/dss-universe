@@ -120,6 +120,8 @@ export type ForumTopicSummary = {
   /** Trash metadata; null unless the topic is in the trash. */
   trashedAt: Date | null;
   trashedById: string | null;
+  trashReason: ForumRemovalReason | null;
+  trashComment: string | null;
   tags: Array<{ id: string; slug: string; label: string }>;
 };
 
@@ -190,3 +192,13 @@ export type ForumModerationOverview = {
   trashCount: number;
   recentActions: ForumModerationActionView[];
 };
+
+export const FORUM_REMOVAL_REASONS = [
+  'RULES',
+  'SPAM',
+  'FORBIDDEN',
+  'ADVERTISING',
+  'PERSONAL_DATA',
+  'OTHER',
+] as const;
+export type ForumRemovalReason = (typeof FORUM_REMOVAL_REASONS)[number];

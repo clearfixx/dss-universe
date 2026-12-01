@@ -1,0 +1,137 @@
+query ForumTrashPosts($page: Int!, $limit: Int!, $forumId: ID, $search: String) {
+  forumTrashPosts(
+    page: $page
+    limit: $limit
+    forumId: $forumId
+    search: $search
+  ) {
+    total
+    page
+    limit
+    items {
+      postId
+      number
+      topicId
+      topicTitle
+      forumId
+      excerpt
+      deletedAt
+      reason
+      author {
+        id
+        username
+        displayName
+        avatarUrl
+      }
+      deletedBy {
+        id
+        username
+        displayName
+        avatarUrl
+      }
+    }
+  }
+}
+
+query ForumPurgedLog($page: Int!, $limit: Int!) {
+  forumPurgedLog(page: $page, limit: $limit) {
+    total
+    page
+    limit
+    items {
+      kind
+      id
+      topicId
+      forumId
+      postNumber
+      purgedAt
+      reason
+      purgedBy {
+        id
+        username
+        displayName
+        avatarUrl
+      }
+    }
+  }
+}
+
+query ForumTrashRetention {
+  forumTrashRetention {
+    retentionDays
+    enabledAt
+    canManage
+  }
+}
+
+mutation SetForumTrashRetention($days: Int!) {
+  setForumTrashRetention(days: $days) {
+    retentionDays
+    enabledAt
+    canManage
+  }
+}
+
+mutation PurgeForumTopic($topicId: ID!, $reason: String!) {
+  purgeForumTopic(topicId: $topicId, reason: $reason)
+}
+
+query ForumModerationJournal(
+  $kind: ForumJournalKind!
+  $page: Int!
+  $limit: Int!
+  $action: String
+  $moderatorId: ID
+  $forumId: ID
+  $days: Int
+  $search: String
+) {
+  forumModerationJournal(
+    kind: $kind
+    page: $page
+    limit: $limit
+    action: $action
+    moderatorId: $moderatorId
+    forumId: $forumId
+    days: $days
+    search: $search
+  ) {
+    total
+    page
+    limit
+    items {
+      id
+      action
+      automatic
+      forumId
+      topicId
+      topicTitle
+      postNumber
+      reason
+      comment
+      fromForumId
+      toForumId
+      occurredAt
+      actor {
+        id
+        username
+        displayName
+        avatarUrl
+      }
+    }
+  }
+}
+
+query ForumModerationJournalSummary {
+  forumModerationJournalSummary {
+    total
+    last30Days
+    previous30Days
+    topAction
+    moderators {
+      id
+      username
+      displayName
+    }
+  }
+}

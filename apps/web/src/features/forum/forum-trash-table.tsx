@@ -12,10 +12,9 @@
  * them, row selection, single and bulk restore.
  *
  * ⚠️ Important:
- * The API re-checks moderation for every restore. Permanent deletion (B10)
- * is not offered: purge is reserved to the platform owner (owner decision
- * 2026-11-26) and stays off until the verified owner identity and the
- * backup/retention policy exist.
+ * The API re-checks moderation for every restore. Permanent deletion is
+ * offered only to the platform owner (owner decisions 2026-11-26 and
+ * 2026-12-01): it erases content and cannot be undone.
  *
  * 🚀 Build. Share. Grow.
  * ===============================================================
@@ -27,10 +26,13 @@ import { useState, useTransition } from "react";
 
 import { cn } from "@/lib/utils";
 
-import { setForumTopicTrashed } from "./forum-actions";
+import { purgeForumTopic, setForumTopicTrashed } from "./forum-actions";
 import { ForumAvatar } from "./forum-avatar";
 import type { ForumTrashPage } from "./forum-data";
 import { forumAgo, forumMemberName } from "./forum-format";
+import { REMOVAL_LABELS } from "./forum-removal";
+import { ForumPurgeDialog } from "./forum-purge-dialog";
+import { retentionDeadline, type ForumRetention } from "./forum-retention";
 
 type Row = ForumTrashPage["items"][number];
 
@@ -39,10 +41,13 @@ const PATH = "/community/moderation/trash";
 export function ForumTrashTable({
   items,
   sections,
+  retention,
 }: {
   items: readonly Row[];
   sections: Readonly<Record<string, string>>;
+  retention: ForumRetention;
 }) {
+  const [purging, setPurging] = useState<readonly string[] | null>(null);
   const router = useRouter();
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [message, setMessage] = useState<string | null>(null);
@@ -63,7 +68,7 @@ export function ForumTrashTable({
     start(async () => {
       let restored = 0;
       for (const id of ids) {
-        const result = await setForumTopicTrashed(id, false, PATH);
+        const result = await setForumTopicTrashed(id, null, PATH);
         if (!result.ok) {
           setMessage(
             `Відновлено ${restored} з ${ids.length}. ${result.error.message}`,
@@ -92,7 +97,7 @@ export function ForumTrashTable({
         </p>
       ) : null}
       <div className="overflow-hidden rounded-xl border border-white/[0.07] bg-card">
-        <div className="hidden grid-cols-[2.5rem_minmax(0,1fr)_12rem_13rem_3rem] items-center gap-3 border-b border-white/[0.07] px-3 py-2.5 text-xs text-slate-400 md:grid">
+        <div className="hidden grid-cols-[2.5rem_minmax(0,1fr)_12rem_13rem_6rem] items-center gap-3 border-b border-white/[0.07] px-3 py-2.5 text-xs text-slate-400 md:grid">
           <input
             type="checkbox"
             aria-label="Вибрати всі"
@@ -116,7 +121,7 @@ export function ForumTrashTable({
               <li
                 key={topic.id}
                 className={cn(
-                  "grid grid-cols-[2.5rem_minmax(0,1fr)_3rem] items-center gap-x-3 gap-y-1 border-b border-white/[0.05] px-3 py-3 last:border-b-0 md:grid-cols-[2.5rem_minmax(0,1fr)_12rem_13rem_3rem]",
+                  "grid grid-cols-[2.5rem_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 border-b border-white/[0.05] px-3 py-3 last:border-b-0 md:grid-cols-[2.5rem_minmax(0,1fr)_12rem_13rem_6rem]",
                   selected.has(topic.id) && "bg-primary/10",
                 )}
               >
@@ -140,6 +145,25 @@ export function ForumTrashTable({
                       {replies}
                     </span>
                     <span>Автор: {forumMemberName(topic.author)}</span>
+                    {topic.trashReason ? (
+                      <span
+                        className="rounded-md bg-rose-500/10 px-1.5 text-rose-200"
+                        title={topic.trashComment ?? undefined}
+                      >
+                        {REMOVAL_LABELS[topic.trashReason]}
+                      </span>
+                    ) : null}
+                    {retentionDeadline(topic.trashedAt, retention) ? (
+                      <span className="text-amber-300/80">
+                        Зберігається до{" "}
+                        {retentionDeadline(topic.trashedAt, retention)}
+                      </span>
+                    ) : null}
+                    {topic.trashComment ? (
+                      <span className="w-full text-slate-400">
+                        «{topic.trashComment}»
+                      </span>
+                    ) : null}
                     <span className="md:hidden">
                       · {sections[topic.forumId] ?? "Розділ"} ·{" "}
                       {topic.trashedAt ? forumAgo(topic.trashedAt) : "—"}
@@ -167,16 +191,30 @@ export function ForumTrashTable({
                     </span>
                   </span>
                 </span>
-                <button
-                  type="button"
-                  disabled={pending}
-                  onClick={() => restore([topic.id])}
-                  title="Відновити"
-                  aria-label={`Відновити «${topic.title}»`}
-                  className="flex size-9 items-center justify-center rounded-lg border border-white/10 text-slate-200 hover:border-violet-400 disabled:opacity-50"
-                >
-                  <RotateCcw className="size-4" aria-hidden="true" />
-                </button>
+                <span className="flex justify-end gap-1.5">
+                  <button
+                    type="button"
+                    disabled={pending}
+                    onClick={() => restore([topic.id])}
+                    title="Відновити"
+                    aria-label={`Відновити «${topic.title}»`}
+                    className="flex size-9 items-center justify-center rounded-lg border border-white/10 text-slate-200 hover:border-violet-400 disabled:opacity-50"
+                  >
+                    <RotateCcw className="size-4" aria-hidden="true" />
+                  </button>
+                  {retention.canManage ? (
+                    <button
+                      type="button"
+                      disabled={pending}
+                      onClick={() => setPurging([topic.id])}
+                      title="Видалити остаточно"
+                      aria-label={`Видалити остаточно «${topic.title}»`}
+                      className="flex size-9 items-center justify-center rounded-lg border border-rose-500/30 text-rose-200 hover:bg-rose-500/10 disabled:opacity-50"
+                    >
+                      <Trash2 className="size-4" aria-hidden="true" />
+                    </button>
+                  ) : null}
+                </span>
               </li>
             );
           })}
@@ -194,15 +232,44 @@ export function ForumTrashTable({
           <RotateCcw className="size-4" aria-hidden="true" />
           {pending ? "Відновлюємо…" : "Відновити вибрані"}
         </button>
-        <span
-          aria-disabled="true"
-          title="Лише для власника платформи — з’явиться разом із підтвердженим власником і політикою резервних копій"
-          className="inline-flex h-10 cursor-default items-center gap-2 rounded-lg border border-white/[0.07] px-4 text-sm text-slate-500"
-        >
-          <Trash2 className="size-4" aria-hidden="true" />
-          Видалити остаточно
-        </span>
+        {retention.canManage ? (
+          <button
+            type="button"
+            disabled={pending || selected.size === 0}
+            onClick={() => setPurging([...selected])}
+            className="inline-flex h-10 items-center gap-2 rounded-lg border border-rose-500/40 px-4 text-sm font-medium text-rose-200 hover:bg-rose-500/10 disabled:opacity-50"
+          >
+            <Trash2 className="size-4" aria-hidden="true" />
+            Видалити остаточно
+          </button>
+        ) : (
+          <span className="text-xs text-slate-500">
+            Остаточно видаляє лише власник платформи.
+          </span>
+        )}
       </div>
+      {purging ? (
+        <ForumPurgeDialog
+          title={
+            purging.length === 1
+              ? "Остаточне видалення теми"
+              : `Остаточне видалення тем: ${purging.length}`
+          }
+          description="Цю дію неможливо скасувати. Заголовок, усі дописи, історія правок і прив’язки файлів зітруться назавжди. Залишиться лише запис у журналі «Очищено»."
+          run={async (reason) => {
+            for (const id of purging) {
+              const result = await purgeForumTopic(id, reason, PATH);
+              if (!result.ok) {
+                router.refresh();
+                return result;
+              }
+            }
+            setSelected(new Set());
+            return { ok: true, data: null };
+          }}
+          onClose={() => setPurging(null)}
+        />
+      ) : null}
     </div>
   );
 }

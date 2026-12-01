@@ -246,6 +246,14 @@ export default async function ModerationOverviewRoute() {
                     Кошик
                   </Link>
                 </li>
+                <li>
+                  <Link
+                    href="/community/moderation/journal"
+                    className="text-slate-200 hover:text-white hover:underline"
+                  >
+                    Журнал модерації
+                  </Link>
+                </li>
                 {sanctions === "DENIED" ? null : (
                   <li>
                     <Link

@@ -19,6 +19,7 @@
  */
 import "server-only";
 
+import type { OperationVariables, TypedDocumentNode } from "@apollo/client";
 import { cookies } from "next/headers";
 import { cache } from "react";
 
@@ -27,7 +28,13 @@ import {
   CommunitySearchDocument,
   ForumCategoriesDocument,
   NewsDiscussionDocument,
+  ForumModerationJournalDocument,
+  type ForumModerationJournalQueryVariables,
+  ForumModerationJournalSummaryDocument,
+  ForumPurgedLogDocument,
   ForumTrashDocument,
+  ForumTrashPostsDocument,
+  ForumTrashRetentionDocument,
   ForumHubDocument,
   ForumModerationOverviewDocument,
   ForumSectionStateDocument,
@@ -323,6 +330,87 @@ export type ForumTrashPage = Exclude<
   "DENIED" | "OUT_OF_SCOPE"
 >;
 
+/** Runs a moderator-only query; guests and members get "DENIED". */
+async function moderatorQuery<T>(read: () => Promise<T>) {
+  if (!(await hasSession())) return "DENIED" as const;
+  try {
+    return await read();
+  } catch (error) {
+    const code = toForumError(error).code;
+    if (code === "ACCESS_DENIED" || code === "NOT_SIGNED_IN") {
+      return "DENIED" as const;
+    }
+    if (code === "NOT_FOUND") return "OUT_OF_SCOPE" as const;
+    throw error;
+  }
+}
+
+async function moderatorData<TData, TVariables extends object>(
+  document: TypedDocumentNode<TData, TVariables>,
+  variables: TVariables,
+): Promise<TData> {
+  const result = await getClient().query({
+    query: document as TypedDocumentNode<TData, OperationVariables>,
+    variables: variables as OperationVariables,
+    context: await authContext(),
+    fetchPolicy: "no-cache",
+  });
+  if (!result.data) throw new Error("FORUM_MODERATION_UNAVAILABLE");
+  return result.data as TData;
+}
+
+export function loadForumTrashPosts(input: {
+  page: number;
+  forumId: string | null;
+  search: string | null;
+}) {
+  return moderatorQuery(
+    async () =>
+      (
+        await moderatorData(ForumTrashPostsDocument, {
+          ...input,
+          limit: FORUM_PAGE_SIZE,
+        })
+      ).forumTrashPosts,
+  );
+}
+
+export function loadForumPurgedLog(page: number) {
+  return moderatorQuery(
+    async () =>
+      (
+        await moderatorData(ForumPurgedLogDocument, {
+          page,
+          limit: FORUM_PAGE_SIZE,
+        })
+      ).forumPurgedLog,
+  );
+}
+
+export function loadForumTrashRetention() {
+  return moderatorQuery(
+    async () =>
+      (await moderatorData(ForumTrashRetentionDocument, {}))
+        .forumTrashRetention,
+  );
+}
+
+export function loadForumJournal(input: ForumModerationJournalQueryVariables) {
+  return moderatorQuery(
+    async () =>
+      (await moderatorData(ForumModerationJournalDocument, input))
+        .forumModerationJournal,
+  );
+}
+
+export function loadForumJournalSummary() {
+  return moderatorQuery(
+    async () =>
+      (await moderatorData(ForumModerationJournalSummaryDocument, {}))
+        .forumModerationJournalSummary,
+  );
+}
+
 /** The forum topic linked to a news article as its discussion (P1 A12). */
 export async function loadNewsDiscussion(articleId: string) {
   return orNull(async () => {
@@ -407,3 +495,16 @@ export async function loadForumReportQueue(limit = 5, autoHiddenOnly = false) {
     return result.data?.forumReportQueue ?? null;
   });
 }
+
+export type ForumTrashPostsPage = Exclude<
+  Awaited<ReturnType<typeof loadForumTrashPosts>>,
+  "DENIED" | "OUT_OF_SCOPE"
+>;
+export type ForumPurgedPage = Exclude<
+  Awaited<ReturnType<typeof loadForumPurgedLog>>,
+  "DENIED" | "OUT_OF_SCOPE"
+>;
+export type ForumJournalPage = Exclude<
+  Awaited<ReturnType<typeof loadForumJournal>>,
+  "DENIED" | "OUT_OF_SCOPE"
+>;

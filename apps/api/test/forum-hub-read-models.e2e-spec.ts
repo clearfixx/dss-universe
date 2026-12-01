@@ -200,7 +200,7 @@ describe('Forum hub read models (e2e)', () => {
         acceptedById: helper,
       },
     });
-    await moderation.trashTopic(open.moderator, trashed.id);
+    await moderation.trashTopic(open.moderator, trashed.id, 'RULES');
     await tag(open.forumId, 'nextjs', [unsolved.id, solved.id]);
     await tag(open.forumId, 'docker', [replied.id]);
     await tag(closed.forumId, 'nextjs', [secret.id]);

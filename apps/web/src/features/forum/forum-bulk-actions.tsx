@@ -52,6 +52,7 @@ import {
   setForumTopicPinned,
   setForumTopicTrashed,
 } from "./forum-actions";
+import { REMOVAL_FIELDS, removalFrom, removalProblem } from "./forum-removal";
 import {
   bulkFailureText,
   bulkTargets,
@@ -212,7 +213,7 @@ function command(
     case "unarchive":
       return setForumTopicArchived(topic.id, false);
     case "trash":
-      return setForumTopicTrashed(topic.id, true);
+      return setForumTopicTrashed(topic.id, removalFrom(values));
   }
 }
 
@@ -252,6 +253,10 @@ export function ForumBulkToolbar({
     action: ForumBulkAction,
     values: ForumDialogValues,
   ): Promise<ForumResult<unknown>> => {
+    if (action === "trash") {
+      const problem = removalProblem(values);
+      if (problem) return problem;
+    }
     const failures = await runBulk(targets, (topic) =>
       command(action, topic, values),
     );
@@ -327,22 +332,24 @@ export function ForumBulkToolbar({
           confirmLabel={VIEWS[active].label}
           destructive={VIEWS[active].danger}
           fields={
-            active === "move"
-              ? [
-                  {
-                    name: "forumId",
-                    label: "Новий розділ",
-                    kind: "select",
-                    required: true,
-                    options: forums
-                      .filter((forum) => forum.id !== forumId)
-                      .map((forum) => ({
-                        value: forum.id,
-                        label: `${forum.category} › ${forum.title}`,
-                      })),
-                  },
-                ]
-              : []
+            active === "trash"
+              ? REMOVAL_FIELDS
+              : active === "move"
+                ? [
+                    {
+                      name: "forumId",
+                      label: "Новий розділ",
+                      kind: "select",
+                      required: true,
+                      options: forums
+                        .filter((forum) => forum.id !== forumId)
+                        .map((forum) => ({
+                          value: forum.id,
+                          label: `${forum.category} › ${forum.title}`,
+                        })),
+                    },
+                  ]
+                : []
           }
           run={(values) => run(active, values)}
         />

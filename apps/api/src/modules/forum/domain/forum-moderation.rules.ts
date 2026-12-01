@@ -18,6 +18,10 @@
  * ===============================================================
  */
 import { ForumCommandError } from './errors/forum-command.error';
+import {
+  FORUM_REMOVAL_REASONS,
+  type ForumRemovalReason,
+} from './types/forum-topic.type';
 import type { ForumViewerFacts } from './types/forum-structure.type';
 import type {
   ForumPostState,
@@ -74,6 +78,29 @@ export function normalizeStaffNote(value: string): string {
     );
   }
   return body;
+}
+
+export const FORUM_REMOVAL_COMMENT_MAX = 500;
+
+/** Why a topic goes to the trash; «other» has to be explained. */
+export function normalizeRemovalReason(
+  reason: ForumRemovalReason,
+  comment: string | null | undefined,
+): { reason: ForumRemovalReason; comment: string | null } {
+  if (!FORUM_REMOVAL_REASONS.includes(reason)) {
+    throw new ForumCommandError('INVALID_INPUT', 'Choose a removal reason.');
+  }
+  const text = comment?.trim() || null;
+  if (text && text.length > FORUM_REMOVAL_COMMENT_MAX) {
+    throw new ForumCommandError('INVALID_INPUT', 'The comment is too long.');
+  }
+  if (reason === 'OTHER' && !text) {
+    throw new ForumCommandError(
+      'INVALID_INPUT',
+      'Explain the reason in a comment.',
+    );
+  }
+  return { reason, comment: text };
 }
 
 export function canModeratePost(

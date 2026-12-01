@@ -617,7 +617,7 @@ describe('Forum admin settings (e2e)', () => {
     });
 
     // A topic in the trash leaves the list; the mark can still be removed.
-    await moderation.trashTopic(admin, topic.id);
+    await moderation.trashTopic(admin, topic.id, 'RULES');
     await expect(bookmarks.list(reader, 1, 20)).resolves.toMatchObject({
       total: 0,
     });

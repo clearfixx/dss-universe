@@ -190,7 +190,7 @@ describe('Forum search and Activity visibility (e2e)', () => {
     });
     const moderator = await user();
     await structure.assignModerator(open.admin, open.categoryId, moderator);
-    await moderation.trashTopic(moderator, trashed.id);
+    await moderation.trashTopic(moderator, trashed.id, 'RULES');
     const other = await user();
     const { topic: gatedTopic } = await topics.createTopic(other, {
       forumId: open.forumId,
@@ -262,7 +262,7 @@ describe('Forum search and Activity visibility (e2e)', () => {
     ).resolves.toEqual(
       new Set(['ForumTopic:' + topic.id, 'ForumTopic:' + secretTopic.id]),
     );
-    await moderation.trashTopic(moderator, topic.id);
+    await moderation.trashTopic(moderator, topic.id, 'RULES');
     await expect(visibility.visibleSubjects(member, subjects)).resolves.toEqual(
       new Set(),
     );

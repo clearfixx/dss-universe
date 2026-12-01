@@ -30,6 +30,7 @@ import { ForumCommandError } from '../domain/errors/forum-command.error';
 import {
   canModeratePost,
   normalizeModerationReason,
+  normalizeRemovalReason,
   normalizeStaffNote,
   staffNoteRole,
   staffRole,
@@ -38,11 +39,13 @@ import {
 } from '../domain/forum-moderation.rules';
 import type { ForumViewerFacts } from '../domain/types/forum-structure.type';
 import type {
+  ForumRemovalReason,
   ForumStaffNoteView,
   ForumStaffRole,
   ForumTopicState,
   ForumTopicSummary,
 } from '../domain/types/forum-topic.type';
+import { eraseForumPost } from './forum-post-erasure';
 import { ForumTopicsService } from './prisma-forum-topics';
 
 const PRODUCER = 'dss.api.forum';
@@ -146,30 +149,16 @@ export class ForumModerationService {
       throw new ForumCommandError('CONFLICT', 'The post is already purged.');
     }
     await this.prisma.$transaction(async (tx) => {
-      await tx.$executeRaw`SELECT set_config('dss.forum_purge', 'on', true)`;
-      const updated = await tx.forumPost.updateMany({
-        where: { id: postId, state: { not: 'PURGED' } },
-        data: {
-          state: 'PURGED',
-          document: {},
-          plainText: '',
-          searchText: '',
-          purgedAt: new Date(),
-          purgedById: actorId,
-          purgeReason,
-        },
-      });
-      if (updated.count !== 1) {
+      const erased = await eraseForumPost(
+        tx,
+        postId,
+        actorId,
+        purgeReason,
+        this.media,
+      );
+      if (!erased) {
         throw new ForumCommandError('CONFLICT', 'The post state changed.');
       }
-      await tx.forumPostRevision.updateMany({
-        where: { postId },
-        data: { document: {}, plainText: '' },
-      });
-      await tx.$executeRaw`SELECT set_config('dss.forum_purge', 'off', true)`;
-      // Purge is the only removal that releases the post's files; hiding and
-      // deleting keep references. Files themselves stay with Media.
-      await this.media?.sync(tx, postId, actorId, []);
       await this.record(tx, actorId, 'ForumPost', postId, 'post.purged', {
         topicId: post.topicId,
         number: post.number,
@@ -187,8 +176,18 @@ export class ForumModerationService {
     return this.moveTopic(actorId, topicId, 'UNARCHIVE');
   }
 
-  trashTopic(actorId: string, topicId: string) {
-    return this.moveTopic(actorId, topicId, 'TRASH');
+  trashTopic(
+    actorId: string,
+    topicId: string,
+    reason: ForumRemovalReason,
+    comment: string | null = null,
+  ) {
+    return this.moveTopic(
+      actorId,
+      topicId,
+      'TRASH',
+      normalizeRemovalReason(reason, comment),
+    );
   }
 
   restoreTopic(actorId: string, topicId: string) {
@@ -380,6 +379,10 @@ export class ForumModerationService {
     actorId: string,
     topicId: string,
     action: TopicAction,
+    removal: {
+      reason: ForumRemovalReason;
+      comment: string | null;
+    } | null = null,
   ): Promise<ForumTopicSummary> {
     const viewer = await this.viewer(actorId);
     const { topic, categoryId, forum } = await this.topics.visibleTopic(
@@ -399,6 +402,8 @@ export class ForumModerationService {
       stateBeforeTrash: ForumTopicState | null;
       trashedAt: Date | null;
       trashedById: string | null;
+      trashReason: ForumRemovalReason | null;
+      trashComment: string | null;
     } =
       action === 'TRASH'
         ? {
@@ -406,6 +411,8 @@ export class ForumModerationService {
             stateBeforeTrash: topic.state,
             trashedAt: new Date(),
             trashedById: actorId,
+            trashReason: removal?.reason ?? null,
+            trashComment: removal?.comment ?? null,
           }
         : {
             state:
@@ -417,10 +424,13 @@ export class ForumModerationService {
             stateBeforeTrash: null,
             trashedAt: null,
             trashedById: null,
+            trashReason: null,
+            trashComment: null,
           };
     await this.prisma.$transaction(async (tx) => {
       const updated = await tx.forumTopic.updateMany({
-        where: { id: topicId, state: topic.state },
+        // An erased topic has nothing left to bring back.
+        where: { id: topicId, state: topic.state, purgedAt: null },
         data: next,
       });
       if (updated.count !== 1) {
@@ -432,7 +442,13 @@ export class ForumModerationService {
         'ForumTopic',
         topicId,
         TOPIC_EVENTS[action],
-        { from: topic.state, to: next.state },
+        {
+          from: topic.state,
+          to: next.state,
+          ...(removal
+            ? { reason: removal.reason, comment: removal.comment }
+            : {}),
+        },
       );
     });
     return this.topics.topic(actorId, topicId);

@@ -30,10 +30,17 @@ import {
 } from '@nestjs/graphql';
 import { AuthUser, JwtAuthGuard, type AuthenticatedUser } from '@api/core/auth';
 import { ForumCommandError } from '../domain/errors/forum-command.error';
-import type { ForumStaffRole } from '../domain/types/forum-topic.type';
+import type {
+  ForumRemovalReason,
+  ForumStaffRole,
+} from '../domain/types/forum-topic.type';
 import { ForumModerationService } from '../infrastructure/prisma-forum-moderation';
 import { ForumTopicModel } from './forum-topics.resolver';
-import { ForumStaffNoteModel, StaffRoleEnum } from './forum-shared.models';
+import {
+  ForumRemovalReasonEnum,
+  ForumStaffNoteModel,
+  StaffRoleEnum,
+} from './forum-shared.models';
 
 @ObjectType('ForumPostModerationResult')
 class ForumPostModerationResultModel {
@@ -117,8 +124,14 @@ export class ForumModerationResolver {
   trashForumTopic(
     @AuthUser() actor: AuthenticatedUser,
     @Args('topicId', { type: () => ID }) topicId: string,
+    @Args('reason', { type: () => ForumRemovalReasonEnum })
+    reason: ForumRemovalReason,
+    @Args('comment', { type: () => String, nullable: true })
+    comment?: string | null,
   ) {
-    return this.execute(this.moderation.trashTopic(actor.id, topicId));
+    return this.execute(
+      this.moderation.trashTopic(actor.id, topicId, reason, comment ?? null),
+    );
   }
 
   @Mutation(() => ForumTopicModel)

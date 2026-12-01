@@ -263,7 +263,7 @@ describe('Forum moderation (e2e)', () => {
   it('archives, trashes and restores topics; trash is visible to moderators only', async () => {
     const s = await scene();
     await expect(
-      moderation.trashTopic(s.author, s.topic.id),
+      moderation.trashTopic(s.author, s.topic.id, 'RULES'),
     ).rejects.toMatchObject({ code: 'ACCESS_DENIED' });
     await moderation.archiveTopic(s.moderator, s.topic.id);
     await expect(topics.topic(null, s.topic.id)).resolves.toMatchObject({
@@ -279,7 +279,7 @@ describe('Forum moderation (e2e)', () => {
     );
     expect(archived.items.map(({ id }) => id)).toEqual([s.topic.id]);
 
-    await moderation.trashTopic(s.moderator, s.topic.id);
+    await moderation.trashTopic(s.moderator, s.topic.id, 'RULES');
     await expect(topics.topic(s.author, s.topic.id)).rejects.toMatchObject({
       code: 'NOT_FOUND',
     });
