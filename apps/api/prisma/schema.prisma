@@ -3160,6 +3160,26 @@ model ForumAccessRule {
   @@map("forum_access_rules")
 }
 
+enum ForumRemovalReason {
+  RULES
+  SPAM
+  FORBIDDEN
+  ADVERTISING
+  PERSONAL_DATA
+  OTHER
+}
+
+model ForumTrashSettings {
+  id            String    @id
+  retentionDays Int
+  /// Retention counts from here at the earliest, so enabling deletes nothing.
+  enabledAt     DateTime?
+  updatedById   String
+  updatedAt     DateTime  @updatedAt
+
+  @@map("forum_trash_settings")
+}
+
 model ForumTopic {
   id                   String           @id @default(uuid())
   forumId              String
@@ -3172,6 +3192,12 @@ model ForumTopic {
   /// When and by whom the topic was moved to the trash; null outside it.
   trashedAt            DateTime?
   trashedById          String?
+  trashReason          ForumRemovalReason?
+  trashComment         String?
+  /// Set once the owner erased the content; the topic stays in the trash.
+  purgedAt             DateTime?
+  purgedById           String?
+  purgeReason          String?
   pinned               Boolean          @default(false)
   curatorId            String?
   mergedIntoTopicId    String?

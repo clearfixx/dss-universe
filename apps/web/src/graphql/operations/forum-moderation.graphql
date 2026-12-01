@@ -28,8 +28,12 @@ mutation UnarchiveForumTopic($topicId: ID!) {
   }
 }
 
-mutation TrashForumTopic($topicId: ID!) {
-  trashForumTopic(topicId: $topicId) {
+mutation TrashForumTopic(
+  $topicId: ID!
+  $reason: ForumRemovalReason!
+  $comment: String
+) {
+  trashForumTopic(topicId: $topicId, reason: $reason, comment: $comment) {
     ...ForumTopicSummary
   }
 }
@@ -163,6 +167,8 @@ query ForumTrash($page: Int!, $limit: Int!, $forumId: ID, $search: String) {
     items {
       ...ForumTopicSummary
       trashedAt
+      trashReason
+      trashComment
       trashedBy {
         id
         username

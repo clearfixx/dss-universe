@@ -32,7 +32,7 @@ describe("ForumDocument", () => {
         )}
       />,
     );
-    expect(screen.getByText("Прихований блок.")).toBeInTheDocument();
+    expect(screen.getByText("Прихований контент.")).toBeInTheDocument();
     expect(screen.getByText("Before")).toBeInTheDocument();
     expect(screen.getByText("After")).toBeInTheDocument();
   });

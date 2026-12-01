@@ -103,6 +103,12 @@ type DssEditorProps = {
   name?: string;
   editable?: boolean;
   ariaLabel?: string;
+  /**
+   * One-line form that grows while writing: tools sit beside the text and the
+   * technical footer is left out. Shows `placeholder` while empty.
+   */
+  compact?: boolean;
+  placeholder?: string;
   onDocumentChange?: (document: EditorDocument) => void;
   /** True while a file is still on its way into the document. */
   onUploadingChange?: (uploading: boolean) => void;
@@ -169,6 +175,8 @@ export function DssEditor({
   name = "documentJson",
   editable = true,
   ariaLabel = "DSS Editor",
+  compact = false,
+  placeholder,
   onDocumentChange,
   insertion = null,
   onRequestAction,
@@ -399,6 +407,14 @@ export function DssEditor({
         content: [{ type: "paragraph", content: [] }],
       })
       .run();
+    // The author writes the hidden text next: put the caret inside.
+    let inside: number | null = null;
+    editor.state.doc.descendants((node, position) => {
+      if (node.type.name === "contentGate" && node.attrs.gateId === gateId) {
+        inside = position + 2;
+      }
+    });
+    if (inside !== null) editor.commands.focus(inside);
     setActiveDialog(null);
   };
   const applyAiSuggestion = (selection: EditorAiSelection): void => {
@@ -541,8 +557,16 @@ export function DssEditor({
 
   return (
     <section
-      className={styles.shell}
+      className={compact ? `${styles.shell} ${styles.compact}` : styles.shell}
       aria-label={ariaLabel}
+      data-empty={(compact && (editor?.isEmpty ?? true)) || undefined}
+      style={
+        placeholder
+          ? ({
+              "--dss-placeholder": JSON.stringify(placeholder),
+            } as React.CSSProperties)
+          : undefined
+      }
       data-dragging={dragging || undefined}
       // Capture phase: files never reach the text engine's own handlers.
       onDragOverCapture={(event) => {
@@ -592,6 +616,7 @@ export function DssEditor({
                 return (
                   <Tool
                     key={toolId}
+                    tool={toolId}
                     label={presentation.label}
                     active={isActive(toolId)}
                     disabled={isDisabled(toolId)}
@@ -630,7 +655,7 @@ export function DssEditor({
         value={JSON.stringify(canonical)}
         readOnly
       />
-      <div className={styles.meta}>
+      <div className={styles.meta} hidden={compact}>
         <span>
           {profile} · schema v{DSS_EDITOR_SCHEMA_VERSION}
         </span>
@@ -714,12 +739,14 @@ function nextFootnoteId(content: EditorNode): string {
 }
 
 function Tool({
+  tool,
   label,
   active = false,
   disabled = false,
   onClick,
   children,
 }: {
+  tool: string;
   label: string;
   active?: boolean;
   disabled?: boolean;
@@ -729,7 +756,9 @@ function Tool({
   return (
     <button
       type="button"
+      data-tool={tool}
       aria-label={label}
+      title={label}
       aria-pressed={active}
       data-active={active}
       disabled={disabled}

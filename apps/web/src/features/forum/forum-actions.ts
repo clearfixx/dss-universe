@@ -45,6 +45,8 @@ import {
   MoveForumPostsDocument,
   MoveForumTopicDocument,
   PurgeForumPostDocument,
+  PurgeForumTopicDocument,
+  SetForumTrashRetentionDocument,
   RecordForumTopicViewDocument,
   RemoveForumStaffNoteDocument,
   ReopenForumTopicDocument,
@@ -70,6 +72,8 @@ import {
   type ForumStaffRole,
   type ForumTopicPollInput,
 } from "@/gql/graphql";
+
+import type { ForumRemoval } from "./forum-removal";
 import { forumClientHeaders } from "./forum-client-headers";
 import { getClient } from "@/lib/apollo/rsc-client";
 
@@ -360,15 +364,16 @@ export async function setForumTopicArchived(
       );
 }
 
+/** A removal sends the topic to the trash; null restores it. */
 export async function setForumTopicTrashed(
   topicId: string,
-  trashed: boolean,
+  removal: ForumRemoval | null,
   revalidate?: string,
 ) {
-  return trashed
+  return removal
     ? run(
         TrashForumTopicDocument,
-        { topicId },
+        { topicId, reason: removal.reason, comment: removal.comment },
         (d) => d.trashForumTopic,
         revalidate,
       )
@@ -378,6 +383,28 @@ export async function setForumTopicTrashed(
         (d) => d.restoreForumTopic,
         revalidate,
       );
+}
+
+export async function purgeForumTopic(
+  topicId: string,
+  reason: string,
+  revalidate?: string,
+) {
+  return run(
+    PurgeForumTopicDocument,
+    { topicId, reason },
+    (d) => d.purgeForumTopic,
+    revalidate,
+  );
+}
+
+export async function saveForumTrashRetention(days: number) {
+  return run(
+    SetForumTrashRetentionDocument,
+    { days },
+    (d) => d.setForumTrashRetention,
+    "/community/moderation/trash",
+  );
 }
 
 export async function moveForumTopic(

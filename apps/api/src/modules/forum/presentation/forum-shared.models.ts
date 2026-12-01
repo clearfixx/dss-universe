@@ -13,7 +13,9 @@
  */
 import { Field, ID, ObjectType, registerEnumType } from '@nestjs/graphql';
 import {
+  FORUM_REMOVAL_REASONS,
   FORUM_STAFF_ROLES,
+  type ForumRemovalReason,
   type ForumStaffRole,
 } from '../domain/types/forum-topic.type';
 
@@ -30,3 +32,8 @@ export class ForumStaffNoteModel {
   @Field() body!: string;
   @Field() createdAt!: Date;
 }
+
+export const ForumRemovalReasonEnum = Object.fromEntries(
+  FORUM_REMOVAL_REASONS.map((value) => [value, value]),
+) as Record<ForumRemovalReason, ForumRemovalReason>;
+registerEnumType(ForumRemovalReasonEnum, { name: 'ForumRemovalReason' });

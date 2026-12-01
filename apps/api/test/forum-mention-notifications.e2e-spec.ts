@@ -260,7 +260,7 @@ describe('Forum mention notifications (e2e)', () => {
     const member = await user();
     const s = await scene(() => Promise.resolve([member]));
 
-    await moderation.trashTopic(s.moderator, s.topic.id);
+    await moderation.trashTopic(s.moderator, s.topic.id, 'RULES');
     await expect(feed.page(member, 1)).resolves.toMatchObject({
       total: 0,
       unread: 0,

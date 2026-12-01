@@ -18,6 +18,7 @@ const LABELS: Readonly<Record<string, string>> = {
   "post.hidden": "Приховав допис",
   "post.restored": "Відновив допис",
   "post.purged": "Остаточно видалив допис",
+  "topic.purged": "Остаточно видалив тему",
   "topic.trashed": "Переніс тему в кошик",
   "topic.restored": "Відновив тему",
   "topic.archived": "Архівував тему",
