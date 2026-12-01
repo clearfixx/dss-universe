@@ -20,7 +20,7 @@ CREATE TABLE "research_subscription_notification_cursors" (
 );
 
 CREATE UNIQUE INDEX "research_subscription_notifications_recipientId_factId_key" ON "research_subscription_notifications"("recipientId", "factId");
-CREATE INDEX "research_subscription_notifications_recipientId_retractedAt_occurredAt_id_idx" ON "research_subscription_notifications"("recipientId", "retractedAt", "occurredAt", "id");
+CREATE INDEX "research_subscription_notifications_recipient_window_idx" ON "research_subscription_notifications"("recipientId", "retractedAt", "occurredAt", "id");
 CREATE INDEX "research_subscription_notifications_pageId_retractedAt_idx" ON "research_subscription_notifications"("pageId", "retractedAt");
 
 ALTER TABLE "research_subscription_notifications" ADD CONSTRAINT "research_subscription_notifications_recipientId_fkey" FOREIGN KEY ("recipientId") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;

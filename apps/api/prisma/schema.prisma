@@ -1178,7 +1178,7 @@ model ResearchSubscriptionNotification {
   recipient User @relation(fields: [recipientId], references: [id], onDelete: Cascade)
 
   @@unique([recipientId, factId])
-  @@index([recipientId, retractedAt, occurredAt, id])
+  @@index([recipientId, retractedAt, occurredAt, id], map: "research_subscription_notifications_recipient_window_idx")
   @@index([pageId, retractedAt])
   @@map("research_subscription_notifications")
 }
