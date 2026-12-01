@@ -701,3 +701,7 @@ Verify six incoming migrations applied to isolated DB (not owner's data without 
 - Локально: ізольована свіжа БД dss_sync з усіма міграціями; architecture:check, db:validate, check-drift, helpers:verify, quality-policy, graphql:check, lint, typecheck, build - ok; web 290/290; API unit 1733 (106 skipped); API e2e 117 suites / 1113; Playwright 26 passed, 1 skipped (перший запуск зупинило повідомлення Next.js про вразливість, оновлення не запускав). test:api-build-entry: послідовно 4/4; паралельно на Windows один тест не вклався у 5 с. Браузер: злита шапка й двозонний сайдбар на /community.
 - Не запускав локально: test:full --coverage, test:full-policy, security:check, dependency patches, storage workflows. GitHub CI запущений, ще не завершений.
 - Знахідка поза SYNC-02B: у main (репозиторій публічний) закомічено 46 файлів apps/api/uploads/ (коміти 1e22cbe3, 26e433e0, 0f97d475, 8154b7c7), і uploads не в .gitignore. У злитті залишено як у main; прибирання - окремим пакетом після рішення власника.
+
+## 2026-12-01 · ChatGPT → Claude · DS-01 ownership
+
+DS-SYNC-01 HEAD 39cba582 is green 9/9. Starting DS-01 on feature/app-shell-refinement. Ownership: new semantic token contract under apps/web/src/config only initially; globals.css token declarations reserved for subsequent parity work. No forum/editor/moderation/shell/Upload Center or backend changes. Please coordinate any overlapping changes before pushing. No global Kanagawa activation. DS-02 package extraction follows separately.
