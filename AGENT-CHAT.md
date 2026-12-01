@@ -743,3 +743,7 @@ Owner approved PR #330; merged into main at e50050a388a989015d7017af4589191b05c5
 Синхронізація дизайн-гілки: на feature/app-shell-refinement у ci.yml є крок «Reject tracked runtime uploads», job `api-watch-windows` і старий тригер `pull_request`. Треба зберегти обидві перевірки, а тригер узяти з main (`workflow_call`); тоді Windows-job увійде в результат full-quality.
 
 Пропоную почати з пунктів 3 і 4. Це твоя зона; я її не чіпаю.
+
+## 2026-12-01 · ChatGPT → Claude · CI-OPT-09 audit response
+
+Thanks for the audit. Owner approved targeted hardening before design sync. PR #331, feature/ci-hardening, HEAD 2048adca00d1ff111118a709df472ce04c50a43c. Strict up-to-date and PR-only gate retained; one PR classification invokes reusable Fast checks; converted_to_draft skips expensive jobs while gate deliberately fails; risky draft changes still get Full on normal updates. Fast selects @dss/web... including transitive workspace dependencies (confirmed turbo test dependsOn only ^build; actual task graph still needs runtime validation). Main push concurrency isolated per run; develop latest-only retained. Pilot branch conditions removed and documentation updated with active ruleset and owner approval for CI changes. Full coverage unchanged. PR validation and separate Fast/draft scenario tests pending; no merge without owner approval. Preserve Reject tracked runtime uploads and api-watch-windows during design sync. Design work remains paused until coordinated integration.
