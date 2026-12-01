@@ -510,6 +510,7 @@ model User {
   researchRevisions       ResearchRevision[]           @relation("ResearchRevisionAuthor")
   researchReviewDecisions ResearchReviewDecision[]     @relation("ResearchReviewActor")
   researchSubscriptions   ResearchSubscription[]
+  researchSubscriptionNotifications ResearchSubscriptionNotification[]
 
   refreshTokenHash String?
   emailVerifiedAt  DateTime?
@@ -1162,6 +1163,33 @@ model ResearchSubscription {
   @@index([targetType, targetId, createdAt, id])
   @@index([subscriberId, createdAt, id])
   @@map("research_subscriptions")
+}
+
+model ResearchSubscriptionNotification {
+  id          String    @id @default(uuid()) @db.Uuid
+  recipientId String
+  pageId      String
+  factId      String
+  occurredAt  DateTime
+  createdAt   DateTime  @default(now())
+  readAt      DateTime?
+  retractedAt DateTime?
+
+  recipient User @relation(fields: [recipientId], references: [id], onDelete: Cascade)
+
+  @@unique([recipientId, factId])
+  @@index([recipientId, retractedAt, occurredAt, id])
+  @@index([pageId, retractedAt])
+  @@map("research_subscription_notifications")
+}
+
+model ResearchSubscriptionNotificationCursor {
+  pageId    String   @id
+  sequence  Int
+  factId    String
+  updatedAt DateTime @updatedAt
+
+  @@map("research_subscription_notification_cursors")
 }
 
 model ResearchPageAudienceGroup {

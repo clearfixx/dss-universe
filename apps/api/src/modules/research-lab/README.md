@@ -54,5 +54,7 @@ the current target and audience; unsubscribe remains possible after the target
 becomes hidden. The list contains only the member's target IDs and types.
 Subscriptions never grant page access. Notification consumers must check the
 current page audience when delivering a notification.
+Qualification events snapshot category, manual, collection and technology IDs
+for deterministic notification projection after delayed Outbox delivery.
 
 🧭 A Wiki without history is just a text box with excellent confidence.
