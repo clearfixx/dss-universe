@@ -2620,9 +2620,43 @@ describe('Research Lab public delivery (GraphQL)', () => {
         targets.map(([targetType, targetId]) => ({ targetType, targetId })),
       ),
     );
+    const fact = await fixture.prisma.researchPublicationFact.findFirstOrThrow({
+      where: { pageId: draft.pageId, action: 'QUALIFY' },
+      orderBy: { sequence: 'desc' },
+    });
+    const notification =
+      await fixture.prisma.researchSubscriptionNotification.create({
+        data: {
+          recipientId: member.user.id,
+          pageId: draft.pageId,
+          factId: fact.id,
+          occurredAt: fact.occurredAt,
+        },
+      });
+    const inboxQuery =
+      'query{myResearchSubscriptionNotifications{items{id pageId readAt} total unread} myUnreadResearchSubscriptionCount}';
+    const inbox = await send(inboxQuery, {});
+    expect(inbox.errors).toBeUndefined();
+    expect(inbox.data).toEqual({
+      myResearchSubscriptionNotifications: {
+        items: [{ id: notification.id, pageId: draft.pageId, readAt: null }],
+        total: 1,
+        unread: 1,
+      },
+      myUnreadResearchSubscriptionCount: 1,
+    });
+    const marked = await send(
+      'mutation($id:ID!){markResearchSubscriptionNotificationRead(id:$id)}',
+      { id: notification.id },
+    );
+    expect(marked.data.markResearchSubscriptionNotificationRead).toBe(0);
     await fixture.prisma.researchPage.update({
       where: { id: draft.pageId },
       data: { visibility: 'GROUPS' },
+    });
+    expect((await send(inboxQuery, {})).data).toEqual({
+      myResearchSubscriptionNotifications: { items: [], total: 0, unread: 0 },
+      myUnreadResearchSubscriptionCount: 0,
     });
     expect(
       (await send(subscribe, { type: 'PAGE', id: draft.pageId })).errors[0]

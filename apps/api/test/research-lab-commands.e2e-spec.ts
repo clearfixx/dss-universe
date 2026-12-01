@@ -254,6 +254,12 @@ describe('Research Lab commands (e2e)', () => {
       payload: {
         sourceAuthorId: author,
         sourceRevisionId: submitted.revisionId,
+        subscriptionTargets: {
+          categoryIds: [],
+          manualIds: [],
+          collectionIds: [],
+          technologyIds: [],
+        },
       },
     });
     await service.archive({

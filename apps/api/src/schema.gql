@@ -2128,6 +2128,9 @@ type Mutation {
 
   """Returns the unread count left."""
   markMentionRead(id: ID!): Int!
+
+  """Returns the unread count left."""
+  markResearchSubscriptionNotificationRead(id: ID!): Int!
   mergeForumTopics(sourceTopicId: ID!, targetTopicId: ID!): ForumTopic!
   moveForumPosts(numbers: [Int!]!, sourceTopicId: ID!, targetTopicId: ID!): ForumTopic!
   moveForumTopic(targetForumId: ID!, topicId: ID!): ForumTopic!
@@ -2820,7 +2823,9 @@ type Query {
   """The viewer's own waiting and rejected posts."""
   myForumSubmissions(forumId: ID, topicId: ID): [ForumSubmission!]!
   myMentions(page: Int! = 1): MentionNotificationPage!
+  myResearchSubscriptionNotifications(limit: Int! = 20): ResearchSubscriptionNotificationPage!
   myUnreadMentionCount: Int!
+  myUnreadResearchSubscriptionCount: Int!
   news(input: NewsBrowseInput): NumberedNewsPage!
   newsComments(articleId: ID!, page: Int! = 1, pageSize: Int): NewsCommentsPage!
   newsDiscussionTopic(articleId: ID!): ForumTopic
@@ -3392,6 +3397,19 @@ type ResearchSubscription {
   id: ID!
   targetId: ID!
   targetType: ResearchSubscriptionTargetType!
+}
+
+type ResearchSubscriptionNotification {
+  id: ID!
+  occurredAt: DateTime!
+  pageId: ID!
+  readAt: DateTime
+}
+
+type ResearchSubscriptionNotificationPage {
+  items: [ResearchSubscriptionNotification!]!
+  total: Int!
+  unread: Int!
 }
 
 enum ResearchSubscriptionTargetType {
