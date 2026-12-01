@@ -6,6 +6,11 @@ on:
   push:
     branches: [feature/ci-optimization]
   workflow_dispatch:
+    inputs:
+      integration:
+        description: Run frontend integration checks
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -49,7 +54,7 @@ jobs:
     name: Fast frontend pilot
     needs: classify
     # Exercise the pilot even when the CI implementation itself requires full CI.
-    if: needs.classify.outputs.mode == 'frontend' || github.head_ref == 'feature/ci-optimization' || github.ref == 'refs/heads/feature/ci-optimization'
+    if: (github.event_name == 'workflow_dispatch' && inputs.integration) || needs.classify.outputs.mode == 'frontend' || github.head_ref == 'feature/ci-optimization' || github.ref == 'refs/heads/feature/ci-optimization'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -64,3 +69,34 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Lint, types, tests and build
         run: pnpm exec turbo run lint typecheck test build --filter=@dss/web
+
+  integration:
+    name: Frontend integration pilot
+    needs: fast
+    if: github.event_name == 'workflow_dispatch' && inputs.integration
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: corepack enable
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Build frontend dependencies
+        run: pnpm exec turbo run build --filter=@dss/web^...
+      - name: Install Chromium
+        run: pnpm --filter @dss/web exec playwright install --with-deps chromium
+      - name: Browser smoke tests
+        run: pnpm --filter @dss/web test:e2e --retries=0 --workers=2 --forbid-only
+      - name: Upload Web failure evidence
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: adaptive-web-smoke-evidence
+          path: apps/web/test-results
+          if-no-files-found: ignore
+          retention-days: 3
