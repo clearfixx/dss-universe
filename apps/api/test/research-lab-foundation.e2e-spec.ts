@@ -105,6 +105,7 @@ describe('Research Lab foundation constraints (e2e)', () => {
       'research_page_tags',
       'research_page_technologies',
       'research_pages',
+      'research_publication_facts',
       'research_review_decisions',
       'research_revisions',
       'research_slug_aliases',

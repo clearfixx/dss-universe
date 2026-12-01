@@ -189,6 +189,96 @@ describe('Research Lab commands (e2e)', () => {
         left.contributorId.localeCompare(right.contributorId),
       ),
     );
+    const facts = await fixture.prisma.researchPublicationFact.findMany({
+      where: { pageId: created.pageId },
+      select: {
+        id: true,
+        sequence: true,
+        action: true,
+        cause: true,
+        sourceRevisionId: true,
+      },
+      orderBy: { sequence: 'asc' },
+    });
+    expect(
+      facts.map(({ sequence, action, cause, sourceRevisionId }) => ({
+        sequence,
+        action,
+        cause,
+        sourceRevisionId,
+      })),
+    ).toEqual([
+      {
+        sequence: 1,
+        action: 'QUALIFY',
+        cause: 'PUBLISHED',
+        sourceRevisionId: first.revisionId,
+      },
+      {
+        sequence: 2,
+        action: 'WITHDRAW',
+        cause: 'REPLACED',
+        sourceRevisionId: first.revisionId,
+      },
+      {
+        sequence: 3,
+        action: 'QUALIFY',
+        cause: 'PUBLISHED',
+        sourceRevisionId: submitted.revisionId,
+      },
+      {
+        sequence: 4,
+        action: 'WITHDRAW',
+        cause: 'ROLLED_BACK',
+        sourceRevisionId: submitted.revisionId,
+      },
+      {
+        sequence: 5,
+        action: 'QUALIFY',
+        cause: 'ROLLED_BACK',
+        sourceRevisionId: first.revisionId,
+      },
+    ]);
+    expect(
+      await fixture.prisma.outboxEvent.count({
+        where: { id: { in: facts.map((fact) => fact.id) } },
+      }),
+    ).toBe(facts.length);
+    await service.archive({
+      actorId: guardian,
+      pageId: created.pageId,
+      expectedPublicationGeneration: 3,
+      correlationId: randomUUID(),
+    });
+    await service.restore({
+      actorId: guardian,
+      pageId: created.pageId,
+      expectedPublicationGeneration: 3,
+      correlationId: randomUUID(),
+    });
+    expect(
+      await fixture.prisma.researchPublicationFact.findMany({
+        where: { pageId: created.pageId, sequence: { gt: 5 } },
+        select: { action: true, cause: true, sourceRevisionId: true },
+        orderBy: { sequence: 'asc' },
+      }),
+    ).toEqual([
+      {
+        action: 'WITHDRAW',
+        cause: 'ARCHIVED',
+        sourceRevisionId: first.revisionId,
+      },
+      {
+        action: 'QUALIFY',
+        cause: 'RESTORED',
+        sourceRevisionId: first.revisionId,
+      },
+    ]);
+    await expect(
+      fixture.prisma.researchPublicationFact.delete({
+        where: { id: facts[0].id },
+      }),
+    ).rejects.toThrow();
   });
 
   it('retains READY cover and embedded files through draft and revision transitions', async () => {
@@ -906,9 +996,41 @@ describe('Research Lab commands (e2e)', () => {
         publishedRevisionId: winner.revisionId,
         publicationGeneration: 3,
       });
-      expect(await Promise.all([outbox(), audit(), decisions()])).toEqual(
-        before.map((n) => n + 1),
-      );
+      expect(await Promise.all([outbox(), audit(), decisions()])).toEqual([
+        before[0] + 3,
+        before[1] + 1,
+        before[2] + 1,
+      ]);
+      const publicationFacts =
+        await fixture.prisma.researchPublicationFact.findMany({
+          where: { pageId, generation: 3 },
+          orderBy: { sequence: 'asc' },
+        });
+      expect(
+        publicationFacts.map(({ action, cause, sourceRevisionId }) => ({
+          action,
+          cause,
+          sourceRevisionId,
+        })),
+      ).toEqual([
+        {
+          action: 'WITHDRAW',
+          cause: rolledBack ? 'ROLLED_BACK' : 'REPLACED',
+          sourceRevisionId: current.revisionId,
+        },
+        {
+          action: 'QUALIFY',
+          cause: rolledBack ? 'ROLLED_BACK' : 'PUBLISHED',
+          sourceRevisionId: rolledBack
+            ? original.revisionId
+            : proposed.revisionId,
+        },
+      ]);
+      expect(
+        await fixture.prisma.outboxEvent.count({
+          where: { id: { in: publicationFacts.map(({ id }) => id) } },
+        }),
+      ).toBe(2);
     },
   );
 
@@ -1251,6 +1373,16 @@ describe('Research Lab commands (e2e)', () => {
     expect(
       await fixture.prisma.researchRevision.count({ where: { pageId } }),
     ).toBe(1);
+    expect(
+      await fixture.prisma.researchPublicationFact.findMany({
+        where: { pageId },
+        select: { action: true, cause: true, sourceRevisionId: true },
+        orderBy: { sequence: 'asc' },
+      }),
+    ).toEqual([
+      { action: 'QUALIFY', cause: 'PUBLISHED', sourceRevisionId: revisionId },
+      { action: 'WITHDRAW', cause: 'TOMBSTONED', sourceRevisionId: revisionId },
+    ]);
   });
 
   it('fails closed when Guardian authority is revoked before a read', async () => {
