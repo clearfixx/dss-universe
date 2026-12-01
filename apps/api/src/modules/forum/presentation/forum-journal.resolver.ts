@@ -40,6 +40,8 @@ const JournalKindEnum: Record<ForumJournalKind, ForumJournalKind> = {
   ALL: 'ALL',
   TOPICS: 'TOPICS',
   POSTS: 'POSTS',
+  USERS: 'USERS',
+  SYSTEM: 'SYSTEM',
 };
 registerEnumType(JournalKindEnum, { name: 'ForumJournalKind' });
 
@@ -51,7 +53,19 @@ class ForumJournalEntryModel {
   actor!: ForumMemberModel | null;
   @Field({ description: 'Done by the system, not by a person.' })
   automatic!: boolean;
-  @Field(() => ID) forumId!: string;
+  @Field(() => ID, { nullable: true }) forumId!: string | null;
+  @Field(() => ForumMemberModel, {
+    nullable: true,
+    description: 'The member the event is about.',
+  })
+  subject!: ForumMemberModel | null;
+  @Field(() => String, { nullable: true }) sanctionKind!: string | null;
+  @Field(() => String, { nullable: true }) expiresAt!: string | null;
+  @Field(() => String, {
+    nullable: true,
+    description: 'name=value pairs of a settings change, separated by «;».',
+  })
+  change!: string | null;
   @Field(() => ID, { nullable: true }) topicId!: string | null;
   @Field(() => String, { nullable: true }) topicTitle!: string | null;
   @Field(() => Int, { nullable: true }) postNumber!: number | null;
@@ -76,6 +90,7 @@ class ForumJournalSummaryModel {
   @Field(() => Int) last30Days!: number;
   @Field(() => Int) previous30Days!: number;
   @Field(() => String, { nullable: true }) topAction!: string | null;
+  @Field() canViewPeople!: boolean;
   @Field(() => [ForumMemberModel]) moderators!: ForumMemberModel[];
 }
 
@@ -123,12 +138,15 @@ export class ForumJournalResolver {
         limit,
       ),
     );
-    const cards = await this.cards(result.items.map((item) => item.actorId));
+    const cards = await this.cards(
+      result.items.flatMap((item) => [item.actorId, item.subjectId]),
+    );
     return {
       ...result,
-      items: result.items.map(({ actorId, ...item }) => ({
+      items: result.items.map(({ actorId, subjectId, ...item }) => ({
         ...item,
         actor: actorId ? (cards.get(actorId) ?? null) : null,
+        subject: subjectId ? (cards.get(subjectId) ?? null) : null,
       })),
     };
   }

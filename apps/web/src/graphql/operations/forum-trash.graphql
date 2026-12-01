@@ -111,7 +111,16 @@ query ForumModerationJournal(
       comment
       fromForumId
       toForumId
+      sanctionKind
+      expiresAt
+      change
       occurredAt
+      subject {
+        id
+        username
+        displayName
+        avatarUrl
+      }
       actor {
         id
         username
@@ -128,6 +137,7 @@ query ForumModerationJournalSummary {
     last30Days
     previous30Days
     topAction
+    canViewPeople
     moderators {
       id
       username

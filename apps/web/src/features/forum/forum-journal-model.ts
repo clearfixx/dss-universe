@@ -50,7 +50,58 @@ export const JOURNAL_ACTIONS: Readonly<Record<string, string>> = {
   curator_assigned: "Призначено куратора",
   curator_removed: "Знято куратора",
   answer_cleared: "Знято прийняту відповідь",
+  sanction_issued: "Видано санкцію",
+  sanction_revoked: "Скасовано санкцію",
+  ban_issued: "Видано бан",
+  ban_lifted: "Знято бан",
+  ban_appeal_submitted: "Подано апеляцію",
+  ban_appeal_accepted: "Апеляцію задоволено",
+  ban_appeal_rejected: "Апеляцію відхилено",
+  signature_banned: "Заборонено підпис",
+  signature_ban_lifted: "Знято заборону підпису",
+  premoderation_set: "Змінено премодерацію",
+  forum_created: "Створено розділ",
+  forum_updated: "Змінено розділ",
+  category_created: "Створено категорію",
+  category_updated: "Змінено категорію",
+  ranking_settings_updated: "Змінено рейтинг тем",
+  report_settings_updated: "Змінено автоприховування",
+  signatures_switched: "Змінено доступність підписів",
+  trash_settings_updated: "Змінено зберігання в кошику",
 };
+
+const SANCTIONS: Readonly<Record<string, string>> = {
+  WARNING: "Попередження",
+  READ_ONLY: "Лише читання",
+};
+
+const SETTINGS: Readonly<Record<string, string>> = {
+  autoHideThreshold: "поріг скарг",
+  from: "було",
+  to: "стало",
+  enabled: "увімкнено",
+  mode: "режим",
+  threshold: "поріг",
+};
+
+const VALUES: Readonly<Record<string, string>> = {
+  true: "так",
+  false: "ні",
+  OFF: "вимкнено",
+  NEWCOMERS: "новачки",
+  ALL: "усі",
+};
+
+/** «mode=ALL;threshold=1» → «режим: усі, поріг: 1». */
+export function journalChange(change: string): string {
+  return change
+    .split(";")
+    .map((pair) => {
+      const [name, value = ""] = pair.split("=");
+      return `${SETTINGS[name] ?? name}: ${VALUES[value] ?? value}`;
+    })
+    .join(", ");
+}
 
 export function journalActionLabel(action: string | null | undefined): string {
   return action ? (JOURNAL_ACTIONS[action] ?? action) : "—";
@@ -69,6 +120,10 @@ export type JournalFilters = Readonly<{
 
 const ID = /^[0-9a-f-]{36}$/i;
 
+function isKind(value: string): value is ForumJournalKind {
+  return ["TOPICS", "POSTS", "USERS", "SYSTEM"].includes(value);
+}
+
 /** Reads filters from the URL, ignoring anything unexpected. */
 export function journalFilters(
   query: Readonly<Record<string, string | string[] | undefined>>,
@@ -78,7 +133,7 @@ export function journalFilters(
   const kind = one("kind");
   const days = Number(one("days"));
   return {
-    kind: kind === "TOPICS" || kind === "POSTS" ? kind : "ALL",
+    kind: isKind(kind) ? kind : "ALL",
     action: Object.hasOwn(JOURNAL_ACTIONS, one("action"))
       ? one("action")
       : null,
@@ -106,7 +161,11 @@ export type JournalEntry = Readonly<{
   action: string;
   automatic: boolean;
   actor?: ForumMemberName | null;
-  forumId: string;
+  forumId?: string | null;
+  subject?: ForumMemberName | null;
+  sanctionKind?: string | null;
+  expiresAt?: string | null;
+  change?: string | null;
   topicTitle?: string | null;
   postNumber?: number | null;
   reason?: string | null;
@@ -116,12 +175,44 @@ export type JournalEntry = Readonly<{
   occurredAt: unknown;
 }>;
 
+const SETTING_ACTIONS = new Set([
+  "premoderation_set",
+  "forum_created",
+  "forum_updated",
+  "category_created",
+  "category_updated",
+  "ranking_settings_updated",
+  "report_settings_updated",
+  "signatures_switched",
+  "trash_settings_updated",
+]);
+const USER_ACTIONS = new Set([
+  "sanction_issued",
+  "sanction_revoked",
+  "ban_issued",
+  "ban_lifted",
+  "ban_appeal_submitted",
+  "ban_appeal_accepted",
+  "ban_appeal_rejected",
+  "signature_banned",
+  "signature_ban_lifted",
+]);
+
 export function journalActor(entry: JournalEntry): string {
   if (entry.automatic) return "Система";
   return entry.actor ? forumMemberName(entry.actor) : "Невідомо";
 }
 
-export function journalObject(entry: JournalEntry): string {
+export function journalObject(
+  entry: JournalEntry,
+  sections: Readonly<Record<string, string>> = {},
+): string {
+  if (entry.subject) return `Учасник: ${forumMemberName(entry.subject)}`;
+  if (SETTING_ACTIONS.has(entry.action)) {
+    const section = entry.forumId ? sections[entry.forumId] : null;
+    return section ? `Розділ «${section}»` : "Налаштування форуму";
+  }
+  if (USER_ACTIONS.has(entry.action)) return "Учасник";
   const title = entry.topicTitle ? `«${entry.topicTitle}»` : "Нова тема";
   return entry.postNumber ? `#${entry.postNumber} у темі ${title}` : title;
 }
@@ -135,6 +226,16 @@ export function journalDetails(
     const name = (id: string) => sections[id] ?? "інший розділ";
     parts.push(`${name(entry.fromForumId)} → ${name(entry.toForumId)}`);
   }
+  if (entry.sanctionKind) {
+    parts.push(SANCTIONS[entry.sanctionKind] ?? entry.sanctionKind);
+  }
+  if (entry.expiresAt) {
+    const until = new Date(entry.expiresAt);
+    if (Number.isFinite(until.getTime())) {
+      parts.push(`до ${until.toLocaleDateString("uk-UA")}`);
+    }
+  }
+  if (entry.change) parts.push(journalChange(entry.change));
   if (entry.reason) {
     const label = Object.hasOwn(REMOVAL_LABELS, entry.reason)
       ? REMOVAL_LABELS[entry.reason as keyof typeof REMOVAL_LABELS]
@@ -161,8 +262,8 @@ export function journalCsv(
       new Date(String(entry.occurredAt)).toISOString(),
       journalActor(entry),
       journalActionLabel(entry.action),
-      sections[entry.forumId] ?? "",
-      journalObject(entry),
+      (entry.forumId && sections[entry.forumId]) || "",
+      journalObject(entry, sections),
       journalDetails(entry, sections),
     ]),
   ];
