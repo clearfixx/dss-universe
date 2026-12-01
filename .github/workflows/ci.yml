@@ -1,15 +1,16 @@
 name: Quality Gate
 
 on:
-  pull_request:
+  workflow_call:
   push:
     branches: [main, develop]
 
 permissions:
   contents: read
 
+
 concurrency:
-  group: quality-${{ github.workflow }}-${{ github.ref }}
+  group: ci-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
