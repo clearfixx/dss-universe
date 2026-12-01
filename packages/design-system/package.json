@@ -14,6 +14,9 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint src --max-warnings=0"
   },
+  "dependencies": {
+    "class-variance-authority": "^0.7.1"
+  },
   "devDependencies": {
     "@dss/eslint-config": "workspace:*",
     "@dss/tsconfig": "workspace:*",
