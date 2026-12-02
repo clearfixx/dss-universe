@@ -2816,4 +2816,134 @@ describe('Research Lab public delivery (GraphQL)', () => {
       myUnreadResearchReviewCount: 0,
     });
   });
+
+  it('shows published Wiki mentions only while the publication is visible', async () => {
+    const suffix = randomUUID();
+    const identity = app.get(AuthenticationPresentationService);
+    const guardian = await identity.register({
+      email: `mention-guardian-${suffix}@dss.test`,
+      username: `mention-guardian-${suffix}`,
+      displayName: 'Mention Guardian',
+      password: 'research-fixture-123',
+    });
+    const recipient = await identity.register({
+      email: `mention-recipient-${suffix}@dss.test`,
+      username: `mr${suffix.replaceAll('-', '').slice(0, 28)}`,
+      displayName: 'Mention recipient',
+      password: 'research-fixture-123',
+    });
+    await fixture.prisma.accessGroup.create({
+      data: {
+        key: `mention-guardian-${suffix}`,
+        displayName: 'Research mention Guardian',
+        createdById: guardian.user.id,
+        capabilities: { create: { key: 'KNOWLEDGE_FORGE_GUARDIAN' } },
+        memberships: {
+          create: {
+            subjectId: guardian.user.id,
+            grantedById: guardian.user.id,
+          },
+        },
+      },
+    });
+    const document = createEmptyEditorDocument('WIKI');
+    document.content.content = [
+      {
+        type: 'paragraph',
+        content: [
+          {
+            type: 'mention',
+            attrs: {
+              userId: recipient.user.id,
+              username: recipient.user.username,
+            },
+          },
+        ],
+      },
+    ];
+    const research = app.get(ResearchLabService);
+    const draft = await research.createDraft({
+      actorId: guardian.user.id,
+      title: 'Visible mention',
+      summary: '',
+      proposedSlug: `mention-${suffix}`,
+      documentJson: JSON.stringify(document),
+    });
+    const published = await research.selfPublishDraft({
+      actorId: guardian.user.id,
+      pageId: draft.pageId,
+      expectedVersion: draft.version,
+      editSummary: 'Publish mention',
+      correlationId: randomUUID(),
+    });
+    const fact = await fixture.prisma.outboxEvent.findFirstOrThrow({
+      where: {
+        aggregateId: draft.pageId,
+        eventName: 'research-lab.publication.qualify.v1',
+      },
+    });
+    expect(fact.payload).toMatchObject({
+      mentionedUserIds: [recipient.user.id],
+      sourceRevisionId: published.revisionId,
+    });
+    const notification =
+      await fixture.prisma.researchMentionNotification.create({
+        data: {
+          recipientId: recipient.user.id,
+          pageId: draft.pageId,
+          factId: fact.id,
+          sourceRevisionId: published.revisionId,
+          actorId: guardian.user.id,
+          occurredAt: fact.occurredAt,
+        },
+      });
+    const query =
+      'query{myResearchMentionNotifications{items{id pageId sourceRevisionId readAt} total unread} myUnreadResearchMentionCount}';
+    const send = async (token: string, operation: string) =>
+      payload(
+        await request(app.getHttpServer())
+          .post('/api/graphql')
+          .set('Authorization', `Bearer ${token}`)
+          .send({ query: operation })
+          .expect(200),
+      );
+    expect((await send(recipient.tokens.accessToken, query)).data).toEqual({
+      myResearchMentionNotifications: {
+        items: [
+          {
+            id: notification.id,
+            pageId: draft.pageId,
+            sourceRevisionId: published.revisionId,
+            readAt: null,
+          },
+        ],
+        total: 1,
+        unread: 1,
+      },
+      myUnreadResearchMentionCount: 1,
+    });
+    expect((await send(guardian.tokens.accessToken, query)).data).toMatchObject(
+      {
+        myResearchMentionNotifications: { items: [], total: 0, unread: 0 },
+      },
+    );
+    expect(
+      (
+        await send(
+          recipient.tokens.accessToken,
+          `mutation{markResearchMentionNotificationRead(id:"${notification.id}")}`,
+        )
+      ).data.markResearchMentionNotificationRead,
+    ).toBe(0);
+    await fixture.prisma.researchPage.update({
+      where: { id: draft.pageId },
+      data: { visibility: 'GROUPS' },
+    });
+    expect(
+      (await send(recipient.tokens.accessToken, query)).data,
+    ).toMatchObject({
+      myResearchMentionNotifications: { items: [], total: 0, unread: 0 },
+      myUnreadResearchMentionCount: 0,
+    });
+  });
 });

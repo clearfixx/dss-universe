@@ -19,6 +19,7 @@ import type {
   ResearchVisibility,
 } from '../domain/types/research-lab.type';
 import { researchAudience } from './research-audience';
+import { collectResearchMentionIds } from './research-mention-ids';
 import { createHash, randomUUID } from 'node:crypto';
 import { collectEditorMediaIds, type EditorDocument } from '@dss/editor';
 import { Inject, Injectable } from '@nestjs/common';
@@ -1670,7 +1671,11 @@ export class ResearchLabService {
   private async publicationSource(
     tx: TransactionClient,
     revisionId: string,
-  ): Promise<{ revisionId: string; authorId: string }> {
+  ): Promise<{
+    revisionId: string;
+    authorId: string;
+    document: EditorDocument;
+  }> {
     let current = revisionId;
     const seen = new Set<string>();
     while (true) {
@@ -1682,10 +1687,18 @@ export class ResearchLabService {
       seen.add(current);
       const revision = await tx.researchRevision.findUniqueOrThrow({
         where: { id: current },
-        select: { rollbackFromRevisionId: true, authorId: true },
+        select: {
+          rollbackFromRevisionId: true,
+          authorId: true,
+          document: true,
+        },
       });
       if (!revision.rollbackFromRevisionId)
-        return { revisionId: current, authorId: revision.authorId };
+        return {
+          revisionId: current,
+          authorId: revision.authorId,
+          document: revision.document as unknown as EditorDocument,
+        };
       current = revision.rollbackFromRevisionId;
     }
   }
@@ -1709,6 +1722,10 @@ export class ResearchLabService {
   ) {
     const source = await this.publicationSource(tx, input.revisionId);
     const sourceRevisionId = source.revisionId;
+    const mentionedUserIds =
+      input.action === 'QUALIFY'
+        ? collectResearchMentionIds(source.document)
+        : undefined;
     const associations =
       input.action === 'QUALIFY'
         ? await tx.researchPage.findUniqueOrThrow({
@@ -1775,6 +1792,7 @@ export class ResearchLabService {
           revisionId: input.revisionId,
           sourceRevisionId,
           sourceAuthorId: source.authorId,
+          ...(mentionedUserIds ? { mentionedUserIds } : {}),
           ...(subscriptionTargets ? { subscriptionTargets } : {}),
           sequence: fact.sequence,
           generation: input.generation,

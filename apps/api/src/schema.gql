@@ -2245,6 +2245,9 @@ type Mutation {
   markMentionRead(id: ID!): Int!
 
   """Returns the unread count left."""
+  markResearchMentionNotificationRead(id: ID!): Int!
+
+  """Returns the unread count left."""
   markResearchReviewNotificationRead(id: ID!): Int!
 
   """Returns the unread count left."""
@@ -2956,9 +2959,11 @@ type Query {
   """The viewer's own waiting and rejected posts."""
   myForumSubmissions(forumId: ID, topicId: ID): [ForumSubmission!]!
   myMentions(page: Int! = 1): MentionNotificationPage!
+  myResearchMentionNotifications(limit: Int! = 20): ResearchMentionNotificationPage!
   myResearchReviewNotifications(limit: Int! = 20): ResearchReviewNotificationPage!
   myResearchSubscriptionNotifications(limit: Int! = 20): ResearchSubscriptionNotificationPage!
   myUnreadMentionCount: Int!
+  myUnreadResearchMentionCount: Int!
   myUnreadResearchReviewCount: Int!
   myUnreadResearchSubscriptionCount: Int!
   news(input: NewsBrowseInput): NumberedNewsPage!
@@ -3371,6 +3376,21 @@ type ResearchManualEntry {
   language: String!
   slug: String!
   title: String!
+}
+
+type ResearchMentionNotification {
+  actorId: ID!
+  id: ID!
+  occurredAt: DateTime!
+  pageId: ID!
+  readAt: DateTime
+  sourceRevisionId: ID!
+}
+
+type ResearchMentionNotificationPage {
+  items: [ResearchMentionNotification!]!
+  total: Int!
+  unread: Int!
 }
 
 input ResearchMoveNavigationInput {

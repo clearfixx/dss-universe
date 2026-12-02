@@ -72,5 +72,11 @@ the current page audience and revision author before returning or counting an
 entry. Historical events without an author ID do not create retroactive alerts.
 Guardians continue to discover pending submissions through
 `researchReviewQueue`; the author inbox contains only completed decisions.
+Qualification facts snapshot user IDs from visible, ungated Wiki mention nodes.
+The Worker creates a private Notifications-owned inbox for active recipients
+who permit mentions and have no block with the source author. Historical facts
+without a mention snapshot do not notify retroactively. The GraphQL mention
+feed checks the current page audience and latest publication fact before
+showing an entry or counting it as unread.
 
 🧭 A Wiki without history is just a text box with excellent confidence.
