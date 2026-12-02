@@ -128,7 +128,12 @@ export const COMMAND_DECK_GROUPS: readonly CommandDeckGroup[] = [
       { label: "Localization", icon: Languages },
       { label: "System", icon: Server },
       { label: "Maintenance", icon: Wrench },
-      { label: "Settings", icon: Settings },
+      {
+        label: "Settings",
+        icon: Settings,
+        href: "/command-deck/settings",
+        matches: ["/command-deck/settings"],
+      },
     ],
   },
 ];
