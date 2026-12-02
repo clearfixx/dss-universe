@@ -107,6 +107,7 @@ describe('Research Lab foundation constraints (e2e)', () => {
       'research_pages',
       'research_publication_facts',
       'research_review_decisions',
+      'research_review_notifications',
       'research_revisions',
       'research_slug_aliases',
       'research_subscription_notification_cursors',
@@ -122,7 +123,7 @@ describe('Research Lab foundation constraints (e2e)', () => {
        ORDER BY conname`,
       fixture.schema,
     );
-    expect(guards).toHaveLength(17);
+    expect(guards).toHaveLength(18);
   });
 
   it('rejects a published revision that belongs to another page', async () => {

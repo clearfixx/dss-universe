@@ -20,6 +20,10 @@ import type {
   ResearchActivityPublicationRef,
   ResearchActivityVisibility,
 } from '../contracts/research-activity-visibility';
+import type {
+  ResearchReviewRef,
+  ResearchReviewVisibility,
+} from '../contracts/research-review-visibility';
 import {
   RESEARCH_LAB_MEDIA,
   type ResearchLabMedia,
@@ -30,7 +34,9 @@ import {
 } from '@api/modules/users';
 
 @Injectable()
-export class ResearchLabDelivery implements ResearchActivityVisibility {
+export class ResearchLabDelivery
+  implements ResearchActivityVisibility, ResearchReviewVisibility
+{
   constructor(
     private readonly prisma: PrismaService,
     @Inject(RESEARCH_LAB_AUTHORITY_DECISIONS)
@@ -71,6 +77,32 @@ export class ResearchLabDelivery implements ResearchActivityVisibility {
           return fact?.action === 'QUALIFY' && fact.id === reference.factId;
         })
         .map((reference) => `${reference.pageId}:${reference.factId}`),
+    );
+  }
+
+  async visibleDecisions(
+    viewerId: string,
+    references: readonly ResearchReviewRef[],
+  ): Promise<ReadonlySet<string>> {
+    if (references.length === 0) return new Set<string>();
+    const facts = await this.authority.viewerFacts(viewerId, new Date());
+    if (!facts.authenticated) return new Set<string>();
+    const revisions = await this.prisma.researchRevision.findMany({
+      where: {
+        authorId: viewerId,
+        id: { in: [...new Set(references.map((ref) => ref.revisionId))] },
+        page: {
+          state: { in: ['DRAFT', 'ACTIVE', 'ARCHIVED'] },
+          ...researchAudience(facts.groups, true),
+        },
+      },
+      select: { id: true, pageId: true },
+    });
+    const owned = new Set(revisions.map((row) => `${row.pageId}:${row.id}`));
+    return new Set(
+      references
+        .map((row) => `${row.pageId}:${row.revisionId}`)
+        .filter((key) => owned.has(key)),
     );
   }
 

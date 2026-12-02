@@ -50,6 +50,7 @@ import { PostgresMediaProcessingStore } from "./postgres-media-processing.store.
 import { ClamAvMediaMalwareScanner } from "./clamav-media-malware.scanner.js";
 import { PostgresActivityProjector } from "./postgres-activity.projector.js";
 import { PostgresResearchSubscriptionProjector } from "./postgres-research-subscription.projector.js";
+import { PostgresResearchReviewProjector } from "./postgres-research-review.projector.js";
 
 validateWorkerEnvironment(process.env);
 
@@ -154,6 +155,7 @@ const activityProjector = new PostgresActivityProjector(pool);
 const researchSubscriptionProjector = new PostgresResearchSubscriptionProjector(
   pool,
 );
+const researchReviewProjector = new PostgresResearchReviewProjector(pool);
 const worker = new Worker<IntegrationEventJob>(
   DSS_QUEUE_NAMES.INTEGRATION_EVENTS,
   createIntegrationEventProcessor(
@@ -161,6 +163,7 @@ const worker = new Worker<IntegrationEventJob>(
     async (event) => {
       await activityProjector.project(event);
       await researchSubscriptionProjector.project(event);
+      await researchReviewProjector.project(event);
     },
     INTEGRATION_EVENT_CONSUMER_NAME,
   ),

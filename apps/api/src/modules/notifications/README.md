@@ -58,6 +58,13 @@ do not receive older facts. A withdrawal retracts active entries. The
 uses Research Lab's current publication and audience decision before showing
 an entry or counting it as unread.
 
+Research Lab review decisions use a separate private author inbox. The Worker
+projects canonical published, changes-requested and rejected events with an
+event-time author ID; self-publication is skipped, replay is idempotent and
+`PUBLISHING_REVIEW` controls in-app projection. The GraphQL feed and unread
+count ask Research Lab for current page audience and revision authorship.
+Notifications store no review reason, document body or audience snapshot.
+
 ## Future Phase 15 boundary
 
 This module will later own:

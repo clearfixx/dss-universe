@@ -27,6 +27,7 @@ import {
 import { ResearchLabDelivery } from './infrastructure/research-lab-delivery';
 import { RESEARCH_INTERACTION_DECISIONS } from './contracts/research-interaction-decisions';
 import { RESEARCH_ACTIVITY_VISIBILITY } from './contracts/research-activity-visibility';
+import { RESEARCH_REVIEW_VISIBILITY } from './contracts/research-review-visibility';
 import { RESEARCH_SEARCH_SOURCE } from './contracts/research-search-source';
 import { ResearchLabSearch } from './infrastructure/research-lab-search';
 import { Module } from '@nestjs/common';
@@ -50,6 +51,10 @@ import { UsersModule } from '@api/modules/users';
     },
     {
       provide: RESEARCH_ACTIVITY_VISIBILITY,
+      useExisting: ResearchLabDelivery,
+    },
+    {
+      provide: RESEARCH_REVIEW_VISIBILITY,
       useExisting: ResearchLabDelivery,
     },
     ResearchLabCommandResolver,
@@ -79,6 +84,7 @@ import { UsersModule } from '@api/modules/users';
     ResearchLabService,
     RESEARCH_INTERACTION_DECISIONS,
     RESEARCH_ACTIVITY_VISIBILITY,
+    RESEARCH_REVIEW_VISIBILITY,
   ],
 })
 export class ResearchLabModule {}

@@ -62,5 +62,13 @@ Qualification events snapshot category, manual, collection and technology IDs
 for deterministic notification projection after delayed Outbox delivery.
 The Notifications owner stores a private subscription inbox; its GraphQL read
 checks current Research Lab visibility before returning entries or unread counts.
+Published, changes-requested and rejected revision events also carry the
+submission author ID. The Worker projects these ID-only decisions into a
+Notifications-owned author inbox. `myResearchReviewNotifications`,
+`myUnreadResearchReviewCount` and `markResearchReviewNotificationRead` check
+the current page audience and revision author before returning or counting an
+entry. Historical events without an author ID do not create retroactive alerts.
+Guardians continue to discover pending submissions through
+`researchReviewQueue`; the author inbox contains only completed decisions.
 
 🧭 A Wiki without history is just a text box with excellent confidence.
