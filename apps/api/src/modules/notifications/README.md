@@ -65,6 +65,14 @@ event-time author ID; self-publication is skipped, replay is idempotent and
 count ask Research Lab for current page audience and revision authorship.
 Notifications store no review reason, document body or audience snapshot.
 
+Research Lab Wiki mention notifications are projected from event-time user IDs
+in qualified publication facts. Mentions inside gated blocks are excluded by
+the owner before the event is emitted. The Worker checks active accounts,
+`MENTIONS` preference, self-mentions and current blocks. The separate GraphQL
+feed exposes only entries whose page and publication fact remain visible to
+the recipient; rollback, archive, tombstone and audience changes therefore
+remove stale entries from both the list and unread count.
+
 ## Future Phase 15 boundary
 
 This module will later own:
