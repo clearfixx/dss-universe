@@ -203,7 +203,9 @@ export class PrismaNewsDraftTransaction implements NewsDraftTransaction {
             searchText: input.searchText,
             coverMediaId: input.coverMediaId,
             allowComments: input.allowComments ?? true,
-            ...(input.scheduledFor !== undefined ? { scheduledFor: input.scheduledFor } : {}),
+            ...(input.scheduledFor !== undefined
+              ? { scheduledFor: input.scheduledFor }
+              : {}),
             shortDocument: input.shortDocument
               ? (input.shortDocument as unknown as Prisma.InputJsonValue)
               : Prisma.DbNull,

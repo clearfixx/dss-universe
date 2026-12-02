@@ -18,7 +18,10 @@ describe('News tag rules', () => {
   });
 
   it('rejects more tags than the limit', () => {
-    const tags = Array.from({ length: NEWS_TAG_LIMIT + 1 }, (_, index) => `t${index}`);
+    const tags = Array.from(
+      { length: NEWS_TAG_LIMIT + 1 },
+      (_, index) => `t${index}`,
+    );
     expect(() => normalizeNewsTagNames(tags)).toThrow(BadRequestException);
   });
 

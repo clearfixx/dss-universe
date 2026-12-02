@@ -41,7 +41,9 @@ export function normalizeNewsTagNames(
     }
     const slug = newsTagSlug(name);
     if (!slug) {
-      throw new BadRequestException('News tags must contain letters or digits.');
+      throw new BadRequestException(
+        'News tags must contain letters or digits.',
+      );
     }
     if (!bySlug.has(slug)) bySlug.set(slug, name);
   }

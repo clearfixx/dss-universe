@@ -24,7 +24,12 @@ describe('News contents list in the template', () => {
   });
 
   it('rejects more entries than the limit', () => {
-    const toc = Array.from({ length: 31 }, (_, i) => ({ title: `t${i}`, target: `h${i}` }));
-    expect(() => service.normalize('STANDARD', { toc })).toThrow(BadRequestException);
+    const toc = Array.from({ length: 31 }, (_, i) => ({
+      title: `t${i}`,
+      target: `h${i}`,
+    }));
+    expect(() => service.normalize('STANDARD', { toc })).toThrow(
+      BadRequestException,
+    );
   });
 });

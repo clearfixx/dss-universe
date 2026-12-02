@@ -121,7 +121,9 @@ export class NewsEditorialResolver {
   ): Promise<NewsEditorialArticleModel> {
     const canPublish = await this.canPublishNews(actor.id);
     if (!canPublish && input.scheduledFor) {
-      throw new ForbiddenException('Only News publishers may set a publication date.');
+      throw new ForbiddenException(
+        'Only News publishers may set a publication date.',
+      );
     }
     let authorId = actor.id;
     if (input.authorId && input.authorId !== actor.id) {
@@ -162,7 +164,9 @@ export class NewsEditorialResolver {
   ): Promise<NewsEditorialArticleModel> {
     const canPublish = await this.canPublishNews(actor.id);
     if (!canPublish && input.scheduledFor) {
-      throw new ForbiddenException('Only News publishers may set a publication date.');
+      throw new ForbiddenException(
+        'Only News publishers may set a publication date.',
+      );
     }
     const article = await this.news.saveDraft(
       actor.id,
