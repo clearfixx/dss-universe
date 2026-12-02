@@ -1758,7 +1758,11 @@ export class ResearchLabService {
       createEventEnvelope({
         id: fact.id,
         occurredAt: fact.occurredAt,
-        name: `research-lab.publication.${input.action.toLowerCase()}.v1`,
+        // Requalification updates read models but cannot match a new reward rule.
+        name:
+          input.action === 'QUALIFY' && input.cause !== 'PUBLISHED'
+            ? 'research-lab.publication.requalify.v1'
+            : `research-lab.publication.${input.action.toLowerCase()}.v1`,
         version: 1,
         category: 'integration',
         producer: PRODUCER,

@@ -3,6 +3,7 @@ import type { Pool, PoolClient } from "pg";
 
 const PRODUCER = "dss.api.research-lab";
 const QUALIFY = "research-lab.publication.qualify.v1";
+const REQUALIFY = "research-lab.publication.requalify.v1";
 const WITHDRAW = "research-lab.publication.withdraw.v1";
 
 type TargetIds = {
@@ -17,9 +18,9 @@ export class PostgresResearchSubscriptionProjector {
   constructor(private readonly pool: Pool) {}
 
   async project(event: IntegrationEventJob): Promise<void> {
-    if (event.eventName !== QUALIFY && event.eventName !== WITHDRAW) return;
+    if (event.eventName !== QUALIFY && event.eventName !== REQUALIFY && event.eventName !== WITHDRAW) return;
     const payload = event.payload as Record<string, unknown> | null;
-    const action = event.eventName === QUALIFY ? "QUALIFY" : "WITHDRAW";
+    const action = event.eventName === WITHDRAW ? "WITHDRAW" : "QUALIFY";
     const pageId = payload?.pageId;
     const sequence = payload?.sequence;
     const sourceAuthorId = payload?.sourceAuthorId ?? event.actorId;

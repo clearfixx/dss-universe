@@ -18,6 +18,7 @@ import { OutboxWriterService } from '@api/core/events';
 import type { EditorDocumentNormalizer } from '@api/modules/editor';
 import type { ResearchLabAuthorityDecisions } from '@api/modules/research-lab';
 import { ResearchLabService } from '@api/modules/research-lab/infrastructure/prisma-research-lab-workflow';
+import { PrismaResearchPublicationEvidenceReader } from '@api/modules/research-lab/infrastructure';
 import { ResearchLabMediaAdapter } from '@api/composition/media-references/infrastructure/research-lab-media.adapter';
 import { PrismaMediaAttachmentPolicy } from '@api/modules/media/infrastructure/repositories/prisma-media-attachment-policy';
 import { PrismaMediaLibraryOperations } from '@api/modules/media/infrastructure/repositories/prisma-media-library.operations';
@@ -239,6 +240,14 @@ describe('Research Lab commands (e2e)', () => {
         sourceRevisionId: first.revisionId,
       },
     ]);
+    const evidence = await fixture.prisma.$transaction((tx) =>
+      new PrismaResearchPublicationEvidenceReader().read(tx, facts[4].id),
+    );
+    expect(evidence).toMatchObject({
+      current: { id: facts[4].id, cause: 'ROLLED_BACK' },
+      qualifying: { id: facts[0].id },
+      withdrawal: { id: facts[1].id },
+    });
     expect(
       await fixture.prisma.outboxEvent.count({
         where: { id: { in: facts.map((fact) => fact.id) } },
