@@ -2124,6 +2124,135 @@ describe('Research Lab public delivery (GraphQL)', () => {
     } finally {
       await client.end();
     }
+    const browseScans: { query: string; values: unknown[] }[] = [];
+    fixture.prisma.$on('query', ({ query, params }) => {
+      if (
+        query.startsWith('SELECT') &&
+        query.includes('"research_pages"') &&
+        query.includes('"allowIndexing"') &&
+        query.includes('ORDER BY') &&
+        query.includes('LIMIT')
+      )
+        browseScans.push({ query, values: JSON.parse(params) as unknown[] });
+    });
+    const browse = await app
+      .get(ResearchLabDelivery)
+      .publicIndex({ limit: 100 });
+    const visibleIds = new Set<string>(visible);
+    expect(browse.filter((entry) => visibleIds.has(entry.id))).toHaveLength(66);
+    expect(browseScans.length).toBeGreaterThanOrEqual(2);
+    const browseClient = new Client({
+      connectionString: process.env.DATABASE_URL,
+      options: '-c search_path=' + fixture.schema + ',public',
+    });
+    await browseClient.connect();
+    try {
+      for (const scan of browseScans) {
+        const result = await browseClient.query<{
+          'QUERY PLAN': {
+            Plan: {
+              'Actual Rows': number;
+              'Node Type': string;
+              'Shared Read Blocks': number;
+            };
+            'Execution Time': number;
+          }[];
+        }>('EXPLAIN (ANALYZE,BUFFERS,FORMAT JSON) ' + scan.query, scan.values);
+        const plan = result.rows[0]['QUERY PLAN'][0];
+        expect(plan['Execution Time']).toBeGreaterThanOrEqual(0);
+        if (process.env.DSS_RESEARCH_PLAN_OUTPUT === '1')
+          console.info(
+            'Research Lab browse plan',
+            JSON.stringify({
+              node: plan.Plan['Node Type'],
+              rows: plan.Plan['Actual Rows'],
+              executionMs: plan['Execution Time'],
+              sharedReads: plan.Plan['Shared Read Blocks'],
+            }),
+          );
+      }
+    } finally {
+      await browseClient.end();
+    }
+    const historyPage = rows.find((row) => row.id === visible[0])!;
+    const historyRows = Array.from({ length: 64 }, (_, index) => ({
+      id: randomUUID(),
+      pageId: historyPage.id,
+      number: index + 2,
+      authorId: author,
+      title: `Historical revision ${index + 2}`,
+      summary: '',
+      proposedSlug: 'cursor-' + historyPage.id,
+      document,
+      plainText: '',
+      searchText: '',
+      editSummary: 'Historical edit',
+      contentHash: 'c'.repeat(64),
+      state: 'SUPERSEDED' as const,
+    }));
+    await db.researchRevision.createMany({ data: historyRows });
+    const revisionScans: {
+      label: 'history' | 'diff';
+      query: string;
+      values: unknown[];
+    }[] = [];
+    let label: 'history' | 'diff' = 'history';
+    fixture.prisma.$on('query', ({ query, params }) => {
+      if (query.startsWith('SELECT') && query.includes('"research_revisions"'))
+        revisionScans.push({
+          label,
+          query,
+          values: JSON.parse(params) as unknown[],
+        });
+    });
+    const delivery = app.get(ResearchLabDelivery);
+    expect(await delivery.history(author, historyPage.id, 0, 50)).toHaveLength(
+      50,
+    );
+    label = 'diff';
+    expect(
+      await delivery.compare(
+        author,
+        historyPage.id,
+        historyPage.revision,
+        historyRows[63].id,
+      ),
+    ).not.toBeNull();
+    expect(revisionScans.some((scan) => scan.label === 'history')).toBe(true);
+    expect(revisionScans.some((scan) => scan.label === 'diff')).toBe(true);
+    const revisionClient = new Client({
+      connectionString: process.env.DATABASE_URL,
+      options: '-c search_path=' + fixture.schema + ',public',
+    });
+    await revisionClient.connect();
+    try {
+      for (const scan of revisionScans) {
+        const result = await revisionClient.query<{
+          'QUERY PLAN': {
+            Plan: {
+              'Actual Rows': number;
+              'Node Type': string;
+              'Shared Read Blocks': number;
+            };
+            'Execution Time': number;
+          }[];
+        }>('EXPLAIN (ANALYZE,BUFFERS,FORMAT JSON) ' + scan.query, scan.values);
+        const plan = result.rows[0]['QUERY PLAN'][0];
+        expect(plan['Execution Time']).toBeGreaterThanOrEqual(0);
+        if (process.env.DSS_RESEARCH_PLAN_OUTPUT === '1')
+          console.info(
+            `Research Lab ${scan.label} plan`,
+            JSON.stringify({
+              node: plan.Plan['Node Type'],
+              rows: plan.Plan['Actual Rows'],
+              executionMs: plan['Execution Time'],
+              sharedReads: plan.Plan['Shared Read Blocks'],
+            }),
+          );
+      }
+    } finally {
+      await revisionClient.end();
+    }
     // Publish a replacement for the last row after the first batch was read.
     const last = rows.find((row) => row.id === visible.at(-1))!;
     const projector = app.get<EditorViewerDocumentProjector>(
