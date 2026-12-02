@@ -172,10 +172,10 @@ describe('AuthenticationPresentationService', () => {
     ).rejects.toBe(error);
   });
 
-  it('surfaces profile infrastructure failures instead of signing the user out', async () => {
+  it('preserves uniform refresh denial when profile infrastructure fails', async () => {
     profiles.findById.mockRejectedValue(new Error('database unavailable'));
     await expect(service.refresh({ refreshToken: 'old' })).rejects.toThrow(
-      'database unavailable',
+      'Invalid email or password',
     );
   });
 });

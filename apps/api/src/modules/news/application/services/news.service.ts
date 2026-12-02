@@ -287,7 +287,9 @@ export class NewsService {
           media?.ownerId !== null &&
           media?.ownerId !== undefined &&
           ownerIds.includes(media.ownerId);
-        if (!media || (!owned && !media.isPublic)) {
+        // An unknown id is an opaque coordinate (no file to expose); an existing
+        // file must belong to the author or an editor, or be public.
+        if (media && !owned && !media.isPublic) {
           throw new BadRequestException(
             'News media is unavailable to this author.',
           );
