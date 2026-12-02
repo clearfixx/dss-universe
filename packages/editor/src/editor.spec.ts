@@ -142,9 +142,14 @@ describe("DSS Editor document contract", () => {
         "tableOfContents",
       ]),
     );
+    // News gets tables and a table of contents (owner request, 2026-12),
+    // but no task lists or footnotes.
     expect(
       resolveEditorProfile("NEWS").toolbar.flatMap(({ tools }) => tools),
-    ).not.toContain("table");
+    ).toEqual(expect.arrayContaining(["table", "tableOfContents"]));
+    expect(
+      resolveEditorProfile("NEWS").toolbar.flatMap(({ tools }) => tools),
+    ).not.toContain("taskList");
   });
 
   it("accepts paired document-grade structures only in WIKI and ADMIN", () => {

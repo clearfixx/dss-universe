@@ -308,10 +308,15 @@ const DOCUMENT_GRADE_PARENTS: Record<string, readonly string[]> = {
   footnoteReference: ["paragraph", "heading"],
   footnoteDefinition: ["doc", "contentGate"],
   tableOfContents: ["doc", "contentGate"],
+  spoiler: ["doc", "contentGate"],
 };
 
 /** Only forum delivery redacts per-file gates, so only forum posts take them. */
-const FILE_GATE_PROFILES: readonly string[] = ["FORUM_TOPIC", "FORUM_REPLY"];
+const FILE_GATE_PROFILES: readonly string[] = [
+  "FORUM_TOPIC",
+  "FORUM_REPLY",
+  "NEWS",
+];
 
 /** The viewer's copy of a file it may not open: the gate and nothing else. */
 function isLockedAttachment(node: EditorNode): boolean {
@@ -488,6 +493,9 @@ function validateNodeAttributes(
   if (node.type === "contentGate") {
     requireUuidAttr(node, path, "gateId", errors);
   }
+  if (node.type === "spoiler") {
+    requireBoundedStringAttr(node, path, "summary", 1, 120, errors);
+  }
   if (node.type === "taskItem") {
     const checked = node.attrs?.checked;
     if (typeof checked !== "boolean") {
@@ -528,6 +536,9 @@ function validateMark(
     errors.push(error(path, "MARK_NOT_ALLOWED", "Mark is not allowed."));
     return;
   }
+  if (mark.type === "textStyle") {
+    validateTextStyle(mark, path, errors);
+  }
   if (mark.type === "link") {
     const href = mark.attrs?.href;
     if (typeof href !== "string" || !isSafeHref(href)) {
@@ -539,6 +550,47 @@ function validateMark(
         ),
       );
     }
+  }
+}
+
+/** Font sizes the News editor offers; anything else is rejected. */
+export const EDITOR_FONT_SIZES = [
+  "12px",
+  "14px",
+  "16px",
+  "18px",
+  "20px",
+  "24px",
+  "32px",
+] as const;
+
+function validateTextStyle(
+  mark: EditorMark,
+  path: string,
+  errors: EditorValidationError[],
+): void {
+  const color = mark.attrs?.color;
+  if (
+    color !== undefined &&
+    color !== null &&
+    !(typeof color === "string" && /^#[0-9a-f]{6}$/i.test(color))
+  ) {
+    errors.push(
+      error(`${path}.attrs.color`, "TEXT_COLOR", "Text color must be a hex color."),
+    );
+  }
+  const fontSize = mark.attrs?.fontSize;
+  if (
+    fontSize !== undefined &&
+    fontSize !== null &&
+    !(
+      typeof fontSize === "string" &&
+      (EDITOR_FONT_SIZES as readonly string[]).includes(fontSize)
+    )
+  ) {
+    errors.push(
+      error(`${path}.attrs.fontSize`, "FONT_SIZE", "Font size is not allowed."),
+    );
   }
 }
 

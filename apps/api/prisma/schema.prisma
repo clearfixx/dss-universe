@@ -723,6 +723,7 @@ model NewsArticle {
   slug                String
   title               String
   shortText           String
+  shortDocument       Json?             @db.JsonB
   document            Json              @db.JsonB
   templateData        Json              @default("{}") @db.JsonB
   plainText           String

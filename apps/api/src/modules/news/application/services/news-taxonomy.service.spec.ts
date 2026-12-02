@@ -16,6 +16,11 @@ describe('NewsTaxonomyService', () => {
       createFieldDefinition: jest.fn(),
       categoryExists: jest.fn().mockResolvedValue(true),
       scopeFieldKeyExists: jest.fn().mockResolvedValue(false),
+      listActiveCategories: jest.fn().mockResolvedValue([]),
+      articleTaxonomy: jest.fn().mockResolvedValue({
+        categoryId: null,
+        tagNames: [],
+      }),
     };
     service = new NewsTaxonomyService(repository);
   });

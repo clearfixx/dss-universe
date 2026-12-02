@@ -107,6 +107,16 @@ export class PrismaMediaRepository implements MediaRepository {
     });
   }
 
+  async hasActiveReferenceFrom(
+    id: string,
+    targetType: string,
+  ): Promise<boolean> {
+    const count = await this.prisma.mediaReference.count({
+      where: { mediaId: id, targetType, removedAt: null },
+    });
+    return count > 0;
+  }
+
   async findPublicVariant(mediaId: string, variantName: string) {
     const variant = await this.prisma.mediaVariant.findFirst({
       where: {

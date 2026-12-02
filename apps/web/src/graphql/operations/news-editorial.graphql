@@ -44,6 +44,18 @@ query EditorialNews($input: NewsEditorialBrowseInput) {
 query NewsEditorialArticle($articleId: ID!) {
   newsEditorialArticle(articleId: $articleId) {
     ...NewsEditorialFields
+    categoryId
+    tagNames
+    shortDocumentJson
+  }
+}
+
+query NewsCategories {
+  newsCategories {
+    id
+    name
+    slug
+    allowedPostTypes
   }
 }
 
@@ -120,5 +132,23 @@ mutation SetNewsPin($input: SetNewsPinInput!) {
 mutation RemoveNewsPin($articleId: ID!) {
   removeNewsPin(articleId: $articleId) {
     success
+  }
+}
+
+query NewsCalendar($from: DateTime!, $to: DateTime!) {
+  newsCalendar(from: $from, to: $to) {
+    id
+    title
+    status
+    scheduledFor
+    publishedAt
+    displayPublishedAt
+  }
+}
+
+query NewsEditorialAccess {
+  newsEditorialAccess {
+    canPublish
+    canReview
   }
 }

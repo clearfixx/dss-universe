@@ -217,6 +217,76 @@ function documentProfile(
   };
 }
 
+/** Rich marks News may carry: text colour and font size only (validated). */
+const NEWS_MARKS = [...MARKS, "textStyle"] as const;
+const NEWS_CAPABILITIES = [
+  ...PUBLICATION_CAPABILITIES,
+  "TABLE",
+  "TABLE_OF_CONTENTS",
+  "TEXT_COLOR",
+  "FONT_SIZE",
+  "PARAGRAPH",
+  "EMOJI",
+  "SPOILER",
+] as const satisfies readonly EditorCapability[];
+const NEWS_TOOLBAR = [
+  {
+    id: "format",
+    tools: [
+      "bold",
+      "italic",
+      "strike",
+      "inlineCode",
+      "link",
+      "textColor",
+      "fontSize",
+    ],
+  },
+  { id: "alignment", tools: ["alignLeft", "alignCenter"] },
+  {
+    id: "structure",
+    tools: ["paragraph", "bulletList", "orderedList", "blockquote", "codeBlock"],
+  },
+  {
+    id: "insert",
+    tools: [
+      "mention",
+      "image",
+      "video",
+      "attachment",
+      "contentGate",
+      "emoji",
+      "spoiler",
+    ],
+  },
+  { id: "document", tools: ["table", "tableOfContents"] },
+  { id: "intelligence", tools: ["aiAssist"] },
+  { id: "history", tools: ["undo", "redo"] },
+] as const satisfies readonly EditorToolbarGroup[];
+
+/** News: publication rules plus tables, table of contents and rich text styling. */
+function newsProfile(
+  maxCharacters: number,
+  maxNodes: number,
+): EditorProfileDefinition {
+  const definition = publication("NEWS", maxCharacters, maxNodes, [1, 2, 3, 4]);
+  return {
+    ...definition,
+    allowedNodes: [
+      ...definition.allowedNodes,
+      "table",
+      "tableRow",
+      "tableHeader",
+      "tableCell",
+      "tableOfContents",
+      "spoiler",
+    ],
+    allowedMarks: NEWS_MARKS,
+    capabilities: NEWS_CAPABILITIES,
+    toolbar: NEWS_TOOLBAR,
+  };
+}
+
 export const EDITOR_PROFILE_DEFINITIONS: Record<
   EditorProfile,
   EditorProfileDefinition
@@ -225,7 +295,7 @@ export const EDITOR_PROFILE_DEFINITIONS: Record<
   MESSAGE: compact("MESSAGE", 10_000),
   FORUM_REPLY: reply("FORUM_REPLY", 30_000),
   FORUM_TOPIC: publication("FORUM_TOPIC", 75_000, 4_000, [2, 3, 4]),
-  NEWS: publication("NEWS", 150_000, 8_000, [1, 2, 3, 4]),
+  NEWS: newsProfile(150_000, 8_000),
   RESEARCH_ARTICLE: publication(
     "RESEARCH_ARTICLE",
     250_000,

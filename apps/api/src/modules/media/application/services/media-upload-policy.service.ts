@@ -37,6 +37,8 @@ import type {
 const MEBIBYTE = 1024 * 1024;
 const IMAGE_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const;
 const IMAGE_EXTENSIONS = ['jpg', 'jpeg', 'png', 'webp'] as const;
+const VIDEO_MIME_TYPES = ['video/mp4', 'video/webm'] as const;
+const VIDEO_EXTENSIONS = ['mp4', 'webm'] as const;
 
 @Injectable()
 export class MediaUploadPolicyService {
@@ -46,11 +48,39 @@ export class MediaUploadPolicyService {
     avatar: this.imagePolicy('avatar', MediaVisibility.PUBLIC),
     cover: this.imagePolicy('cover', MediaVisibility.PUBLIC),
     'content-image': this.imagePolicy('content-image', MediaVisibility.PRIVATE),
+    // News video (owner 2026-12): one original file, no transcoding yet. Public
+    // so the published article can play it without a signed session.
+    'content-video': {
+      key: 'content-video',
+      kind: MediaKind.VIDEO,
+      visibility: MediaVisibility.PUBLIC,
+      maximumBytes: 200 * MEBIBYTE,
+      allowedMimeTypes: VIDEO_MIME_TYPES,
+      allowedExtensions: VIDEO_EXTENSIONS,
+    },
     // Screenshots of a ban appeal (owner 2026-11-27). Not offered by the
     // signed-in upload input: only the appeal intake uses it.
     'appeal-screenshot': {
       ...this.imagePolicy('appeal-screenshot', MediaVisibility.PRIVATE),
       maximumBytes: 10 * MEBIBYTE,
+    },
+    // News attachments are public from upload: a published article must show
+    // them, and its readiness rule requires public files (owner 2026-12).
+    // News cover (owner 2026-12): public, so article cards and pages can show it.
+    'news-cover': this.imagePolicy('news-cover', MediaVisibility.PUBLIC),
+    'news-attachment': {
+      key: 'news-attachment',
+      kind: MediaKind.DOCUMENT,
+      visibility: MediaVisibility.PUBLIC,
+      maximumBytes: 25 * MEBIBYTE,
+      allowedMimeTypes: [
+        ...IMAGE_MIME_TYPES,
+        'application/pdf',
+        'application/zip',
+        'text/plain',
+        'text/markdown',
+      ],
+      allowedExtensions: [...IMAGE_EXTENSIONS, 'pdf', 'zip', 'txt', 'md'],
     },
     attachment: {
       key: 'attachment',

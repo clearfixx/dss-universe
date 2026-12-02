@@ -19,6 +19,9 @@ export type MediaUploadPolicyKey =
   | 'avatar'
   | 'cover'
   | 'content-image'
+  | 'content-video'
+  | 'news-attachment'
+  | 'news-cover'
   | 'attachment'
   | 'appeal-screenshot';
 

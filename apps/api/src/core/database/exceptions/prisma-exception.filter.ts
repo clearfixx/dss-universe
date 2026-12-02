@@ -19,10 +19,16 @@ import { mapPrismaError } from './prisma-error.mapper';
 )
 export class PrismaExceptionFilter implements ExceptionFilter {
   public catch(exception: unknown, host: ArgumentsHost): void {
+    const httpException = mapPrismaError(exception);
+
+    // GraphQL resolvers have no Express response: hand the mapped error back
+    // to Nest, which formats it as a GraphQL error instead of crashing.
+    if (host.getType() !== 'http') {
+      throw httpException;
+    }
+
     const context = host.switchToHttp();
     const response = context.getResponse<Response>();
-
-    const httpException = mapPrismaError(exception);
     const status = httpException.getStatus();
     const body = httpException.getResponse();
 

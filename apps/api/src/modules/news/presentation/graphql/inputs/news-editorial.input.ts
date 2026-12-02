@@ -10,6 +10,7 @@
  */
 import { Field, GraphQLISODateTime, ID, InputType, Int } from '@nestjs/graphql';
 import {
+  IsBoolean,
   IsEnum,
   IsArray,
   IsInt,
@@ -77,6 +78,41 @@ export class CreateNewsDraftInput {
   @IsOptional()
   @IsUUID()
   coverMediaId?: string;
+
+  /** Rich short text: the short-text editor document as JSON. */
+  @Field(() => String, { nullable: true })
+  @IsOptional()
+  @IsJSON()
+  shortDocumentJson?: string;
+
+  /** Planned publication moment, set while the article is still a draft. */
+  @Field(() => GraphQLISODateTime, { nullable: true })
+  @IsOptional()
+  scheduledFor?: Date;
+
+  @Field(() => Boolean, { nullable: true, defaultValue: true })
+  @IsOptional()
+  @IsBoolean()
+  allowComments?: boolean;
+
+  @Field(() => ID, { nullable: true })
+  @IsOptional()
+  @IsUUID()
+  categoryId?: string;
+
+  @Field(() => [String], { nullable: true })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(10)
+  @IsString({ each: true })
+  @MaxLength(40, { each: true })
+  tagNames?: string[];
+
+  /** Administrators may create a draft on behalf of another user. */
+  @Field(() => ID, { nullable: true })
+  @IsOptional()
+  @IsUUID()
+  authorId?: string;
 }
 
 @InputType()

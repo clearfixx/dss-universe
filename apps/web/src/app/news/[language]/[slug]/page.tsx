@@ -17,6 +17,11 @@ import { NewsComments } from "@/features/news/news-comments";
 import { NewsDocument } from "@/features/news/news-document";
 import { NewsEngagement } from "@/features/news/news-engagement";
 import { NewsAttachments } from "@/features/news/news-attachments";
+import { newsCoverUrl } from "@/features/news/news-cover";
+import { contentsLinks, manualContents } from "@/features/news/news-contents";
+import { NewsVideoBlock, newsVideoFrom } from "@/features/news/news-video";
+import { loadForumGates } from "@/features/forum/forum-data";
+import { ForumGates } from "@/features/forum/forum-gate-notice";
 import { NewsAudience } from "@/features/news/news-audience";
 import { siteConfig } from "@/config/site.config";
 
@@ -51,6 +56,18 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
+/** The credit line the author entered; anything malformed is left unshown. */
+function newsSource(templateDataJson: string): string | null {
+  try {
+    const parsed = JSON.parse(templateDataJson) as { source?: unknown };
+    return typeof parsed.source === "string" && parsed.source.trim()
+      ? parsed.source.trim()
+      : null;
+  } catch {
+    return null;
+  }
+}
+
 const dateFormatter = new Intl.DateTimeFormat("uk-UA", {
   dateStyle: "long",
   timeStyle: "short",
@@ -60,11 +77,18 @@ export default async function FullNewsRoute({ params }: Props) {
   const { language, slug } = await params;
   const article = await loadFullNews(language, slug);
   if (!article) notFound();
-  const [navigation, comments, viewer] = await Promise.all([
+  const [navigation, comments, viewer, gates] = await Promise.all([
     loadNewsNavigation(article.id),
     article.allowComments ? loadNewsComments(article.id, 1) : null,
     loadSessionViewer(),
+    loadForumGates(article.lockedAttachmentGateIds),
   ]);
+  const cover = article.coverMediaId ? newsCoverUrl(article.coverMediaId) : null;
+  const video = newsVideoFrom(article.templateDataJson);
+  const contents = contentsLinks(
+    manualContents(article.templateDataJson),
+    article.documentJson,
+  );
   // P1 A12: the author or administrators may link the forum discussion; the
   // API re-checks (author or category moderator).
   const canLinkDiscussion =
@@ -151,14 +175,56 @@ export default async function FullNewsRoute({ params }: Props) {
             initial={article.engagement}
           />
         </header>
-        <div className="relative aspect-[21/9] overflow-hidden rounded-3xl border border-cyan-400/15 bg-[radial-gradient(circle_at_50%_45%,rgba(34,211,238,.35),transparent_15%),radial-gradient(circle_at_35%_65%,rgba(124,58,237,.32),transparent_30%),linear-gradient(145deg,#09152c,#050713)]">
-          <div className="absolute inset-0 opacity-50 [background-image:radial-gradient(circle,rgba(255,255,255,.9)_0_1px,transparent_1px)] [background-size:37px_37px]" />
-        </div>
+        {cover ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={cover}
+            alt=""
+            className="aspect-[21/9] w-full rounded-3xl border border-cyan-400/15 object-cover"
+          />
+        ) : (
+          <div className="relative aspect-[21/9] overflow-hidden rounded-3xl border border-cyan-400/15 bg-[radial-gradient(circle_at_50%_45%,rgba(34,211,238,.35),transparent_15%),radial-gradient(circle_at_35%_65%,rgba(124,58,237,.32),transparent_30%),linear-gradient(145deg,#09152c,#050713)]">
+            <div className="absolute inset-0 opacity-50 [background-image:radial-gradient(circle,rgba(255,255,255,.9)_0_1px,transparent_1px)] [background-size:37px_37px]" />
+          </div>
+        )}
         <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_18rem]">
           <div className="rounded-2xl border border-white/10 bg-slate-950/60 p-6 sm:p-10">
-            <NewsDocument documentJson={article.documentJson} />
+            {video ? <NewsVideoBlock video={video} /> : null}
+            {article.shortDocumentJson ? (
+              <div className="mb-6 text-lg leading-relaxed">
+                <ForumGates signedIn={viewer !== null} byId={gates}>
+                  <NewsDocument documentJson={article.shortDocumentJson} />
+                </ForumGates>
+              </div>
+            ) : null}
+            {newsSource(article.templateDataJson) ? (
+              <p className="mb-4 text-sm text-slate-400">
+                Джерело: {newsSource(article.templateDataJson)}
+              </p>
+            ) : null}
+            <ForumGates signedIn={viewer !== null} byId={gates}>
+              <NewsDocument documentJson={article.documentJson} />
+              <NewsAttachments
+                items={article.attachments}
+                lockedGateIds={article.lockedAttachmentGateIds}
+              />
+            </ForumGates>
           </div>
           <aside className="space-y-6">
+            {contents.length ? (
+              <section className="rounded-2xl border border-white/10 bg-slate-950/60 p-5">
+                <h2 className="mb-3 font-semibold">Зміст</h2>
+                <ol className="space-y-2 text-sm">
+                  {contents.map((item) => (
+                    <li key={item.anchor}>
+                      <a href={`#${item.anchor}`} className="text-cyan-300 hover:underline">
+                        {item.title}
+                      </a>
+                    </li>
+                  ))}
+                </ol>
+              </section>
+            ) : null}
             <section className="rounded-2xl border border-white/10 bg-slate-950/60 p-5">
               <h2 className="mb-3 font-semibold">Теги</h2>
               <div className="flex flex-wrap gap-2">
@@ -197,7 +263,6 @@ export default async function FullNewsRoute({ params }: Props) {
           articlePath={`/news/${article.language}/${article.slug}`}
           canLink={canLinkDiscussion}
         />
-        <NewsAttachments items={article.attachments} />
         <NewsAudience
           interactionTargetId={article.interactionTargetId}
           title={article.title}

@@ -23,6 +23,7 @@ export {
 } from "./projections";
 export type { EditorPublicSearchProjection } from "./projections";
 export * from "./validation";
+export * from "./repair";
 export * from "./media-references";
 
 /** Canonical documents travel between modules; implementation details stay home. */

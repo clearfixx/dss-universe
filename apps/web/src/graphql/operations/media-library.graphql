@@ -40,3 +40,10 @@ mutation RetryFailedMedia($mediaId: ID!) {
     updatedAt
   }
 }
+
+query EditorMediaAccess($mediaId: ID!, $variantName: String!) {
+  mediaAccessUrl(mediaId: $mediaId, variantName: $variantName) {
+    url
+    expiresAt
+  }
+}

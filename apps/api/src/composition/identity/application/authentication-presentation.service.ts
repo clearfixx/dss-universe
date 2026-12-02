@@ -77,9 +77,16 @@ export class AuthenticationPresentationService {
   async refresh(input: Readonly<{ refreshToken: string }>) {
     try {
       return await this.compose(await this.auth.refresh(input));
-    } catch {
-      // Preserve the existing refresh endpoint's uniform denial contract.
-      throw new UnauthorizedException(AUTH_ERRORS.INVALID_CREDENTIALS);
+    } catch (failure) {
+      // Preserve the uniform denial contract for rejected credentials only;
+      // infrastructure failures must surface as errors, not as sign-outs.
+      if (
+        failure instanceof Error &&
+        failure.name === 'InvalidCredentialsException'
+      ) {
+        throw new UnauthorizedException(AUTH_ERRORS.INVALID_CREDENTIALS);
+      }
+      throw failure;
     }
   }
   async reactivateAccount(input: LoginCredentials, client: AuthClient = {}) {

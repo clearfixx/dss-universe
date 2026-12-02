@@ -634,12 +634,18 @@ input CreateModerationAnnotationInput {
 }
 
 input CreateNewsDraftInput {
+  allowComments: Boolean = true
+  authorId: ID
+  categoryId: ID
   coverMediaId: ID
   documentJson: String!
   language: String!
   postType: NewsPostType!
+  scheduledFor: DateTime
+  shortDocumentJson: String
   shortText: String!
   slug: String!
+  tagNames: [String!]
   templateDataJson: String
   title: String!
   visibility: NewsVisibility!
@@ -1697,12 +1703,14 @@ type FullNews {
   id: ID!
   interactionTargetId: ID!
   language: String!
+  lockedAttachmentGateIds: [ID!]!
   pin: NewsPin
   postType: NewsPostType!
   primaryCategory: NewsCategorySummary
   publishedAt: DateTime!
   related: [NewsRelatedItem!]!
   sharing: NewsSharing!
+  shortDocumentJson: String
   shortText: String!
   slug: String!
   tags: [NewsTagSummary!]!
@@ -2437,6 +2445,13 @@ input NewsBrowseInput {
   tagSlug: String
 }
 
+type NewsCategoryOption {
+  allowedPostTypes: [NewsPostType!]!
+  id: ID!
+  name: String!
+  slug: String!
+}
+
 type NewsCategorySummary {
   icon: String
   id: ID!
@@ -2487,6 +2502,11 @@ enum NewsEditorialAction {
   SUBMITTED
 }
 
+type NewsEditorialAccess {
+  canPublish: Boolean!
+  canReview: Boolean!
+}
+
 type NewsEditorialArticle {
   allowComments: Boolean!
   allowIndexing: Boolean!
@@ -2495,6 +2515,8 @@ type NewsEditorialArticle {
   approvedAt: DateTime
   approvedVersion: Int
   authorId: ID!
+  availableActions: [String!]!
+  categoryId: ID
   coverMediaId: ID
   createdAt: DateTime!
   currentVersion: Int!
@@ -2507,11 +2529,13 @@ type NewsEditorialArticle {
   postType: NewsPostType!
   publishedAt: DateTime
   scheduledFor: DateTime
+  shortDocumentJson: String
   shortText: String!
   showOnHomepage: Boolean!
   slug: String!
   status: NewsArticleStatus!
   submittedAt: DateTime
+  tagNames: [String!]!
   templateDataJson: String!
   title: String!
   updatedAt: DateTime!
@@ -2912,6 +2936,7 @@ type Query {
     """Only questions or only discussions; all when omitted."""
     kind: ForumTopicKind
     limit: Int! = 20
+  newsEditorialAccess: NewsEditorialAccess!
     page: Int! = 1
     scope: ForumTopicScope! = ACTIVE
     sort: ForumTopicSort! = LAST_ACTIVITY
@@ -2957,6 +2982,8 @@ type Query {
   myUnreadMentionCount: Int!
   myUnreadResearchSubscriptionCount: Int!
   news(input: NewsBrowseInput): NumberedNewsPage!
+  newsCalendar(from: DateTime!, to: DateTime!): [NewsEditorialArticle!]!
+  newsCategories: [NewsCategoryOption!]!
   newsComments(articleId: ID!, page: Int! = 1, pageSize: Int): NewsCommentsPage!
   newsDiscussionTopic(articleId: ID!): ForumTopic
   newsEditorialArticle(articleId: ID!): NewsEditorialArticle!
@@ -3686,15 +3713,21 @@ input SaveForumSettingsInput {
 }
 
 input SaveNewsDraftInput {
+  allowComments: Boolean = true
   articleId: ID!
+  authorId: ID
   baseVersion: Int!
+  categoryId: ID
   changeSummary: String
   coverMediaId: ID
   documentJson: String!
   language: String!
   postType: NewsPostType!
+  scheduledFor: DateTime
+  shortDocumentJson: String
   shortText: String!
   slug: String!
+  tagNames: [String!]
   templateDataJson: String
   title: String!
   visibility: NewsVisibility!
