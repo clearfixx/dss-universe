@@ -64,6 +64,7 @@ export class ForumViewerFactsAdapter implements ForumViewerFactsReader {
       // delegable, so no role or permission can grant this. Unset means nobody.
       canPurgeContent:
         subjectId === this.config?.get<string>('FORUM_PURGE_OWNER_ID')?.trim(),
+      canViewSanctions: permissions.has(Permission.ModerationSanctionsView),
       canViewNetwork: permissions.has(Permission.ForumNetworkView),
       canDeleteNetwork: permissions.has(Permission.ForumNetworkDelete),
     };

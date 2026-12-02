@@ -16,6 +16,9 @@ overrides:
   "prisma@7.10.0>mysql2": "3.23.1"
   "@prisma/config@7.10.0>effect": "3.22.1"
   "@prisma/config@7.10.0>deepmerge-ts": "8.0.0"
+  "ws@>=7.0.0 <7.5.14": "7.5.14"
+  "ws@>=8.0.0 <8.23.1": "8.23.1"
+  "tar@>=7.0.0 <8.0.5": "8.0.5"
 
 allowBuilds:
   "@apollo/protobufjs": false
@@ -31,7 +34,11 @@ allowBuilds:
   unrs-resolver: true
 
 patchedDependencies:
+  node-gyp@13.1.0: patches/node-gyp@13.1.0.patch
   braces@3.0.3: patches/braces@3.0.3.patch
   picomatch@2.3.2: patches/picomatch@2.3.2.patch
   picomatch@4.0.4: patches/picomatch@4.0.4.patch
   picomatch@4.0.7: patches/picomatch@4.0.7.patch
+
+minimumReleaseAgeExclude:
+  - tar@8.0.5

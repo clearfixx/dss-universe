@@ -11,8 +11,8 @@
  * moderates.
  *
  * ⚠️ Important:
- * Members and guests get the ordinary 404. Forum events only: sanctions keep
- * their own journal; user and system events belong to other modules.
+ * Members and guests get the ordinary 404. «Користувачі» is offered only to
+ * those who may read sanctions; the sanctions journal keeps its own page.
  *
  * 🚀 Build. Share. Grow.
  * ===============================================================
@@ -74,6 +74,8 @@ const KINDS = [
   { kind: "ALL", label: "Усі події" },
   { kind: "TOPICS", label: "Теми" },
   { kind: "POSTS", label: "Дописи" },
+  { kind: "USERS", label: "Користувачі" },
+  { kind: "SYSTEM", label: "Система" },
 ] as const;
 
 export default async function ForumJournalRoute({ searchParams }: Props) {
@@ -162,7 +164,9 @@ export default async function ForumJournalRoute({ searchParams }: Props) {
           aria-label="Вкладки журналу"
           className="flex gap-2 overflow-x-auto"
         >
-          {KINDS.map(({ kind, label }) => (
+          {KINDS.filter(
+            ({ kind }) => kind !== "USERS" || summary.canViewPeople,
+          ).map(({ kind, label }) => (
             <Link
               key={kind}
               href={href({ kind, action: null })}
@@ -352,14 +356,21 @@ export default async function ForumJournalRoute({ searchParams }: Props) {
                             href={`/community/forum/topics/${entry.topicId}`}
                             className="hover:underline"
                           >
-                            {journalObject(entry)}
+                            {journalObject(entry, names)}
+                          </Link>
+                        ) : entry.subject ? (
+                          <Link
+                            href={`/profile/${entry.subject.username}`}
+                            className="hover:underline"
+                          >
+                            {journalObject(entry, names)}
                           </Link>
                         ) : (
-                          journalObject(entry)
+                          journalObject(entry, names)
                         )}
                       </span>
                       <span className="text-xs text-slate-500">
-                        {names[entry.forumId] ?? ""}
+                        {(entry.forumId && names[entry.forumId]) || ""}
                       </span>
                     </td>
                     <td className="max-w-80 px-3 py-3 break-words text-slate-300">

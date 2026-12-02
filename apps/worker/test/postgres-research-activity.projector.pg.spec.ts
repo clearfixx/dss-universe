@@ -59,7 +59,10 @@ databaseDescribe("Research Lab Activity projection (PostgreSQL)", () => {
     cause: string,
   ): IntegrationEventJob => ({
     eventId: `fact-${sequence}`,
-    eventName: `research-lab.publication.${action.toLowerCase()}.v1`,
+    eventName:
+      action === "QUALIFY" && cause !== "PUBLISHED"
+        ? "research-lab.publication.requalify.v1"
+        : `research-lab.publication.${action.toLowerCase()}.v1`,
     eventVersion: 1,
     category: "integration",
     producer: "dss.api.research-lab",

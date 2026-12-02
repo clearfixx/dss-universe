@@ -66,3 +66,7 @@ export {
 } from './domain/ports/content-audience-reader.interface';
 
 /** One public hatch keeps gate internals out of neighboring modules. */
+export {
+  GATE_PUBLICATION_COUNT,
+  type GatePublicationCountReader,
+} from './domain/ports/gate-publication-count.interface';

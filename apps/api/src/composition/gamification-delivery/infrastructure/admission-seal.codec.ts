@@ -393,7 +393,10 @@ function sourceAchievementCommand(
     facts: denseArray(row.facts, 3).map((item) =>
       sourceFact(item, profile.producer, [profile.sourceType, '@event']),
     ),
-    contribution: reference(row.contribution, profile.producer),
+    contribution:
+      row.contribution === null && profile.id === 'research.publication'
+        ? null
+        : reference(row.contribution, profile.producer),
   };
   if (!isQualifiedAchievementCommand(command)) invalidSeal();
   return command;
@@ -460,10 +463,19 @@ function sourceProjection(
       for (const key of Object.keys(fact) as (keyof QualifiedAchievementFact)[])
         if (fact[key] !== corresponding[key]) invalidSeal();
     }
-    if (
+    const control = achievements.facts.some(
+      (fact) => fact.action === 'WITHDRAW',
+    );
+    if (achievements.contribution === null) {
+      if (
+        profile.id !== 'research.publication' ||
+        points.facets.length !== 1 ||
+        points.facets[0] !== 'CONTROL'
+      )
+        invalidSeal();
+    } else if (
       !points.facets.includes('CONTRIBUTION') ||
-      points.facets.includes('CONTROL') !==
-        achievements.facts.some((fact) => fact.action === 'WITHDRAW')
+      points.facets.includes('CONTROL') !== control
     )
       invalidSeal();
     return {

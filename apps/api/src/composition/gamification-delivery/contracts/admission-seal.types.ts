@@ -73,7 +73,8 @@ export type SourcePointProfileId =
   | 'comments.lifetime'
   | 'forum.topics'
   | 'forum.replies'
-  | 'forum.answers';
+  | 'forum.answers'
+  | 'research.publication';
 
 export type SourceAdmissionSeal = SourceSealHeader &
   (
