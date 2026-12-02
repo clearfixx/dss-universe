@@ -2253,6 +2253,9 @@ type Mutation {
   markMentionRead(id: ID!): Int!
 
   """Returns the unread count left."""
+  markResearchReviewNotificationRead(id: ID!): Int!
+
+  """Returns the unread count left."""
   markResearchSubscriptionNotificationRead(id: ID!): Int!
   mergeForumTopics(sourceTopicId: ID!, targetTopicId: ID!): ForumTopic!
   moveForumPosts(numbers: [Int!]!, sourceTopicId: ID!, targetTopicId: ID!): ForumTopic!
@@ -2978,8 +2981,10 @@ type Query {
   """The viewer's own waiting and rejected posts."""
   myForumSubmissions(forumId: ID, topicId: ID): [ForumSubmission!]!
   myMentions(page: Int! = 1): MentionNotificationPage!
+  myResearchReviewNotifications(limit: Int! = 20): ResearchReviewNotificationPage!
   myResearchSubscriptionNotifications(limit: Int! = 20): ResearchSubscriptionNotificationPage!
   myUnreadMentionCount: Int!
+  myUnreadResearchReviewCount: Int!
   myUnreadResearchSubscriptionCount: Int!
   news(input: NewsBrowseInput): NumberedNewsPage!
   newsCalendar(from: DateTime!, to: DateTime!): [NewsEditorialArticle!]!
@@ -3512,6 +3517,22 @@ type ResearchReviewItem {
   id: ID!
   number: Int!
   pageId: ID!
+}
+
+type ResearchReviewNotification {
+  actorId: ID!
+  id: ID!
+  kind: String!
+  occurredAt: DateTime!
+  pageId: ID!
+  readAt: DateTime
+  revisionId: ID!
+}
+
+type ResearchReviewNotificationPage {
+  items: [ResearchReviewNotification!]!
+  total: Int!
+  unread: Int!
 }
 
 type ResearchRevisionComparison {
