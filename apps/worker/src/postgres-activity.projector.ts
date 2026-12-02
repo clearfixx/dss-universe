@@ -26,6 +26,7 @@ const WALL_POST_RETRACTED_EVENT = "users.profile-wall.post-retracted.v1";
 const NEWS_PUBLISHED_EVENT = "news.article.published.v1";
 const RESEARCH_PRODUCER = "dss.api.research-lab";
 const RESEARCH_QUALIFY_EVENT = "research-lab.publication.qualify.v1";
+const RESEARCH_REQUALIFY_EVENT = "research-lab.publication.requalify.v1";
 const RESEARCH_WITHDRAW_EVENT = "research-lab.publication.withdraw.v1";
 const FORUM_PRODUCER = "dss.api.forum";
 /**
@@ -70,6 +71,7 @@ export class PostgresActivityProjector {
     }
     if (
       event.eventName === RESEARCH_QUALIFY_EVENT ||
+      event.eventName === RESEARCH_REQUALIFY_EVENT ||
       event.eventName === RESEARCH_WITHDRAW_EVENT
     ) {
       await this.projectResearchPublication(event);
@@ -92,7 +94,7 @@ export class PostgresActivityProjector {
       this.optionalString(payload.sourceAuthorId) ?? event.actorId;
     const cause = this.optionalString(payload.cause);
     const action =
-      event.eventName === RESEARCH_QUALIFY_EVENT ? "QUALIFY" : "WITHDRAW";
+      event.eventName === RESEARCH_WITHDRAW_EVENT ? "WITHDRAW" : "QUALIFY";
     const sequence = payload.sequence;
     const generation = payload.generation;
     if (

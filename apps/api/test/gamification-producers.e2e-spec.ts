@@ -6,9 +6,14 @@ import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { randomUUID } from 'node:crypto';
 import { Pool } from 'pg';
-import { createEmptyEditorDocument } from '@dss/editor';
+import { createEmptyEditorDocument, type EditorDocument } from '@dss/editor';
+import type { EditorDocumentNormalizer } from '@api/modules/editor';
+import type { ResearchLabAuthorityDecisions } from '@api/modules/research-lab';
+import { ResearchLabService } from '@api/modules/research-lab/infrastructure/prisma-research-lab-workflow';
+import { ResearchLabMediaAdapter } from '@api/composition/media-references/infrastructure/research-lab-media.adapter';
+import { PrismaMediaAttachmentPolicy } from '@api/modules/media/infrastructure/repositories/prisma-media-attachment-policy';
 import { PrismaService } from '@api/core/database';
-import { AuditWriterService } from '@api/core/audit';
+import { AuditRedactionService, AuditWriterService } from '@api/core/audit';
 import { OutboxWriterService } from '@api/core/events';
 import {
   QUALIFIED_POINTS_CONSUMER,
@@ -48,6 +53,7 @@ import {
   verifyAdmissionSeal,
 } from '../src/composition/gamification-delivery/infrastructure/admission-seal.codec';
 import { AdmissionCodecError } from '../src/composition/gamification-delivery/infrastructure/admission-codec.error';
+import { SourceProducerAdapter } from '../src/composition/gamification-delivery/infrastructure/source-producer.adapter';
 import { PrismaNewsWorkflowRepository } from '../src/modules/news/infrastructure/repositories/prisma-news-workflow.repository';
 import { PrismaInteractionTargetWriter } from '../src/modules/interactions/infrastructure/repositories/prisma-interaction-target.writer';
 import {
@@ -341,6 +347,189 @@ describe('Registered gamification producer coverage', () => {
       facets: [{ replayed: true }],
     });
     expect(await balance(author)).toBe(10);
+  });
+
+  it('rewards a Research Lab publication once and retires it across archive and restore', async () => {
+    const author = await subject();
+    const moderator = await subject();
+    const definition = await badge(
+      'research-lab.publication.qualify.v1',
+      moderator,
+    );
+    const editorDocument = createEmptyEditorDocument('WIKI');
+    const editor: EditorDocumentNormalizer = {
+      normalizeNews: jest.fn(),
+      normalizeComment: jest.fn(),
+      normalizeWiki: (documentJson) => ({
+        document: JSON.parse(documentJson) as EditorDocument,
+        canonicalJson: documentJson,
+        plainText: '',
+        searchText: '',
+      }),
+      normalizeForumTopic: jest.fn(),
+      normalizeForumReply: jest.fn(),
+      normalizeStaticPage: jest.fn(),
+    };
+    const authority: ResearchLabAuthorityDecisions = {
+      canModerate: (id) => Promise.resolve(id === moderator),
+      canOrganize: () => Promise.resolve(false),
+      viewerFacts: (subjectId) =>
+        Promise.resolve({
+          authenticated: !!subjectId,
+          groups: [],
+          premium: false,
+          guardian: subjectId === moderator,
+        }),
+    };
+    const research = new ResearchLabService(
+      fixture.prisma,
+      editor,
+      authority,
+      new AuditWriterService(new AuditRedactionService()),
+      new OutboxWriterService(),
+      {
+        project: (documentJson) => Promise.resolve({ documentJson, gates: [] }),
+      },
+      new ResearchLabMediaAdapter(
+        new PrismaMediaAttachmentPolicy(fixture.prisma),
+        { open: () => Promise.resolve(null) },
+      ),
+    );
+    const draft = await research.createDraft({
+      actorId: author,
+      title: 'Research reward',
+      summary: 'Summary',
+      proposedSlug: randomUUID(),
+      documentJson: JSON.stringify(editorDocument),
+    });
+    const submitted = await research.submitDraft({
+      actorId: author,
+      pageId: draft.pageId,
+      expectedVersion: draft.version,
+      editSummary: 'Accepted work',
+      correlationId: randomUUID(),
+    });
+    await research.publishRevision({
+      actorId: moderator,
+      pageId: draft.pageId,
+      revisionId: submitted.revisionId,
+      correlationId: randomUUID(),
+    });
+    const first = await fixture.prisma.researchPublicationFact.findFirstOrThrow(
+      {
+        where: { pageId: draft.pageId, action: 'QUALIFY' },
+      },
+    );
+    const published = await pointCommand(first.id);
+    expect(published.projection.descriptor.id).toBe('research.publication');
+    expect(published.command.recipientId).toBe(author);
+    expect(published.command.event.actorId).toBe(moderator);
+    const points = app.get<QualifiedPointsConsumer>(QUALIFIED_POINTS_CONSUMER);
+    const achievements = app.get<QualifiedAchievementConsumer>(
+      QUALIFIED_ACHIEVEMENT_CONSUMER,
+    );
+    expect((await points.advance(published.command)).status).toBe('COMPLETE');
+    expect(
+      (
+        await achievements.advance(
+          published.projection.inputs.ACHIEVEMENTS.command,
+        )
+      ).status,
+    ).toBe('COMPLETE');
+    expect(await balance(author)).toBe(50);
+    expect(await balance(moderator)).toBe(0);
+    const award = await fixture.prisma.achievementAward.findFirstOrThrow({
+      where: { userId: author, achievementId: definition },
+    });
+    await research.archive({
+      actorId: moderator,
+      pageId: draft.pageId,
+      expectedPublicationGeneration: 1,
+      correlationId: randomUUID(),
+    });
+    const withdrawnFact =
+      await fixture.prisma.researchPublicationFact.findFirstOrThrow({
+        where: { pageId: draft.pageId, action: 'WITHDRAW' },
+      });
+    const withdrawn = await pointCommand(withdrawnFact.id);
+    expect(withdrawn.command.facets).toEqual(['CONTROL']);
+    expect(withdrawn.command.contribution).toBeNull();
+    expect((await points.advance(withdrawn.command)).status).toBe('COMPLETE');
+    for (let attempt = 0; attempt < 3; attempt++) {
+      if (
+        (
+          await achievements.advance(
+            withdrawn.projection.inputs.ACHIEVEMENTS.command,
+          )
+        ).status === 'COMPLETE'
+      )
+        break;
+    }
+    expect(await balance(author)).toBe(0);
+    const late = await fixture.prisma.$transaction((tx) =>
+      app.get(SourceProducerAdapter).prepare(tx, first.id),
+    );
+    expect(late.status).toBe('READY');
+    if (late.status !== 'READY') throw new Error('Expected a Research seal.');
+    if (!('POINTS' in late.seal.inputs))
+      throw new Error('Expected a Points source.');
+    expect(
+      late.seal.inputs.POINTS.command.facts.map((fact) => fact.action),
+    ).toEqual(['QUALIFY', 'WITHDRAW']);
+    expect(late.seal.inputs.POINTS.command.facets).toEqual([
+      'CONTROL',
+      'CONTRIBUTION',
+    ]);
+    expect(
+      await fixture.prisma.achievementAwardRevocation.count({
+        where: { awardId: award.id },
+      }),
+    ).toBe(1);
+    await research.restore({
+      actorId: moderator,
+      pageId: draft.pageId,
+      expectedPublicationGeneration: 1,
+      correlationId: randomUUID(),
+    });
+    const restoredFact =
+      await fixture.prisma.researchPublicationFact.findFirstOrThrow({
+        where: { pageId: draft.pageId, cause: 'RESTORED' },
+      });
+    expect(
+      await fixture.prisma.outboxEvent.findUniqueOrThrow({
+        where: { id: restoredFact.id },
+        select: { eventName: true },
+      }),
+    ).toMatchObject({ eventName: 'research-lab.publication.requalify.v1' });
+    expect((await points.advance(published.command)).status).toBe('COMPLETE');
+    expect(await balance(author)).toBe(0);
+    await research.archive({
+      actorId: moderator,
+      pageId: draft.pageId,
+      expectedPublicationGeneration: 1,
+      correlationId: randomUUID(),
+    });
+    const laterWithdrawal =
+      await fixture.prisma.researchPublicationFact.findFirstOrThrow({
+        where: {
+          pageId: draft.pageId,
+          action: 'WITHDRAW',
+          sequence: { gt: 2 },
+        },
+      });
+    const later = await pointCommand(laterWithdrawal.id);
+    expect(later.command.contribution).toBeNull();
+    expect((await points.advance(later.command)).status).toBe('COMPLETE');
+    expect(
+      (await achievements.advance(later.projection.inputs.ACHIEVEMENTS.command))
+        .status,
+    ).toBe('COMPLETE');
+    expect(await balance(author)).toBe(0);
+    expect(
+      await fixture.prisma.achievementAward.count({
+        where: { userId: author, achievementId: definition },
+      }),
+    ).toBe(1);
   });
 
   it('qualifies and withdraws an actual comment through both real owners', async () => {

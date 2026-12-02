@@ -23,9 +23,9 @@ import { gzipSync } from "node:zlib";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const patchHash =
-  "acafad25ef2db9051a781d8d268cbf14d60fb190449701ed0fb3de6b4a065f2b";
+  "6fb262dabe7cf4c37313403b59bfb811aad920e1f4ce8ad57601854b89a10ab4";
 const installHash =
-  "60ed1f9764fb3b862d4ea6d03859d5de2e1de06b3fc9822756036aeedba9b971";
+  "18fd5c8fa9b80911a42cf533d4d5bde298b1627e8b9e96c6aadda7e4bc31b192";
 const gypRoot = realpathSync(
   resolve(root, "packages/storage/node_modules/node-gyp"),
 );

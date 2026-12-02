@@ -86,17 +86,18 @@ This is not a vulnerability fix in node-gyp. node-gyp 13.1.0 (the latest
 release) pins `tar@^7.5.7`, and the `tar` advisories reported against
 `@dss/storage > node-gyp > tar` (GHSA-25mm-r35j-6hgm and 16 others) are fixed
 only in tar 8.x, one of them (GHSA-7c32-79xj-j3jp) from 8.0.2. The workspace
-override `tar@>=7.0.0 <8.0.2 -> 8.0.4` installs the fixed tar; this patch lets
-node-gyp run on it.
+override `tar@>=7.0.0 <8.0.5 -> 8.0.5` installs the fixed tar; this patch lets
+node-gyp run on it. The patch and the overrides came in with pull request 333;
+this section, the pinned digests and the regression tests were added after it.
 
 Why a patch is needed: tar 8 removed the stream form of `extract()`. node-gyp
 pipes the downloaded Node headers into `tar.extract(...)`, which in tar 8 throws
-`extract needs input or file`. Native builds without cached headers would fail.
+`extract needs input or file`, so native builds without cached headers fail.
 
-The change is one call site in `lib/install.js`: the checksummed stream is now
-passed as the documented tar 8 `input` option instead of being piped into
-`extract()`. `strip`, `cwd`, `filter` and `onwarn` are unchanged, so these
-remain in force exactly as before:
+What the patch changes: the checksummed download stream goes through a
+`PassThrough` that is handed to tar 8 as its documented `input` option, and a
+failure on either side destroys the other. `strip`, `cwd`, `filter` and
+`onwarn` are unchanged, so these remain in force exactly as before:
 
 - every extraction warning still sets `extractErrors` and aborts the install;
 - the header filter (`.h` and `.gypi` only) and the "no files extracted" check;
@@ -104,16 +105,21 @@ remain in force exactly as before:
 - rollback of a failed install.
 
 Upstream status: nodejs/node-gyp issue 3395 asks for tar 8.0.2 and has no
-implementation; pull request 3353 replaces tar with `modern-tar` and is open.
-This patch therefore follows the tar 8 documentation and the structure of
-pull request 3353 (stream kept as a pipeline stage, warnings stay fatal).
+implementation; pull request 3353 (switch to `modern-tar`) is open. There is
+nothing upstream to reuse yet.
 
 Verification: `pnpm test:dependency-patches` runs
 `scripts/node-gyp-patch.test.mjs`. It pins the SHA-256 of this patch and of the
 installed `lib/install.js`, requires tar 8.x at or above 8.0.2 in the installed
 graph and the lockfile, and drives the real installer against a local server:
 valid archive, checksum mismatch, path traversal, symbolic-link escape, corrupt
-archive and archive without headers.
+archive and archive without headers. Native builds on Ubuntu, Windows and macOS
+are verified by the native storage workflows.
+
+Known exception: `minimumReleaseAgeExclude` lists `tar@8.0.5` because that
+release was younger than the repository's minimum release age when it was
+adopted. Remove the entry once 8.0.5 passes the age check (it is a supply-chain
+safeguard, not a security-policy threshold).
 
 Removal condition (owner decision, 2026-12-02): delete the `node-gyp@13.1.0`
 entry in `patchedDependencies`, this patch, `scripts/node-gyp-patch.test.mjs`

@@ -1,15 +1,15 @@
 # SEC-01 — Dependency security remediation
 
-> Status: READY FOR REVIEW — local checks recorded below; GitHub Actions evidence
-> (Full CI, native storage on three systems, Required Merge Gate) is added to the
-> pull request. Merge only after Full CI and owner approval.
+> Status: READY FOR REVIEW — hardening on top of pull request 333. Merge only
+> after Full CI and owner approval.
 >
-> Branch: `feature/dependency-security-remediation`, base `main` 1cfd1175.
+> Branch: `feature/dependency-security-remediation`, reconciled with `main` b69f33aa.
 
 ## Scope and constraints
 
-Dependency security only: `pnpm-workspace.yaml` overrides, one local patch, the
-regenerated `pnpm-lock.yaml`, and the tests and documentation for them. No
+Dependency security only. After reconciliation with pull request 333 this
+package changes no dependency, override, version or lockfile: it adds the
+regression tests, digest pins and documentation for the node-gyp patch. No
 change to application code, Prisma schema or migrations, API contracts, design
 system, CI workflows, Required Merge Gate, GitHub ruleset, security policy or
 severity thresholds. No advisory is ignored.
@@ -40,24 +40,30 @@ of the production runtime image.
 
 ## Remediation
 
-1. `ws@>=7.0.0 <7.5.14 -> 7.5.14` and `ws@>=8.0.0 <8.23.0 -> 8.23.1`
-   (selective overrides; same major lines, patch/minor only; the parents declare
-   compatible ranges).
-2. `tar@>=7.0.0 <8.0.2 -> 8.0.4` (selective override). No upstream path exists:
-   node-gyp 13.1.0 is the latest release and requires `tar@^7.5.7`. 8.0.4 is
-   used instead of 8.0.5 because 8.0.5 was under a day old and pnpm would have
-   added a `minimumReleaseAgeExclude` entry; that supply-chain safeguard was
-   left untouched.
-3. `patches/node-gyp@13.1.0.patch`: tar 8 no longer accepts a piped stream in
-   `extract()` (`extract needs input or file`), which broke header installation
-   without cached headers. The patch passes the checksummed stream as tar 8's
-   `input` option; filter, warnings-are-fatal, SHA-256 verification and
-   rollback are unchanged. Owner approved this patch on 2026-12-02. Details,
-   verification and the removal condition are in `patches/README.md`.
+While this package was being prepared, pull request 333 reached `main` with
+the same fix. The package was reconciled onto it instead of replacing it.
+
+1. `ws@>=7.0.0 <7.5.14 -> 7.5.14` and `ws@>=8.0.0 <8.23.1 -> 8.23.1`
+   (selective overrides, patch/minor only) — pull request 333.
+2. `tar@>=7.0.0 <8.0.5 -> 8.0.5` — pull request 333. No upstream path exists:
+   node-gyp 13.1.0 is the latest release and requires `tar@^7.5.7`. The
+   override needed a `minimumReleaseAgeExclude` entry for `tar@8.0.5`; this
+   package leaves it in place and documents its removal.
+3. `patches/node-gyp@13.1.0.patch` — pull request 333: tar 8 no longer accepts
+   a piped stream in `extract()`, which broke header installation. The checksummed
+   stream is passed as tar 8's `input`.
+4. Added by this package (no dependency, version or policy change): digest pins
+   for the patch and the installed file, six regression tests that run the real
+   installer against a local server, the removal condition and the temporary
+   technical-debt record in `patches/README.md`.
+
+An independent minimal patch written first for this package (a single changed
+call site, 6 lines) was dropped in favour of the one already on `main`, because
+its native builds on Ubuntu, Windows and macOS had already passed there. The
+same six tests passed against both patches.
 
 Upstream: nodejs/node-gyp issue 3395 (tar 8.0.2) has no implementation yet; pull
-request 3353 (switch to `modern-tar`) is open. The patch follows tar 8's own
-documentation and the structure of 3353.
+request 3353 (switch to `modern-tar`) is open.
 
 ## Result
 
