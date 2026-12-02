@@ -978,13 +978,21 @@ type ForumJournalEntry {
 
   """Done by the system, not by a person."""
   automatic: Boolean!
+
+  """name=value pairs of a settings change, separated by «;»."""
+  change: String
   comment: String
-  forumId: ID!
+  expiresAt: String
+  forumId: ID
   fromForumId: ID
   id: ID!
   occurredAt: DateTime!
   postNumber: Int
   reason: String
+  sanctionKind: String
+
+  """The member the event is about."""
+  subject: ForumMember
   toForumId: ID
   topicId: ID
   topicTitle: String
@@ -993,7 +1001,9 @@ type ForumJournalEntry {
 enum ForumJournalKind {
   ALL
   POSTS
+  SYSTEM
   TOPICS
+  USERS
 }
 
 type ForumJournalPage {
@@ -1004,6 +1014,7 @@ type ForumJournalPage {
 }
 
 type ForumJournalSummary {
+  canViewPeople: Boolean!
   last30Days: Int!
   moderators: [ForumMember!]!
   previous30Days: Int!

@@ -108,6 +108,7 @@ dbSuite('Content Gate audience PostgreSQL integration', () => {
     new GateReputationTotalAdapter(new PrismaReputationTotalReader(prisma)),
     { isReadOnly: () => Promise.resolve(false) },
     { countByAuthor: () => Promise.resolve(0) },
+    { countByAuthor: () => Promise.resolve(0) },
   );
   const gates = new ContentGatesService(
     repository,
