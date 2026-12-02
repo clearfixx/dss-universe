@@ -29,9 +29,8 @@ import {
 import { AuditWriterService } from '@api/core/audit';
 import { PrismaService } from '@api/core/database';
 import {
-  ACCOUNT_CREDENTIALS_REPOSITORY,
-  PasswordHashService,
-  type AccountCredentialsRepository,
+  ADMIN_CREDENTIAL_CHANGES,
+  type AdminCredentialChanges,
 } from '@api/modules/auth';
 import {
   COMMUNITY_POINTS_BALANCE_READER,
@@ -71,9 +70,8 @@ export class AdminUserAccountsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditWriterService,
-    private readonly hasher: PasswordHashService,
-    @Inject(ACCOUNT_CREDENTIALS_REPOSITORY)
-    private readonly credentials: AccountCredentialsRepository,
+    @Inject(ADMIN_CREDENTIAL_CHANGES)
+    private readonly credentials: AdminCredentialChanges,
     @Inject(LEVEL_CURRENT_READER)
     private readonly levels: LevelCurrentReader,
     @Inject(COMMUNITY_POINTS_BALANCE_READER)
@@ -86,8 +84,7 @@ export class AdminUserAccountsService {
     password: string,
   ): Promise<void> {
     await this.requireActiveAccount(userId);
-    const passwordHash = await this.hasher.hash(password);
-    await this.credentials.changePasswordHash(userId, passwordHash);
+    await this.credentials.setPassword(userId, password);
     await this.recordAdminAction(actorId, userId, 'admin.user.password_reset');
   }
 

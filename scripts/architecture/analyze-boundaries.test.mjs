@@ -905,6 +905,8 @@ for (const [moduleName, expected] of [
       "AuthAccountEvidence",
       "AUTH_BAN_TICKETS",
       "AuthBanTickets",
+      "ADMIN_CREDENTIAL_CHANGES",
+      "AdminCredentialChanges",
     ],
   ],
 ]) {

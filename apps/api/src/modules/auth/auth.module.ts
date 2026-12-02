@@ -60,6 +60,8 @@ import { PrismaBanTicketReader } from './infrastructure/repositories/prisma-ban-
 
 import { AuthService } from './application/services/auth.service';
 import { PasswordHashService } from './application/services/password-hash.service';
+import { AdminCredentialChangesService } from './application/services/admin-credential-changes.service';
+import { ADMIN_CREDENTIAL_CHANGES } from './contracts/admin-credential-changes.contract';
 import { TokenService } from './application/services/token.service';
 import { AuthController } from './presentation/controllers/auth.controller';
 import { AuthResolver } from './presentation/graphql/resolvers/auth.resolver';
@@ -157,6 +159,8 @@ import { PrismaAccountCredentialsRepository } from './infrastructure/repositorie
     AuthService,
     { provide: AUTHENTICATION_FLOWS, useExisting: AuthService },
     PasswordHashService,
+    AdminCredentialChangesService,
+    { provide: ADMIN_CREDENTIAL_CHANGES, useExisting: AdminCredentialChangesService },
     TokenService,
     AuthSessionService,
     AuthResolver,
@@ -171,9 +175,7 @@ import { PrismaAccountCredentialsRepository } from './infrastructure/repositorie
     AUTH_SUBJECT_ELIGIBILITY,
     AUTH_ACCOUNT_EVIDENCE,
     AUTH_BAN_TICKETS,
-    // Administrator credential changes (Command Deck composition only).
-    ACCOUNT_CREDENTIALS_REPOSITORY,
-    PasswordHashService,
+    ADMIN_CREDENTIAL_CHANGES,
   ],
 })
 export class AuthModule {}
