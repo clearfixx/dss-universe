@@ -2397,6 +2397,9 @@ type Mutation {
   warnForumPostAuthor(postId: ID!, reason: String!): ForumSanctionReceipt!
   withdrawForumSubmission(id: ID!): Boolean!
   withdrawResearchRevision(input: ResearchDecisionInput!): ResearchRevisionReceipt!
+  changeAdminUserEmail(input: ChangeAdminUserEmailInput!, userId: ID!): Boolean!
+  setAdminUserPassword(input: SetAdminUserPasswordInput!, userId: ID!): Boolean!
+  updateAdminUser(id: ID!, input: UpdateAdminUserInput!): AdminUserDetail!
 }
 
 enum NewsArticleStatus {
@@ -3037,6 +3040,10 @@ type Query {
   viewerSanctionStatus: ModerationSanctionStatus!
   viewerSessions: [AuthSession!]!
   viewerTwoFactorStatus: TwoFactorStatusModel!
+  adminUser(id: ID!): AdminUserDetail!
+  adminUserAuditLog(pagination: UsersPageInput, userId: ID!): AdminAuditPage!
+  adminUserGamification(userId: ID!): AdminUserGamification!
+  adminUsers(pagination: UsersPageInput): AdminUsersPage!
 }
 
 type Reaction {
@@ -4124,4 +4131,130 @@ input ViewerSocialLinkInput {
   label: String
   platform: String!
   url: String!
+}
+
+type AdminAuditPage {
+  items: [AdminAuditRecord!]!
+  limit: Int!
+  page: Int!
+  total: Int!
+  totalPages: Int!
+}
+
+type AdminAuditRecord {
+  action: String!
+  actorId: String
+  id: ID!
+  metadata: String
+  occurredAt: String!
+  reason: String
+}
+
+type AdminUserActiveSession {
+  createdAt: String!
+  expiresAt: String!
+  id: ID!
+  ipAddress: String
+  userAgent: String
+}
+
+type AdminUserAchievementAward {
+  awardId: ID!
+  awardedAt: String!
+  kind: String!
+  name: String!
+  reason: String!
+  revoked: Boolean!
+}
+
+type AdminUserDetail {
+  activeSessions: [AdminUserActiveSession!]!
+  authVersion: Int!
+  avatarUrl: String
+  bio: String
+  coverUrl: String
+  createdAt: String!
+  deactivatedAt: String
+  displayName: String
+  email: String!
+  emailVerifiedAt: String
+  followerCount: Int!
+  followingCount: Int!
+  id: ID!
+  interests: [String!]!
+  isOnline: Boolean!
+  lastSeenAt: String
+  lastSession: AdminUserLastSession
+  location: String
+  loginFailedAttempts: Int!
+  loginLockedUntil: String
+  roles: [String!]!
+  status: String!
+  technologies: [String!]!
+  twoFactorEnabled: Boolean!
+  updatedAt: String!
+  username: String!
+  website: String
+}
+
+type AdminUserGamification {
+  achievements: [AdminUserAchievementAward!]!
+  communityPoints: Int!
+  level: Int!
+  reputation: Int!
+  titles: [AdminUserTitleGrant!]!
+}
+
+type AdminUserLastSession {
+  ipAddress: String
+  userAgent: String
+}
+
+type AdminUserRow {
+  avatarUrl: String
+  createdAt: String!
+  displayName: String
+  id: ID!
+  isOnline: Boolean!
+  lastSeenAt: String
+  lastSession: AdminUserLastSession
+  roles: [String!]!
+  status: String!
+  username: String!
+}
+
+type AdminUsersPage {
+  items: [AdminUserRow!]!
+  limit: Int!
+  page: Int!
+  total: Int!
+  totalPages: Int!
+}
+
+type AdminUserTitleGrant {
+  badge: String!
+  color: String!
+  grantId: ID!
+  grantedAt: String!
+  name: String!
+  selected: Boolean!
+}
+
+input ChangeAdminUserEmailInput {
+  email: String!
+}
+
+input SetAdminUserPasswordInput {
+  password: String!
+}
+
+input UpdateAdminUserInput {
+  bio: String
+  displayName: String
+  interests: [String!]
+  location: String
+  status: String
+  technologies: [String!]
+  username: String
+  website: String
 }

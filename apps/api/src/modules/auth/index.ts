@@ -12,6 +12,9 @@
  * ===============================================================
  */
 export { AuthModule } from './auth.module';
+export { ACCOUNT_CREDENTIALS_REPOSITORY } from './domain/repositories/account-credentials.repository.interface';
+export type { AccountCredentialsRepository } from './domain/repositories/account-credentials.repository.interface';
+export { PasswordHashService } from './application/services/password-hash.service';
 export {
   ACCESS_TOKEN_ISSUER,
   type AccessTokenIssuer,

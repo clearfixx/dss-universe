@@ -35,7 +35,12 @@ import {
   CommandDeckRankingDocument,
   CommandDeckSupermoderatorsDocument,
   CommandDeckSectionAccessDocument,
+  AdminUsersPageDocument,
+  AdminUserDetailDocument,
+  AdminActiveAccountBanDocument,
+  AdminUserGamificationDocument,
 } from "@/gql/graphql";
+import { apiClient } from "@/lib/api-client";
 import { getClient } from "@/lib/apollo/rsc-client";
 
 async function authContext() {
@@ -182,3 +187,76 @@ export async function loadRankingAdmin() {
 }
 
 export type RankingAdmin = Awaited<ReturnType<typeof loadRankingAdmin>>;
+
+/** Command Deck › Користувачі (users.read). */
+export async function loadAdminUsers(page: number) {
+  const result = await getClient().query({
+    query: AdminUsersPageDocument,
+    variables: { pagination: { page, limit: 20 } },
+    context: await authContext(),
+    fetchPolicy: "no-cache",
+  });
+  return result.data?.adminUsers ?? { total: 0, totalPages: 1, items: [] };
+}
+
+/** Command Deck › Користувачі › account (users.read). Null when unavailable. */
+export async function loadAdminUser(id: string) {
+  try {
+    const result = await getClient().query({
+      query: AdminUserDetailDocument,
+      variables: { id },
+      context: await authContext(),
+      fetchPolicy: "no-cache",
+    });
+    return result.data?.adminUser ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** Active ban of an account, used to lift it from the edit page. */
+export async function loadActiveAccountBanId(subjectId: string) {
+  const result = await getClient().query({
+    query: AdminActiveAccountBanDocument,
+    variables: { subjectId },
+    context: await authContext(),
+    fetchPolicy: "no-cache",
+  });
+  return result.data?.activeAccountBan?.id ?? null;
+}
+
+async function accessToken(): Promise<string | undefined> {
+  return (await cookies()).get("dss_access_token")?.value;
+}
+
+export type RoleCatalogItem = Readonly<{ id: string; name: string; label: string }>;
+
+/** IAM role catalog (roles.read). */
+export async function loadRoleCatalog(): Promise<RoleCatalogItem[]> {
+  const roles = await apiClient<RoleCatalogItem[]>("/iam/roles", {
+    token: await accessToken(),
+    cache: "no-store",
+  });
+  return roles.map(({ id, name, label }) => ({ id, name, label }));
+}
+
+/** Role ids assigned to one user (users.read). */
+export async function loadUserRoleIds(userId: string): Promise<string[]> {
+  const summary = await apiClient<{ roles: Array<{ id: string }> }>(
+    `/iam/user-access/${userId}`,
+    { token: await accessToken(), cache: "no-store" },
+  );
+  return summary.roles.map((role) => role.id);
+}
+
+/** Command Deck › account gamification (users.accounts.manage). */
+export async function loadAdminUserGamification(userId: string) {
+  const result = await getClient().query({
+    query: AdminUserGamificationDocument,
+    variables: { userId },
+    context: await authContext(),
+    fetchPolicy: "no-cache",
+  });
+  if (!result.data) throw new Error("GAMIFICATION_UNAVAILABLE");
+  return result.data.adminUserGamification;
+}

@@ -171,6 +171,9 @@ import { PrismaAccountCredentialsRepository } from './infrastructure/repositorie
     AUTH_SUBJECT_ELIGIBILITY,
     AUTH_ACCOUNT_EVIDENCE,
     AUTH_BAN_TICKETS,
+    // Administrator credential changes (Command Deck composition only).
+    ACCOUNT_CREDENTIALS_REPOSITORY,
+    PasswordHashService,
   ],
 })
 export class AuthModule {}
