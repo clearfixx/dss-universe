@@ -28,7 +28,8 @@ publication facts to make a drift check pass.
 
 ## Page and event inspection
 
-Use parameterized queries with a page ID and correlation ID. Read payloads only
+Use parameterized queries with `$1` as page ID, `$2` as event ID and `$3` as
+correlation ID. Read payloads only
 in an access controlled environment: review reasons and audience evidence may
 be private. These probes expose IDs, state and counts only.
 
@@ -41,6 +42,13 @@ SELECT "id", "eventName", "status", "attempts", "occurredAt", "publishedAt"
 FROM outbox_events
 WHERE "producer" = 'dss.api.research-lab' AND "aggregateId" = $1
 ORDER BY "createdAt", "id";
+
+SELECT "id", "action", "actorType", "actorId", "targetType", "targetId",
+       "result", "occurredAt"
+FROM audit_records
+WHERE ("targetType" = 'ResearchPage' AND "targetId" = $1)
+   OR "correlationId" = $3
+ORDER BY "occurredAt", "id";
 
 SELECT "pageId", "sequence", "sourceEventId"
 FROM activity_research_page_cursors WHERE "pageId" = $1;
