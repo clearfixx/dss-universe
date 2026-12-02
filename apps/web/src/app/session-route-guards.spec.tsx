@@ -30,6 +30,11 @@ vi.mock("@/features/newsroom/news-editor-workspace", () => ({
   NewsEditorWorkspace: () => createElement("div", null, "EDITOR_WORKSPACE"),
 }));
 
+vi.mock("@/features/newsroom/newsroom-data", () => ({
+  loadNewsCategories: async () => [],
+  loadNewsEditorialAccess: async () => ({ canPublish: false, canReview: false }),
+}));
+
 import HomePage from "./page";
 import NewNewsPage from "./newsroom/new/page";
 
