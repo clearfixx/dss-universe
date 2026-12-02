@@ -2150,7 +2150,11 @@ describe('Research Lab public delivery (GraphQL)', () => {
       for (const scan of browseScans) {
         const result = await browseClient.query<{
           'QUERY PLAN': {
-            Plan: { 'Actual Rows': number; 'Node Type': string };
+            Plan: {
+              'Actual Rows': number;
+              'Node Type': string;
+              'Shared Read Blocks': number;
+            };
             'Execution Time': number;
           }[];
         }>('EXPLAIN (ANALYZE,BUFFERS,FORMAT JSON) ' + scan.query, scan.values);
@@ -2163,7 +2167,7 @@ describe('Research Lab public delivery (GraphQL)', () => {
               node: plan.Plan['Node Type'],
               rows: plan.Plan['Actual Rows'],
               executionMs: plan['Execution Time'],
-              sharedReads: Reflect.get(plan.Plan, 'Shared Read Blocks'),
+              sharedReads: plan.Plan['Shared Read Blocks'],
             }),
           );
       }
@@ -2225,7 +2229,11 @@ describe('Research Lab public delivery (GraphQL)', () => {
       for (const scan of revisionScans) {
         const result = await revisionClient.query<{
           'QUERY PLAN': {
-            Plan: { 'Actual Rows': number; 'Node Type': string };
+            Plan: {
+              'Actual Rows': number;
+              'Node Type': string;
+              'Shared Read Blocks': number;
+            };
             'Execution Time': number;
           }[];
         }>('EXPLAIN (ANALYZE,BUFFERS,FORMAT JSON) ' + scan.query, scan.values);
@@ -2238,7 +2246,7 @@ describe('Research Lab public delivery (GraphQL)', () => {
               node: plan.Plan['Node Type'],
               rows: plan.Plan['Actual Rows'],
               executionMs: plan['Execution Time'],
-              sharedReads: Reflect.get(plan.Plan, 'Shared Read Blocks'),
+              sharedReads: plan.Plan['Shared Read Blocks'],
             }),
           );
       }
