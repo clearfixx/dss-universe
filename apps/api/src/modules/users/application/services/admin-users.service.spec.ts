@@ -13,7 +13,6 @@
  * ===============================================================
  */
 
-
 import { AdminUsersService } from './admin-users.service';
 
 const user = (id: string, overrides: Record<string, unknown> = {}) => ({
@@ -45,9 +44,11 @@ describe('AdminUsersService', () => {
       onlineFor: jest.fn().mockResolvedValue(new Map([['a', true]])),
     };
     const sessions = {
-      latestByUserIds: jest.fn().mockResolvedValue(
-        new Map([['a', { ipAddress: '10.0.0.1', userAgent: 'Firefox' }]]),
-      ),
+      latestByUserIds: jest
+        .fn()
+        .mockResolvedValue(
+          new Map([['a', { ipAddress: '10.0.0.1', userAgent: 'Firefox' }]]),
+        ),
     };
     const service = new AdminUsersService(
       users as never,

@@ -26,10 +26,7 @@ import {
 
 import type { PaginationOptions } from '@api/shared';
 
-import {
-  PrismaAdminUserAccountReader,
-  type AdminUserAccountFacts,
-} from '../../infrastructure/repositories/prisma-admin-user-account.reader';
+import { PrismaAdminUserAccountReader } from '../../infrastructure/repositories/prisma-admin-user-account.reader';
 import { PrismaAdminUserAuditReader } from '../../infrastructure/repositories/prisma-admin-user-audit.reader';
 import {
   PrismaAdminUserWriter,

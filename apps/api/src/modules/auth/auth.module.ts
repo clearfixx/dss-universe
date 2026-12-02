@@ -160,7 +160,10 @@ import { PrismaAccountCredentialsRepository } from './infrastructure/repositorie
     { provide: AUTHENTICATION_FLOWS, useExisting: AuthService },
     PasswordHashService,
     AdminCredentialChangesService,
-    { provide: ADMIN_CREDENTIAL_CHANGES, useExisting: AdminCredentialChangesService },
+    {
+      provide: ADMIN_CREDENTIAL_CHANGES,
+      useExisting: AdminCredentialChangesService,
+    },
     TokenService,
     AuthSessionService,
     AuthResolver,
