@@ -2694,4 +2694,126 @@ describe('Research Lab public delivery (GraphQL)', () => {
       data: { isActive: false },
     });
   });
+
+  it('shows review decisions only to their currently authorized author', async () => {
+    const suffix = randomUUID();
+    const identity = app.get(AuthenticationPresentationService);
+    const author = await identity.register({
+      email: `review-author-${suffix}@dss.test`,
+      username: `review-author-${suffix}`,
+      displayName: 'Review author',
+      password: 'research-fixture-123',
+    });
+    const guardian = await identity.register({
+      email: `review-guardian-${suffix}@dss.test`,
+      username: `review-guardian-${suffix}`,
+      displayName: 'Review Guardian',
+      password: 'research-fixture-123',
+    });
+    await fixture.prisma.accessGroup.create({
+      data: {
+        key: `review-guardian-${suffix}`,
+        displayName: 'Research review Guardian',
+        createdById: guardian.user.id,
+        capabilities: { create: { key: 'KNOWLEDGE_FORGE_GUARDIAN' } },
+        memberships: {
+          create: {
+            subjectId: guardian.user.id,
+            grantedById: guardian.user.id,
+          },
+        },
+      },
+    });
+    const research = app.get(ResearchLabService);
+    const draft = await research.createDraft({
+      actorId: author.user.id,
+      title: 'Private review inbox',
+      summary: '',
+      proposedSlug: `review-inbox-${suffix}`,
+      documentJson: JSON.stringify(createEmptyEditorDocument('WIKI')),
+    });
+    const submitted = await research.submitDraft({
+      actorId: author.user.id,
+      pageId: draft.pageId,
+      expectedVersion: draft.version,
+      editSummary: 'Ready for review',
+      correlationId: randomUUID(),
+    });
+    await research.publishRevision({
+      actorId: guardian.user.id,
+      pageId: draft.pageId,
+      revisionId: submitted.revisionId,
+      correlationId: randomUUID(),
+    });
+    const event = await fixture.prisma.outboxEvent.findFirstOrThrow({
+      where: {
+        aggregateId: draft.pageId,
+        eventName: 'research-lab.revision.published.v1',
+      },
+    });
+    expect(event.payload).toMatchObject({
+      revisionId: submitted.revisionId,
+      authorId: author.user.id,
+    });
+    const notification = await fixture.prisma.researchReviewNotification.create(
+      {
+        data: {
+          recipientId: author.user.id,
+          pageId: draft.pageId,
+          revisionId: submitted.revisionId,
+          decisionEventId: event.id,
+          actorId: guardian.user.id,
+          kind: 'PUBLISHED',
+          occurredAt: event.occurredAt,
+        },
+      },
+    );
+    const query =
+      'query{myResearchReviewNotifications{items{id pageId revisionId kind readAt} total unread} myUnreadResearchReviewCount}';
+    const send = async (token: string, operation: string) =>
+      payload(
+        await request(app.getHttpServer())
+          .post('/api/graphql')
+          .set('Authorization', `Bearer ${token}`)
+          .send({ query: operation })
+          .expect(200),
+      );
+    const authorFeed = await send(author.tokens.accessToken, query);
+    expect(authorFeed.errors).toBeUndefined();
+    expect(authorFeed.data).toEqual({
+      myResearchReviewNotifications: {
+        items: [
+          {
+            id: notification.id,
+            pageId: draft.pageId,
+            revisionId: submitted.revisionId,
+            kind: 'PUBLISHED',
+            readAt: null,
+          },
+        ],
+        total: 1,
+        unread: 1,
+      },
+      myUnreadResearchReviewCount: 1,
+    });
+    expect((await send(guardian.tokens.accessToken, query)).data).toMatchObject(
+      {
+        myResearchReviewNotifications: { items: [], total: 0, unread: 0 },
+        myUnreadResearchReviewCount: 0,
+      },
+    );
+    const marked = await send(
+      author.tokens.accessToken,
+      `mutation{markResearchReviewNotificationRead(id:"${notification.id}")}`,
+    );
+    expect(marked.data.markResearchReviewNotificationRead).toBe(0);
+    await fixture.prisma.researchPage.update({
+      where: { id: draft.pageId },
+      data: { visibility: 'GROUPS' },
+    });
+    expect((await send(author.tokens.accessToken, query)).data).toMatchObject({
+      myResearchReviewNotifications: { items: [], total: 0, unread: 0 },
+      myUnreadResearchReviewCount: 0,
+    });
+  });
 });

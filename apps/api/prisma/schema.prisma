@@ -511,6 +511,7 @@ model User {
   researchReviewDecisions ResearchReviewDecision[]     @relation("ResearchReviewActor")
   researchSubscriptions   ResearchSubscription[]
   researchSubscriptionNotifications ResearchSubscriptionNotification[]
+  researchReviewNotifications ResearchReviewNotification[]
 
   refreshTokenHash String?
   emailVerifiedAt  DateTime?
@@ -1190,6 +1191,26 @@ model ResearchSubscriptionNotificationCursor {
   updatedAt DateTime @updatedAt
 
   @@map("research_subscription_notification_cursors")
+}
+
+/// Private author inbox projected from canonical Research Lab review decisions.
+model ResearchReviewNotification {
+  id              String    @id @default(uuid()) @db.Uuid
+  recipientId     String
+  pageId          String
+  revisionId      String
+  decisionEventId String
+  actorId         String
+  kind            String
+  occurredAt      DateTime
+  createdAt       DateTime  @default(now())
+  readAt          DateTime?
+
+  recipient User @relation(fields: [recipientId], references: [id], onDelete: Cascade)
+
+  @@unique([recipientId, decisionEventId])
+  @@index([recipientId, occurredAt, id], map: "research_review_notifications_recipient_window_idx")
+  @@map("research_review_notifications")
 }
 
 model ResearchPageAudienceGroup {
