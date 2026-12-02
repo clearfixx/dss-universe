@@ -3,6 +3,8 @@
 Research Lab owns the single DSS Universe Wiki and long-form research product.
 `Knowledge Forge` is a historical product alias; the technical `WIKI` Editor
 profile and Guardian capability remain compatible identifiers.
+Operational inspection, queue recovery and review inbox replay are documented
+in [the Phase 11 runbook](../../../../../docs/development/PHASE_11_RESEARCH_LAB_OPERATIONS.md).
 
 Research Lab exposes GraphQL operations for drafts, Guardian review, publication,
 rollback, page delivery, revision history and comparison. Hiding a page requires
