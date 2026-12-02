@@ -357,6 +357,13 @@ export class PrismaNewsDraftTransaction implements NewsDraftTransaction {
         if (typeof id === 'string') mediaIds.push(id);
       }
     }
+    // Only files that exist can be referenced; other ids are opaque coordinates.
+    const existing = mediaIds.length
+      ? await transaction.media.findMany({
+          where: { id: { in: mediaIds } },
+          select: { id: true },
+        })
+      : [];
     await syncDocumentMediaReferences(
       transaction,
       {
@@ -365,7 +372,7 @@ export class PrismaNewsDraftTransaction implements NewsDraftTransaction {
         purpose: NEWS_MEDIA_PURPOSE,
       },
       input.actorId ?? input.authorId,
-      mediaIds,
+      existing.map((row) => row.id),
     );
   }
 
