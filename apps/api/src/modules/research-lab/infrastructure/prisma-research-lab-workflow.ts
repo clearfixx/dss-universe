@@ -788,6 +788,7 @@ export class ResearchLabService {
       });
       await this.record(tx, command.actorId, page.id, 'revision.published', {
         revisionId: revision.id,
+        authorId: revision.authorId,
         selfPublish: revision.authorId === command.actorId,
       });
       return this.revisionResult(published);
@@ -1271,7 +1272,7 @@ export class ResearchLabService {
       command.actorId,
       revision.pageId,
       'revision.' + state.toLowerCase(),
-      { revisionId: revision.id },
+      { revisionId: revision.id, authorId: revision.authorId },
       { reason: command.reason, correlationId: command.correlationId },
     );
     return this.revisionResult(updated);

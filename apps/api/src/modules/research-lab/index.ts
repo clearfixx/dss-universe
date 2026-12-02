@@ -13,6 +13,11 @@ export {
   type ResearchActivityVisibility,
   type ResearchActivityPublicationRef,
 } from './contracts/research-activity-visibility';
+export {
+  RESEARCH_REVIEW_VISIBILITY,
+  type ResearchReviewVisibility,
+  type ResearchReviewRef,
+} from './contracts/research-review-visibility';
 export type {
   CreateResearchDraft,
   SaveResearchDraft,
