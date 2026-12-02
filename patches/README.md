@@ -79,3 +79,47 @@ Maintenance:
    exception for a changed version or advisory.
 
 Picomatch remains MIT; the patches do not alter its license.
+
+## node-gyp 13.1.0 — compatibility with tar 8.x (temporary technical debt)
+
+This is not a vulnerability fix in node-gyp. node-gyp 13.1.0 (the latest
+release) pins `tar@^7.5.7`, and the `tar` advisories reported against
+`@dss/storage > node-gyp > tar` (GHSA-25mm-r35j-6hgm and 16 others) are fixed
+only in tar 8.x, one of them (GHSA-7c32-79xj-j3jp) from 8.0.2. The workspace
+override `tar@>=7.0.0 <8.0.2 -> 8.0.4` installs the fixed tar; this patch lets
+node-gyp run on it.
+
+Why a patch is needed: tar 8 removed the stream form of `extract()`. node-gyp
+pipes the downloaded Node headers into `tar.extract(...)`, which in tar 8 throws
+`extract needs input or file`. Native builds without cached headers would fail.
+
+The change is one call site in `lib/install.js`: the checksummed stream is now
+passed as the documented tar 8 `input` option instead of being piped into
+`extract()`. `strip`, `cwd`, `filter` and `onwarn` are unchanged, so these
+remain in force exactly as before:
+
+- every extraction warning still sets `extractErrors` and aborts the install;
+- the header filter (`.h` and `.gypi` only) and the "no files extracted" check;
+- SHA-256 verification of the archive against `SHASUMS256.txt`;
+- rollback of a failed install.
+
+Upstream status: nodejs/node-gyp issue 3395 asks for tar 8.0.2 and has no
+implementation; pull request 3353 replaces tar with `modern-tar` and is open.
+This patch therefore follows the tar 8 documentation and the structure of
+pull request 3353 (stream kept as a pipeline stage, warnings stay fatal).
+
+Verification: `pnpm test:dependency-patches` runs
+`scripts/node-gyp-patch.test.mjs`. It pins the SHA-256 of this patch and of the
+installed `lib/install.js`, requires tar 8.x at or above 8.0.2 in the installed
+graph and the lockfile, and drives the real installer against a local server:
+valid archive, checksum mismatch, path traversal, symbolic-link escape, corrupt
+archive and archive without headers.
+
+Removal condition (owner decision, 2026-12-02): delete the `node-gyp@13.1.0`
+entry in `patchedDependencies`, this patch, `scripts/node-gyp-patch.test.mjs`
+and its entry in `test:dependency-patches` as soon as a stable node-gyp release
+supports a secure tar 8.x natively. Then drop the `tar` override if node-gyp
+itself requires tar 8.0.2 or newer, regenerate the lockfile, and pass frozen
+install, native verification on Windows, Ubuntu and macOS, and the full gate.
+The patch applies only to node-gyp 13.1.0; any other version fails the patch
+and must be reassessed.
