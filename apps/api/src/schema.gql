@@ -2942,7 +2942,6 @@ type Query {
     """Only questions or only discussions; all when omitted."""
     kind: ForumTopicKind
     limit: Int! = 20
-  newsEditorialAccess: NewsEditorialAccess!
     page: Int! = 1
     scope: ForumTopicScope! = ACTIVE
     sort: ForumTopicSort! = LAST_ACTIVITY
@@ -2996,6 +2995,7 @@ type Query {
   newsCategories: [NewsCategoryOption!]!
   newsComments(articleId: ID!, page: Int! = 1, pageSize: Int): NewsCommentsPage!
   newsDiscussionTopic(articleId: ID!): ForumTopic
+  newsEditorialAccess: NewsEditorialAccess!
   newsEditorialArticle(articleId: ID!): NewsEditorialArticle!
   newsNavigation(articleId: ID!): NewsNavigation!
   newsRatingVotes(articleId: ID!, page: Int! = 1, pageSize: Int! = 20): NewsRatingVotePage!
