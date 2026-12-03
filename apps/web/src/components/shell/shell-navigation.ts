@@ -1,6 +1,7 @@
 import type { LucideIcon } from "lucide-react";
 import {
   BellRing,
+  BookOpen,
   LayoutDashboard,
   MessagesSquare,
   Newspaper,
@@ -22,7 +23,9 @@ export type ShellVariant = (typeof SHELL_VARIANTS)[number];
 export const DEFAULT_SHELL_VARIANT: ShellVariant = "MODULE_LAUNCHER";
 
 export function isShellVariant(value: unknown): value is ShellVariant {
-  return typeof value === "string" && SHELL_VARIANTS.some((item) => item === value);
+  return (
+    typeof value === "string" && SHELL_VARIANTS.some((item) => item === value)
+  );
 }
 
 export type ModuleNavigationItem = {
@@ -71,6 +74,13 @@ export const MODULE_NAVIGATION: readonly ModuleNavigation[] = [
     children: [],
   },
   {
+    href: "/research",
+    label: "Research Lab",
+    icon: BookOpen,
+    featured: true,
+    children: [],
+  },
+  {
     href: "/newsroom",
     label: "Newsroom",
     icon: PenLine,
@@ -115,12 +125,16 @@ export function navigationCurrent(
 }
 
 export function currentModule(pathname: string): ModuleNavigation | null {
-  return MODULE_NAVIGATION
-    .filter((entry) => routeMatches(pathname, entry.href))
-    .sort((a, b) => b.href.length - a.href.length)[0] ?? null;
+  return (
+    MODULE_NAVIGATION.filter((entry) =>
+      routeMatches(pathname, entry.href),
+    ).sort((a, b) => b.href.length - a.href.length)[0] ?? null
+  );
 }
 
-export function moduleSidebarItems(pathname: string): readonly ModuleNavigationItem[] {
+export function moduleSidebarItems(
+  pathname: string,
+): readonly ModuleNavigationItem[] {
   const activeModule = currentModule(pathname);
   if (!activeModule) return [];
 
@@ -138,7 +152,9 @@ export function currentSidebarHref(pathname: string): string | null {
   const candidates = moduleSidebarItems(pathname).filter((item) =>
     routeMatches(pathname, item.href),
   );
-  return candidates.sort((a, b) => b.href.length - a.href.length)[0]?.href ?? null;
+  return (
+    candidates.sort((a, b) => b.href.length - a.href.length)[0]?.href ?? null
+  );
 }
 
 /**
@@ -172,7 +188,11 @@ export function contextualBreadcrumbs(
       { href: pathname, label: "Оформлення платформи" },
     ];
   }
-  if (pathname.split("/").length === 3 && pathname.startsWith("/profile/") && pathname !== "/profile/") {
+  if (
+    pathname.split("/").length === 3 &&
+    pathname.startsWith("/profile/") &&
+    pathname !== "/profile/"
+  ) {
     // The actual display name is supplied by the profile route owner,
     // never parsed or decoded from user-controlled URL segments.
     return [{ href: pathname, label: "Поточна сторінка" }];
@@ -229,5 +249,4 @@ export function visibleModules(
 export const COMING_SOON_MODULES: readonly string[] = [
   "Академія",
   "Завантаження",
-  "База знань",
 ];

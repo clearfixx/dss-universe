@@ -1083,7 +1083,7 @@ describe('Research Lab public delivery (GraphQL)', () => {
         .post('/api/graphql')
         .send({
           query:
-            'query($id:ID!,$term:String!){ researchPage(id:$id){id title} researchRevisionHistory(pageId:$id){id} search(term:$term,source:RESEARCH_LAB){items{id revisionId source} total categories{slug total}} }',
+            'query($id:ID!,$term:String!){ researchPage(id:$id){id interactionTargetId title} researchRevisionHistory(pageId:$id){id} search(term:$term,source:RESEARCH_LAB){items{id revisionId source} total categories{slug total}} }',
           variables: { id, term: term.toLowerCase() },
         })
         .expect(200);
@@ -1091,7 +1091,7 @@ describe('Research Lab public delivery (GraphQL)', () => {
       return payload(res).data;
     };
     expect(await read()).toEqual({
-      researchPage: { id, title: term },
+      researchPage: { id, interactionTargetId: target.id, title: term },
       researchRevisionHistory: [],
       search: {
         items: [{ id, revisionId: revision.id, source: 'RESEARCH_LAB' }],
