@@ -45,6 +45,7 @@ import type { CredentialSubjectStore } from '../../contracts/credential-subject-
 import type {
   AuthenticationFlows,
   AuthenticationResult,
+  RefreshOptions,
 } from '../../contracts/authentication-flows.contract';
 import { EmailAlreadyExistsException } from '../../domain/exceptions/email-already-exists.exception';
 import { AccountBannedException } from '../../domain/exceptions/account-banned.exception';
@@ -64,6 +65,20 @@ import {
 
 const DUMMY_PASSWORD_HASH =
   '$2b$12$C6UzMDM.H6dfI/f/IKcEe.4vA0Z8F7z7G1V1K2N1g1qjQm7u8Yw6K';
+
+/**
+ * jsonwebtoken validation errors (bad signature, malformed, expired, not yet
+ * valid). Matched by name so the check does not depend on one module instance.
+ */
+const JWT_VALIDATION_ERRORS = new Set([
+  'JsonWebTokenError',
+  'TokenExpiredError',
+  'NotBeforeError',
+]);
+
+function isJwtValidationError(error: unknown): boolean {
+  return error instanceof Error && JWT_VALIDATION_ERRORS.has(error.name);
+}
 
 @Injectable()
 export class AuthService implements AuthenticationFlows {
@@ -157,7 +172,7 @@ export class AuthService implements AuthenticationFlows {
     return this.issueAuthResponse(user.id, client);
   }
 
-  async refresh(dto: RefreshTokenDto) {
+  async refresh(dto: RefreshTokenDto, options: RefreshOptions) {
     // Only a bad, expired or malformed token is a rejected session. Failures
     // of the database or other infrastructure below propagate unchanged, so a
     // temporary outage never signs anyone out.
@@ -186,6 +201,9 @@ export class AuthService implements AuthenticationFlows {
       throw new InvalidCredentialsException();
     }
 
+    // Everything that can fail for infrastructure reasons runs before the
+    // rotation is written: if it fails, the session keeps its current token.
+    await options.beforeRotation(user.id);
     const tokens = await this.tokenService.generateTokens(
       {
         id: user.id,
@@ -202,11 +220,18 @@ export class AuthService implements AuthenticationFlows {
     };
   }
 
+  /**
+   * Only a token the signature or the claims reject is a rejected session.
+   * A missing secret or any other failure is a server problem, not a denial.
+   */
   private async verifyRefreshPayload(refreshToken: string) {
     try {
       return await this.tokenService.verifyRefreshToken(refreshToken);
-    } catch {
-      throw new InvalidCredentialsException();
+    } catch (error) {
+      if (isJwtValidationError(error)) {
+        throw new InvalidCredentialsException();
+      }
+      throw error;
     }
   }
 

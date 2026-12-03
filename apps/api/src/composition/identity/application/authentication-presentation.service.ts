@@ -33,7 +33,6 @@ import {
 import {
   AUTHENTICATION_FLOWS,
   AUTH_ERRORS,
-  InvalidCredentialsException,
   type AuthenticationFlows,
   type AuthenticationResult,
   type AuthClient,
@@ -41,12 +40,30 @@ import {
 } from '@api/modules/auth';
 import {
   VIEWER_PROFILE_READER,
+  type ViewerProfile,
   type ViewerProfileReader,
 } from '@api/modules/users';
 import {
   REGISTRATION_TRANSACTION,
   type RegistrationTransaction,
 } from './contracts/registration-transaction.contract';
+
+/**
+ * A rejected credential from the auth flow. Matched by name: the class is
+ * internal to the Auth module and is not part of its published contract.
+ */
+function isCredentialDenial(failure: unknown): boolean {
+  return (
+    failure instanceof Error && failure.name === 'InvalidCredentialsException'
+  );
+}
+
+/** Error class and code only: no message, no stack, no argument values. */
+function describeFailure(failure: unknown): string {
+  if (!(failure instanceof Error)) return 'non-error value';
+  const code = (failure as { code?: unknown }).code;
+  return typeof code === 'string' ? `${failure.name} (${code})` : failure.name;
+}
 
 @Injectable()
 export class AuthenticationPresentationService {
@@ -84,21 +101,32 @@ export class AuthenticationPresentationService {
     return this.compose(await this.auth.login(input, client));
   }
   async refresh(input: Readonly<{ refreshToken: string }>) {
+    // The profile is read before the session rotation is written, so a profile
+    // failure never leaves a rotated token the client did not receive.
+    const loaded: { viewer?: ViewerProfile } = {};
     try {
-      return await this.compose(await this.auth.refresh(input));
+      const result = await this.auth.refresh(input, {
+        beforeRotation: async (subjectId) => {
+          loaded.viewer = await this.viewerFor(subjectId);
+        },
+      });
+      if (!loaded.viewer) {
+        throw new UnauthorizedException(AUTH_ERRORS.INVALID_CREDENTIALS);
+      }
+      return this.toPayload(result, loaded.viewer);
     } catch (failure) {
       // Rejected credentials and a missing profile share one uniform denial.
       if (
-        failure instanceof InvalidCredentialsException ||
+        isCredentialDenial(failure) ||
         failure instanceof UnauthorizedException
       ) {
         throw new UnauthorizedException(AUTH_ERRORS.INVALID_CREDENTIALS);
       }
       // Anything else is an infrastructure failure, not a rejected session:
-      // the cause stays in server logs and the client gets a retryable answer.
+      // the client gets a retryable answer. The log carries only the error
+      // class and code: messages and stacks can echo query arguments.
       this.logger.error(
-        'Refresh failed for an infrastructure reason',
-        failure instanceof Error ? failure.stack : String(failure),
+        `Refresh failed for an infrastructure reason: ${describeFailure(failure)}`,
       );
       throw new ServiceUnavailableException(
         AUTH_ERRORS.TEMPORARILY_UNAVAILABLE,
@@ -109,9 +137,18 @@ export class AuthenticationPresentationService {
     return this.compose(await this.auth.reactivateAccount(input, client));
   }
   private async compose(result: AuthenticationResult) {
-    const user = await this.profiles.findById(result.subjectId);
-    if (!user || user.id !== result.subjectId)
+    return this.toPayload(result, await this.viewerFor(result.subjectId));
+  }
+
+  /** Fails closed: a subject without a matching profile gets the uniform denial. */
+  private async viewerFor(subjectId: string): Promise<ViewerProfile> {
+    const user = await this.profiles.findById(subjectId);
+    if (!user || user.id !== subjectId)
       throw new UnauthorizedException(AUTH_ERRORS.INVALID_CREDENTIALS);
+    return user;
+  }
+
+  private toPayload(result: AuthenticationResult, user: ViewerProfile) {
     return {
       user: {
         id: user.id,

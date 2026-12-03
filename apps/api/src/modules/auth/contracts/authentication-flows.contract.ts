@@ -25,6 +25,14 @@ export type LoginCredentials = Readonly<{
   twoFactorCode?: string;
 }>;
 
+/**
+ * Hooks of a refresh that must succeed before the session rotation is written.
+ * A failure inside `beforeRotation` leaves the old refresh token valid.
+ */
+export type RefreshOptions = Readonly<{
+  beforeRotation: (subjectId: string) => Promise<void>;
+}>;
+
 export interface AuthenticationFlows {
   enroll(
     email: string,
@@ -41,6 +49,7 @@ export interface AuthenticationFlows {
   ): Promise<AuthenticationResult>;
   refresh(
     input: Readonly<{ refreshToken: string }>,
+    options: RefreshOptions,
   ): Promise<AuthenticationResult>;
   reactivateAccount(
     credentials: LoginCredentials,

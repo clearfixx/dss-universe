@@ -28,7 +28,6 @@ export {
 export type { CredentialSubjectStore } from './contracts/credential-subject-store.contract';
 export type { AuthClient } from './application/types/auth-client.type';
 export { AUTH_ERRORS } from './domain/constants/auth-errors.constant';
-export { InvalidCredentialsException } from './domain/exceptions/invalid-credentials.exception';
 export {
   AUTH_SUBJECT_EXISTENCE_READER,
   type AuthSubjectExistenceReader,

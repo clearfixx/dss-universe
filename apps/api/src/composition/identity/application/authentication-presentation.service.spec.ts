@@ -12,12 +12,12 @@
  * ===============================================================
  */
 import {
+  Logger,
   ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
 import {
   AUTH_ERRORS,
-  InvalidCredentialsException,
   type AuthenticationFlows,
   type AuthenticationResult,
 } from '@api/modules/auth';
@@ -69,7 +69,10 @@ describe('AuthenticationPresentationService', () => {
     jest.resetAllMocks();
     profiles.findById.mockResolvedValue(profile);
     auth.login.mockResolvedValue(result);
-    auth.refresh.mockResolvedValue(result);
+    auth.refresh.mockImplementation(async (_input, options) => {
+      await options.beforeRotation(result.subjectId);
+      return result;
+    });
     auth.reactivateAccount.mockResolvedValue(result);
   });
 
@@ -177,6 +180,21 @@ describe('AuthenticationPresentationService', () => {
     ).rejects.toBe(error);
   });
 
+  it('reads the profile before the session rotation is written', async () => {
+    const order: string[] = [];
+    profiles.findById.mockImplementation(() => {
+      order.push('profile');
+      return Promise.resolve(profile);
+    });
+    auth.refresh.mockImplementation(async (_input, options) => {
+      await options.beforeRotation(result.subjectId);
+      order.push('rotate');
+      return result;
+    });
+    await service.refresh({ refreshToken: 'old' });
+    expect(order).toEqual(['profile', 'rotate']);
+  });
+
   it('keeps the session when profile infrastructure fails, without leaking the cause', async () => {
     profiles.findById.mockRejectedValue(
       new Error('connect ECONNREFUSED 10.0.0.5:5432'),
@@ -193,8 +211,33 @@ describe('AuthenticationPresentationService', () => {
     );
   });
 
+  it('logs the error class only, never the message or the token', async () => {
+    const logError = jest
+      .spyOn(Logger.prototype, 'error')
+      .mockImplementation(() => undefined);
+    const dbError = Object.assign(
+      new Error('query failed for tokenHash=secret-refresh-value'),
+      { code: 'P1001' },
+    );
+    auth.refresh.mockRejectedValue(dbError);
+    await service
+      .refresh({ refreshToken: 'secret-refresh-value' })
+      .catch(() => undefined);
+    const logged = logError.mock.calls
+      .map((call) => String(call[0]))
+      .join('\n');
+    expect(logged).toContain('Error (P1001)');
+    expect(logged).not.toContain('secret-refresh-value');
+    expect(logged).not.toContain('tokenHash');
+    logError.mockRestore();
+  });
+
   it('keeps the uniform denial for a rejected refresh credential', async () => {
-    auth.refresh.mockRejectedValue(new InvalidCredentialsException());
+    auth.refresh.mockRejectedValue(
+      Object.assign(new Error(AUTH_ERRORS.INVALID_CREDENTIALS), {
+        name: 'InvalidCredentialsException',
+      }),
+    );
     await expect(service.refresh({ refreshToken: 'expired' })).rejects.toThrow(
       AUTH_ERRORS.INVALID_CREDENTIALS,
     );
