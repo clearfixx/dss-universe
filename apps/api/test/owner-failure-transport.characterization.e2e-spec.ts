@@ -461,21 +461,33 @@ describe('DEBT-079 real owner failure transport', () => {
     },
   );
 
-  it('keeps refresh uniformly denied after a profile infrastructure failure', async () => {
+  it('answers a profile infrastructure failure with a retryable 503 and keeps the session', async () => {
     const profiles = app.get<ViewerProfileReader>(VIEWER_PROFILE_READER);
     const read = jest
       .spyOn(profiles, 'findById')
       .mockRejectedValueOnce(new Error('synthetic-private-profile-location'));
     process.env.NODE_ENV = 'production';
-    const response = await request(app.getHttpServer())
+    const failed = await request(app.getHttpServer())
       .post('/api/auth/refresh')
       .send({ refreshToken: actor.tokens.refreshToken })
-      .expect(401);
+      .expect(503);
     expect(read).toHaveBeenCalledTimes(1);
-    expect(response.body).toEqual({
-      statusCode: 401,
-      message: 'Invalid email or password',
-      error: 'Unauthorized',
+    expect(failed.body).toEqual({
+      statusCode: 503,
+      message: 'Sign-in is temporarily unavailable. Try again shortly.',
+      error: 'Service Unavailable',
     });
+    expect(JSON.stringify(failed.body)).not.toContain(
+      'synthetic-private-profile-location',
+    );
+
+    // The failed attempt did not rotate the session: the same token still refreshes.
+    const recovered = await request(app.getHttpServer())
+      .post('/api/auth/refresh')
+      .send({ refreshToken: actor.tokens.refreshToken })
+      .expect(201);
+    expect((recovered.body as { user?: unknown }).user).toEqual(
+      expect.any(Object),
+    );
   });
 });

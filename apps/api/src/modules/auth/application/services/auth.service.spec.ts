@@ -45,6 +45,11 @@ const credentials: AccountCredentials = {
   loginLockedUntil: null,
 };
 
+// Refresh hooks that do nothing: the rotation proceeds as it did before the hook existed.
+const passingHooks = () => ({
+  beforeRotation: jest.fn(() => Promise.resolve()),
+});
+
 describe('AuthService', () => {
   const accountCredentials: jest.Mocked<AccountCredentialsRepository> = {
     findById: jest.fn(),
@@ -262,7 +267,10 @@ describe('AuthService', () => {
       accessToken: 'access',
       refreshToken: 'refresh',
     });
-    const result = await service.refresh({ refreshToken: 'old-refresh' });
+    const result = await service.refresh(
+      { refreshToken: 'old-refresh' },
+      passingHooks(),
+    );
     expect(result.tokens).toEqual({
       accessToken: 'access',
       refreshToken: 'refresh',
@@ -326,12 +334,89 @@ describe('AuthService', () => {
 
   it('normalizes refresh verification failures to invalid credentials', async () => {
     tokenService.verifyRefreshToken.mockRejectedValue(
-      new Error('expired token'),
+      Object.assign(new Error('jwt expired'), { name: 'TokenExpiredError' }),
     );
 
     await expect(
-      service.refresh({ refreshToken: 'expired-refresh-token' }),
+      service.refresh(
+        { refreshToken: 'expired-refresh-token' },
+        passingHooks(),
+      ),
     ).rejects.toBeInstanceOf(InvalidCredentialsException);
+  });
+
+  describe('refresh during infrastructure failures', () => {
+    const payload = { sub: 'subject', sid: 'session', ver: 1 };
+
+    beforeEach(() => {
+      tokenService.verifyRefreshToken.mockResolvedValue(payload);
+      accountCredentials.findById.mockResolvedValue(credentials);
+      sessions.findActive.mockResolvedValue({
+        id: 'session',
+        userId: credentials.id,
+        tokenHash: 'private-token-hash',
+        userAgent: null,
+        ipAddress: null,
+        expiresAt: new Date('2099-01-01'),
+        revokedAt: null,
+        createdAt: new Date('2026-01-01'),
+        updatedAt: new Date('2026-01-01'),
+      });
+      passwordHashService.compare.mockResolvedValue(true);
+      tokenService.generateTokens.mockResolvedValue({
+        accessToken: 'access',
+        refreshToken: 'refresh',
+      });
+      passwordHashService.hash.mockResolvedValue('hash');
+    });
+
+    it('propagates a database failure instead of reporting a denial', async () => {
+      const dbDown = new Error('database unavailable');
+      accountCredentials.findById.mockRejectedValue(dbDown);
+
+      await expect(
+        service.refresh(
+          { refreshToken: 'valid-refresh-token' },
+          passingHooks(),
+        ),
+      ).rejects.toBe(dbDown);
+      expect(sessions.rotate.mock.calls).toHaveLength(0);
+    });
+
+    it('propagates a session lookup failure instead of reporting a denial', async () => {
+      const dbDown = new Error('connection reset');
+      sessions.findActive.mockRejectedValue(dbDown);
+
+      await expect(
+        service.refresh(
+          { refreshToken: 'valid-refresh-token' },
+          passingHooks(),
+        ),
+      ).rejects.toBe(dbDown);
+    });
+
+    it('still denies a revoked or inactive session as invalid credentials', async () => {
+      sessions.findActive.mockResolvedValue(null);
+
+      await expect(
+        service.refresh(
+          { refreshToken: 'valid-refresh-token' },
+          passingHooks(),
+        ),
+      ).rejects.toBeInstanceOf(InvalidCredentialsException);
+    });
+
+    it('still denies a refresh token whose hash no longer matches', async () => {
+      passwordHashService.compare.mockResolvedValue(false);
+
+      await expect(
+        service.refresh(
+          { refreshToken: 'stale-refresh-token' },
+          passingHooks(),
+        ),
+      ).rejects.toBeInstanceOf(InvalidCredentialsException);
+      expect(sessions.rotate.mock.calls).toHaveLength(0);
+    });
   });
 
   it('deactivates an active account only after password confirmation', async () => {
@@ -459,5 +544,122 @@ describe('AuthService', () => {
       service.login({ email: user.email, password: 'wrong' }),
     ).rejects.toThrow(InvalidCredentialsException);
     expect(tokenService.signBanTicket.mock.calls).toHaveLength(0);
+  });
+  describe('refresh keeps the session usable across infrastructure failures', () => {
+    // Stateful fakes: the stored token hash changes only when the rotation is written.
+    let storedHash: string;
+    const sessionRow = () => ({
+      id: 'session-1',
+      userId: credentials.id,
+      tokenHash: storedHash,
+      userAgent: null,
+      ipAddress: null,
+      expiresAt: new Date('2099-01-01'),
+      revokedAt: null,
+      createdAt: new Date('2026-01-01'),
+      updatedAt: new Date('2026-01-01'),
+    });
+
+    beforeEach(() => {
+      storedHash = 'hash:refresh-1';
+      tokenService.verifyRefreshToken.mockImplementation((token: string) => {
+        if (!token.startsWith('refresh-')) {
+          return Promise.reject(
+            Object.assign(new Error('invalid signature'), {
+              name: 'JsonWebTokenError',
+            }),
+          );
+        }
+        return Promise.resolve({
+          sub: credentials.id,
+          sid: 'session-1',
+          ver: credentials.authVersion,
+        });
+      });
+      accountCredentials.findById.mockResolvedValue(credentials);
+      sessions.findActive.mockImplementation(() =>
+        Promise.resolve(sessionRow()),
+      );
+      sessions.rotate.mockImplementation(
+        (_sid: string, _uid: string, hash: string) => {
+          storedHash = hash;
+          return Promise.resolve(sessionRow());
+        },
+      );
+      passwordHashService.hash.mockImplementation((plain: string) =>
+        Promise.resolve(`hash:${plain}`),
+      );
+      passwordHashService.compare.mockImplementation(
+        (plain: string, hash: string) =>
+          Promise.resolve(hash === `hash:${plain}`),
+      );
+      tokenService.generateTokens.mockImplementation(() =>
+        Promise.resolve({
+          accessToken: 'access-next',
+          refreshToken: 'refresh-next',
+        }),
+      );
+    });
+
+    it('a profile outage before rotation keeps the old token; recovery then refreshes', async () => {
+      let profileUp = false;
+      const beforeRotation = jest.fn(() => {
+        if (!profileUp) {
+          return Promise.reject(new Error('profile store unavailable'));
+        }
+        return Promise.resolve();
+      });
+
+      await expect(
+        service.refresh({ refreshToken: 'refresh-1' }, { beforeRotation }),
+      ).rejects.toThrow('profile store unavailable');
+      expect(storedHash).toBe('hash:refresh-1');
+      expect(sessions.rotate.mock.calls).toHaveLength(0);
+
+      profileUp = true;
+      const recovered = await service.refresh(
+        { refreshToken: 'refresh-1' },
+        { beforeRotation },
+      );
+      expect(recovered.tokens.refreshToken).toBe('refresh-next');
+      expect(storedHash).toBe('hash:refresh-next');
+
+      // The rotated-away token is now rejected; the new one works.
+      await expect(
+        service.refresh({ refreshToken: 'refresh-1' }, { beforeRotation }),
+      ).rejects.toBeInstanceOf(InvalidCredentialsException);
+      await expect(
+        service.refresh({ refreshToken: 'refresh-next' }, { beforeRotation }),
+      ).resolves.toMatchObject({ subjectId: credentials.id });
+    });
+
+    it('a failure while the rotation is written keeps the old token usable', async () => {
+      sessions.rotate.mockRejectedValueOnce(new Error('connection reset'));
+
+      await expect(
+        service.refresh({ refreshToken: 'refresh-1' }, passingHooks()),
+      ).rejects.toThrow('connection reset');
+      expect(storedHash).toBe('hash:refresh-1');
+
+      await expect(
+        service.refresh({ refreshToken: 'refresh-1' }, passingHooks()),
+      ).resolves.toMatchObject({ subjectId: credentials.id });
+      expect(storedHash).toBe('hash:refresh-next');
+    });
+
+    it('a missing refresh secret is a server error, not a rejected session', async () => {
+      tokenService.verifyRefreshToken.mockRejectedValue(
+        new Error('JWT_REFRESH_SECRET is not configured.'),
+      );
+
+      const failure = await service
+        .refresh({ refreshToken: 'refresh-1' }, passingHooks())
+        .catch((error: unknown) => error);
+      expect(failure).not.toBeInstanceOf(InvalidCredentialsException);
+      expect((failure as Error).message).toBe(
+        'JWT_REFRESH_SECRET is not configured.',
+      );
+      expect(sessions.rotate.mock.calls).toHaveLength(0);
+    });
   });
 });
