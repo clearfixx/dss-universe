@@ -2499,6 +2499,11 @@ input NewsDecisionInput {
   reason: String
 }
 
+type NewsEditorialAccess {
+  canPublish: Boolean!
+  canReview: Boolean!
+}
+
 enum NewsEditorialAction {
   APPROVED
   CHANGES_REQUESTED
@@ -2506,11 +2511,6 @@ enum NewsEditorialAction {
   SCHEDULED
   SCHEDULE_CANCELLED
   SUBMITTED
-}
-
-type NewsEditorialAccess {
-  canPublish: Boolean!
-  canReview: Boolean!
 }
 
 type NewsEditorialArticle {
