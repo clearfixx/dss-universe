@@ -54,6 +54,7 @@ describe('NewsWorkflowService', () => {
       findById: jest.fn().mockResolvedValue(draft),
       findBySlug: jest.fn(),
       listEditorial: jest.fn(),
+      listCalendar: jest.fn(),
       saveDraft: jest.fn(),
     };
     transition = jest

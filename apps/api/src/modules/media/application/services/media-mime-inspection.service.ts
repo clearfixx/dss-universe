@@ -27,6 +27,7 @@ const PNG_SIGNATURE = Buffer.from([
   0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
 ]);
 const PDF_SIGNATURE = Buffer.from('%PDF-');
+const EBML_SIGNATURE = Buffer.from([0x1a, 0x45, 0xdf, 0xa3]);
 const ZIP_SIGNATURES = [
   Buffer.from([0x50, 0x4b, 0x03, 0x04]),
   Buffer.from([0x50, 0x4b, 0x05, 0x06]),
@@ -63,6 +64,13 @@ export class MediaMimeInspectionService {
       buffer.subarray(8, 12).toString('ascii') === 'WEBP'
     ) {
       return 'image/webp';
+    }
+    // MP4/MOV family: an 'ftyp' box at offset 4. WebM: the EBML header.
+    if (buffer.subarray(4, 8).toString('ascii') === 'ftyp') {
+      return 'video/mp4';
+    }
+    if (buffer.subarray(0, 4).equals(EBML_SIGNATURE)) {
+      return 'video/webm';
     }
     if (buffer.subarray(0, PDF_SIGNATURE.length).equals(PDF_SIGNATURE)) {
       return 'application/pdf';

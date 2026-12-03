@@ -27,6 +27,8 @@ import {
 import type { IssuedMediaAccess } from '../types/media-access-token.type';
 import { MediaUrlSignerService } from './media-url-signer.service';
 
+const NEWS_TARGET_TYPE = 'NewsArticle';
+
 @Injectable()
 export class MediaAccessService {
   constructor(
@@ -49,7 +51,14 @@ export class MediaAccessService {
       throw new NotFoundException('Media variant not found.');
     }
     if (!this.canAccess(user, candidate.ownerId, candidate.visibility)) {
-      throw new MediaAccessForbiddenException();
+      // News editors preview the cover, gallery and video of an article.
+      const editsNews =
+        user.permissions.includes(Permission.NewsReview) ||
+        user.permissions.includes(Permission.NewsPublish);
+      const inNews =
+        editsNews &&
+        (await this.media.hasActiveReferenceFrom(mediaId, NEWS_TARGET_TYPE));
+      if (!inNews) throw new MediaAccessForbiddenException();
     }
 
     const issued = this.signer.issue(mediaId, variantName, user.id, now);

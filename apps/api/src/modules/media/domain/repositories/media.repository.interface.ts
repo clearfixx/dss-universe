@@ -39,6 +39,8 @@ export interface MediaRepository {
   update(id: string, input: UpdateMediaInput): Promise<MediaEntity>;
   softDelete(id: string): Promise<MediaEntity>;
   countActiveReferences(id: string): Promise<number>;
+  /** True when an active reference from the given target type exists. */
+  hasActiveReferenceFrom(id: string, targetType: string): Promise<boolean>;
   findPublicVariant(
     mediaId: string,
     variantName: string,

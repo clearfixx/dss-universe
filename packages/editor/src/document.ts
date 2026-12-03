@@ -46,7 +46,7 @@ export const EDITOR_CODE_LANGUAGES = [
 export type EditorCodeLanguage = (typeof EDITOR_CODE_LANGUAGES)[number];
 
 export type EditorMark = {
-  type: "bold" | "italic" | "strike" | "code" | "link";
+  type: "bold" | "italic" | "strike" | "code" | "link" | "textStyle";
   attrs?: Record<string, unknown>;
 };
 

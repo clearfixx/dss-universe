@@ -38,6 +38,7 @@ import {
 } from "@/gql/graphql";
 import { getClient } from "@/lib/apollo/rsc-client";
 import { siteConfig } from "@/config/site.config";
+import { EditorMediaAccessDocument } from "@/gql/graphql";
 
 import { uploadMimeType, type EditorUploadMode } from "./editor-upload-model";
 
@@ -158,9 +159,14 @@ export async function createEditorContentGate(
 export async function uploadEditorMedia(
   mode: EditorUploadMode,
   formData: FormData,
+  attachmentPolicy:
+    | "attachment"
+    | "news-attachment"
+    | "news-cover"
+    | "content-image" = "attachment",
 ): Promise<EditorUploadResult> {
   const file = formData.get("file");
-  const mimeType = file instanceof File ? uploadMimeType(file.name) : null;
+  const mimeType = file instanceof File ? uploadMimeType(file.name, mode) : null;
   if (!(file instanceof File) || file.size === 0 || !mimeType) {
     return { ok: false, error: "Цей файл не можна завантажити." };
   }
@@ -177,7 +183,14 @@ export async function uploadEditorMedia(
       mutation: InitiateEditorMediaUploadDocument,
       variables: {
         input: {
-          policyKey: mode === "image" ? "content-image" : "attachment",
+          policyKey:
+            mode === "image"
+              ? attachmentPolicy === "news-cover"
+                ? "news-cover"
+                : "content-image"
+              : mode === "video"
+                ? "content-video"
+                : attachmentPolicy,
           originalFilename: file.name,
           declaredMimeType: mimeType,
           declaredSize: file.size,
@@ -222,3 +235,28 @@ export async function editorMediaStatus(
 }
 
 /** Bytes travel through Media quarantine; the editor receives only a boarding pass. */
+
+/**
+ * A short-lived URL for a file the actor may read (owner or editor). Used for
+ * previews of files that are not public yet; null when access is refused.
+ */
+export async function editorMediaPreviewUrl(
+  mediaId: string,
+  variantName = "content-640",
+): Promise<string | null> {
+  const authorization = await sessionHeaders();
+  if (!authorization) return null;
+  try {
+    const { data } = await getClient().query({
+      query: EditorMediaAccessDocument,
+      variables: { mediaId, variantName },
+      context: { headers: authorization },
+      fetchPolicy: "no-cache",
+    });
+    const url = data?.mediaAccessUrl.url;
+    if (!url) return null;
+    return `${new URL(siteConfig.apiUrl).origin}${url}`;
+  } catch {
+    return null;
+  }
+}

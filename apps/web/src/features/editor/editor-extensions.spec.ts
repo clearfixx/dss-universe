@@ -42,13 +42,14 @@ describe("DSS Editor extensions", () => {
     );
   });
 
-  it("keeps document-grade extensions outside ordinary publications", () => {
+  it("keeps task lists and footnotes outside News, which gets tables and a TOC", () => {
     const names = createEditorExtensions("NEWS").map(({ name }) => name);
 
-    expect(names).not.toContain("table");
+    expect(names).toContain("table");
+    expect(names).toContain("tableOfContents");
+    expect(names).toContain("textStyle");
     expect(names).not.toContain("taskList");
     expect(names).not.toContain("footnoteReference");
-    expect(names).not.toContain("tableOfContents");
   });
 
   it("keeps Content Gates outside the comment profile", () => {

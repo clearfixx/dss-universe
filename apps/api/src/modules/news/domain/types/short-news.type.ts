@@ -100,6 +100,8 @@ export type NewsRatingVote = {
 export type FullNewsItem = ShortNewsItem & {
   documentJson: string;
   templateDataJson: string;
+  /** Rich short text, projected for the viewer; null when plain text only. */
+  shortDocumentJson: string | null;
   allowComments: boolean;
   allowRating: boolean;
   allowSharing: boolean;
@@ -119,6 +121,8 @@ export type FullNewsItem = ShortNewsItem & {
     }>;
   };
   attachments: NewsAttachment[];
+  /** Gate IDs of files the viewer may not open; their metadata is withheld. */
+  lockedAttachmentGateIds: string[];
   related: Array<{
     id: string;
     type: 'RELATED' | 'CONTEXTUAL' | 'SERIES';

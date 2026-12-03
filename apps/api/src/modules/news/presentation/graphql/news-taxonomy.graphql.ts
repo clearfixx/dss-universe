@@ -1,0 +1,64 @@
+/**
+ * ===============================================================
+ * 🚀 DSS Universe
+ * ---------------------------------------------------------------
+ * 📦 Module: News Presentation
+ * 📄 File: apps/api/src/modules/news/presentation/graphql/news-taxonomy.graphql.ts
+ * 🎯 Purpose: Exposes News categories for the editor and the article's category and tags.
+ * 🚀 Build. Share. Grow.
+ * ===============================================================
+ */
+import { UseGuards } from '@nestjs/common';
+import {
+  Field,
+  ID,
+  ObjectType,
+  Parent,
+  Query,
+  ResolveField,
+  Resolver,
+} from '@nestjs/graphql';
+import { JwtAuthGuard } from '@api/core/auth';
+
+import { NewsTaxonomyService } from '../../application/services/news-taxonomy.service';
+import { NewsPostTypeModel } from './models/news-delivery.enums';
+import { NewsEditorialArticleModel } from './models/news-editorial.model';
+
+@ObjectType('NewsCategoryOption')
+export class NewsCategoryOptionModel {
+  @Field(() => ID) id!: string;
+  @Field() name!: string;
+  @Field() slug!: string;
+  @Field(() => [NewsPostTypeModel]) allowedPostTypes!: NewsPostTypeModel[];
+}
+
+@Resolver(() => NewsEditorialArticleModel)
+@UseGuards(JwtAuthGuard)
+export class NewsTaxonomyResolver {
+  constructor(private readonly taxonomy: NewsTaxonomyService) {}
+
+  @Query(() => [NewsCategoryOptionModel])
+  async newsCategories(): Promise<NewsCategoryOptionModel[]> {
+    const categories = await this.taxonomy.listActiveCategories();
+    return categories.map((category) => ({
+      id: category.id,
+      name: category.name,
+      slug: category.slug,
+      allowedPostTypes: category.allowedPostTypes as NewsPostTypeModel[],
+    }));
+  }
+
+  @ResolveField(() => ID, { nullable: true })
+  async categoryId(
+    @Parent() article: NewsEditorialArticleModel,
+  ): Promise<string | null> {
+    return (await this.taxonomy.articleTaxonomy(article.id)).categoryId;
+  }
+
+  @ResolveField(() => [String])
+  async tagNames(
+    @Parent() article: NewsEditorialArticleModel,
+  ): Promise<string[]> {
+    return (await this.taxonomy.articleTaxonomy(article.id)).tagNames;
+  }
+}

@@ -133,12 +133,14 @@ export class NewsSharingModel {
 export class FullNewsModel extends ShortNewsModel {
   @Field() documentJson!: string;
   @Field() templateDataJson!: string;
+  @Field(() => String, { nullable: true }) shortDocumentJson!: string | null;
   @Field() allowComments!: boolean;
   @Field() allowRating!: boolean;
   @Field() allowSharing!: boolean;
   @Field() allowIndexing!: boolean;
   @Field(() => [NewsRelatedItemModel]) related!: NewsRelatedItemModel[];
   @Field(() => [NewsAttachmentModel]) attachments!: NewsAttachmentModel[];
+  @Field(() => [ID]) lockedAttachmentGateIds!: string[];
   @Field(() => NewsSharingModel) sharing!: NewsSharingModel;
 }
 

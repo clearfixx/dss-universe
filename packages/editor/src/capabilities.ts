@@ -40,6 +40,11 @@ export const EDITOR_CAPABILITIES = [
   "FOOTNOTE",
   "TABLE_OF_CONTENTS",
   "HISTORY",
+  "TEXT_COLOR",
+  "FONT_SIZE",
+  "PARAGRAPH",
+  "EMOJI",
+  "SPOILER",
 ] as const;
 export type EditorCapability = (typeof EDITOR_CAPABILITIES)[number];
 
@@ -73,6 +78,11 @@ export const EDITOR_TOOL_IDS = [
   "taskList",
   "footnote",
   "tableOfContents",
+  "textColor",
+  "fontSize",
+  "paragraph",
+  "emoji",
+  "spoiler",
   "undo",
   "redo",
 ] as const;
@@ -180,6 +190,11 @@ export const EDITOR_TOOL_DEFINITIONS: Record<
     capability: "TABLE_OF_CONTENTS",
     action: "COMMAND",
   },
+  textColor: { id: "textColor", capability: "TEXT_COLOR", action: "COMMAND" },
+  fontSize: { id: "fontSize", capability: "FONT_SIZE", action: "COMMAND" },
+  paragraph: { id: "paragraph", capability: "PARAGRAPH", action: "COMMAND" },
+  emoji: { id: "emoji", capability: "EMOJI", action: "COMMAND" },
+  spoiler: { id: "spoiler", capability: "SPOILER", action: "COMMAND" },
   undo: { id: "undo", capability: "HISTORY", action: "COMMAND" },
   redo: { id: "redo", capability: "HISTORY", action: "COMMAND" },
 };

@@ -36,6 +36,7 @@ export class NewsEditorialArticleModel {
   @Field() documentJson!: string;
   @Field() templateDataJson!: string;
   @Field(() => ID, { nullable: true }) coverMediaId!: string | null;
+  @Field(() => String, { nullable: true }) shortDocumentJson!: string | null;
   @Field(() => Int) currentVersion!: number;
   @Field(() => Int, { nullable: true }) approvedVersion!: number | null;
   @Field() allowComments!: boolean;
@@ -83,4 +84,11 @@ export class NewsEditorialPageModel {
   @Field(() => Int) page!: number;
   @Field(() => Int) pageSize!: number;
   @Field(() => Int) totalPages!: number;
+}
+
+/** What the signed-in viewer may do with News planning and review. */
+@ObjectType('NewsEditorialAccess')
+export class NewsEditorialAccessModel {
+  @Field() canPublish!: boolean;
+  @Field() canReview!: boolean;
 }
