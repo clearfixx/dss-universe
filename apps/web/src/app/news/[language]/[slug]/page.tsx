@@ -184,11 +184,7 @@ export default async function FullNewsRoute({ params }: Props) {
             alt=""
             className="aspect-[21/9] w-full rounded-card border border-border object-cover"
           />
-        ) : (
-          <div className="relative aspect-[21/9] overflow-hidden rounded-card border border-border bg-[radial-gradient(circle_at_50%_45%,rgba(34,211,238,.35),transparent_15%),radial-gradient(circle_at_35%_65%,rgba(124,58,237,.32),transparent_30%),linear-gradient(145deg,#09152c,#050713)]">
-            <div className="absolute inset-0 opacity-50 [background-image:radial-gradient(circle,rgba(255,255,255,.9)_0_1px,transparent_1px)] [background-size:37px_37px]" />
-          </div>
-        )}
+        ) : null}
         <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,1fr)_18rem]">
           <div className="rounded-card border border-border bg-card p-4 sm:p-8">
             {video ? <NewsVideoBlock video={video} /> : null}
