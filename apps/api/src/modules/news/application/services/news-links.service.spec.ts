@@ -23,6 +23,9 @@ describe('NewsLinksService', () => {
     news = {
       createDraft: jest.fn(),
       findById: jest.fn().mockResolvedValue({ status: 'PUBLISHED' }),
+      categoryGates: jest
+        .fn()
+        .mockResolvedValue({ allowComments: true, allowRating: true }),
       findBySlug: jest.fn(),
       listEditorial: jest.fn(),
       listCalendar: jest.fn(),

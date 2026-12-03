@@ -51,6 +51,20 @@ export function newsSearchEligibility(
     )`
         : Prisma.empty
     }
+    -- Site search leaves out categories switched off for search and categories hidden from this viewer.
+    AND NOT EXISTS (
+      SELECT 1 FROM "news_article_categories" sac
+      JOIN "news_categories" sc ON sc."id" = sac."categoryId"
+      WHERE sac."articleId" = a."id"
+      AND (
+        NOT sc."searchable"
+        ${
+          input.hiddenCategoryIds?.length
+            ? Prisma.sql`OR sc."id" IN (${Prisma.join([...input.hiddenCategoryIds])})`
+            : Prisma.empty
+        }
+      )
+    )
   `;
 }
 

@@ -58,6 +58,29 @@ export class PrismaNewsSearchSession {
     private readonly projector: NewsSearchBatchProjector,
   ) {}
 
+  /** Category visibility facts for viewer scoping; the viewer policy is decided by the caller. */
+  async categoryVisibilityFacts(transaction: Prisma.TransactionClient): Promise<
+    Array<{
+      id: string;
+      isActive: boolean;
+      accessMode: 'PUBLIC' | 'RESTRICTED';
+      audienceKeys: string[];
+    }>
+  > {
+    const rows = await transaction.newsCategory.findMany({
+      select: {
+        id: true,
+        isActive: true,
+        accessMode: true,
+        audience: { select: { subjectKey: true } },
+      },
+    });
+    return rows.map(({ audience, ...row }) => ({
+      ...row,
+      audienceKeys: audience.map(({ subjectKey }) => subjectKey),
+    }));
+  }
+
   run<T>(
     input: SearchInput,
     read: (

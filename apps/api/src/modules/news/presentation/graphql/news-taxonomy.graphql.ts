@@ -22,6 +22,10 @@ import { JwtAuthGuard } from '@api/core/auth';
 
 import { NewsTaxonomyService } from '../../application/services/news-taxonomy.service';
 import { NewsPostTypeModel } from './models/news-delivery.enums';
+import {
+  NewsAuthorModel,
+  NewsCategorySummaryModel,
+} from './models/news-delivery.model';
 import { NewsEditorialArticleModel } from './models/news-editorial.model';
 
 @ObjectType('NewsCategoryOption')
@@ -60,5 +64,19 @@ export class NewsTaxonomyResolver {
     @Parent() article: NewsEditorialArticleModel,
   ): Promise<string[]> {
     return (await this.taxonomy.articleTaxonomy(article.id)).tagNames;
+  }
+
+  @ResolveField(() => NewsAuthorModel)
+  async author(
+    @Parent() article: NewsEditorialArticleModel,
+  ): Promise<NewsAuthorModel> {
+    return (await this.taxonomy.articleSummary(article.id)).author;
+  }
+
+  @ResolveField(() => NewsCategorySummaryModel, { nullable: true })
+  async primaryCategory(
+    @Parent() article: NewsEditorialArticleModel,
+  ): Promise<NewsCategorySummaryModel | null> {
+    return (await this.taxonomy.articleSummary(article.id)).primaryCategory;
   }
 }

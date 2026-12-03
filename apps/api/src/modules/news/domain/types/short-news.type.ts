@@ -13,6 +13,8 @@ export type ShortNewsQuery = {
   search?: string;
   featured?: boolean;
   homepage?: boolean;
+  /** Categories hidden from this viewer (inactive or not granted): their content is excluded. */
+  hiddenCategoryIds?: readonly string[];
 };
 
 export type ShortNewsItem = {

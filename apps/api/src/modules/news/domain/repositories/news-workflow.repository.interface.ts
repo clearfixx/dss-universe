@@ -13,4 +13,10 @@ export interface NewsWorkflowRepository {
     now: Date,
     limit: number,
   ): Promise<NewsEditorialTransitionResult[]>;
+  /** Changes the byline of an article; the change is audited. */
+  setAuthor(input: {
+    articleId: string;
+    actorId: string;
+    authorId: string;
+  }): Promise<{ previousAuthorId: string; authorId: string }>;
 }

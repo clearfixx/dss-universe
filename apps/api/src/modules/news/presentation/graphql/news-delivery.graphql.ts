@@ -76,9 +76,10 @@ export class NewsDeliveryResolver {
 
   @Query(() => NewsNavigationModel)
   newsNavigation(
+    @Context() context: { req: { user?: AuthenticatedUser } },
     @Args('articleId', { type: () => ID }) articleId: string,
   ): Promise<NewsChronologicalNavigation> {
-    return this.delivery.navigation(articleId);
+    return this.delivery.navigation(articleId, context.req.user?.id);
   }
 
   @Query(() => NewsRatingVotePageModel)

@@ -52,6 +52,9 @@ describe('NewsWorkflowService', () => {
     news = {
       createDraft: jest.fn(),
       findById: jest.fn().mockResolvedValue(draft),
+      categoryGates: jest
+        .fn()
+        .mockResolvedValue({ allowComments: true, allowRating: true }),
       findBySlug: jest.fn(),
       listEditorial: jest.fn(),
       listCalendar: jest.fn(),
@@ -73,7 +76,11 @@ describe('NewsWorkflowService', () => {
           },
         }),
       );
-    workflow = { transition, publishDue: jest.fn().mockResolvedValue([]) };
+    workflow = {
+      transition,
+      publishDue: jest.fn().mockResolvedValue([]),
+      setAuthor: jest.fn(),
+    };
     access = jest.fn().mockResolvedValue({ roles: [], permissions: [] });
     findMediaById = jest.fn();
     permissions = { getAccessProfileByUserId: access };
@@ -136,6 +143,40 @@ describe('NewsWorkflowService', () => {
       service.approve('reviewer-1', draft.id),
     ).rejects.toBeInstanceOf(ForbiddenException);
     expect(transition).not.toHaveBeenCalled();
+  });
+
+  it('takes a published article back to moderation with news.publish', async () => {
+    access.mockResolvedValue({ roles: [], permissions: ['news.publish'] });
+    news.findById.mockResolvedValue({ ...draft, status: 'PUBLISHED' });
+    await service.unpublish('publisher-1', draft.id);
+    expect(transition).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: 'UNPUBLISHED',
+        nextStatus: 'IN_REVIEW',
+      }),
+    );
+  });
+
+  it('refuses take-down for an article that is not published', async () => {
+    access.mockResolvedValue({ roles: [], permissions: ['news.publish'] });
+    news.findById.mockResolvedValue({ ...draft, status: 'IN_REVIEW' });
+    await expect(
+      service.unpublish('publisher-1', draft.id),
+    ).rejects.toBeInstanceOf(ConflictException);
+    expect(transition).not.toHaveBeenCalled();
+  });
+
+  it('archives an article (soft delete) and refuses a second archive', async () => {
+    access.mockResolvedValue({ roles: [], permissions: ['news.publish'] });
+    news.findById.mockResolvedValue({ ...draft, status: 'PUBLISHED' });
+    await service.archive('publisher-1', draft.id);
+    expect(transition).toHaveBeenCalledWith(
+      expect.objectContaining({ action: 'ARCHIVED', nextStatus: 'ARCHIVED' }),
+    );
+    news.findById.mockResolvedValue({ ...draft, status: 'ARCHIVED' });
+    await expect(
+      service.archive('publisher-1', draft.id),
+    ).rejects.toBeInstanceOf(ConflictException);
   });
 
   it('approves with news.review and pins the current revision', async () => {

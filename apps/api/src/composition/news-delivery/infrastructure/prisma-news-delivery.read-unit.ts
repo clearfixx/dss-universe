@@ -23,9 +23,17 @@
  * 🚀 Build. Share. Grow.
  * ===============================================================
  */
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '@api/core/database';
+import {
+  ACCESS_CAPABILITY_DECISIONS,
+  Permission,
+  SUBJECT_ACCESS_READER,
+  type AccessCapabilityDecisions,
+  type SubjectAccessReader,
+} from '@api/core/authorization';
+import { hiddenNewsCategoryIds } from '@api/modules/news/domain/rules/news-category.rules';
 import type {
   NewsDeliveryReader,
   ShortNewsQuery,
@@ -38,6 +46,7 @@ import type {
 } from '@api/modules/news';
 import {
   PrismaNewsDeliveryRepository,
+  PrismaNewsSearchSession,
   type NewsDeliveryContent,
 } from '@api/modules/news/infrastructure';
 import { PrismaPublicProfileReader } from '@api/modules/users/infrastructure';
@@ -58,11 +67,61 @@ export class PrismaNewsDeliveryReadUnit implements NewsDeliveryReader {
     private readonly news: PrismaNewsDeliveryRepository,
     private readonly profiles: PrismaPublicProfileReader,
     private readonly interactions: PrismaInteractionDeliveryReader,
+    @Inject(ACCESS_CAPABILITY_DECISIONS)
+    private readonly access: AccessCapabilityDecisions,
+    @Inject(SUBJECT_ACCESS_READER)
+    private readonly subjects: SubjectAccessReader,
+    private readonly visibility: PrismaNewsSearchSession,
   ) {}
+
+  private async scoped<T extends { viewerId?: string }>(
+    transaction: Prisma.TransactionClient,
+    input: T,
+  ): Promise<T & { hiddenCategoryIds: string[] }> {
+    return {
+      ...input,
+      hiddenCategoryIds: await this.hiddenCategories(
+        transaction,
+        input.viewerId,
+      ),
+    };
+  }
+
+  /**
+   * Categories the viewer may not see: switched off (admins excepted) or
+   * restricted to audience groups the viewer is not in.
+   */
+  private async hiddenCategories(
+    transaction: Prisma.TransactionClient,
+    viewerId?: string,
+  ): Promise<string[]> {
+    const categories =
+      await this.visibility.categoryVisibilityFacts(transaction);
+    if (
+      categories.every(
+        ({ isActive, accessMode }) => isActive && accessMode === 'PUBLIC',
+      )
+    ) {
+      return [];
+    }
+    const viewer = { isAdmin: false, audienceKeys: [] as string[] };
+    if (viewerId) {
+      const [audience, profile] = await Promise.all([
+        this.access.audience(viewerId, new Date()),
+        this.subjects.getAccessProfileByUserId(viewerId),
+      ]);
+      viewer.isAdmin = profile.permissions.includes(
+        Permission.NewsTaxonomyManage,
+      );
+      viewer.audienceKeys = [...(audience?.groups ?? [])];
+    }
+    return hiddenNewsCategoryIds(categories, viewer);
+  }
 
   browseShort(input: ShortNewsQuery) {
     return this.prisma.$transaction(async (transaction) => {
-      const page = await this.news.browseShort(transaction, input);
+      const scoped = await this.scoped(transaction, input);
+      const page = await this.news.browseShort(transaction, scoped);
       const items = await this.hydrate(
         transaction,
         [...page.items, ...page.pinnedItems],
@@ -78,7 +137,8 @@ export class PrismaNewsDeliveryReadUnit implements NewsDeliveryReader {
 
   browseShortNumbered(input: ShortNewsNumberedQuery) {
     return this.prisma.$transaction(async (transaction) => {
-      const page = await this.news.browseShortNumbered(transaction, input);
+      const scoped = await this.scoped(transaction, input);
+      const page = await this.news.browseShortNumbered(transaction, scoped);
       const items = await this.hydrate(
         transaction,
         [...page.items, ...page.pinnedItems],
@@ -92,9 +152,12 @@ export class PrismaNewsDeliveryReadUnit implements NewsDeliveryReader {
     }, SNAPSHOT);
   }
 
-  chronologicalNavigation(articleId: string) {
+  chronologicalNavigation(articleId: string, viewerId?: string) {
     // News-only navigation retains its existing independent-read policy.
-    return this.news.chronologicalNavigation(this.prisma, articleId);
+    // Independent read (no snapshot), as before: only the viewer scope is added.
+    return this.hiddenCategories(this.prisma, viewerId).then((hidden) =>
+      this.news.chronologicalNavigation(this.prisma, articleId, hidden),
+    );
   }
 
   findFullBySlug(
@@ -103,11 +166,13 @@ export class PrismaNewsDeliveryReadUnit implements NewsDeliveryReader {
     viewerId?: string,
   ): Promise<NewsFullRecord | null> {
     return this.prisma.$transaction(async (transaction) => {
+      const hidden = await this.hiddenCategories(transaction, viewerId);
       const content = await this.news.findFullBySlug(
         transaction,
         language,
         slug,
         viewerId,
+        hidden,
       );
       if (!content) return null;
       const [short] = await this.hydrate(transaction, [content], viewerId);
@@ -148,6 +213,7 @@ export class PrismaNewsDeliveryReadUnit implements NewsDeliveryReader {
         articleId,
         'rating',
         viewerId,
+        await this.hiddenCategories(transaction, viewerId),
       );
       if (!article)
         return { items: [], total: 0, page, pageSize, totalPages: 0 };
@@ -183,6 +249,7 @@ export class PrismaNewsDeliveryReadUnit implements NewsDeliveryReader {
         articleId,
         'comments',
         viewerId,
+        await this.hiddenCategories(transaction, viewerId),
       );
       if (!article)
         return { items: [], total: 0, page, pageSize, totalPages: 0 };

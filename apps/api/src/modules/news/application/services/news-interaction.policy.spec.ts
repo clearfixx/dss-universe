@@ -26,7 +26,13 @@ describe('NewsInteractionPolicy', () => {
     allowRating: true,
     allowSharing: true,
   } as NewsArticle;
-  const repository = { findById: jest.fn() };
+  const repository = {
+    findById: jest.fn(),
+    categoryGates: jest.fn().mockResolvedValue({
+      allowComments: true,
+      allowRating: true,
+    }),
+  };
   const policy = new NewsInteractionPolicy(
     repository as unknown as NewsRepository,
   );

@@ -59,10 +59,17 @@ export class NewsInteractionPolicy implements NewsInteractionDecisions {
     ) {
       return { allowed: false, reason: 'NEWS_AUDIENCE_RESTRICTED' };
     }
-    if (capability === 'COMMENT' && !article.allowComments) {
+    const gates = await this.news.categoryGates(articleId);
+    if (
+      capability === 'COMMENT' &&
+      (!article.allowComments || !gates.allowComments)
+    ) {
       return { allowed: false, reason: 'NEWS_COMMENTS_DISABLED' };
     }
-    if (capability === 'REACT' && !article.allowRating) {
+    if (
+      capability === 'REACT' &&
+      (!article.allowRating || !gates.allowRating)
+    ) {
       return { allowed: false, reason: 'NEWS_RATING_DISABLED' };
     }
     if (capability === 'SHARE' && !article.allowSharing) {

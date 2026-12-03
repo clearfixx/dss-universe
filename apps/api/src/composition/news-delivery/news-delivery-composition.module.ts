@@ -27,6 +27,7 @@ import { NEWS_SEARCH_SOURCE } from './news-search-source';
 import { SharedSearchResolver } from './shared-search.resolver';
 import { Global, Module } from '@nestjs/common';
 import { PrismaModule } from '@api/core/database';
+import { AuthorizationModule } from '@api/core/authorization';
 import { NEWS_DELIVERY_READER } from '@api/modules/news';
 import {
   PrismaNewsDeliveryRepository,
@@ -38,7 +39,7 @@ import { PrismaNewsDeliveryReadUnit } from './infrastructure/prisma-news-deliver
 
 @Global()
 @Module({
-  imports: [PrismaModule, ResearchLabModule, ForumModule],
+  imports: [PrismaModule, AuthorizationModule, ResearchLabModule, ForumModule],
   providers: [
     SharedSearchResolver,
     { provide: NEWS_SEARCH_SOURCE, useExisting: PrismaNewsSearchSession },

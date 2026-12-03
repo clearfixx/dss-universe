@@ -59,6 +59,8 @@ import { PrismaNewsPinsRepository } from './infrastructure/repositories/prisma-n
 import { NewsSettingsResolver } from './presentation/graphql/news-settings.graphql';
 import { NewsEditorialResolver } from './presentation/graphql/news-editorial.graphql';
 import { NewsTaxonomyResolver } from './presentation/graphql/news-taxonomy.graphql';
+import { NewsCategoryAdminResolver } from './presentation/graphql/news-category-admin.graphql';
+import { NewsCategoryPublicResolver } from './presentation/graphql/news-category-public.graphql';
 import { NewsDeliveryResolver } from './presentation/graphql/news-delivery.graphql';
 import { OptionalNewsJwtGuard } from './presentation/graphql/guards/optional-news-jwt.guard';
 import { NewsPinsResolver } from './presentation/graphql/news-pins.graphql';
@@ -80,6 +82,8 @@ import { NewsPinsResolver } from './presentation/graphql/news-pins.graphql';
     NewsSettingsResolver,
     NewsEditorialResolver,
     NewsTaxonomyResolver,
+    NewsCategoryAdminResolver,
+    NewsCategoryPublicResolver,
     NewsPinsResolver,
     NewsService,
     NewsDeliveryService,

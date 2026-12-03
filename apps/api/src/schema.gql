@@ -1,7 +1,6 @@
 # ------------------------------------------------------
 # THIS FILE WAS AUTOMATICALLY GENERATED (DO NOT MODIFY)
 # ------------------------------------------------------
-
 type AccountBan {
   comment: String!
   contextPath: String
@@ -2001,6 +2000,26 @@ type LogoutResultModel {
   success: Boolean!
 }
 
+type ManagedNewsCategory {
+  accessMode: NewsCategoryAccessMode!
+  allowedPostTypes: [NewsPostType!]!
+  articleCount: Int!
+  audienceKeys: [String!]!
+  bannerMediaId: ID
+  childCount: Int!
+  createdAt: DateTime!
+  description: String
+  icon: String
+  id: ID!
+  name: String!
+  parentId: ID
+  seo: NewsCategorySeo!
+  slug: String!
+  sortOrder: Int!
+  switches: NewsCategorySwitches!
+  updatedAt: DateTime!
+}
+
 type ManagedNewsPin {
   articleId: ID!
   categoryId: ID
@@ -2279,6 +2298,7 @@ type Mutation {
   approveForumSubmission(id: ID!): ID!
   approveNews(input: NewsDecisionInput!): NewsEditorialTransition!
   archiveForumTopic(topicId: ID!): ForumTopic!
+  archiveNews(articleId: ID!): NewsEditorialTransition!
   archiveResearchPage(input: ResearchLifecycleInput!): Boolean!
   assignForumCategoryModerator(categoryId: ID!, moderatorId: ID!): ForumModeratorAssignment!
 
@@ -2310,6 +2330,7 @@ type Mutation {
   createForumTag(forumId: ID!, input: ForumTagInput!): ForumTag!
   createForumTopic(input: CreateForumTopicInput!): ForumTopicCreated!
   createModerationAnnotation(input: CreateModerationAnnotationInput!): ModerationAnnotation!
+  createNewsCategory(input: NewsCategoryInput!): ManagedNewsCategory!
   createNewsDraft(input: CreateNewsDraftInput!): NewsEditorialArticle!
   createProfileWallPost(input: CreateWallPostInput!): ProfileWallPost!
   createResearchCategory(input: ResearchCreateCategoryInput!): ResearchCategoryEntry!
@@ -2459,6 +2480,7 @@ type Mutation {
   setForumTopicPinned(pinned: Boolean!, topicId: ID!): ForumTopic!
   setForumTopicTags(tagIds: [ID!]!, topicId: ID!): ForumTopic!
   setForumTrashRetention(days: Int!): ForumTrashRetention!
+  setNewsArticleAuthor(articleId: ID!, authorId: ID!): NewsEditorialArticle!
   setNewsPin(input: SetNewsPinInput!): ManagedNewsPin!
   setReaction(input: SetReactionInput!): SetReactionPayload!
   setResearchEditProtection(level: ResearchEditProtection!, pageId: ID!): ResearchEditPolicy!
@@ -2488,6 +2510,7 @@ type Mutation {
   unfollowForum(forumId: ID!): Boolean!
   unfollowUser(userId: ID!): UserSocialGraphSummary!
   unlinkNewsDiscussion(articleId: ID!): Boolean!
+  unpublishNews(articleId: ID!): NewsEditorialTransition!
   unpublishStaticPage(id: ID!): AdminStaticPage!
   unsubscribeForumTopic(topicId: ID!): Boolean!
   unsubscribeResearchTarget(targetId: ID!, targetType: ResearchSubscriptionTargetType!): Boolean!
@@ -2506,6 +2529,7 @@ type Mutation {
   updateForumTag(input: ForumTagInput!, tagId: ID!): ForumTag!
   updateLevelDefinition(input: UpdateLevelDefinitionInput!): LevelDefinition!
   updateModerationSanctionPolicy(input: ModerationSanctionPolicyInput!): ModerationSanctionPolicy!
+  updateNewsCategory(id: ID!, input: NewsCategoryInput!): ManagedNewsCategory!
   updateNewsSettings(input: UpdateNewsSettingsInput!): NewsSettings!
   updatePlatformAppearance(activeShellVariant: ShellVariant!): PlatformAppearance!
   updateReputationPolicy(input: UpdateReputationPolicyInput!): ReputationPolicy!
@@ -2546,6 +2570,16 @@ type NewsAttachment {
   size: Int!
 }
 
+type NewsAudienceOption {
+  key: String!
+  label: String!
+}
+
+type NewsAudienceOptions {
+  groups: [NewsAudienceOption!]!
+  roles: [NewsAudienceOption!]!
+}
+
 type NewsAuthor {
   avatarUrl: String
   displayName: String
@@ -2565,6 +2599,26 @@ input NewsBrowseInput {
   tagSlug: String
 }
 
+enum NewsCategoryAccessMode {
+  PUBLIC
+  RESTRICTED
+}
+
+input NewsCategoryInput {
+  accessMode: NewsCategoryAccessMode!
+  allowedPostTypes: [NewsPostType!]!
+  audienceKeys: [String!]!
+  bannerMediaId: ID
+  description: String
+  icon: String
+  name: String!
+  parentId: ID
+  seo: NewsCategorySeoInput!
+  slug: String!
+  sortOrder: Int!
+  switches: NewsCategorySwitchesInput!
+}
+
 type NewsCategoryOption {
   allowedPostTypes: [NewsPostType!]!
   id: ID!
@@ -2572,11 +2626,53 @@ type NewsCategoryOption {
   slug: String!
 }
 
+type NewsCategoryPublicMeta {
+  allowIndexing: Boolean!
+  icon: String
+  name: String!
+  seo: NewsCategorySeo!
+  slug: String!
+}
+
+type NewsCategorySeo {
+  description: String
+  keywords: String
+  ogDescription: String
+  ogImageMediaId: ID
+  ogTitle: String
+  title: String
+}
+
+input NewsCategorySeoInput {
+  description: String
+  keywords: String
+  ogDescription: String
+  ogImageMediaId: ID
+  ogTitle: String
+  title: String
+}
+
 type NewsCategorySummary {
   icon: String
   id: ID!
   name: String!
   slug: String!
+}
+
+type NewsCategorySwitches {
+  active: Boolean!
+  allowComments: Boolean!
+  allowIndexing: Boolean!
+  allowRating: Boolean!
+  searchable: Boolean!
+}
+
+input NewsCategorySwitchesInput {
+  active: Boolean!
+  allowComments: Boolean!
+  allowIndexing: Boolean!
+  allowRating: Boolean!
+  searchable: Boolean!
 }
 
 type NewsComment {
@@ -2620,11 +2716,13 @@ type NewsEditorialAccess {
 
 enum NewsEditorialAction {
   APPROVED
+  ARCHIVED
   CHANGES_REQUESTED
   PUBLISHED
   SCHEDULED
   SCHEDULE_CANCELLED
   SUBMITTED
+  UNPUBLISHED
 }
 
 type NewsEditorialArticle {
@@ -2634,6 +2732,7 @@ type NewsEditorialArticle {
   allowSharing: Boolean!
   approvedAt: DateTime
   approvedVersion: Int
+  author: NewsAuthor!
   authorId: ID!
   availableActions: [String!]!
   categoryId: ID
@@ -2647,6 +2746,7 @@ type NewsEditorialArticle {
   interactionTargetId: ID!
   language: String!
   postType: NewsPostType!
+  primaryCategory: NewsCategorySummary
   publishedAt: DateTime
   scheduledFor: DateTime
   shortDocumentJson: String
@@ -3082,6 +3182,7 @@ type Query {
   levelDefinitions: [LevelDefinition!]!
   levelHistory(pagination: LevelHistoryPageInput, userId: ID!): LevelTransitionHistory!
   levelProgress(userId: ID!): LevelProgress!
+  managedNewsCategories: [ManagedNewsCategory!]!
   mediaAccessUrl(mediaId: ID!, variantName: String!): MediaAccess!
   mediaLibrary(input: MediaLibraryInput): MediaLibraryConnection!
   mediaLibraryMetrics: MediaLibraryMetrics!
@@ -3111,6 +3212,8 @@ type Query {
   news(input: NewsBrowseInput): NumberedNewsPage!
   newsCalendar(from: DateTime!, to: DateTime!): [NewsEditorialArticle!]!
   newsCategories: [NewsCategoryOption!]!
+  newsCategoryAudienceOptions: NewsAudienceOptions!
+  newsCategoryMeta(slug: String!): NewsCategoryPublicMeta
   newsComments(articleId: ID!, page: Int! = 1, pageSize: Int): NewsCommentsPage!
   newsDiscussionTopic(articleId: ID!): ForumTopic
   newsEditorialAccess: NewsEditorialAccess!

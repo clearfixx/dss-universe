@@ -15,6 +15,14 @@ describe('NewsTaxonomyService', () => {
       createTag: jest.fn(),
       createFieldDefinition: jest.fn(),
       categoryExists: jest.fn().mockResolvedValue(true),
+      updateCategory: jest.fn(),
+      findCategory: jest.fn(),
+      findCategoryBySlug: jest.fn().mockResolvedValue(null),
+      listAudienceOptions: jest.fn(),
+      articleSummary: jest.fn(),
+      listManagedCategories: jest.fn().mockResolvedValue([]),
+      categoryParent: jest.fn().mockResolvedValue({ parentId: null }),
+      hasChildren: jest.fn().mockResolvedValue(false),
       scopeFieldKeyExists: jest.fn().mockResolvedValue(false),
       listActiveCategories: jest.fn().mockResolvedValue([]),
       articleTaxonomy: jest.fn().mockResolvedValue({
@@ -47,6 +55,16 @@ describe('NewsTaxonomyService', () => {
       allowComments: true,
       allowRating: true,
       allowIndexing: true,
+      bannerMediaId: null,
+      accessMode: 'PUBLIC',
+      audienceKeys: [],
+      searchable: true,
+      seoTitle: null,
+      seoDescription: null,
+      seoKeywords: null,
+      ogTitle: null,
+      ogDescription: null,
+      ogImageMediaId: null,
     });
     expect(createCategory).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -96,5 +114,63 @@ describe('NewsTaxonomyService', () => {
         isActive: true,
       }),
     ).rejects.toBeInstanceOf(ConflictException);
+  });
+  it('rejects an icon that is not a Lucide kebab-case name', async () => {
+    await expect(
+      service.createCategory({
+        actorId: 'admin-1',
+        parentId: null,
+        name: 'Development',
+        slug: 'development',
+        description: null,
+        icon: 'Newspaper',
+        bannerMediaId: null,
+        sortOrder: 0,
+        isActive: true,
+        accessMode: 'PUBLIC',
+        audienceKeys: [],
+        allowedPostTypes: ['STANDARD'],
+        allowComments: true,
+        allowRating: true,
+        allowIndexing: true,
+        searchable: true,
+        seoTitle: null,
+        seoDescription: null,
+        seoKeywords: null,
+        ogTitle: null,
+        ogDescription: null,
+        ogImageMediaId: null,
+      }),
+    ).rejects.toThrow('Lucide icon name');
+  });
+
+  it('returns no public meta for a hidden category', async () => {
+    repository.findCategoryBySlug.mockResolvedValue({
+      id: 'c1',
+      parentId: null,
+      slug: 'secret',
+      name: 'Secret',
+      description: null,
+      icon: null,
+      bannerMediaId: null,
+      sortOrder: 0,
+      isActive: false,
+      accessMode: 'PUBLIC',
+      audienceKeys: [],
+      allowedPostTypes: ['STANDARD'],
+      allowComments: true,
+      allowRating: true,
+      allowIndexing: true,
+      searchable: true,
+      seoTitle: 'Hidden',
+      seoDescription: null,
+      seoKeywords: null,
+      ogTitle: null,
+      ogDescription: null,
+      ogImageMediaId: null,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+    await expect(service.publicCategoryMeta('secret')).resolves.toBeNull();
   });
 });

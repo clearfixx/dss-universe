@@ -46,6 +46,9 @@ describe('NewsService', () => {
     repository = {
       createDraft,
       findById: jest.fn(),
+      categoryGates: jest
+        .fn()
+        .mockResolvedValue({ allowComments: true, allowRating: true }),
       findBySlug: jest.fn().mockResolvedValue(null),
       listEditorial: jest.fn(),
       listCalendar: jest.fn(),

@@ -6,7 +6,9 @@ export type NewsEditorialAction =
   | 'APPROVED'
   | 'SCHEDULED'
   | 'SCHEDULE_CANCELLED'
-  | 'PUBLISHED';
+  | 'PUBLISHED'
+  | 'UNPUBLISHED'
+  | 'ARCHIVED';
 
 export type NewsEditorialDecision = {
   id: string;

@@ -57,6 +57,21 @@ export class PrismaNewsRepository implements NewsRepository {
     return article ? this.toDomain(article) : null;
   }
 
+  async categoryGates(
+    articleId: string,
+  ): Promise<{ allowComments: boolean; allowRating: boolean }> {
+    const links = await this.prisma.newsArticleCategory.findMany({
+      where: { articleId },
+      select: {
+        category: { select: { allowComments: true, allowRating: true } },
+      },
+    });
+    return {
+      allowComments: links.every(({ category }) => category.allowComments),
+      allowRating: links.every(({ category }) => category.allowRating),
+    };
+  }
+
   async findBySlug(
     language: string,
     slug: string,

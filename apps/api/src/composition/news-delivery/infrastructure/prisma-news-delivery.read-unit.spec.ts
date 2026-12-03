@@ -31,14 +31,19 @@ import type { InteractionDeliveryComment } from '@api/modules/interactions/infra
 import { PrismaNewsDeliveryReadUnit } from './prisma-news-delivery.read-unit';
 
 function harness() {
-  const client = {} as Prisma.TransactionClient;
+  const client = {
+    newsCategory: { findMany: jest.fn().mockResolvedValue([]) },
+  } as unknown as Prisma.TransactionClient;
   const transaction = jest
     .fn<
       Promise<unknown>,
       [(tx: Prisma.TransactionClient) => Promise<unknown>, unknown]
     >()
     .mockImplementation((read) => read(client));
-  const prisma = { $transaction: transaction } as unknown as PrismaService;
+  const prisma = {
+    $transaction: transaction,
+    newsCategory: { findMany: jest.fn().mockResolvedValue([]) },
+  } as unknown as PrismaService;
   const record: NewsDeliveryContent = {
     id: 'article',
     interactionTargetId: 'target',
@@ -153,6 +158,9 @@ function harness() {
     news as unknown as PrismaNewsDeliveryRepository,
     profiles,
     interactions,
+    { audience: jest.fn().mockResolvedValue(null) } as never,
+    { getAccessProfileByUserId: jest.fn() },
+    { categoryVisibilityFacts: jest.fn().mockResolvedValue([]) } as never,
   );
   return {
     reader,
@@ -210,6 +218,7 @@ describe('PrismaNewsDeliveryReadUnit', () => {
     expect(h.news.chronologicalNavigation).toHaveBeenCalledWith(
       h.prisma,
       'article',
+      [],
     );
     expect(h.transaction).not.toHaveBeenCalled();
   });
