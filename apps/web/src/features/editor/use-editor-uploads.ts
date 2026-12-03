@@ -51,6 +51,7 @@ const pause = () =>
 export function useEditorUploads(
   onReady: (uploaded: EditorUploaded) => void,
   onBusyChange?: (busy: boolean) => void,
+  attachmentPolicy: "attachment" | "news-attachment" = "attachment",
 ) {
   const [uploads, setUploads] = useState<EditorUpload[]>([]);
   const nextKey = useRef(0);
@@ -93,7 +94,7 @@ export function useEditorUploads(
       const fail = (error: string) => patch(key, { state: "failed", error });
       const body = new FormData();
       body.set("file", file);
-      const sent = await uploadEditorMedia(mode, body).catch(() => ({
+      const sent = await uploadEditorMedia(mode, body, attachmentPolicy).catch(() => ({
         ok: false as const,
         error: "Не вдалося надіслати файл. Перевірте з'єднання.",
       }));
@@ -121,7 +122,7 @@ export function useEditorUploads(
         "Обробка триває довше, ніж зазвичай. Пізніше файл буде в «Мої файли».",
       );
     },
-    [patch, remove],
+    [attachmentPolicy, patch, remove],
   );
 
   const add = useCallback(

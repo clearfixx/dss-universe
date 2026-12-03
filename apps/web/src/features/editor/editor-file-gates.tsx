@@ -14,7 +14,7 @@
  */
 "use client";
 
-import { LockKeyhole, LockKeyholeOpen } from "lucide-react";
+import { LockKeyhole, LockKeyholeOpen, Trash2 } from "lucide-react";
 import type { EditorNode } from "@dss/editor";
 
 export type EditorAttachedFile = Readonly<{
@@ -43,12 +43,18 @@ export function editorAttachedFiles(root: EditorNode): EditorAttachedFile[] {
 
 export function EditorFileGates({
   files,
+  canHide,
   onHide,
   onReveal,
+  onRemove,
 }: {
   files: readonly EditorAttachedFile[];
+  /** Hidden-content conditions are offered only where the author may use them. */
+  canHide: boolean;
   onHide: (index: number) => void;
   onReveal: (index: number) => void;
+  /** Deletes the file from the text; offered to every author who can edit. */
+  onRemove: (index: number) => void;
 }) {
   if (!files.length) return null;
   const button =
@@ -68,15 +74,17 @@ export function EditorFileGates({
               </span>
             ) : null}
           </span>
-          <button
-            type="button"
-            className={button}
-            onClick={() => onHide(file.index)}
-          >
-            <LockKeyhole className="size-3.5" aria-hidden="true" />
-            {file.hidden ? "Змінити умови" : "Приховати файл"}
-          </button>
-          {file.hidden ? (
+          {canHide ? (
+            <button
+              type="button"
+              className={button}
+              onClick={() => onHide(file.index)}
+            >
+              <LockKeyhole className="size-3.5" aria-hidden="true" />
+              {file.hidden ? "Змінити умови" : "Приховати файл"}
+            </button>
+          ) : null}
+          {canHide && file.hidden ? (
             <button
               type="button"
               className={button}
@@ -86,6 +94,14 @@ export function EditorFileGates({
               Прибрати умови
             </button>
           ) : null}
+          <button
+            type="button"
+            className={button}
+            onClick={() => onRemove(file.index)}
+          >
+            <Trash2 className="size-3.5" aria-hidden="true" />
+            Видалити файл
+          </button>
         </li>
       ))}
     </ul>

@@ -512,6 +512,7 @@ model User {
   researchSubscriptions   ResearchSubscription[]
   researchSubscriptionNotifications ResearchSubscriptionNotification[]
   researchReviewNotifications ResearchReviewNotification[]
+  researchMentionNotifications ResearchMentionNotification[]
 
   refreshTokenHash String?
   emailVerifiedAt  DateTime?
@@ -724,6 +725,7 @@ model NewsArticle {
   slug                String
   title               String
   shortText           String
+  shortDocument       Json?             @db.JsonB
   document            Json              @db.JsonB
   templateData        Json              @default("{}") @db.JsonB
   plainText           String
@@ -1211,6 +1213,25 @@ model ResearchReviewNotification {
   @@unique([recipientId, decisionEventId])
   @@index([recipientId, occurredAt, id], map: "research_review_notifications_recipient_window_idx")
   @@map("research_review_notifications")
+}
+
+/// Private recipient inbox for visible, ungated published Wiki mentions.
+model ResearchMentionNotification {
+  id               String    @id @default(uuid()) @db.Uuid
+  recipientId      String
+  pageId           String
+  factId           String
+  sourceRevisionId String
+  actorId          String
+  occurredAt       DateTime
+  createdAt        DateTime  @default(now())
+  readAt           DateTime?
+
+  recipient User @relation(fields: [recipientId], references: [id], onDelete: Cascade)
+
+  @@unique([recipientId, factId])
+  @@index([recipientId, occurredAt, id], map: "research_mention_notifications_recipient_window_idx")
+  @@map("research_mention_notifications")
 }
 
 model ResearchPageAudienceGroup {

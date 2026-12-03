@@ -145,7 +145,12 @@ describe('Content read contracts composed with PostgreSQL (e2e)', () => {
       expect(article.status).toBe('DRAFT');
       expect(
         await prisma.mediaReference.count({
-          where: { targetId: article.id, mediaId: asset.id, removedAt: null },
+          where: {
+            targetId: article.id,
+            mediaId: asset.id,
+            purpose: 'news.attachment',
+            removedAt: null,
+          },
         }),
       ).toBe(1);
     },

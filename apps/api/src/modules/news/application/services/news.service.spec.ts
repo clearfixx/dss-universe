@@ -48,6 +48,7 @@ describe('NewsService', () => {
       findById: jest.fn(),
       findBySlug: jest.fn().mockResolvedValue(null),
       listEditorial: jest.fn(),
+      listCalendar: jest.fn(),
       saveDraft,
     };
     editor = {

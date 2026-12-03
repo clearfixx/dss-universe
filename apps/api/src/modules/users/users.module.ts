@@ -82,6 +82,12 @@ import { ProfileCompletionService } from './application/services/profile-complet
 import { UserActivityFeedService } from './application/services/user-activity-feed.service';
 import { PROFILE_WALL_INTERACTION_DECISIONS } from './contracts/profile-wall-interaction-decisions.contract';
 import { ProfileWallInteractionPolicy } from './application/services/profile-wall-interaction.policy';
+import { AdminUsersService } from './application/services/admin-users.service';
+import { PrismaAdminUserSessionsReader } from './infrastructure/repositories/prisma-admin-user-sessions.reader';
+import { PrismaAdminUserWriter } from './infrastructure/repositories/prisma-admin-user-writer';
+import { PrismaAdminUserAuditReader } from './infrastructure/repositories/prisma-admin-user-audit.reader';
+import { PrismaAdminUserAccountReader } from './infrastructure/repositories/prisma-admin-user-account.reader';
+import { AdminUsersResolver } from './presentation/graphql/resolvers/admin-users.resolver';
 
 @Module({
   imports: [PrismaModule, ProfileExistenceProvidersModule],
@@ -120,6 +126,12 @@ import { ProfileWallInteractionPolicy } from './application/services/profile-wal
     UserSocialGraphLoader,
     UserBlockService,
     UserPresenceService,
+    AdminUsersService,
+    AdminUsersResolver,
+    PrismaAdminUserSessionsReader,
+    PrismaAdminUserWriter,
+    PrismaAdminUserAuditReader,
+    PrismaAdminUserAccountReader,
     CommunityPulseService,
     CommunityPulseResolver,
     ViewerSocialLinksResolver,

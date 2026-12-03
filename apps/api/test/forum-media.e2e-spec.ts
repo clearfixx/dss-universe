@@ -373,10 +373,14 @@ describe('Forum post media (e2e)', () => {
       searchText: '',
       hasContentGates: true,
     });
-    // Other content types do not redact files, so they refuse file gates.
+    // News redacts files through the same projection, so it accepts file gates;
+    // other content types do not redact files and refuse them.
     expect(validateEditorDocument({ ...document, profile: 'NEWS' }).valid).toBe(
-      false,
+      true,
     );
+    expect(
+      validateEditorDocument({ ...document, profile: 'COMMENT' }).valid,
+    ).toBe(false);
   });
 
   it('rejects files that are not ready or belong privately to someone else', async () => {

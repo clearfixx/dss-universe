@@ -12,6 +12,8 @@
  * ===============================================================
  */
 export { AuthModule } from './auth.module';
+export { ADMIN_CREDENTIAL_CHANGES } from './contracts/admin-credential-changes.contract';
+export type { AdminCredentialChanges } from './contracts/admin-credential-changes.contract';
 export {
   ACCESS_TOKEN_ISSUER,
   type AccessTokenIssuer,

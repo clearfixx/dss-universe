@@ -333,3 +333,26 @@
   font-weight: 600;
   content: "Прихований вміст — пишіть усередині рамки";
 }
+
+/* Colour, size and paragraph controls sit beside the icon tools. */
+.toolField {
+  display: inline-flex;
+  height: 34px;
+  align-items: center;
+  gap: 4px;
+  padding: 0 6px;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  border-radius: 9px;
+  color: #cbd5e1;
+  background: rgba(15, 23, 42, 0.6);
+  font-size: 13px;
+}
+
+.toolField input[type="color"] {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+}
