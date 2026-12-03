@@ -64,6 +64,12 @@ export const PERMISSIONS = {
     label: 'Ban users',
     description: 'Allows banning or restricting user accounts.',
   },
+  UsersAccountsManage: {
+    key: 'users.accounts.manage',
+    label: 'Manage user accounts',
+    description:
+      'Allows administrators to edit account profiles and status and to read the account audit log.',
+  },
 
   MediaRestrictedRead: {
     key: 'media.restricted.read',

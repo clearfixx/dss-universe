@@ -98,6 +98,7 @@ describe('Research Lab foundation constraints (e2e)', () => {
       'research_internal_links',
       'research_manual_chapters',
       'research_manuals',
+      'research_mention_notifications',
       'research_navigation_nodes',
       'research_page_audience_groups',
       'research_page_categories',
@@ -107,6 +108,7 @@ describe('Research Lab foundation constraints (e2e)', () => {
       'research_pages',
       'research_publication_facts',
       'research_review_decisions',
+      'research_review_notifications',
       'research_revisions',
       'research_slug_aliases',
       'research_subscription_notification_cursors',
@@ -122,7 +124,7 @@ describe('Research Lab foundation constraints (e2e)', () => {
        ORDER BY conname`,
       fixture.schema,
     );
-    expect(guards).toHaveLength(17);
+    expect(guards).toHaveLength(18);
   });
 
   it('rejects a published revision that belongs to another page', async () => {

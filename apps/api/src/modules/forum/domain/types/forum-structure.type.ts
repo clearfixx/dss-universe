@@ -26,6 +26,8 @@ export type ForumViewerFacts = {
   moderatesAllCategories: boolean;
   canAssignModerators: boolean;
   canPurgeContent: boolean;
+  /** May read moderation of members (the sanctions journal permission). */
+  canViewSanctions?: boolean;
   /** forum.network.view: may read post IP+UA (P1 B11, audited). */
   canViewNetwork?: boolean;
   /** forum.network.delete: may erase post IP+UA. */

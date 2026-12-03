@@ -1,0 +1,78 @@
+name: Adaptive development checks
+
+on:
+  workflow_dispatch:
+    inputs:
+      integration:
+        description: Run frontend integration checks
+        type: boolean
+        default: true
+  workflow_call:
+    inputs:
+      integration:
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  fast:
+    name: Fast frontend
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: corepack enable
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Restore Next compiler cache
+        uses: actions/cache@v4
+        with:
+          path: apps/web/.next/cache
+          key: next-compiler-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.node-version', 'pnpm-lock.yaml', 'apps/web/next.config.*', 'turbo.json') }}-${{ github.sha }}
+          restore-keys: |
+            next-compiler-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.node-version', 'pnpm-lock.yaml', 'apps/web/next.config.*', 'turbo.json') }}-
+      - name: Lint, types, tests and build
+        run: pnpm exec turbo run lint typecheck test build --filter=@dss/web... --concurrency=2
+
+  integration:
+    name: Frontend integration
+    needs: fast
+    if: inputs.integration
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: corepack enable
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Build frontend dependencies
+        run: pnpm exec turbo run build --filter=@dss/web^...
+      - name: Restore Chromium binaries
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml') }}
+      - name: Install Chromium and system dependencies
+        run: pnpm --filter @dss/web exec playwright install --with-deps chromium
+      - name: Browser smoke tests
+        run: pnpm --filter @dss/web test:e2e --retries=0 --workers=2 --forbid-only
+      - name: Upload Web failure evidence
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: adaptive-web-smoke-evidence
+          path: apps/web/test-results
+          if-no-files-found: ignore
+          retention-days: 3

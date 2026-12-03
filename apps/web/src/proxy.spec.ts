@@ -175,7 +175,7 @@ describe("session proxy", () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValue(
       Response.json({
         data: { refreshTokens: { tokens: { accessToken: "fake", refreshToken: "fake" } } },
-        errors: [{ message: "Invalid refresh token" }],
+        errors: [{ message: "Invalid email or password" }],
       }),
     );
     const response = await proxy(
@@ -185,6 +185,17 @@ describe("session proxy", () => {
       "http://localhost:3000/login?returnTo=%2Fmedia",
     );
     expect(response.headers.getSetCookie().join("\n")).toContain("dss_refresh_token=;");
+  });
+  it("keeps the session when refresh fails on the server, not on credentials", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      Response.json({ data: null, errors: [{ message: "Internal server error" }] }),
+    );
+    const response = await proxy(
+      request("/media", { dss_refresh_token: "refresh" }),
+    );
+    expect(response.headers.getSetCookie().join("\n")).not.toContain(
+      "dss_refresh_token=;",
+    );
   });
   it("does not destroy a session during a temporary auth outage", async () => {
     vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("offline"));

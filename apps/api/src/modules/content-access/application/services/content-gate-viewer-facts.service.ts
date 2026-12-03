@@ -40,6 +40,10 @@ import {
   type GateForumPostCountReader,
 } from '../../domain/ports/gate-forum-post-count.interface';
 import {
+  GATE_PUBLICATION_COUNT,
+  type GatePublicationCountReader,
+} from '../../domain/ports/gate-publication-count.interface';
+import {
   GATE_VIEWER_RESTRICTION,
   type GateViewerRestrictionReader,
 } from '../../domain/ports/gate-viewer-restriction.interface';
@@ -56,6 +60,8 @@ export class ContentGateViewerFactsService {
     private readonly restriction: GateViewerRestrictionReader,
     @Inject(GATE_FORUM_POST_COUNT)
     private readonly forumPosts: GateForumPostCountReader,
+    @Inject(GATE_PUBLICATION_COUNT)
+    private readonly publications: GatePublicationCountReader,
   ) {}
   async read(
     subjectId: string,
@@ -63,12 +69,14 @@ export class ContentGateViewerFactsService {
   ): Promise<Omit<ContentGateViewerFacts, 'groups'> | null> {
     const account = await this.accounts.find(subjectId);
     if (!account || !account.active) return null;
-    const [comments, reputation, readOnly, forumPosts] = await Promise.all([
-      this.comments.countByAuthor(subjectId),
-      this.reputation.totalFor(subjectId),
-      this.restriction.isReadOnly(subjectId, now),
-      this.forumPosts.countByAuthor(subjectId),
-    ]);
+    const [comments, reputation, readOnly, forumPosts, publications] =
+      await Promise.all([
+        this.comments.countByAuthor(subjectId),
+        this.reputation.totalFor(subjectId),
+        this.restriction.isReadOnly(subjectId, now),
+        this.forumPosts.countByAuthor(subjectId),
+        this.publications.countByAuthor(subjectId),
+      ]);
     return {
       accountAgeDays: Math.max(
         0,
@@ -76,8 +84,7 @@ export class ContentGateViewerFactsService {
       ),
       comments,
       forumPosts,
-      // Explicit placeholder until a publishing ledger docks here.
-      publications: 0,
+      publications,
       reputation,
       readOnly,
     };

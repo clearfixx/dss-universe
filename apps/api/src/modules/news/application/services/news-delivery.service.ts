@@ -207,11 +207,25 @@ export class NewsDeliveryService {
       article.documentJson,
       viewerId ?? null,
     );
+    const shortDocumentJson = article.shortDocumentJson
+      ? (
+          await this.documents.project(
+            article.shortDocumentJson,
+            viewerId ?? null,
+          )
+        ).documentJson
+      : null;
     const attachments = await this.attachments.project(
       article.id,
       documentJson,
     );
-    return { ...article, documentJson, attachments };
+    return {
+      ...article,
+      documentJson,
+      shortDocumentJson,
+      attachments,
+      lockedAttachmentGateIds: this.attachments.lockedGateIds(documentJson),
+    };
   }
 
   private slug(value: string | undefined, label: string): string | undefined {

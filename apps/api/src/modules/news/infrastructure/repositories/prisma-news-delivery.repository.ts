@@ -198,6 +198,7 @@ export class PrismaNewsDeliveryRepository {
       select: {
         document: true,
         templateData: true,
+        shortDocument: true,
         allowComments: true,
         allowRating: true,
         allowSharing: true,
@@ -229,6 +230,9 @@ export class PrismaNewsDeliveryRepository {
       ...short,
       documentJson: JSON.stringify(article.document),
       templateDataJson: JSON.stringify(article.templateData),
+      shortDocumentJson: article.shortDocument
+        ? JSON.stringify(article.shortDocument)
+        : null,
       allowComments: article.allowComments,
       allowRating: article.allowRating,
       allowSharing: article.allowSharing,

@@ -47,7 +47,11 @@ import {
   GATE_REPUTATION_TOTAL,
   GATE_VIEWER_RESTRICTION,
   GATE_FORUM_POST_COUNT,
+  GATE_PUBLICATION_COUNT,
 } from '@api/modules/content-access';
+import { NewsPublicationCountModule } from '@api/modules/news';
+import { ResearchPublicationCountModule } from '@api/modules/research-lab';
+import { GatePublicationCountAdapter } from './infrastructure/gate-publication-count.adapter';
 import { GateAccountEvidenceAdapter } from './infrastructure/gate-account-evidence.adapter';
 import { GateCommentCountAdapter } from './infrastructure/gate-comment-count.adapter';
 import { GateReputationTotalAdapter } from './infrastructure/gate-reputation-total.adapter';
@@ -92,6 +96,8 @@ import { ResearchLabModule } from '@api/modules/research-lab';
     NewsDiscussionFactsModule,
     ForumFactsModule,
     ResearchLabModule,
+    NewsPublicationCountModule,
+    ResearchPublicationCountModule,
   ],
   providers: [
     { provide: MISSION_METRIC_READER, useClass: MissionMetricAdapter },
@@ -115,6 +121,7 @@ import { ResearchLabModule } from '@api/modules/research-lab';
     { provide: FORUM_ACCOUNT_EVIDENCE, useClass: ForumAccountEvidenceAdapter },
     { provide: FORUM_NEWS_FACTS, useClass: ForumNewsFactsAdapter },
     { provide: GATE_FORUM_POST_COUNT, useClass: GateForumPostCountAdapter },
+    { provide: GATE_PUBLICATION_COUNT, useClass: GatePublicationCountAdapter },
     { provide: FORUM_MEMBER_CARDS, useClass: ForumMemberCardsAdapter },
     {
       provide: MODERATION_MEMBER_CARDS,
@@ -146,6 +153,7 @@ import { ResearchLabModule } from '@api/modules/research-lab';
     FORUM_ACCOUNT_EVIDENCE,
     FORUM_NEWS_FACTS,
     GATE_FORUM_POST_COUNT,
+    GATE_PUBLICATION_COUNT,
   ],
 })
 export class ContentReadIntegrationModule {}

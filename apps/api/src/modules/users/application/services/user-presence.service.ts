@@ -141,6 +141,12 @@ export class UserPresenceService {
     }
   }
 
+  /** True online state, ignoring member privacy. Admin tools only. */
+  async onlineFor(userIds: string[]): Promise<Map<string, boolean>> {
+    if (userIds.length === 0) return new Map();
+    return this.onlineStatuses(userIds);
+  }
+
   async visibleStatuses(
     userIds: string[],
     viewerId?: string,

@@ -29,6 +29,7 @@ import { PrismaPublicationEvidenceReader } from '@api/modules/news/infrastructur
 import { PrismaCommentLifetimeReader } from '@api/modules/interactions/infrastructure';
 import { PrismaPointLedgerEvidenceReader } from '@api/modules/community-points/infrastructure';
 import { PrismaForumContributionReader } from '@api/modules/forum/infrastructure';
+import { PrismaResearchPublicationEvidenceReader } from '@api/modules/research-lab/infrastructure';
 
 @Module({
   imports: [PrismaModule, EventsModule, ReputationQualificationReadModule],
@@ -37,6 +38,7 @@ import { PrismaForumContributionReader } from '@api/modules/forum/infrastructure
     PrismaCommentLifetimeReader,
     PrismaPointLedgerEvidenceReader,
     PrismaForumContributionReader,
+    PrismaResearchPublicationEvidenceReader,
     SourceProducerAdapter,
     PrismaAdmissionRepository,
     PrismaConsumptionRepository,

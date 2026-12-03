@@ -53,6 +53,8 @@ const JOURNAL_TABS = [
   { label: "Усі події", href: "/community/moderation/journal" },
   { label: "Теми", href: "/community/moderation/journal?kind=TOPICS" },
   { label: "Дописи", href: "/community/moderation/journal?kind=POSTS" },
+  { label: "Користувачі", href: "/community/moderation/journal?kind=USERS" },
+  { label: "Система", href: "/community/moderation/journal?kind=SYSTEM" },
 ] as const;
 
 export default async function StaffSanctionsRoute({ searchParams }: Props) {

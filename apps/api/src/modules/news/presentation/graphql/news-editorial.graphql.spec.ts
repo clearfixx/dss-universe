@@ -106,6 +106,39 @@ describe('NewsEditorialResolver', () => {
     );
   });
 
+  it('refuses a publication date from an author without publishing rights', async () => {
+    await expect(
+      resolver.createNewsDraft(actor, {
+        postType: NewsPostTypeModel.STANDARD,
+        visibility: NewsVisibilityModel.PUBLIC,
+        language: 'uk',
+        slug: 'planned-story',
+        title: 'Planned story',
+        shortText: 'A planned publication.',
+        documentJson: JSON.stringify(article.document),
+        templateDataJson: '{}',
+        scheduledFor: new Date('2027-01-01T09:00:00.000Z'),
+      }),
+    ).rejects.toThrow('Only News publishers may set a publication date.');
+    expect(createDraft).not.toHaveBeenCalled();
+  });
+
+  it('drops a publication date sent by an author without publishing rights', async () => {
+    await resolver.createNewsDraft(actor, {
+      postType: NewsPostTypeModel.STANDARD,
+      visibility: NewsVisibilityModel.PUBLIC,
+      language: 'uk',
+      slug: 'plain-story',
+      title: 'Plain story',
+      shortText: 'A plain draft.',
+      documentJson: JSON.stringify(article.document),
+      templateDataJson: '{}',
+    });
+    expect(createDraft).toHaveBeenCalledWith(
+      expect.objectContaining({ scheduledFor: null }),
+    );
+  });
+
   it('allows the author to read the canonical editorial document', async () => {
     await expect(
       resolver.newsEditorialArticle(actor, article.id),

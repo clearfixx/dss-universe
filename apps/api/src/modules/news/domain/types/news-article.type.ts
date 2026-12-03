@@ -65,6 +65,8 @@ export type NewsArticle = {
   publishedAt: Date | null;
   displayPublishedAt: Date | null;
   archivedAt: Date | null;
+  /** Stored JSON of the rich short text; read paths validate it before use. */
+  shortDocument?: unknown;
   createdAt: Date;
   updatedAt: Date;
 };
@@ -85,6 +87,18 @@ export type CreateNewsDraft = {
   hasContentGates: boolean;
   coverMediaId: string | null;
   attachmentMediaIds: string[];
+  /** Comments are read-only when false; defaults to true. */
+  allowComments?: boolean;
+  /** Rich short text as a canonical NEWS document, when the editor was used. */
+  shortDocument?: EditorDocument | null;
+  /** Planned publication moment; the scheduler acts only on SCHEDULED news. */
+  scheduledFor?: Date | null;
+  /** One primary category, or none. */
+  categoryId?: string | null;
+  /** Manually entered tag names; normalized before persistence. */
+  tagNames?: string[];
+  /** The signed-in editor who performs the write. */
+  actorId?: string;
 };
 
 export type CreateNewsDraftRequest = Omit<
@@ -96,10 +110,19 @@ export type CreateNewsDraftRequest = Omit<
   | 'hasContentGates'
   | 'templateData'
   | 'attachmentMediaIds'
-> & { documentJson: string; templateData?: unknown };
+  | 'shortDocument'
+> & {
+  documentJson: string;
+  templateData?: unknown;
+  shortDocumentJson?: string | null;
+  /** The signed-in editor; media may belong to them or to the author. */
+  actorId?: string;
+};
 
 export type SaveNewsDraft = CreateNewsDraft & {
   articleId: string;
+  /** The article owner; the save matches on it even when an editor saves. */
+  ownerId?: string;
   baseVersion: number;
   changeSummary: string | null;
 };
@@ -114,7 +137,22 @@ export type SaveNewsDraftRequest = Omit<
   | 'authorId'
   | 'templateData'
   | 'attachmentMediaIds'
-> & { documentJson: string; templateData?: unknown };
+  | 'shortDocument'
+> & {
+  documentJson: string;
+  templateData?: unknown;
+  shortDocumentJson?: string | null;
+  /** The signed-in editor; media may belong to them or to the author. */
+  actorId?: string;
+};
+
+/** Articles that go live or went live inside [from, to). */
+export type NewsCalendarQuery = {
+  actorId: string;
+  includeAll: boolean;
+  from: Date;
+  to: Date;
+};
 
 export type NewsEditorialListQuery = {
   actorId: string;

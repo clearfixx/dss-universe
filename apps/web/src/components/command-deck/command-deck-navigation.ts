@@ -92,7 +92,12 @@ export const COMMAND_DECK_GROUPS: readonly CommandDeckGroup[] = [
   {
     label: "Community",
     entries: [
-      { label: "Users", icon: Users },
+      {
+        label: "Users",
+        icon: Users,
+        href: "/command-deck/users",
+        matches: ["/command-deck/users"],
+      },
       {
         label: "Moderation",
         icon: ShieldAlert,
@@ -124,7 +129,12 @@ export const COMMAND_DECK_GROUPS: readonly CommandDeckGroup[] = [
       { label: "Localization", icon: Languages },
       { label: "System", icon: Server },
       { label: "Maintenance", icon: Wrench },
-      { label: "Settings", icon: Settings },
+      {
+        label: "Settings",
+        icon: Settings,
+        href: "/command-deck/settings",
+        matches: ["/command-deck/settings"],
+      },
       { label: "UI Kit", icon: Palette, href: "/command-deck/design/ui-kit" },
     ],
   },

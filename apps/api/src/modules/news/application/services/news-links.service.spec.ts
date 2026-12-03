@@ -25,6 +25,7 @@ describe('NewsLinksService', () => {
       findById: jest.fn().mockResolvedValue({ status: 'PUBLISHED' }),
       findBySlug: jest.fn(),
       listEditorial: jest.fn(),
+      listCalendar: jest.fn(),
       saveDraft: jest.fn(),
     };
     access = jest.fn().mockResolvedValue({ roles: [], permissions: [] });

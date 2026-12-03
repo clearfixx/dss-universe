@@ -2,7 +2,11 @@ import { DssApplicationShell } from "@/components/shell/session-application-shel
 import { DesignScope } from "@/components/ui/design-scope";
 import { Alert, AlertTitle, AlertDescription } from "@/components/ui/feedback";
 import { NewsEditorWorkspace } from "@/features/newsroom/news-editor-workspace";
-import { loadEditorialArticle } from "@/features/newsroom/newsroom-data";
+import {
+  loadEditorialArticle,
+  loadNewsCategories,
+  loadNewsEditorialAccess,
+} from "@/features/newsroom/newsroom-data";
 
 export default async function EditNewsPage({
   params,
@@ -10,13 +14,21 @@ export default async function EditNewsPage({
   params: Promise<{ articleId: string }>;
 }) {
   const { articleId } = await params;
-  const article = await loadEditorialArticle(articleId).catch(() => null);
+  const [article, categories] = await Promise.all([
+    loadEditorialArticle(articleId).catch(() => null),
+    loadNewsCategories(),
+  ]);
+  const access = await loadNewsEditorialAccess();
   return (
     <DssApplicationShell
       pageTitle={article ? { pathname: `/newsroom/${encodeURIComponent(articleId)}`, title: article.title } : undefined}
     >
       {article ? (
-        <NewsEditorWorkspace article={article} />
+        <NewsEditorWorkspace
+          article={article}
+          categories={categories}
+          access={access}
+        />
       ) : (
         <DesignScope revision="kanagawa" className="mx-auto max-w-6xl">
           <Alert variant="warning" role="alert">

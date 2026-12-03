@@ -11,6 +11,7 @@ import { PrismaPublicationEvidenceReader } from '@api/modules/news/infrastructur
 import { PrismaCommentLifetimeReader } from '@api/modules/interactions/infrastructure';
 import { PrismaPointLedgerEvidenceReader } from '@api/modules/community-points/infrastructure';
 import { PrismaForumContributionReader } from '@api/modules/forum/infrastructure';
+import { PrismaResearchPublicationEvidenceReader } from '@api/modules/research-lab/infrastructure';
 import type {
   QualifiedAchievementCommand,
   QualifiedAchievementFact,
@@ -50,6 +51,16 @@ const pointKeys = [
   'sourceId',
 ] as const;
 const forumKeys = ['targetId', 'authorId', 'postId', 'topicId'] as const;
+const researchKeys = [
+  'factId',
+  'revisionId',
+  'sourceRevisionId',
+  'sourceAuthorId',
+  'sequence',
+  'generation',
+  'action',
+  'cause',
+] as const;
 const FORUM_SOURCES = {
   'forum.topics': {
     sourceType: 'ForumTopic',
@@ -126,6 +137,7 @@ export class SourceProducerAdapter {
     private readonly comments: PrismaCommentLifetimeReader,
     private readonly points: PrismaPointLedgerEvidenceReader,
     private readonly forum: PrismaForumContributionReader,
+    private readonly research: PrismaResearchPublicationEvidenceReader,
   ) {}
 
   async prepare(
@@ -141,6 +153,8 @@ export class SourceProducerAdapter {
       return this.publication(transaction, eventId);
     if (p.id === 'comments.lifetime') return this.comment(transaction, eventId);
     if (p.id === 'points.ledger') return this.ledger(transaction, eventId);
+    if (p.id === 'research.publication')
+      return this.researchPublication(transaction, eventId);
     if (Object.hasOwn(FORUM_SOURCES, p.id))
       return this.forumContribution(
         transaction,
@@ -156,7 +170,7 @@ export class SourceProducerAdapter {
     recipientId: string,
     actors: Readonly<Record<string, string>>,
     facts: readonly QualifiedAchievementFact[],
-    contribution: QualifiedAchievementFact,
+    contribution: QualifiedAchievementFact | null,
     evidence: ReadonlyMap<string, Canonical>,
   ): PreparedSourceSeal {
     const pointFacts: QualifiedPointFact[] = [];
@@ -186,21 +200,21 @@ export class SourceProducerAdapter {
       event: { ...header(event), actorId: event.actorId, value: null },
       recipientId,
       facts: pointFacts,
-      contribution: {
-        producer: contribution.producer,
-        factId: contribution.factId,
-      },
-      facets: facts.some((f) => f.action === 'WITHDRAW')
-        ? ['CONTROL', 'CONTRIBUTION']
-        : ['CONTRIBUTION'],
+      contribution: contribution
+        ? { producer: contribution.producer, factId: contribution.factId }
+        : null,
+      facets: contribution
+        ? facts.some((f) => f.action === 'WITHDRAW')
+          ? ['CONTROL', 'CONTRIBUTION']
+          : ['CONTRIBUTION']
+        : ['CONTROL'],
     };
     const achievements: QualifiedAchievementCommand = {
       event: { ...header(event), payload: actors },
       facts,
-      contribution: {
-        producer: contribution.producer,
-        factId: contribution.factId,
-      },
+      contribution: contribution
+        ? { producer: contribution.producer, factId: contribution.factId }
+        : null,
     };
     return {
       status: 'READY',
@@ -454,6 +468,111 @@ export class SourceProducerAdapter {
       [q],
       q,
       new Map([[created.eventId, created]]),
+    );
+  }
+
+  private async researchPublication(
+    tx: TransactionClient,
+    eventId: string,
+  ): Promise<PreparedSourceSeal> {
+    const e = await this.canonical.readSelected(tx, eventId, researchKeys);
+    if (!valid(e) || !e.name.startsWith('research-lab.publication.'))
+      return mismatch();
+    const owned = await this.research.read(tx, eventId);
+    if (!owned) return missing();
+    const authorId = owned.current.sourceRevision.authorId;
+    const matches = (
+      candidate: Canonical,
+      row: {
+        id: string;
+        sequence: number;
+        generation: number;
+        revisionId: string;
+        actorId: string;
+        cause: string;
+        occurredAt: Date;
+      },
+      action: 'QUALIFY' | 'WITHDRAW',
+    ): boolean =>
+      valid(candidate) &&
+      candidate.eventId === row.id &&
+      candidate.aggregateId === owned.current.pageId &&
+      candidate.name ===
+        `research-lab.publication.${action.toLowerCase()}.v1` &&
+      candidate.actorId === row.actorId &&
+      candidate.occurredAt === row.occurredAt.toISOString() &&
+      candidate.payload!.factId === row.id &&
+      candidate.payload!.revisionId === row.revisionId &&
+      candidate.payload!.sourceRevisionId === owned.current.sourceRevisionId &&
+      candidate.payload!.sourceAuthorId === authorId &&
+      candidate.payload!.sequence === row.sequence &&
+      candidate.payload!.generation === row.generation &&
+      candidate.payload!.action === action &&
+      candidate.payload!.cause === row.cause;
+    if (!matches(e, owned.current, owned.current.action)) return mismatch();
+    const original = owned.qualifying
+      ? await this.canonical.readSelected(tx, owned.qualifying.id, researchKeys)
+      : null;
+    if (original && !matches(original, owned.qualifying!, 'QUALIFY'))
+      return mismatch();
+    const withdrawn = owned.withdrawal
+      ? await this.canonical.readSelected(tx, owned.withdrawal.id, researchKeys)
+      : null;
+    if (withdrawn && !matches(withdrawn, owned.withdrawal!, 'WITHDRAW'))
+      return mismatch();
+    const isOriginal =
+      owned.current.action === 'QUALIFY' &&
+      owned.current.cause === 'PUBLISHED' &&
+      owned.current.id === owned.qualifying?.id;
+    const isFirstWithdrawal =
+      owned.current.action === 'WITHDRAW' &&
+      owned.current.id === owned.withdrawal?.id;
+    if ((isOriginal || isFirstWithdrawal) && original) {
+      if (owned.withdrawal && !withdrawn) return missing();
+      const q = fact(
+        original,
+        '@event',
+        original.eventId,
+        original,
+        '1',
+        'QUALIFY',
+      );
+      const facts = [q];
+      const evidence = new Map([[original.eventId, original]]);
+      if (withdrawn) {
+        facts.push(
+          fact(
+            withdrawn,
+            '@event',
+            original.eventId,
+            original,
+            '2',
+            'WITHDRAW',
+          ),
+        );
+        evidence.set(withdrawn.eventId, withdrawn);
+      }
+      return this.withPoints(
+        'research.publication',
+        e,
+        authorId,
+        { authorId },
+        facts,
+        isOriginal ? q : null,
+        evidence,
+      );
+    }
+    // Restore and rollback requalification, as well as later withdrawal of
+    // an already retired source, are consumed without another reward.
+    const noReward = fact(e, '@event', e.eventId, e, '1', 'QUALIFY');
+    return this.withPoints(
+      'research.publication',
+      e,
+      authorId,
+      { authorId },
+      [noReward],
+      null,
+      new Map([[e.eventId, e]]),
     );
   }
 

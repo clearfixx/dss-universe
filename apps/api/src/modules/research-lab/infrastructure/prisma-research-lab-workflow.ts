@@ -19,6 +19,7 @@ import type {
   ResearchVisibility,
 } from '../domain/types/research-lab.type';
 import { researchAudience } from './research-audience';
+import { collectResearchMentionIds } from './research-mention-ids';
 import { createHash, randomUUID } from 'node:crypto';
 import { collectEditorMediaIds, type EditorDocument } from '@dss/editor';
 import { Inject, Injectable } from '@nestjs/common';
@@ -788,6 +789,7 @@ export class ResearchLabService {
       });
       await this.record(tx, command.actorId, page.id, 'revision.published', {
         revisionId: revision.id,
+        authorId: revision.authorId,
         selfPublish: revision.authorId === command.actorId,
       });
       return this.revisionResult(published);
@@ -1271,7 +1273,7 @@ export class ResearchLabService {
       command.actorId,
       revision.pageId,
       'revision.' + state.toLowerCase(),
-      { revisionId: revision.id },
+      { revisionId: revision.id, authorId: revision.authorId },
       { reason: command.reason, correlationId: command.correlationId },
     );
     return this.revisionResult(updated);
@@ -1669,7 +1671,11 @@ export class ResearchLabService {
   private async publicationSource(
     tx: TransactionClient,
     revisionId: string,
-  ): Promise<{ revisionId: string; authorId: string }> {
+  ): Promise<{
+    revisionId: string;
+    authorId: string;
+    document: EditorDocument;
+  }> {
     let current = revisionId;
     const seen = new Set<string>();
     while (true) {
@@ -1681,10 +1687,18 @@ export class ResearchLabService {
       seen.add(current);
       const revision = await tx.researchRevision.findUniqueOrThrow({
         where: { id: current },
-        select: { rollbackFromRevisionId: true, authorId: true },
+        select: {
+          rollbackFromRevisionId: true,
+          authorId: true,
+          document: true,
+        },
       });
       if (!revision.rollbackFromRevisionId)
-        return { revisionId: current, authorId: revision.authorId };
+        return {
+          revisionId: current,
+          authorId: revision.authorId,
+          document: revision.document as unknown as EditorDocument,
+        };
       current = revision.rollbackFromRevisionId;
     }
   }
@@ -1708,6 +1722,10 @@ export class ResearchLabService {
   ) {
     const source = await this.publicationSource(tx, input.revisionId);
     const sourceRevisionId = source.revisionId;
+    const mentionedUserIds =
+      input.action === 'QUALIFY'
+        ? collectResearchMentionIds(source.document)
+        : undefined;
     const associations =
       input.action === 'QUALIFY'
         ? await tx.researchPage.findUniqueOrThrow({
@@ -1758,7 +1776,11 @@ export class ResearchLabService {
       createEventEnvelope({
         id: fact.id,
         occurredAt: fact.occurredAt,
-        name: `research-lab.publication.${input.action.toLowerCase()}.v1`,
+        // Requalification updates read models but cannot match a new reward rule.
+        name:
+          input.action === 'QUALIFY' && input.cause !== 'PUBLISHED'
+            ? 'research-lab.publication.requalify.v1'
+            : `research-lab.publication.${input.action.toLowerCase()}.v1`,
         version: 1,
         category: 'integration',
         producer: PRODUCER,
@@ -1770,6 +1792,7 @@ export class ResearchLabService {
           revisionId: input.revisionId,
           sourceRevisionId,
           sourceAuthorId: source.authorId,
+          ...(mentionedUserIds ? { mentionedUserIds } : {}),
           ...(subscriptionTargets ? { subscriptionTargets } : {}),
           sequence: fact.sequence,
           generation: input.generation,

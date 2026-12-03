@@ -33,7 +33,7 @@ import type { ForumResult } from "./forum-errors";
 export type ForumDialogField = Readonly<{
   name: string;
   label: string;
-  kind?: "text" | "textarea" | "select";
+  kind?: "text" | "textarea" | "select" | "date";
   placeholder?: string;
   required?: boolean;
   options?: ReadonlyArray<{ value: string; label: string }>;
@@ -145,6 +145,7 @@ export function ForumActionDialog({
                   </select>
                 ) : (
                   <input
+                    type={field.kind === "date" ? "date" : "text"}
                     className={input}
                     placeholder={field.placeholder}
                     value={values[field.name] ?? ""}

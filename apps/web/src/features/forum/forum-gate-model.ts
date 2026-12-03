@@ -34,7 +34,7 @@ const NUMERIC: Readonly<Record<string, string>> = {
   ACCOUNT_AGE_DAYS: "Вік акаунта, днів",
   COMMENTS: "Коментарі на сайті (відповіді на форумі не враховуються)",
   FORUM_POSTS: "Ваші теми у відкритих розділах форуму",
-  PUBLICATIONS: "Публікації",
+  PUBLICATIONS: "Ваші відкриті новини та сторінки Research Lab",
   REPUTATION: "Репутація",
 };
 

@@ -1,7 +1,15 @@
-import { Archive, Download, File, FileImage, FileText } from "lucide-react";
+import {
+  Archive,
+  Download,
+  File,
+  FileImage,
+  FileText,
+  LockKeyhole,
+} from "lucide-react";
 
 import type { FullNewsPageQuery } from "@/gql/graphql";
 import { siteConfig } from "@/config/site.config";
+import { ForumGateNotice } from "@/features/forum/forum-gate-notice";
 
 type Attachment = NonNullable<
   FullNewsPageQuery["fullNews"]
@@ -34,8 +42,15 @@ function FileIcon({
   return <File className={className} />;
 }
 
-export function NewsAttachments({ items }: { items: Attachment[] }) {
-  if (!items.length) return null;
+export function NewsAttachments({
+  items,
+  lockedGateIds = [],
+}: {
+  items: Attachment[];
+  /** Hidden files the viewer may not open; each shows its own conditions. */
+  lockedGateIds?: readonly string[];
+}) {
+  if (!items.length && !lockedGateIds.length) return null;
   return (
     <section className="space-y-4 rounded-card border border-border bg-card p-6 sm:p-8">
       <div>
@@ -44,6 +59,20 @@ export function NewsAttachments({ items }: { items: Attachment[] }) {
         </p>
         <h2 className="mt-1 text-2xl font-semibold">Вкладені файли</h2>
       </div>
+      {lockedGateIds.map((gateId, index) => (
+        <div
+          key={`locked-${index}`}
+          className="flex flex-wrap items-start gap-3 rounded-md border border-dashed border-border bg-muted/40 p-4"
+        >
+          <LockKeyhole className="size-7 text-link" aria-hidden="true" />
+          <div className="min-w-0 flex-1 space-y-1">
+            <h3 className="font-medium text-foreground">Прихований файл</h3>
+            <div className="text-sm text-muted-foreground">
+              <ForumGateNotice gateId={gateId} />
+            </div>
+          </div>
+        </div>
+      ))}
       <div className="grid gap-3">
         {items.map((item) => (
           <article

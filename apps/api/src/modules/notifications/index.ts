@@ -13,6 +13,18 @@
  */
 export { MentionInboxModule } from './mention-inbox.module';
 export { ResearchSubscriptionInboxModule } from './research-subscription-inbox.module';
+export { ResearchReviewInboxModule } from './research-review-inbox.module';
+export { ResearchMentionInboxModule } from './research-mention-inbox.module';
+export {
+  RESEARCH_MENTION_INBOX,
+  type ResearchMentionInbox,
+  type ResearchMentionInboxEntry,
+} from './contracts/research-mention-inbox.contract';
+export {
+  RESEARCH_REVIEW_INBOX,
+  type ResearchReviewInbox,
+  type ResearchReviewInboxEntry,
+} from './contracts/research-review-inbox.contract';
 export {
   RESEARCH_SUBSCRIPTION_INBOX,
   type ResearchSubscriptionInbox,

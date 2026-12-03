@@ -161,6 +161,23 @@ type ActivityFeedVisit {
   visitedAt: String!
 }
 
+type AdminAuditPage {
+  items: [AdminAuditRecord!]!
+  limit: Int!
+  page: Int!
+  total: Int!
+  totalPages: Int!
+}
+
+type AdminAuditRecord {
+  action: String!
+  actorId: String
+  id: ID!
+  metadata: String
+  occurredAt: String!
+  reason: String
+}
+
 type AdminStaticPage {
   description: String!
   documentJson: String!
@@ -171,6 +188,96 @@ type AdminStaticPage {
   slug: String!
   title: String!
   updatedAt: DateTime!
+}
+
+type AdminUserAchievementAward {
+  awardId: ID!
+  awardedAt: String!
+  kind: String!
+  name: String!
+  reason: String!
+  revoked: Boolean!
+}
+
+type AdminUserActiveSession {
+  createdAt: String!
+  expiresAt: String!
+  id: ID!
+  ipAddress: String
+  userAgent: String
+}
+
+type AdminUserDetail {
+  activeSessions: [AdminUserActiveSession!]!
+  authVersion: Int!
+  avatarUrl: String
+  bio: String
+  coverUrl: String
+  createdAt: String!
+  deactivatedAt: String
+  displayName: String
+  email: String!
+  emailVerifiedAt: String
+  followerCount: Int!
+  followingCount: Int!
+  id: ID!
+  interests: [String!]!
+  isOnline: Boolean!
+  lastSeenAt: String
+  lastSession: AdminUserLastSession
+  location: String
+  loginFailedAttempts: Int!
+  loginLockedUntil: String
+  roles: [String!]!
+  status: String!
+  technologies: [String!]!
+  twoFactorEnabled: Boolean!
+  updatedAt: String!
+  username: String!
+  website: String
+}
+
+type AdminUserGamification {
+  achievements: [AdminUserAchievementAward!]!
+  communityPoints: Int!
+  level: Int!
+  reputation: Int!
+  titles: [AdminUserTitleGrant!]!
+}
+
+type AdminUserLastSession {
+  ipAddress: String
+  userAgent: String
+}
+
+type AdminUserRow {
+  avatarUrl: String
+  createdAt: String!
+  displayName: String
+  id: ID!
+  isOnline: Boolean!
+  lastSeenAt: String
+  lastSession: AdminUserLastSession
+  roles: [String!]!
+  status: String!
+  username: String!
+}
+
+type AdminUserTitleGrant {
+  badge: String!
+  color: String!
+  grantId: ID!
+  grantedAt: String!
+  name: String!
+  selected: Boolean!
+}
+
+type AdminUsersPage {
+  items: [AdminUserRow!]!
+  limit: Int!
+  page: Int!
+  total: Int!
+  totalPages: Int!
 }
 
 type ApiInfo {
@@ -288,6 +395,10 @@ input BookmarksPageInput {
 input CastPollBallotInput {
   optionIds: [ID!]!
   pollId: ID!
+}
+
+input ChangeAdminUserEmailInput {
+  email: String!
 }
 
 input ChangeEmailInput {
@@ -634,12 +745,18 @@ input CreateModerationAnnotationInput {
 }
 
 input CreateNewsDraftInput {
+  allowComments: Boolean = true
+  authorId: ID
+  categoryId: ID
   coverMediaId: ID
   documentJson: String!
   language: String!
   postType: NewsPostType!
+  scheduledFor: DateTime
+  shortDocumentJson: String
   shortText: String!
   slug: String!
+  tagNames: [String!]
   templateDataJson: String
   title: String!
   visibility: NewsVisibility!
@@ -978,13 +1095,21 @@ type ForumJournalEntry {
 
   """Done by the system, not by a person."""
   automatic: Boolean!
+
+  """name=value pairs of a settings change, separated by «;»."""
+  change: String
   comment: String
-  forumId: ID!
+  expiresAt: String
+  forumId: ID
   fromForumId: ID
   id: ID!
   occurredAt: DateTime!
   postNumber: Int
   reason: String
+  sanctionKind: String
+
+  """The member the event is about."""
+  subject: ForumMember
   toForumId: ID
   topicId: ID
   topicTitle: String
@@ -993,7 +1118,9 @@ type ForumJournalEntry {
 enum ForumJournalKind {
   ALL
   POSTS
+  SYSTEM
   TOPICS
+  USERS
 }
 
 type ForumJournalPage {
@@ -1004,6 +1131,7 @@ type ForumJournalPage {
 }
 
 type ForumJournalSummary {
+  canViewPeople: Boolean!
   last30Days: Int!
   moderators: [ForumMember!]!
   previous30Days: Int!
@@ -1686,12 +1814,14 @@ type FullNews {
   id: ID!
   interactionTargetId: ID!
   language: String!
+  lockedAttachmentGateIds: [ID!]!
   pin: NewsPin
   postType: NewsPostType!
   primaryCategory: NewsCategorySummary
   publishedAt: DateTime!
   related: [NewsRelatedItem!]!
   sharing: NewsSharing!
+  shortDocumentJson: String
   shortText: String!
   slug: String!
   tags: [NewsTagSummary!]!
@@ -2161,6 +2291,7 @@ type Mutation {
   blockUser(userId: ID!): UserBlockResult!
   cancelNewsSchedule(input: NewsDecisionInput!): NewsEditorialTransition!
   castPollBallot(input: CastPollBallotInput!): Poll!
+  changeAdminUserEmail(input: ChangeAdminUserEmailInput!, userId: ID!): Boolean!
   changeViewerEmail(input: ChangeEmailInput!): LogoutResultModel!
   changeViewerPassword(input: ChangePasswordInput!): LogoutResultModel!
   clearForumAcceptedAnswer(topicId: ID!): ForumTopic!
@@ -2232,6 +2363,12 @@ type Mutation {
 
   """Returns the unread count left."""
   markMentionRead(id: ID!): Int!
+
+  """Returns the unread count left."""
+  markResearchMentionNotificationRead(id: ID!): Int!
+
+  """Returns the unread count left."""
+  markResearchReviewNotificationRead(id: ID!): Int!
 
   """Returns the unread count left."""
   markResearchSubscriptionNotificationRead(id: ID!): Int!
@@ -2311,6 +2448,7 @@ type Mutation {
   scheduleNews(input: ScheduleNewsInput!): NewsEditorialTransition!
   selectCustomTitle(grantId: ID!): UserTitleGrant!
   selfPublishResearchDraft(input: ResearchSubmitInput!): ResearchRevisionReceipt!
+  setAdminUserPassword(input: SetAdminUserPasswordInput!, userId: ID!): Boolean!
   setForumAutoHideThreshold(threshold: Int!): Int!
 
   """Returns whether the post is saved afterwards."""
@@ -2353,6 +2491,7 @@ type Mutation {
   unpublishStaticPage(id: ID!): AdminStaticPage!
   unsubscribeForumTopic(topicId: ID!): Boolean!
   unsubscribeResearchTarget(targetId: ID!, targetType: ResearchSubscriptionTargetType!): Boolean!
+  updateAdminUser(id: ID!, input: UpdateAdminUserInput!): AdminUserDetail!
   updateBirthday(input: BirthdayInput!): BirthdaySettings!
   updateCommunityEvent(id: ID!, input: CommunityEventInput!): CommunityEvent!
   updateCommunityMission(id: ID!, input: CommunityMissionInput!): CommunityMission!
@@ -2426,6 +2565,13 @@ input NewsBrowseInput {
   tagSlug: String
 }
 
+type NewsCategoryOption {
+  allowedPostTypes: [NewsPostType!]!
+  id: ID!
+  name: String!
+  slug: String!
+}
+
 type NewsCategorySummary {
   icon: String
   id: ID!
@@ -2467,6 +2613,11 @@ input NewsDecisionInput {
   reason: String
 }
 
+type NewsEditorialAccess {
+  canPublish: Boolean!
+  canReview: Boolean!
+}
+
 enum NewsEditorialAction {
   APPROVED
   CHANGES_REQUESTED
@@ -2484,6 +2635,8 @@ type NewsEditorialArticle {
   approvedAt: DateTime
   approvedVersion: Int
   authorId: ID!
+  availableActions: [String!]!
+  categoryId: ID
   coverMediaId: ID
   createdAt: DateTime!
   currentVersion: Int!
@@ -2496,11 +2649,13 @@ type NewsEditorialArticle {
   postType: NewsPostType!
   publishedAt: DateTime
   scheduledFor: DateTime
+  shortDocumentJson: String
   shortText: String!
   showOnHomepage: Boolean!
   slug: String!
   status: NewsArticleStatus!
   submittedAt: DateTime
+  tagNames: [String!]!
   templateDataJson: String!
   title: String!
   updatedAt: DateTime!
@@ -2806,6 +2961,10 @@ type Query {
   adminPlatformAppearance: PlatformAppearance!
   adminStaticPage(id: ID!): AdminStaticPage!
   adminStaticPages: [AdminStaticPage!]!
+  adminUser(id: ID!): AdminUserDetail!
+  adminUserAuditLog(pagination: UsersPageInput, userId: ID!): AdminAuditPage!
+  adminUserGamification(userId: ID!): AdminUserGamification!
+  adminUsers(pagination: UsersPageInput): AdminUsersPage!
   apiInfo: ApiInfo!
   banAppealFileAccess(appealId: ID!, fileId: ID!): BanAppealFileAccess!
   banAppealState(ticket: String!): BanAppealState!
@@ -2942,12 +3101,19 @@ type Query {
   """The viewer's own waiting and rejected posts."""
   myForumSubmissions(forumId: ID, topicId: ID): [ForumSubmission!]!
   myMentions(page: Int! = 1): MentionNotificationPage!
+  myResearchMentionNotifications(limit: Int! = 20): ResearchMentionNotificationPage!
+  myResearchReviewNotifications(limit: Int! = 20): ResearchReviewNotificationPage!
   myResearchSubscriptionNotifications(limit: Int! = 20): ResearchSubscriptionNotificationPage!
   myUnreadMentionCount: Int!
+  myUnreadResearchMentionCount: Int!
+  myUnreadResearchReviewCount: Int!
   myUnreadResearchSubscriptionCount: Int!
   news(input: NewsBrowseInput): NumberedNewsPage!
+  newsCalendar(from: DateTime!, to: DateTime!): [NewsEditorialArticle!]!
+  newsCategories: [NewsCategoryOption!]!
   newsComments(articleId: ID!, page: Int! = 1, pageSize: Int): NewsCommentsPage!
   newsDiscussionTopic(articleId: ID!): ForumTopic
+  newsEditorialAccess: NewsEditorialAccess!
   newsEditorialArticle(articleId: ID!): NewsEditorialArticle!
   newsNavigation(articleId: ID!): NewsNavigation!
   newsRatingVotes(articleId: ID!, page: Int! = 1, pageSize: Int! = 20): NewsRatingVotePage!
@@ -3362,6 +3528,21 @@ type ResearchManualEntry {
   title: String!
 }
 
+type ResearchMentionNotification {
+  actorId: ID!
+  id: ID!
+  occurredAt: DateTime!
+  pageId: ID!
+  readAt: DateTime
+  sourceRevisionId: ID!
+}
+
+type ResearchMentionNotificationPage {
+  items: [ResearchMentionNotification!]!
+  total: Int!
+  unread: Int!
+}
+
 input ResearchMoveNavigationInput {
   expectedParentId: ID
   expectedPosition: Int!
@@ -3479,6 +3660,22 @@ type ResearchReviewItem {
   id: ID!
   number: Int!
   pageId: ID!
+}
+
+type ResearchReviewNotification {
+  actorId: ID!
+  id: ID!
+  kind: String!
+  occurredAt: DateTime!
+  pageId: ID!
+  readAt: DateTime
+  revisionId: ID!
+}
+
+type ResearchReviewNotificationPage {
+  items: [ResearchReviewNotification!]!
+  total: Int!
+  unread: Int!
 }
 
 type ResearchRevisionComparison {
@@ -3680,15 +3877,21 @@ input SaveForumSettingsInput {
 }
 
 input SaveNewsDraftInput {
+  allowComments: Boolean = true
   articleId: ID!
+  authorId: ID
   baseVersion: Int!
+  categoryId: ID
   changeSummary: String
   coverMediaId: ID
   documentJson: String!
   language: String!
   postType: NewsPostType!
+  scheduledFor: DateTime
+  shortDocumentJson: String
   shortText: String!
   slug: String!
+  tagNames: [String!]
   templateDataJson: String
   title: String!
   visibility: NewsVisibility!
@@ -3724,6 +3927,10 @@ type SearchPage {
   categories: [SearchCategoryCount!]!
   items: [SearchHit!]!
   total: Int!
+}
+
+input SetAdminUserPasswordInput {
+  password: String!
 }
 
 input SetNewsPinInput {
@@ -3855,6 +4062,17 @@ type TwoFactorSetupModel {
 type TwoFactorStatusModel {
   enabled: Boolean!
   recoveryCodesRemaining: Int!
+}
+
+input UpdateAdminUserInput {
+  bio: String
+  displayName: String
+  interests: [String!]
+  location: String
+  status: String
+  technologies: [String!]
+  username: String
+  website: String
 }
 
 input UpdateCommunityPointRuleInput {
