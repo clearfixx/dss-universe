@@ -133,6 +133,8 @@ jobs:
           node-version-file: .node-version
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: Build frontend dependencies
+        run: pnpm exec turbo run build --filter=@dss/web^...
       - run: pnpm --filter @dss/web exec playwright install --with-deps chromium
       - run: pnpm --filter @dss/web test:e2e --retries=0 --workers=2 --forbid-only
       - name: Upload Web failure evidence
