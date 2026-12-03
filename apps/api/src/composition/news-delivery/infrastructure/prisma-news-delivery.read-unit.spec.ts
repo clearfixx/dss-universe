@@ -153,14 +153,19 @@ function harness() {
     ratingPage: jest.fn().mockResolvedValue(votePage),
     commentsPage: jest.fn().mockResolvedValue(commentPage),
   };
+  const access = { audience: jest.fn().mockResolvedValue(null) };
+  const subjects = { getAccessProfileByUserId: jest.fn() };
+  const visibility = {
+    categoryVisibilityFacts: jest.fn().mockResolvedValue([]),
+  };
   const reader = new PrismaNewsDeliveryReadUnit(
     prisma,
     news as unknown as PrismaNewsDeliveryRepository,
     profiles,
     interactions,
-    { audience: jest.fn().mockResolvedValue(null) } as never,
-    { getAccessProfileByUserId: jest.fn() },
-    { categoryVisibilityFacts: jest.fn().mockResolvedValue([]) } as never,
+    access as never,
+    subjects,
+    visibility as never,
   );
   return {
     reader,
@@ -170,6 +175,9 @@ function harness() {
     news,
     profiles,
     interactions,
+    access,
+    subjects,
+    visibility,
     record,
     page,
     number,
@@ -342,4 +350,88 @@ describe('PrismaNewsDeliveryReadUnit', () => {
       ).rejects.toThrow('actor evidence is incomplete');
     },
   );
+  describe('category visibility scope of News reads', () => {
+    const hiddenIn = (h: ReturnType<typeof harness>) =>
+      (h.news.browseShort.mock.calls[0] as unknown[])[1] as {
+        hiddenCategoryIds: string[];
+      };
+
+    it('excludes nothing when every category is active and public', async () => {
+      const h = harness();
+      h.visibility.categoryVisibilityFacts.mockResolvedValue([
+        { id: 'open', isActive: true, accessMode: 'PUBLIC', audienceKeys: [] },
+      ]);
+      await h.reader.browseShort({ first: 3 });
+      expect(hiddenIn(h).hiddenCategoryIds).toEqual([]);
+    });
+
+    it('hides switched-off and restricted categories from guests', async () => {
+      const h = harness();
+      h.visibility.categoryVisibilityFacts.mockResolvedValue([
+        { id: 'off', isActive: false, accessMode: 'PUBLIC', audienceKeys: [] },
+        {
+          id: 'staff',
+          isActive: true,
+          accessMode: 'RESTRICTED',
+          audienceKeys: ['role:moderator'],
+        },
+        { id: 'open', isActive: true, accessMode: 'PUBLIC', audienceKeys: [] },
+      ]);
+      await h.reader.browseShort({ first: 3 });
+      expect(hiddenIn(h).hiddenCategoryIds).toEqual(['off', 'staff']);
+    });
+
+    it('shows a restricted category to a viewer in its audience group', async () => {
+      const h = harness();
+      h.access.audience.mockResolvedValue({ groups: ['role:moderator'] });
+      h.subjects.getAccessProfileByUserId.mockResolvedValue({
+        permissions: [],
+        roles: [],
+      });
+      h.visibility.categoryVisibilityFacts.mockResolvedValue([
+        {
+          id: 'staff',
+          isActive: true,
+          accessMode: 'RESTRICTED',
+          audienceKeys: ['role:moderator'],
+        },
+        { id: 'off', isActive: false, accessMode: 'PUBLIC', audienceKeys: [] },
+      ]);
+      await h.reader.browseShort({ first: 3, viewerId: 'viewer' });
+      expect(hiddenIn(h).hiddenCategoryIds).toEqual(['off']);
+    });
+
+    it('hides a restricted category from a viewer with no eligible audience', async () => {
+      const h = harness();
+      h.access.audience.mockResolvedValue(null);
+      h.subjects.getAccessProfileByUserId.mockResolvedValue({
+        permissions: [],
+        roles: [],
+      });
+      h.visibility.categoryVisibilityFacts.mockResolvedValue([
+        {
+          id: 'staff',
+          isActive: true,
+          accessMode: 'RESTRICTED',
+          audienceKeys: ['role:moderator'],
+        },
+      ]);
+      await h.reader.browseShort({ first: 3, viewerId: 'viewer' });
+      expect(hiddenIn(h).hiddenCategoryIds).toEqual(['staff']);
+    });
+
+    it('lets a News administrator see switched-off and restricted categories', async () => {
+      const h = harness();
+      h.access.audience.mockResolvedValue({ groups: [] });
+      h.subjects.getAccessProfileByUserId.mockResolvedValue({
+        permissions: ['news.taxonomy.manage'],
+        roles: ['admin'],
+      });
+      h.visibility.categoryVisibilityFacts.mockResolvedValue([
+        { id: 'off', isActive: false, accessMode: 'PUBLIC', audienceKeys: [] },
+      ]);
+      await h.reader.browseShort({ first: 3, viewerId: 'admin' });
+      expect(hiddenIn(h).hiddenCategoryIds).toEqual([]);
+    });
+  });
 });

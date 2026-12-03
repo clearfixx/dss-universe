@@ -299,4 +299,27 @@ describe('PrismaNewsSearchSession', () => {
     ).rejects.toThrow('Synthetic database failure');
     expect(read).not.toHaveBeenCalled();
   });
+  it('maps category visibility facts with audience keys for viewer scoping', async () => {
+    const h = harness();
+    const tx = {
+      newsCategory: {
+        findMany: jest.fn().mockResolvedValue([
+          {
+            id: 'c1',
+            isActive: true,
+            accessMode: 'RESTRICTED',
+            audience: [{ subjectKey: 'role:moderator' }],
+          },
+        ]),
+      },
+    } as unknown as Prisma.TransactionClient;
+    await expect(h.session.categoryVisibilityFacts(tx)).resolves.toEqual([
+      {
+        id: 'c1',
+        isActive: true,
+        accessMode: 'RESTRICTED',
+        audienceKeys: ['role:moderator'],
+      },
+    ]);
+  });
 });
