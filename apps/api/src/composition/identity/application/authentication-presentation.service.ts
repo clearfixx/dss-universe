@@ -23,10 +23,17 @@
  * 🚀 Build. Share. Grow.
  * ===============================================================
  */
-import { Inject, Injectable, UnauthorizedException } from '@nestjs/common';
+import {
+  Inject,
+  Injectable,
+  Logger,
+  ServiceUnavailableException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import {
   AUTHENTICATION_FLOWS,
   AUTH_ERRORS,
+  InvalidCredentialsException,
   type AuthenticationFlows,
   type AuthenticationResult,
   type AuthClient,
@@ -43,6 +50,8 @@ import {
 
 @Injectable()
 export class AuthenticationPresentationService {
+  private readonly logger = new Logger(AuthenticationPresentationService.name);
+
   constructor(
     @Inject(AUTHENTICATION_FLOWS) private readonly auth: AuthenticationFlows,
     @Inject(VIEWER_PROFILE_READER)
@@ -77,9 +86,23 @@ export class AuthenticationPresentationService {
   async refresh(input: Readonly<{ refreshToken: string }>) {
     try {
       return await this.compose(await this.auth.refresh(input));
-    } catch {
-      // Preserve the existing refresh endpoint's uniform denial contract.
-      throw new UnauthorizedException(AUTH_ERRORS.INVALID_CREDENTIALS);
+    } catch (failure) {
+      // Rejected credentials and a missing profile share one uniform denial.
+      if (
+        failure instanceof InvalidCredentialsException ||
+        failure instanceof UnauthorizedException
+      ) {
+        throw new UnauthorizedException(AUTH_ERRORS.INVALID_CREDENTIALS);
+      }
+      // Anything else is an infrastructure failure, not a rejected session:
+      // the cause stays in server logs and the client gets a retryable answer.
+      this.logger.error(
+        'Refresh failed for an infrastructure reason',
+        failure instanceof Error ? failure.stack : String(failure),
+      );
+      throw new ServiceUnavailableException(
+        AUTH_ERRORS.TEMPORARILY_UNAVAILABLE,
+      );
     }
   }
   async reactivateAccount(input: LoginCredentials, client: AuthClient = {}) {

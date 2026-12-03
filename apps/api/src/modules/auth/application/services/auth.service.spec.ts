@@ -334,6 +334,68 @@ describe('AuthService', () => {
     ).rejects.toBeInstanceOf(InvalidCredentialsException);
   });
 
+  describe('refresh during infrastructure failures', () => {
+    const payload = { sub: 'subject', sid: 'session', ver: 1 };
+
+    beforeEach(() => {
+      tokenService.verifyRefreshToken.mockResolvedValue(payload);
+      accountCredentials.findById.mockResolvedValue(credentials);
+      sessions.findActive.mockResolvedValue({
+        id: 'session',
+        userId: credentials.id,
+        tokenHash: 'private-token-hash',
+        userAgent: null,
+        ipAddress: null,
+        expiresAt: new Date('2099-01-01'),
+        revokedAt: null,
+        createdAt: new Date('2026-01-01'),
+        updatedAt: new Date('2026-01-01'),
+      });
+      passwordHashService.compare.mockResolvedValue(true);
+      tokenService.generateTokens.mockResolvedValue({
+        accessToken: 'access',
+        refreshToken: 'refresh',
+      });
+      passwordHashService.hash.mockResolvedValue('hash');
+    });
+
+    it('propagates a database failure instead of reporting a denial', async () => {
+      const dbDown = new Error('database unavailable');
+      accountCredentials.findById.mockRejectedValue(dbDown);
+
+      await expect(
+        service.refresh({ refreshToken: 'valid-refresh-token' }),
+      ).rejects.toBe(dbDown);
+      expect(sessions.rotate.mock.calls).toHaveLength(0);
+    });
+
+    it('propagates a session lookup failure instead of reporting a denial', async () => {
+      const dbDown = new Error('connection reset');
+      sessions.findActive.mockRejectedValue(dbDown);
+
+      await expect(
+        service.refresh({ refreshToken: 'valid-refresh-token' }),
+      ).rejects.toBe(dbDown);
+    });
+
+    it('still denies a revoked or inactive session as invalid credentials', async () => {
+      sessions.findActive.mockResolvedValue(null);
+
+      await expect(
+        service.refresh({ refreshToken: 'valid-refresh-token' }),
+      ).rejects.toBeInstanceOf(InvalidCredentialsException);
+    });
+
+    it('still denies a refresh token whose hash no longer matches', async () => {
+      passwordHashService.compare.mockResolvedValue(false);
+
+      await expect(
+        service.refresh({ refreshToken: 'stale-refresh-token' }),
+      ).rejects.toBeInstanceOf(InvalidCredentialsException);
+      expect(sessions.rotate.mock.calls).toHaveLength(0);
+    });
+  });
+
   it('deactivates an active account only after password confirmation', async () => {
     accountCredentials.findById.mockResolvedValue(credentials);
     passwordHashService.compare.mockResolvedValue(true);

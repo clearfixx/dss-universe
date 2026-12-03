@@ -158,50 +158,53 @@ export class AuthService implements AuthenticationFlows {
   }
 
   async refresh(dto: RefreshTokenDto) {
+    // Only a bad, expired or malformed token is a rejected session. Failures
+    // of the database or other infrastructure below propagate unchanged, so a
+    // temporary outage never signs anyone out.
+    const payload = await this.verifyRefreshPayload(dto.refreshToken);
+
+    const [user, session] = await Promise.all([
+      this.accountCredentials.findById(payload.sub),
+      this.sessions.findActive(payload.sid, payload.sub),
+    ]);
+
+    if (
+      !user ||
+      user.status !== 'ACTIVE' ||
+      user.authVersion !== payload.ver ||
+      !session
+    ) {
+      throw new InvalidCredentialsException();
+    }
+
+    const isRefreshTokenValid = await this.passwordHashService.compare(
+      dto.refreshToken,
+      session.tokenHash,
+    );
+
+    if (!isRefreshTokenValid) {
+      throw new InvalidCredentialsException();
+    }
+
+    const tokens = await this.tokenService.generateTokens(
+      {
+        id: user.id,
+        email: user.email,
+        authVersion: user.authVersion,
+      },
+      session.id,
+    );
+    const tokenHash = await this.passwordHashService.hash(tokens.refreshToken);
+    await this.sessions.rotate(session.id, user.id, tokenHash);
+    return {
+      subjectId: user.id,
+      tokens,
+    };
+  }
+
+  private async verifyRefreshPayload(refreshToken: string) {
     try {
-      const payload = await this.tokenService.verifyRefreshToken(
-        dto.refreshToken,
-      );
-
-      const [user, session] = await Promise.all([
-        this.accountCredentials.findById(payload.sub),
-        this.sessions.findActive(payload.sid, payload.sub),
-      ]);
-
-      if (
-        !user ||
-        user.status !== 'ACTIVE' ||
-        user.authVersion !== payload.ver ||
-        !session
-      ) {
-        throw new InvalidCredentialsException();
-      }
-
-      const isRefreshTokenValid = await this.passwordHashService.compare(
-        dto.refreshToken,
-        session.tokenHash,
-      );
-
-      if (!isRefreshTokenValid) {
-        throw new InvalidCredentialsException();
-      }
-
-      const tokens = await this.tokenService.generateTokens(
-        {
-          id: user.id,
-          email: user.email,
-          authVersion: user.authVersion,
-        },
-        session.id,
-      );
-      const tokenHash = await this.passwordHashService.hash(
-        tokens.refreshToken,
-      );
-      await this.sessions.rotate(session.id, user.id, tokenHash);
-      return {
-        subjectId: user.id,
-        tokens,
-      };
+      return await this.tokenService.verifyRefreshToken(refreshToken);
     } catch {
       throw new InvalidCredentialsException();
     }

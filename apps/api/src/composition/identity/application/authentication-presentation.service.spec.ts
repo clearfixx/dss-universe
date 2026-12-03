@@ -11,10 +11,15 @@
  * 🚀 Build. Share. Grow.
  * ===============================================================
  */
-import { UnauthorizedException } from '@nestjs/common';
-import type {
-  AuthenticationFlows,
-  AuthenticationResult,
+import {
+  ServiceUnavailableException,
+  UnauthorizedException,
+} from '@nestjs/common';
+import {
+  AUTH_ERRORS,
+  InvalidCredentialsException,
+  type AuthenticationFlows,
+  type AuthenticationResult,
 } from '@api/modules/auth';
 import type { ViewerProfile, ViewerProfileReader } from '@api/modules/users';
 import type { RegistrationTransaction } from './contracts/registration-transaction.contract';
@@ -172,10 +177,38 @@ describe('AuthenticationPresentationService', () => {
     ).rejects.toBe(error);
   });
 
-  it('preserves uniform refresh denial when profile infrastructure fails', async () => {
-    profiles.findById.mockRejectedValue(new Error('database unavailable'));
-    await expect(service.refresh({ refreshToken: 'old' })).rejects.toThrow(
-      'Invalid email or password',
+  it('keeps the session when profile infrastructure fails, without leaking the cause', async () => {
+    profiles.findById.mockRejectedValue(
+      new Error('connect ECONNREFUSED 10.0.0.5:5432'),
     );
+    const failure = await service
+      .refresh({ refreshToken: 'old' })
+      .catch((error: unknown) => error);
+    expect(failure).toBeInstanceOf(ServiceUnavailableException);
+    expect((failure as Error).message).toBe(
+      AUTH_ERRORS.TEMPORARILY_UNAVAILABLE,
+    );
+    expect((failure as Error).message).not.toMatch(
+      /ECONNREFUSED|5432|database/i,
+    );
+  });
+
+  it('keeps the uniform denial for a rejected refresh credential', async () => {
+    auth.refresh.mockRejectedValue(new InvalidCredentialsException());
+    await expect(service.refresh({ refreshToken: 'expired' })).rejects.toThrow(
+      AUTH_ERRORS.INVALID_CREDENTIALS,
+    );
+    await expect(
+      service.refresh({ refreshToken: 'expired' }),
+    ).rejects.toBeInstanceOf(UnauthorizedException);
+  });
+
+  it('turns an infrastructure failure inside the auth flow into unavailable, not denial', async () => {
+    auth.refresh.mockRejectedValue(new Error('Prisma: pool timeout'));
+    const failure = await service
+      .refresh({ refreshToken: 'old' })
+      .catch((error: unknown) => error);
+    expect(failure).toBeInstanceOf(ServiceUnavailableException);
+    expect(failure).not.toBeInstanceOf(UnauthorizedException);
   });
 });
