@@ -34,6 +34,7 @@ import {
   Link2,
   Mail,
   MessagesSquare,
+  Palette,
   Rocket,
   Search,
   Server,
@@ -134,6 +135,7 @@ export const COMMAND_DECK_GROUPS: readonly CommandDeckGroup[] = [
         href: "/command-deck/settings",
         matches: ["/command-deck/settings"],
       },
+      { label: "UI Kit", icon: Palette, href: "/command-deck/design/ui-kit" },
     ],
   },
 ];

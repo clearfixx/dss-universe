@@ -23,6 +23,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { DesignScope } from "@/components/ui/design-scope";
 import { DssApplicationShell } from "@/components/shell/session-application-shell";
 import {
   FORUM_PAGE_SIZE,
@@ -130,16 +131,17 @@ export default async function ForumTrashRoute({ searchParams }: Props) {
         { label: "Кошик" },
       ]}
     >
+      <DesignScope revision="kanagawa">
       <div className="space-y-5">
         <header className="flex items-center gap-4">
-          <span className="hidden size-14 items-center justify-center rounded-2xl bg-primary/25 text-violet-200 sm:flex">
+          <span className="hidden size-14 items-center justify-center rounded-2xl bg-primary/25 text-link sm:flex">
             <Trash2 className="size-7" aria-hidden="true" />
           </span>
           <div>
             <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
               Кошик
             </h1>
-            <p className="text-sm text-slate-400">
+            <p className="text-sm text-muted-foreground">
               Видалені теми та дописи ваших розділів. {retentionNote(retention)}
             </p>
           </div>
@@ -147,7 +149,7 @@ export default async function ForumTrashRoute({ searchParams }: Props) {
 
         <nav
           aria-label="Кошик"
-          className="flex items-center overflow-x-auto border-b border-white/[0.07]"
+          className="flex items-center overflow-x-auto border-b border-border"
         >
           {tabs.map((item) => (
             <Link
@@ -156,19 +158,19 @@ export default async function ForumTrashRoute({ searchParams }: Props) {
               aria-current={item.id === tab ? "page" : undefined}
               className={`relative inline-flex h-11 shrink-0 items-center gap-2 px-4 text-sm ${
                 item.id === tab
-                  ? "font-semibold text-white after:absolute after:inset-x-3 after:bottom-0 after:h-0.5 after:rounded-full after:bg-violet-500"
-                  : "text-slate-400 hover:text-white"
+                  ? "font-semibold text-white after:absolute after:inset-x-3 after:bottom-0 after:h-0.5 after:rounded-full after:bg-primary"
+                  : "text-muted-foreground hover:text-white"
               }`}
             >
               {item.label}
-              <span className="rounded-md bg-white/[0.07] px-1.5 text-xs">
+              <span className="rounded-md bg-secondary px-1.5 text-xs">
                 {forumCount(item.total ?? 0)}
               </span>
             </Link>
           ))}
           <Link
             href="/community/moderation/journal"
-            className="ml-auto inline-flex h-11 shrink-0 items-center px-4 text-sm text-violet-300 hover:underline"
+            className="ml-auto inline-flex h-11 shrink-0 items-center px-4 text-sm text-link hover:underline"
           >
             Журнал дій
           </Link>
@@ -186,7 +188,7 @@ export default async function ForumTrashRoute({ searchParams }: Props) {
             <label className="relative">
               <span className="sr-only">Пошук у кошику</span>
               <Search
-                className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400"
+                className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
                 aria-hidden="true"
               />
               <input
@@ -195,7 +197,7 @@ export default async function ForumTrashRoute({ searchParams }: Props) {
                 defaultValue={search}
                 maxLength={100}
                 placeholder="Пошук у кошику…"
-                className="h-10 w-full rounded-lg border border-white/10 bg-card pr-3 pl-9 text-sm text-white placeholder:text-slate-500 focus:border-violet-400 focus:outline-none"
+                className="h-10 w-full rounded-md border border-input bg-field pr-3 pl-9 text-sm text-white placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40 focus:outline-none"
               />
             </label>
             <label>
@@ -203,7 +205,7 @@ export default async function ForumTrashRoute({ searchParams }: Props) {
               <select
                 name="forum"
                 defaultValue={forumId ?? ""}
-                className="h-10 w-full rounded-lg border border-white/10 bg-card px-3 text-sm text-white focus:border-violet-400 focus:outline-none"
+                className="h-10 w-full rounded-md border border-input bg-field px-3 text-sm text-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40 focus:outline-none"
               >
                 <option value="">Усі розділи</option>
                 {options.map((option) => (
@@ -215,7 +217,7 @@ export default async function ForumTrashRoute({ searchParams }: Props) {
             </label>
             <button
               type="submit"
-              className="h-10 rounded-lg bg-primary px-5 text-sm font-semibold text-white hover:bg-violet-500"
+              className="h-10 rounded-md bg-primary px-5 text-sm font-semibold text-primary-foreground hover:bg-primary/90"
             >
               Застосувати
             </button>
@@ -223,13 +225,13 @@ export default async function ForumTrashRoute({ searchParams }: Props) {
         )}
 
         {!list ? (
-          <div className="rounded-xl border border-white/[0.07] bg-card">
+          <div className="rounded-card border border-border bg-card">
             <ForumStatePanel icon={<Trash2 />} title="Немає доступу до розділу">
               Ви не модеруєте цей розділ. Оберіть інший або «Усі розділи».
             </ForumStatePanel>
           </div>
         ) : list.items.length === 0 ? (
-          <div className="rounded-xl border border-white/[0.07] bg-card">
+          <div className="rounded-card border border-border bg-card">
             <ForumStatePanel
               icon={<Trash2 />}
               title={
@@ -274,19 +276,19 @@ export default async function ForumTrashRoute({ searchParams }: Props) {
               <Link
                 href={href(page - 1)}
                 aria-label="Попередня сторінка"
-                className="flex size-9 items-center justify-center rounded-lg border border-white/10 hover:border-violet-400"
+                className="flex size-9 items-center justify-center rounded-md border border-border hover:bg-secondary"
               >
                 <ChevronLeft className="size-4" aria-hidden="true" />
               </Link>
             ) : null}
-            <span className="text-sm text-slate-300">
+            <span className="text-sm text-foreground">
               Сторінка {page} з {pages}
             </span>
             {page < pages ? (
               <Link
                 href={href(page + 1)}
                 aria-label="Наступна сторінка"
-                className="flex size-9 items-center justify-center rounded-lg border border-white/10 hover:border-violet-400"
+                className="flex size-9 items-center justify-center rounded-md border border-border hover:bg-secondary"
               >
                 <ChevronRight className="size-4" aria-hidden="true" />
               </Link>
@@ -294,6 +296,7 @@ export default async function ForumTrashRoute({ searchParams }: Props) {
           </nav>
         ) : null}
       </div>
+      </DesignScope>
     </DssApplicationShell>
   );
 }

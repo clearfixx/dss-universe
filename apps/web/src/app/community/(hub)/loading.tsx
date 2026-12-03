@@ -13,8 +13,9 @@
  * 🚀 Build. Share. Grow.
  * ===============================================================
  */
+import { DesignScope } from "@/components/ui/design-scope";
 import { ForumPageSkeleton } from "@/features/forum/forum-states";
 
 export default function CommunityLoading() {
-  return <ForumPageSkeleton />;
+  return <DesignScope revision="kanagawa"><ForumPageSkeleton /></DesignScope>;
 }

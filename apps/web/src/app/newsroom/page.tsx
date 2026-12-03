@@ -1,5 +1,6 @@
 import { DssApplicationShell } from "@/components/shell/session-application-shell";
-import { ErrorState } from "@/components/states/async-states";
+import { DesignScope } from "@/components/ui/design-scope";
+import { Alert, AlertTitle, AlertDescription } from "@/components/ui/feedback";
 import { parseCalendarMonth } from "@/features/newsroom/news-calendar";
 import {
   loadEditorialNews,
@@ -35,10 +36,12 @@ export default async function NewsroomPage({
           <NewsroomList page={page} />
         </div>
       ) : (
-        <ErrorState
-          title="Newsroom недоступний"
-          description="Увійдіть, щоб створювати новини та працювати з редакційною чергою."
-        />
+        <DesignScope revision="kanagawa" className="mx-auto max-w-6xl">
+          <Alert variant="warning" role="alert">
+            <AlertTitle>Newsroom недоступний</AlertTitle>
+            <AlertDescription>Увійдіть, щоб створювати новини та працювати з редакційною чергою.</AlertDescription>
+          </Alert>
+        </DesignScope>
       )}
     </DssApplicationShell>
   );

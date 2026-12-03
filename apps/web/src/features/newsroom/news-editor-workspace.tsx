@@ -10,7 +10,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
-import { Checkbox, NativeSelect, StatusNote } from "./newsroom-form-controls";
+import { DesignScope } from "@/components/ui/design-scope";
+import { Checkbox, NativeSelect } from "@/components/ui/choice-fields";
+import { Alert } from "@/components/ui/feedback";
+import { editorialStatus } from "./editorial-status";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -350,7 +353,7 @@ export function NewsEditorWorkspace({
 
   return (
     <div className="mx-auto max-w-7xl space-y-6">
-      <div>
+      <DesignScope revision="kanagawa" className="bg-transparent">
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <Link
@@ -365,8 +368,8 @@ export function NewsEditorWorkspace({
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {article ? (
-            <Badge variant="outline">
-              {status} · v{currentVersion}
+            <Badge variant={editorialStatus(status).variant}>
+              {editorialStatus(status).label} · v{currentVersion}
             </Badge>
           ) : (
             <Badge>Нова чернетка</Badge>
@@ -377,10 +380,10 @@ export function NewsEditorWorkspace({
           </Button>
         </div>
       </header>
-      </div>
+      </DesignScope>
       <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,1fr)_21rem]">
         <section aria-label="Редагування матеріалу" className="min-w-0 space-y-4 rounded-card border border-border bg-card p-4 sm:p-6">
-          <div className="space-y-4">
+          <DesignScope revision="kanagawa" className="space-y-4 bg-transparent">
           <div className="grid gap-4 md:grid-cols-2">
             <label className="block min-w-0 space-y-2 text-sm font-medium">
               Заголовок
@@ -422,7 +425,7 @@ export function NewsEditorWorkspace({
               {shortText.length} з 500 символів. Коротке текстове вступне речення для списків.
             </span>
           </div>
-          </div>
+          </DesignScope>
           <DssEditor
             profile="NEWS"
             permissions={["MEDIA_UPLOAD", "CONTENT_GATE_CONFIGURE"]}
@@ -433,7 +436,7 @@ export function NewsEditorWorkspace({
           />
         </section>
         <aside className="min-w-0">
-          <div className="space-y-4">
+          <DesignScope revision="kanagawa" className="space-y-4 bg-transparent">
           <section className="space-y-4 rounded-card border border-border bg-card p-5">
             <h2 className="font-heading text-xl font-semibold">Параметри</h2>
             {access.canPublish ? (
@@ -926,9 +929,9 @@ export function NewsEditorWorkspace({
             </section>
           ) : null}
           {message ? (
-            <StatusNote>{message}</StatusNote>
+            <Alert role="status">{message}</Alert>
           ) : null}
-          </div>
+          </DesignScope>
         </aside>
       </div>
     </div>

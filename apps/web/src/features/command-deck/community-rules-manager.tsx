@@ -65,7 +65,7 @@ export function CommunityRulesManager({
     <div className="space-y-5">
       <header>
         <h1 className="text-2xl font-bold">Правила спільноти</h1>
-        <p className="mt-1 text-sm text-slate-400">
+        <p className="mt-1 text-sm text-muted-foreground">
           Пронумеровані пункти, на які посилається бан. Пункт не видаляється, а
           вимикається: давні рішення зберігають своє посилання.
         </p>
@@ -75,15 +75,15 @@ export function CommunityRulesManager({
         <Card
           title={`Пункти (${rules.length})`}
           icon={
-            <ScrollText className="size-4 text-violet-300" aria-hidden="true" />
+            <ScrollText className="size-4 text-link" aria-hidden="true" />
           }
         >
           {rules.length === 0 ? (
-            <p className="text-sm text-slate-400">
+            <p className="text-sm text-muted-foreground">
               Правил ще немає. Додайте перший пункт.
             </p>
           ) : (
-            <ul className="divide-y divide-white/[0.06]">
+            <ul className="divide-y divide-border">
               {rules.map((rule) => (
                 <li
                   key={rule.id}
@@ -91,13 +91,13 @@ export function CommunityRulesManager({
                     rule.active ? "" : "opacity-55"
                   }`}
                 >
-                  <span className="w-14 shrink-0 font-semibold tabular-nums text-violet-200">
+                  <span className="w-14 shrink-0 font-semibold tabular-nums text-link">
                     {rule.code}
                   </span>
-                  <p className="min-w-0 flex-1 whitespace-pre-line break-words text-sm text-slate-200">
+                  <p className="min-w-0 flex-1 whitespace-pre-line break-words text-sm text-foreground">
                     {rule.text}
                     {rule.active ? null : (
-                      <span className="ml-2 text-xs text-slate-400">
+                      <span className="ml-2 text-xs text-muted-foreground">
                         (вимкнено)
                       </span>
                     )}
@@ -113,7 +113,7 @@ export function CommunityRulesManager({
                       });
                       setError(null);
                     }}
-                    className="shrink-0 text-sm text-violet-300 hover:underline"
+                    className="shrink-0 text-sm text-link hover:underline"
                     aria-label={`Редагувати пункт ${rule.code}`}
                   >
                     Редагувати
@@ -127,7 +127,7 @@ export function CommunityRulesManager({
         <Card title={editing ? "Редагування пункту" : "Новий пункт"}>
           <form onSubmit={submit} className="space-y-3">
             <label className="block space-y-1 text-sm">
-              <span className="text-slate-300">Номер</span>
+              <span className="text-foreground">Номер</span>
               <input
                 value={draft.code}
                 onChange={(event) =>
@@ -140,7 +140,7 @@ export function CommunityRulesManager({
               />
             </label>
             <label className="block space-y-1 text-sm">
-              <span className="text-slate-300">Текст правила</span>
+              <span className="text-foreground">Текст правила</span>
               <textarea
                 value={draft.text}
                 onChange={(event) =>

@@ -39,6 +39,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
+import { DesignScope } from "@/components/ui/design-scope";
 import { DssApplicationShell } from "@/components/shell/session-application-shell";
 import { loadAdminCommandDeckAccess } from "@/features/auth/admin-access";
 import { SectionQuickControls } from "@/features/command-deck/section-quick-controls";
@@ -126,14 +127,14 @@ function Panel({
   more?: { href: string; label: string };
 }) {
   return (
-    <section className="min-w-0 rounded-xl border border-white/[0.07] bg-card">
+    <section className="min-w-0 rounded-card border border-border bg-card">
       <header className="flex items-center gap-2 px-4 pt-3.5 pb-2">
         {icon}
         <h2 className="flex-1 font-semibold">{title}</h2>
         {more ? (
           <Link
             href={more.href}
-            className="text-xs text-violet-300 hover:text-violet-200"
+            className="text-xs text-link hover:text-link"
           >
             {more.label} →
           </Link>
@@ -158,7 +159,7 @@ function TopicLines({
   when: (topic: TopicRow) => unknown;
 }) {
   if (topics.length === 0)
-    return <p className="px-2 py-3 text-sm text-slate-400">{empty}</p>;
+    return <p className="px-2 py-3 text-sm text-muted-foreground">{empty}</p>;
   return (
     <ul>
       {topics.map((topic) => {
@@ -169,7 +170,7 @@ function TopicLines({
             <li key={topic.id}>
               <Link
                 href={`/community/forum/topics/${topic.id}`}
-                className="flex min-w-0 items-center gap-2.5 rounded-lg px-2 py-1.5 hover:bg-white/[0.04]"
+                className="flex min-w-0 items-center gap-2.5 rounded-md px-2 py-1.5 hover:bg-secondary"
               >
                 <ForumAvatar
                   member={who(topic)}
@@ -178,12 +179,12 @@ function TopicLines({
                 <span className="min-w-0 flex-1">
                   <span
                     className={`block truncate text-sm ${
-                      unread ? "font-semibold text-white" : "text-slate-100"
+                      unread ? "font-semibold text-white" : "text-foreground"
                     }`}
                   >
                     {topic.title}
                   </span>
-                  <span className="block truncate text-[11px] text-slate-500">
+                  <span className="block truncate text-[11px] text-muted-foreground">
                     {topic.tags[0] ? `#${topic.tags[0].label} · ` : ""}
                     {replies} {forumPlural(replies, REPLIES)} ·{" "}
                     {forumAgo(when(topic))}
@@ -197,31 +198,31 @@ function TopicLines({
           <li key={topic.id}>
             <Link
               href={`/community/forum/topics/${topic.id}`}
-              className="flex min-w-0 items-center gap-2.5 rounded-lg px-2 py-2 hover:bg-white/[0.04]"
+              className="flex min-w-0 items-center gap-2.5 rounded-md px-2 py-2 hover:bg-secondary"
             >
               <span
                 className={`size-1.5 shrink-0 rounded-full ${
-                  unread ? "bg-violet-400" : "bg-white/15"
+                  unread ? "bg-violet-400" : "bg-secondary"
                 }`}
                 aria-label={unread ? `${unread} непрочитаних` : undefined}
               />
               <ForumAvatar member={who(topic)} className="size-7 text-[10px]" />
-              <span className="min-w-0 flex-1 truncate text-sm text-slate-100">
+              <span className="min-w-0 flex-1 truncate text-sm text-foreground">
                 {topic.title}
               </span>
               {topic.tags[0] ? (
-                <span className="hidden shrink-0 rounded bg-white/[0.06] px-1.5 py-0.5 text-[11px] text-slate-300 sm:inline">
+                <span className="hidden shrink-0 rounded bg-secondary px-1.5 py-0.5 text-[11px] text-foreground sm:inline">
                   {topic.tags[0].label}
                 </span>
               ) : null}
               <span
-                className="flex w-10 shrink-0 items-center justify-end gap-1 text-xs text-slate-400"
+                className="flex w-10 shrink-0 items-center justify-end gap-1 text-xs text-muted-foreground"
                 title="Відповіді"
               >
                 <MessageSquare className="size-3.5" aria-hidden="true" />
                 {replies}
               </span>
-              <span className="hidden w-24 shrink-0 text-right text-xs text-slate-500 sm:block">
+              <span className="hidden w-24 shrink-0 text-right text-xs text-muted-foreground sm:block">
                 {forumAgo(when(topic))}
               </span>
             </Link>
@@ -287,10 +288,10 @@ export default async function CommunityHubRoute({ searchParams }: Props) {
     ["Розділи", stats.forumCount, Layers],
   ];
   const chip = (active: boolean) =>
-    `inline-flex h-9 shrink-0 items-center rounded-lg px-3 text-sm transition ${
+    `inline-flex h-9 shrink-0 items-center rounded-md px-3 text-sm transition ${
       active
-        ? "bg-violet-600 font-semibold text-white"
-        : "bg-white/[0.04] text-slate-300 hover:bg-white/[0.08] hover:text-white"
+        ? "bg-primary font-semibold text-primary-foreground"
+        : "bg-secondary text-foreground hover:bg-secondary hover:text-white"
     }`;
 
   return (
@@ -298,37 +299,38 @@ export default async function CommunityHubRoute({ searchParams }: Props) {
       pageTitle={{ pathname: "/community", title: "Community Hub" }}
       breadcrumbs={[{ label: "Спільнота" }]}
     >
+      <DesignScope revision="kanagawa">
       <div className="space-y-5">
         <section className="py-1">
           <div className="flex flex-col gap-5 lg:flex-row lg:items-start">
             <div className="min-w-0 flex-1 space-y-4">
               <div className="flex items-center gap-4">
-                <span className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-violet-500/20 text-violet-200">
+                <span className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-violet-500/20 text-link">
                   <Users className="size-7" aria-hidden="true" />
                 </span>
                 <div className="min-w-0">
                   <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
                     Community Hub
                   </h1>
-                  <p className="mt-1 text-sm text-slate-300 sm:text-base">
+                  <p className="mt-1 text-sm text-foreground sm:text-base">
                     Обговорення, знання, досвід і спільні проєкти. Будуємо краще
                     ПЗ разом.
                   </p>
                 </div>
               </div>
               <div className="flex flex-wrap items-center gap-x-8 gap-y-3">
-                <dl className="grid w-full grid-cols-2 rounded-xl border border-white/[0.08] bg-card sm:w-auto sm:grid-cols-4">
+                <dl className="grid w-full grid-cols-2 rounded-card border border-border bg-card sm:w-auto sm:grid-cols-4">
                   {counters.map(([label, value, Icon]) => (
                     <div
                       key={label}
-                      className="flex items-center gap-3 border-white/[0.07] px-4 py-2.5 sm:border-l sm:first:border-l-0"
+                      className="flex items-center gap-3 border-border px-4 py-2.5 sm:border-l sm:first:border-l-0"
                     >
                       <Icon
-                        className="size-5 text-violet-300"
+                        className="size-5 text-link"
                         aria-hidden="true"
                       />
                       <div className="flex flex-col-reverse">
-                        <dt className="text-xs text-slate-400">{label}</dt>
+                        <dt className="text-xs text-muted-foreground">{label}</dt>
                         <dd className="text-base leading-tight font-bold">
                           {forumCount(value)}
                         </dd>
@@ -344,7 +346,7 @@ export default async function CommunityHubRoute({ searchParams }: Props) {
             <div className="flex shrink-0 flex-wrap gap-2 lg:w-52 lg:flex-col">
               <Link
                 href={createHref}
-                className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-lg bg-violet-600 px-4 text-sm font-semibold text-white hover:bg-violet-500"
+                className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary/90"
               >
                 <Plus className="size-4" aria-hidden="true" />
                 Створити тему
@@ -352,7 +354,7 @@ export default async function CommunityHubRoute({ searchParams }: Props) {
               {moderation && moderation !== "DENIED" ? (
                 <Link
                   href="/community/moderation"
-                  className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-lg border border-violet-400/40 px-4 text-sm font-semibold text-violet-100 hover:border-violet-300"
+                  className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-md border border-violet-400/40 px-4 text-sm font-semibold text-violet-100 hover:border-border"
                 >
                   <ShieldCheck className="size-4" aria-hidden="true" />
                   Модерація
@@ -366,7 +368,7 @@ export default async function CommunityHubRoute({ searchParams }: Props) {
               {viewer ? null : (
                 <Link
                   href="/register"
-                  className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-lg border border-white/15 px-4 text-sm font-semibold text-white hover:border-violet-400"
+                  className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-md border border-border px-4 text-sm font-semibold text-white hover:border-border"
                 >
                   <UserPlus className="size-4" aria-hidden="true" />
                   Приєднатись
@@ -382,7 +384,7 @@ export default async function CommunityHubRoute({ searchParams }: Props) {
               <Panel
                 title="Останні активності"
                 icon={
-                  <Zap className="size-5 text-violet-300" aria-hidden="true" />
+                  <Zap className="size-5 text-link" aria-hidden="true" />
                 }
               >
                 <TopicLines
@@ -409,7 +411,7 @@ export default async function CommunityHubRoute({ searchParams }: Props) {
                   stacked
                 />
                 {hub.help.total > hub.help.items.length ? (
-                  <p className="px-2 pt-1 text-xs text-slate-500">
+                  <p className="px-2 pt-1 text-xs text-muted-foreground">
                     Ще {hub.help.total - hub.help.items.length}{" "}
                     {forumPlural(hub.help.total - hub.help.items.length, [
                       "питання чекає",
@@ -473,7 +475,7 @@ export default async function CommunityHubRoute({ searchParams }: Props) {
                 </nav>
               ) : null}
               {categories.length === 0 ? (
-                <p className="rounded-xl border border-white/[0.07] bg-card p-6 text-center text-sm text-slate-400">
+                <p className="rounded-card border border-border bg-card p-6 text-center text-sm text-muted-foreground">
                   Розділів поки немає.
                 </p>
               ) : (
@@ -481,17 +483,17 @@ export default async function CommunityHubRoute({ searchParams }: Props) {
                   <details
                     key={category.id}
                     open
-                    className="group/category overflow-hidden rounded-xl border border-white/[0.07] bg-card"
+                    className="group/category overflow-hidden rounded-card border border-border bg-card"
                   >
                     <summary className="flex cursor-pointer list-none flex-wrap items-center gap-x-3 gap-y-1 border-b border-violet-500/30 bg-violet-500/10 px-4 py-3">
                       <ChevronRight
-                        className="size-4 text-violet-300 transition group-open/category:rotate-90"
+                        className="size-4 text-link transition group-open/category:rotate-90"
                         aria-hidden="true"
                       />
                       <h2 className="font-semibold text-white">
                         {category.title}
                       </h2>
-                      <span className="text-xs text-slate-400">категорія</span>
+                      <span className="text-xs text-muted-foreground">категорія</span>
                       <ForumModeratorLine
                         members={category.moderators}
                         label="Модератори категорії"
@@ -523,7 +525,7 @@ export default async function CommunityHubRoute({ searchParams }: Props) {
                         }
                       />
                     ) : (
-                      <p className="p-4 text-sm text-slate-400">
+                      <p className="p-4 text-sm text-muted-foreground">
                         У цій категорії ще немає розділів.
                       </p>
                     )}
@@ -538,7 +540,7 @@ export default async function CommunityHubRoute({ searchParams }: Props) {
                   more={{ href: "/community/following", label: "Усі" }}
                   icon={
                     <BellRing
-                      className="size-5 text-violet-300"
+                      className="size-5 text-link"
                       aria-hidden="true"
                     />
                   }
@@ -556,7 +558,7 @@ export default async function CommunityHubRoute({ searchParams }: Props) {
                 title="Ще без відповідей"
                 icon={
                   <MessageSquareDashed
-                    className="size-5 text-violet-300"
+                    className="size-5 text-link"
                     aria-hidden="true"
                   />
                 }
@@ -579,7 +581,7 @@ export default async function CommunityHubRoute({ searchParams }: Props) {
                 title="Місії спільноти"
                 icon={
                   <Target
-                    className="size-5 text-violet-300"
+                    className="size-5 text-link"
                     aria-hidden="true"
                   />
                 }
@@ -594,17 +596,17 @@ export default async function CommunityHubRoute({ searchParams }: Props) {
                     return (
                       <li
                         key={mission.id}
-                        className="rounded-lg bg-white/[0.03] p-3"
+                        className="rounded-md bg-secondary p-3"
                       >
                         <p className="text-sm font-semibold">{mission.title}</p>
                         {mission.description ? (
-                          <p className="mt-0.5 text-xs text-slate-400">
+                          <p className="mt-0.5 text-xs text-muted-foreground">
                             {mission.description}
                           </p>
                         ) : null}
                         <div className="mt-2 flex items-center gap-3">
                           <span
-                            className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/10"
+                            className="h-1.5 flex-1 overflow-hidden rounded-full bg-secondary"
                             role="progressbar"
                             aria-valuemin={0}
                             aria-valuemax={mission.target}
@@ -616,13 +618,13 @@ export default async function CommunityHubRoute({ searchParams }: Props) {
                               style={{ width: `${percent}%` }}
                             />
                           </span>
-                          <span className="text-xs text-slate-300">
+                          <span className="text-xs text-foreground">
                             {progress == null
                               ? `ціль ${mission.target}`
                               : `${Math.min(progress, mission.target)} / ${mission.target}`}
                           </span>
                         </div>
-                        <p className="mt-1.5 text-[11px] text-slate-500">
+                        <p className="mt-1.5 text-[11px] text-muted-foreground">
                           {MISSION_METRIC[mission.metric]} · до{" "}
                           {DAY_MONTH.format(new Date(String(mission.endsAt)))}
                           {progress == null
@@ -646,7 +648,7 @@ export default async function CommunityHubRoute({ searchParams }: Props) {
                 }
               >
                 {topScorers.length === 0 ? (
-                  <p className="px-2 py-3 text-sm text-slate-400">
+                  <p className="px-2 py-3 text-sm text-muted-foreground">
                     Цього тижня ще ніхто не набрав балів.
                   </p>
                 ) : null}
@@ -656,7 +658,7 @@ export default async function CommunityHubRoute({ searchParams }: Props) {
                       key={entry.userId}
                       className="flex items-center gap-2.5 py-1.5 text-sm"
                     >
-                      <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-white/[0.06] text-xs text-slate-300">
+                      <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-secondary text-xs text-foreground">
                         {entry.rank}
                       </span>
                       <ForumAvatar
@@ -666,7 +668,7 @@ export default async function CommunityHubRoute({ searchParams }: Props) {
                       <span className="min-w-0 flex-1 truncate">
                         {entry.displayName || entry.username}
                       </span>
-                      <span className="text-xs text-slate-300">
+                      <span className="text-xs text-foreground">
                         {forumCount(entry.communityPoints)}
                       </span>
                     </li>
@@ -678,7 +680,7 @@ export default async function CommunityHubRoute({ searchParams }: Props) {
               title="Популярні теги"
               icon={
                 <span
-                  className="text-xl font-bold text-violet-300"
+                  className="text-xl font-bold text-link"
                   aria-hidden="true"
                 >
                   #
@@ -690,17 +692,17 @@ export default async function CommunityHubRoute({ searchParams }: Props) {
                   {hub.forumPopularTags.map((tag) => (
                     <li
                       key={tag.slug}
-                      className="flex min-w-0 items-center justify-between gap-1 rounded-md bg-white/[0.04] px-2 py-1.5 text-xs text-slate-200"
+                      className="flex min-w-0 items-center justify-between gap-1 rounded-md bg-secondary px-2 py-1.5 text-xs text-foreground"
                     >
                       <span className="truncate">#{tag.label}</span>
-                      <span className="text-slate-500">
+                      <span className="text-muted-foreground">
                         {forumCount(tag.topicCount)}
                       </span>
                     </li>
                   ))}
                 </ul>
               ) : (
-                <p className="px-2 py-3 text-sm text-slate-400">
+                <p className="px-2 py-3 text-sm text-muted-foreground">
                   Тегів поки немає.
                 </p>
               )}
@@ -710,7 +712,7 @@ export default async function CommunityHubRoute({ searchParams }: Props) {
                 title="Найближчі події"
                 icon={
                   <CalendarDays
-                    className="size-5 text-violet-300"
+                    className="size-5 text-link"
                     aria-hidden="true"
                   />
                 }
@@ -720,11 +722,11 @@ export default async function CommunityHubRoute({ searchParams }: Props) {
                     const start = new Date(String(event.startsAt));
                     const body = (
                       <>
-                        <span className="flex w-11 shrink-0 flex-col items-center rounded-lg bg-white/[0.06] py-1">
+                        <span className="flex w-11 shrink-0 flex-col items-center rounded-md bg-secondary py-1">
                           <span className="text-base leading-tight font-bold">
                             {start.getDate()}
                           </span>
-                          <span className="text-[10px] text-slate-400">
+                          <span className="text-[10px] text-muted-foreground">
                             {MONTH.format(start)}
                           </span>
                         </span>
@@ -732,7 +734,7 @@ export default async function CommunityHubRoute({ searchParams }: Props) {
                           <span className="block truncate text-sm font-semibold">
                             {event.title}
                           </span>
-                          <span className="block truncate text-xs text-slate-400">
+                          <span className="block truncate text-xs text-muted-foreground">
                             {EVENT_TIME.format(start)} ·{" "}
                             {event.format === "ONLINE"
                               ? "Онлайн"
@@ -748,7 +750,7 @@ export default async function CommunityHubRoute({ searchParams }: Props) {
                             href={event.url}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="flex items-center gap-3 rounded-lg p-1.5 hover:bg-white/[0.04]"
+                            className="flex items-center gap-3 rounded-md p-1.5 hover:bg-secondary"
                           >
                             {body}
                           </a>
@@ -766,6 +768,7 @@ export default async function CommunityHubRoute({ searchParams }: Props) {
           </aside>
         </div>
       </div>
+      </DesignScope>
     </DssApplicationShell>
   );
 }

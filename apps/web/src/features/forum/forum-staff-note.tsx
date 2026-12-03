@@ -24,7 +24,7 @@ export function ForumStaffNote({
   return (
     <aside
       aria-label={tag.tag}
-      className={`flex overflow-hidden rounded-lg bg-slate-950/50 ring-1 ${tag.ring}`}
+      className={`flex overflow-hidden rounded-md bg-slate-950/50 ring-1 ${tag.ring}`}
     >
       <span
         aria-hidden="true"
@@ -35,7 +35,7 @@ export function ForumStaffNote({
       </span>
       <div className="min-w-0 space-y-1 px-3 py-2.5 text-sm sm:px-4">
         <p className="sr-only">{tag.label}:</p>
-        <p className="whitespace-pre-line break-words text-slate-200">
+        <p className="whitespace-pre-line break-words text-foreground">
           {note.body}
         </p>
       </div>

@@ -28,6 +28,7 @@ import {
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { DesignScope } from "@/components/ui/design-scope";
 import { DssApplicationShell } from "@/components/shell/session-application-shell";
 import {
   COMMUNITY_SEARCH_MAX_TERM,
@@ -59,7 +60,7 @@ const SOON_TABS = ["Відповіді", "Учасники", "Теги"] as cons
 
 function Excerpt({ text, term }: { text: string; term: string }) {
   return (
-    <p className="mt-1 line-clamp-2 text-sm text-slate-400">
+    <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">
       {searchSegments(text, term).map((segment, index) =>
         segment.match ? (
           <mark
@@ -118,6 +119,7 @@ export default async function CommunitySearchRoute({ searchParams }: Props) {
         { label: "Пошук" },
       ]}
     >
+      <DesignScope revision="kanagawa">
       <div className="mx-auto max-w-5xl space-y-5">
         <header className="space-y-3">
           <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
@@ -131,7 +133,7 @@ export default async function CommunitySearchRoute({ searchParams }: Props) {
             <label className="relative min-w-60 flex-1">
               <span className="sr-only">Що шукаємо</span>
               <Search
-                className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400"
+                className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
                 aria-hidden="true"
               />
               <input
@@ -140,7 +142,7 @@ export default async function CommunitySearchRoute({ searchParams }: Props) {
                 defaultValue={term}
                 maxLength={COMMUNITY_SEARCH_MAX_TERM}
                 placeholder="Теми, новини…"
-                className="h-11 w-full rounded-lg border border-white/10 bg-card pr-3 pl-9 text-sm text-white placeholder:text-slate-500 focus:border-violet-400 focus:outline-none"
+                className="h-11 w-full rounded-md border border-input bg-field pr-3 pl-9 text-sm text-foreground placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40 focus:outline-none"
               />
             </label>
             {tab !== "topics" ? (
@@ -148,7 +150,7 @@ export default async function CommunitySearchRoute({ searchParams }: Props) {
             ) : null}
             <button
               type="submit"
-              className="h-11 rounded-lg bg-primary px-5 text-sm font-semibold text-white hover:bg-violet-500"
+              className="h-11 rounded-md bg-primary px-5 text-sm font-semibold text-primary-foreground hover:bg-primary/90"
             >
               Шукати
             </button>
@@ -156,7 +158,7 @@ export default async function CommunitySearchRoute({ searchParams }: Props) {
         </header>
 
         {!term || !data || !list ? (
-          <div className="rounded-xl border border-white/[0.07] bg-card">
+          <div className="rounded-card border border-border bg-card">
             <ForumStatePanel icon={<Search />} title="Введіть запит">
               Шукаємо в назвах і текстах тем форуму та в новинах.
             </ForumStatePanel>
@@ -165,7 +167,7 @@ export default async function CommunitySearchRoute({ searchParams }: Props) {
           <>
             <nav
               aria-label="Тип результатів"
-              className="flex overflow-x-auto border-b border-white/[0.07]"
+              className="flex overflow-x-auto border-b border-border"
             >
               {tabs.map(([id, label, total]) => (
                 <Link
@@ -174,12 +176,12 @@ export default async function CommunitySearchRoute({ searchParams }: Props) {
                   aria-current={tab === id ? "page" : undefined}
                   className={`relative inline-flex h-11 shrink-0 items-center gap-2 px-4 text-sm ${
                     tab === id
-                      ? "font-semibold text-white after:absolute after:inset-x-3 after:bottom-0 after:h-0.5 after:rounded-full after:bg-violet-500"
-                      : "text-slate-300 hover:text-white"
+                      ? "font-semibold text-white after:absolute after:inset-x-3 after:bottom-0 after:h-0.5 after:rounded-full after:bg-primary"
+                      : "text-foreground hover:text-white"
                   }`}
                 >
                   {label}
-                  <span className="rounded-md bg-white/[0.07] px-1.5 text-xs">
+                  <span className="rounded-md bg-secondary px-1.5 text-xs">
                     {forumCount(total ?? 0)}
                   </span>
                 </Link>
@@ -189,19 +191,19 @@ export default async function CommunitySearchRoute({ searchParams }: Props) {
                   key={label}
                   title="Скоро"
                   aria-disabled="true"
-                  className="inline-flex h-11 shrink-0 items-center px-4 text-sm text-slate-500"
+                  className="inline-flex h-11 shrink-0 items-center px-4 text-sm text-muted-foreground"
                 >
                   {label}
                 </span>
               ))}
             </nav>
 
-            <p className="text-sm text-slate-400" role="status">
+            <p className="text-sm text-muted-foreground" role="status">
               Знайдено: {forumCount(list.total)}
             </p>
 
             {list.items.length === 0 ? (
-              <div className="rounded-xl border border-white/[0.07] bg-card">
+              <div className="rounded-card border border-border bg-card">
                 <ForumStatePanel icon={<Search />} title="Нічого не знайдено">
                   Спробуйте інше формулювання або коротший запит.
                 </ForumStatePanel>
@@ -218,10 +220,10 @@ export default async function CommunitySearchRoute({ searchParams }: Props) {
                   return (
                     <li
                       key={item.id}
-                      className="relative flex gap-3 rounded-xl border border-white/[0.07] bg-card p-4 hover:border-violet-400/40"
+                      className="relative flex gap-3 rounded-card border border-border bg-card p-4 hover:bg-secondary"
                     >
                       <span
-                        className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/15 text-violet-300"
+                        className="flex size-10 shrink-0 items-center justify-center rounded-md bg-primary/15 text-link"
                         aria-hidden="true"
                       >
                         {tab === "topics" ? (
@@ -233,12 +235,12 @@ export default async function CommunitySearchRoute({ searchParams }: Props) {
                       <div className="min-w-0 flex-1">
                         <Link
                           href={link}
-                          className="font-semibold text-white after:absolute after:inset-0 hover:text-violet-200"
+                          className="font-semibold text-white after:absolute after:inset-0 hover:text-link"
                         >
                           {item.title}
                         </Link>
                         <Excerpt text={item.excerpt} term={term} />
-                        <span className="mt-1.5 inline-block text-xs text-slate-500">
+                        <span className="mt-1.5 inline-block text-xs text-muted-foreground">
                           {tab === "topics"
                             ? ("sectionId" in item &&
                                 sectionWay.get(item.sectionId ?? "")) ||
@@ -262,19 +264,19 @@ export default async function CommunitySearchRoute({ searchParams }: Props) {
                   <Link
                     href={href({ page: page - 1 })}
                     aria-label="Попередня сторінка"
-                    className="flex size-9 items-center justify-center rounded-lg border border-white/10 hover:border-violet-400"
+                    className="flex size-9 items-center justify-center rounded-md border border-border hover:bg-secondary"
                   >
                     <ChevronLeft className="size-4" aria-hidden="true" />
                   </Link>
                 ) : null}
-                <span className="text-sm text-slate-300">
+                <span className="text-sm text-foreground">
                   Сторінка {page} з {pages}
                 </span>
                 {page < pages ? (
                   <Link
                     href={href({ page: page + 1 })}
                     aria-label="Наступна сторінка"
-                    className="flex size-9 items-center justify-center rounded-lg border border-white/10 hover:border-violet-400"
+                    className="flex size-9 items-center justify-center rounded-md border border-border hover:bg-secondary"
                   >
                     <ChevronRight className="size-4" aria-hidden="true" />
                   </Link>
@@ -284,6 +286,7 @@ export default async function CommunitySearchRoute({ searchParams }: Props) {
           </>
         )}
       </div>
+      </DesignScope>
     </DssApplicationShell>
   );
 }

@@ -66,10 +66,10 @@ export default async function BanAppealsPage({ searchParams }: Props) {
             key={item.status}
             href={href(item.status, 1)}
             aria-current={item.status === status ? "true" : undefined}
-            className={`rounded-lg border px-3 py-1.5 text-sm ${
+            className={`rounded-md border px-3 py-1.5 text-sm ${
               item.status === status
-                ? "border-violet-400 text-white"
-                : "border-white/10 text-slate-400 hover:text-white"
+                ? "border-primary text-white"
+                : "border-border text-muted-foreground hover:text-foreground"
             }`}
           >
             {item.label}
@@ -80,20 +80,20 @@ export default async function BanAppealsPage({ searchParams }: Props) {
       {queue.items.length ? (
         <BanAppealsQueue appeals={queue.items} />
       ) : (
-        <p className="text-sm text-slate-400">Тут поки порожньо.</p>
+        <p className="text-sm text-muted-foreground">Тут поки порожньо.</p>
       )}
       {pages > 1 ? (
         <p className="mt-4 flex gap-3 text-sm">
           {page > 1 ? (
-            <Link href={href(status, page - 1)} className="text-violet-300">
+            <Link href={href(status, page - 1)} className="text-link">
               ← Назад
             </Link>
           ) : null}
-          <span className="text-slate-400">
+          <span className="text-muted-foreground">
             {page} з {pages}
           </span>
           {page < pages ? (
-            <Link href={href(status, page + 1)} className="text-violet-300">
+            <Link href={href(status, page + 1)} className="text-link">
               Далі →
             </Link>
           ) : null}

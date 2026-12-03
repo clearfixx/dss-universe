@@ -136,20 +136,20 @@ export function ForumReplyComposer({
   }
 
   const button =
-    "inline-flex h-10 items-center gap-2 rounded-lg px-3 text-sm font-semibold disabled:opacity-50";
+    "inline-flex h-10 items-center gap-2 rounded-md px-3 text-sm font-semibold disabled:opacity-50";
 
   return (
     <section
       id="forum-reply"
       aria-labelledby="forum-reply-title"
       // No backdrop filter: it would trap the editor's fixed dialogs inside.
-      className="z-10 rounded-xl border border-white/10 bg-slate-950 p-2.5 has-[[role=dialog]]:z-[100] sm:sticky sm:bottom-3"
+      className="z-10 rounded-card border border-border bg-card p-2.5 has-[[role=dialog]]:z-[100] sm:sticky sm:bottom-3"
     >
       <h2 id="forum-reply-title" className="sr-only">
         Ваша відповідь
       </h2>
       {target !== null ? (
-        <span className="mb-2 inline-flex items-center gap-2 rounded-lg bg-violet-500/15 px-2.5 py-1 text-xs text-violet-200">
+        <span className="mb-2 inline-flex items-center gap-2 rounded-md bg-violet-500/15 px-2.5 py-1 text-xs text-link">
           Відповідь на #{target}
           <button
             type="button"
@@ -194,7 +194,7 @@ export function ForumReplyComposer({
               className="max-h-[40vh] overflow-y-auto rounded-xl border border-dashed border-violet-500/40 px-4 py-2"
             >
               {isBlank(document) ? (
-                <p className="py-1 text-sm text-slate-500">
+                <p className="py-1 text-sm text-muted-foreground">
                   Напишіть щось, щоб побачити, як це виглядатиме.
                 </p>
               ) : (
@@ -209,7 +209,7 @@ export function ForumReplyComposer({
             aria-pressed={preview}
             title={preview ? "Редагувати" : "Попередній перегляд"}
             onClick={() => setPreview((value) => !value)}
-            className={`${button} border border-white/10 text-slate-200 hover:border-violet-400/60`}
+            className={`${button} border border-border text-foreground hover:bg-secondary`}
           >
             {preview ? (
               <PencilLine className="size-4" aria-hidden="true" />

@@ -187,3 +187,32 @@ test("full plan includes coverage, E2E and generation but never provisioning/res
   );
   assert.doesNotMatch(JSON.stringify(steps), /reset|install|db:deploy|db:push/);
 });
+
+test("browser CI builds workspace dependencies before starting smoke tests", () => {
+  for (const [path, job] of [
+    ["ci.yml", "web-e2e"],
+    ["adaptive-ci-pilot.yml", "integration"],
+  ]) {
+    const workflow = readFileSync(
+      new URL(`../.github/workflows/${path}`, import.meta.url),
+      "utf8",
+    );
+    const lines = workflow.split("\n");
+    const start = lines.indexOf(`  ${job}:`);
+    assert.ok(start >= 0, path);
+    const end = lines.findIndex(
+      (line, index) => index > start && /^  [\\w-]+:$/.test(line),
+    );
+    const steps = lines.slice(start, end === -1 ? undefined : end);
+    const install = steps.findIndex((line) =>
+      line.includes("run: pnpm install --frozen-lockfile"),
+    );
+    const build = steps.findIndex((line) =>
+      line.includes("run: pnpm exec turbo run build --filter=@dss/web^..."),
+    );
+    const smoke = steps.findIndex((line) =>
+      line.includes("run: pnpm --filter @dss/web test:e2e"),
+    );
+    assert.ok(install >= 0 && build > install && smoke > build, path);
+  }
+});

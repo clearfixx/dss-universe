@@ -1,3 +1,10 @@
+/**
+ * @deprecated Historical configuration, not the active design token source.
+ * Do not add consumers or migrate these literal values into the shared package.
+ * Use semantic-tokens.ts for scoped property names and app/globals.css for
+ * runtime values. Retained unchanged until branch-wide consumer verification
+ * permits safe removal; this object is not a theme compatibility adapter.
+ */
 export const designSystem = {
   colors: {
     background: "#050816",

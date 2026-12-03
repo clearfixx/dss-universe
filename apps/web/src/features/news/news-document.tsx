@@ -119,7 +119,7 @@ export function NewsDocument({ documentJson }: { documentJson: string }) {
   flush("text-end");
 
   return (
-    <div className="prose prose-invert max-w-none prose-headings:scroll-mt-24 prose-headings:text-white prose-p:leading-8 prose-p:text-slate-300 prose-a:text-cyan-300 prose-blockquote:border-cyan-400 prose-blockquote:text-slate-300 prose-pre:border prose-pre:border-white/10 prose-pre:bg-slate-950">
+    <div className="prose prose-invert max-w-none prose-headings:scroll-mt-24 prose-headings:text-foreground prose-p:leading-8 prose-p:text-foreground prose-a:text-link prose-blockquote:border-border prose-blockquote:text-foreground prose-pre:border prose-pre:border-border prose-pre:bg-background">
       {parts}
     </div>
   );

@@ -1,0 +1,158 @@
+# DSS Universe — Design System v1.0
+
+Status: implementation contract; visual acceptance pending.
+
+**Recovery notice (2026-11-28):** [DFR color system audit and migration plan](DFR_COLOR_SYSTEM_AUDIT.md) supersedes older navigation and radius planning guidance where inconsistent. Balanced 3/6/10/14 px is the owner-approved provisional scale for Palette Lab, implemented in the opt-in Kanagawa preview CSS. Two-zone Sidebar is the current navigation contract; no decorative glow in working UI. Existing DF implementation notes below are retained as historical implementation evidence.
+
+## Principles
+
+Use the owner-provided Design System and Navigation Language reference images, with later owner decisions taking precedence. Flat matte surfaces, restrained violet accents, quiet dividers, compact controls. No decorative glow, glossy icons or background gradients. Preserve modal backdrop blur. Preserve the approved Upload Center; shared changes must not regress its appearance or behavior.
+
+## Foundation
+
+Use semantic CSS tokens rather than page-specific colors. Proposed implementation baseline (subject to visual acceptance): background #0B0F14, shell #111827, cards #1A2332. Keep accessible foreground, focus and semantic status colors. Inter / Inter Tight is the typography direction; do not silently substitute a different font as final. Spacing scale: 4, 8, 12, 16, 20, 24, 32, 40, 48, 64, 80, 96 px. Radius scale: 2, 4, 8, 12 px and full. Controls 4 px, compact details 2 px, cards and standard dialogs 8 px, large surfaces 12 px; full primarily avatars and indicators. Legacy radius values remain outside the opt-in scope.
+
+Use existing shared React primitives, preserve their public API where possible, and normalize size, icon alignment, hover, focus, disabled, invalid and loading states. Preserve keyboard navigation, labels and focus restoration. Replace native selects where appropriate with accessible shared controls without breaking form submission. Dialog footer should use the same surface as the body.
+
+### Implementation contract (DF-01)
+
+The preview is opt-in via `DesignScope` in `apps/web/src/components/ui/design-scope.tsx`. Do not enable it at the document root until visual acceptance. React context carries the scope to Dialog, Sheet and DropdownMenu portal content without moving portal containers. Keep local class overrides and native accessibility contracts intact.
+
+Inter and Inter Tight normal variable WOFF2 assets are bundled under `apps/web/src/app/fonts/` with Latin and Cyrillic subsets and SIL OFL licenses. No network font fetch is required during build. Heading tokens: display 48, H1 36, H2 28, H3 24, H4 20 px; body 18/16/14 and caption 12 px. Use these according to hierarchy, not as a mechanical global replacement.
+
+Shared primitives:
+- Button, Input, Textarea, Label, NativeSelect, Checkbox, Radio and Switch: preserve native events, refs, forms and class overrides. Choice fields use native HTML controls rather than a second selection engine; use Radix menus for actions, not form values. Switch is a native checkbox exposed as a switch.
+- Dialog, Sheet, DropdownMenu: preserve focus restoration, keyboard navigation and backdrop blur.
+- Card, Badge, Avatar, Separator: use semantic surface and status tokens; avatars retain circular shape.
+- Table: native table markup with horizontal overflow. Sorting, selection, filtering and pagination remain feature responsibilities.
+- Feedback (`feedback.tsx`): Alert, EmptyState, Skeleton and LoadingState. Use explicit live roles for dynamic messages, text labels alongside status colors, and motion-safe skeleton animation.
+- NewsPagination and shell Breadcrumbs are existing navigation implementations; retain route ownership and current-page semantics.
+
+This is a staged implementation, not a completion certificate. Control coverage and overlay tokens are implemented; responsive behavior, CI and owner screenshot review must be verified before DF-01 acceptance. Upload Center is excluded.
+
+## Navigation
+
+Navbar is global; desktop Module Launcher is a compact dropdown, not a second sidebar. Sidebar is contextual and must not waste space when empty. Toolbar owns contextual actions. Breadcrumbs use real routes, current page is not a link; mobile may show nearest accessible parent. Global actions must have real capabilities and permission checks. Mission Control is not Command Deck. Use DSS Intelligence naming. Do not invent roles, links or placeholder actions.
+
+### Shell preview boundaries (DF-03B)
+
+Opt the header, contextual sidebar, breadcrumbs and mobile navigation into v1 individually. The main route content and route-owned toolbar controls remain outside the scope until module acceptance; the toolbar layout alone uses consistent spacing. Portal content inherits the chrome scope. Do not scope the entire application shell or alter the approved Upload Center content. Personal Hub and Quick Add use actual existing actions; no role label or notification shortcut is fabricated.
+
+### Public News preview (DF-04A)
+
+News catalog, article, loading and error boundaries opt into v1 locally. Use semantic cards, native filters and shared feedback. Decorative synthetic gradient covers are replaced with a neutral icon fallback in the catalog; the full article no longer displays an empty decorative banner. Existing article content, links, attachment downloads, comments, sharing and pagination contracts are retained. Newsroom, forum-owned components and Upload Center are not migrated by this package.
+
+## Internal UI Kit
+
+Owner-approved location: Command Deck. Proposed route /command-deck/design/ui-kit, integrated by Claude using existing server authorization (canAccessAdminDeck). No public navigation or persistence. Showcase imports actual shared primitives, not replicas. Sections: foundations, components, navigation, overlays, feedback, patterns. Interactive variants and states, responsive preview where practical. No new dependency or Theme Engine implementation required.
+
+## Delivery
+
+DF-00 documentation; DF-01 foundation; DF-02 UI Kit; DF-03 App Shell; DF-04 module consistency; DF-05 visual acceptance. Keep PR #253 draft until owner acceptance. Coordinate via AGENT-CHAT.md; Claude owns administrative integration and community module work. No backend rewrite. Run lint, typecheck, relevant tests and build; compare real screenshots to owner references before acceptance. Do not mark an unreviewed screen accepted.
+
+Reference images supplied in chat: product vision, navigation language, design system, community hub, logo animation, forum, user hover card. Original binary assets and final logo are not yet stored here; do not claim exact visual matching until verified.
+
+### Newsroom preview (DF-04B)
+
+Use scoped semantic editorial list, editor metadata fields, workflow panels and error states. Share editorial status presentation between list and workspace. Keep DssEditor outside any new DesignScope, including its embedded media upload UI; preserve document serialization, editor permissions, workflow guards, versions, scheduling and pin actions. The outer workspace grid remains unscoped until editor acceptance.
+
+### Members and profile preview (DF-04C)
+
+Scope directory and public profile locally; use native filters and shared table primitives, preserve URL filters and ranking data. Boundary pagination controls are real disabled buttons. Preserve profile cover images, social actions, privacy filtering, server-defined title/achievement colors and existing three-column composition. Replace decorative gradients with flat tokens; omit unimplemented overflow actions and unverified shield decoration. Active profile section is announced with aria-pressed. Loading and route failures use scoped feedback primitives. No changes to profile actions, permissions, data loading or Upload Center.
+
+### Settings preview (DF-04D)
+
+Apply isolated DesignScope to owner profile settings and protected platform appearance. Native selects, switches and radio controls retain browser submission and existing action contracts; completion progress announces its actual percentage. Use semantic success/warning/destructive feedback for session and two-factor states. The media removal submit bypasses the unrelated required media ID field; the existing server action remains authoritative. Preserve IAM guards, privacy fields, credential changes, 2FA secret/recovery-code lifecycle, and shell variant persistence. No Theme Engine, new navigation variants, Upload Center or backend changes.
+
+### Mission Control preview (DF-04E)
+
+The authenticated home route uses MissionControlOverview, distinct from administrative CommandDeckOverview. Module cards derive from the existing authenticated navigation registry with admin access disabled; administrative entry remains in the guarded global navigation. The activity feed keeps existing server loading, visit marker and module presenters. Distinguish unavailable from empty feeds, show actual counts, and do not label deterministic counts as an AI-generated briefing. DSS Intelligence is reserved for its real feature. Guest landing, Command Deck, Upload Center and backend stay unchanged.
+
+
+### DFR — scoped component coverage (2026-11-29)
+
+The Kanagawa preview uses balanced radii (3/6/10/14 px) and tonal hierarchy. It remains opt-in; the legacy v1 scope is retained for comparison. Popover, Tooltip and AlertDialog inherit the portal design scope. Tabs and Accordion use Radix keyboard semantics. Tag supports optional removal with a contextual accessible label. Progress uses native HTML semantics; omit value for indeterminate progress. Spinner is decorative and must accompany a textual loading announcement. ErrorState leaves retry and live announcement ownership to the caller.
+
+Kanagawa-only data and feedback surface rules quiet card footers, selected table rows, alerts, empty states and skeletons. Status text remains meaningful without color. UI Kit examples are local and resettable; they do not call platform services. Toast lifecycle and global placement remain separate work. No global activation or Upload Center migration is authorized by this package. Visual, contrast and keyboard acceptance remain outstanding.
+
+
+### UI Kit finalization — feedback and navigation
+
+Toast is a controlled presentation primitive with explicit dismissal and status/alert semantics. The UI Kit demonstrates it inline without timers or a global notification provider; global placement, queueing and timeout policy remain integration decisions. Pagination retains the existing page selector, manual entry, ellipses and boundary controls; only the Kanagawa preview selected surface is normalized. Tests cover local dismissal, alternate palette portal scope, Escape and pagination entry. Browser-level responsive, focus restoration, computed contrast and Upload Center regression checks remain acceptance gates.
+
+
+### Overlay & Select refinement
+
+Kanagawa overlay motion uses explicit enter/exit keyframes (180/140 ms), with reduced-motion opt-out. Tooltip includes a Radix arrow. Menus use 8 px container padding and 36 px minimum item height. The shared Radix Select is demonstrated in form controls; existing native form consumers remain unchanged pending migration checks for validation, submission and reset. No global activation.
+
+
+### UI Kit acceptance and migration boundary
+
+The palette selector, form sort selector and pagination page selector now share the Radix Select primitive. Pagination preserves direct page entry, boundary controls and load-more behavior. Native selects elsewhere remain supported until their owning module is migrated. The owner accepted the overlay refinement visually, with a remaining pagination select issue subsequently addressed in code; final browser confirmation and CI are still required. App Shell migration must preserve navigation behavior, permissions and the approved Upload Center.
+
+
+### DFR-03A — application chrome
+
+The existing explicit application-shell scopes (desktop sidebar, header, breadcrumbs and mobile navigation) now use Kanagawa. The main content and route-owned toolbar remain outside these scopes, including Upload Center content. Navigation models, permissions, route ownership and stored sidebar state are unchanged. The expanded personal menu retains its dedicated width and composition instead of inheriting compact menu sizing. Command Deck and module surfaces remain separate migration targets. Browser acceptance and CI are required before expanding the scope.
+
+### DFR-03B — Mission Control surface
+
+Mission Control uses its own Kanagawa scope; module cards use tonal hover rather than a high-contrast border. The shell E2E contract checks Kanagawa chrome colors and portal scope while retaining the unscoped main boundary. Route-owned toolbars and Upload Center are unchanged. Native macOS DEBT-037/R6 qualification failure is tracked separately; no security checks are relaxed.
+
+### DFR-03C — contextual toolbar and content boundary
+
+The shell-owned optional toolbar uses a dedicated Kanagawa scope with semantic divider and foreground tokens, wrapping actions with a 12 px gap. Main retains its existing width and responsive padding, with a minimum width of zero. Route children are not wrapped in the toolbar scope; module-owned controls and Upload Center are not migrated by this change. Mission Control unit coverage now expects its actual Kanagawa scope. Browser acceptance remains required.
+
+### DFR-03D — Command Deck
+
+The separate administrative shell and overview now use Kanagawa semantic surfaces, quiet active navigation, consistent control radii and scoped mobile Sheet. The header is opaque rather than frosted. The UI Kit retains its nested palette comparison. Existing route permissions, disabled future actions, session lookup and logout remain unchanged. Individual admin feature components may still contain legacy styles and require module-level review. Browser acceptance and CI remain pending.
+
+### DFR-04A — News and Newsroom
+
+Public catalog, article, loading/error states, editorial list and existing editor control scopes now use Kanagawa. Card and adjacent-article hover uses tonal surfaces rather than high-contrast outlines. The catalog E2E scope assertion follows the migration. Native form selects retain their submission and controlled-value contracts pending a dedicated migration; the rich editor and upload integration are intentionally not re-scoped. No editorial permissions, data fetching or workflow changes.
+
+### DFR-04B1 — Community Hub browsing
+
+Hub and forum section routes opt into Kanagawa. Shared section and topic rows use semantic surfaces, dividers and text colors while preserving responsive columns, subforum disclosure, counts, links and visibility. Topic detail, composers, moderation and editor/upload surfaces remain separate migration targets. Newsroom scope assertion updated. CI and visual acceptance pending.
+
+### DFR-04B2 — Community topic detail
+
+Topic detail opts into Kanagawa; post cards, quote blocks, action bars, rating, polls and reply composer chrome use semantic neutral surfaces and text. Existing status colors and permission checks are retained. The rich editor implementation is unchanged, but its inherited topic scope requires visual regression checks including upload integration. No voting, moderation or submission logic changed. CI and browser acceptance pending.
+
+### DFR-04B3 — Community authoring and discovery
+
+New topic, search and following routes opt into Kanagawa. Topic composer and inline post editor use semantic field surfaces and visible keyboard focus; existing native form controls, query parameters, validation, permissions and submission logic are retained. Post permalink route remains a redirect. Rich editor source is unchanged; inherited scope and upload integration require browser regression checks. Prior B2 CI was not yet reported when this package was prepared.
+
+### DFR-04B4 — Community moderation and feedback
+
+Moderation overview, trash, sanctions, personal sanctions, not-found, error and hub loading opt into Kanagawa. Shared moderation controls, trash table and feedback surfaces use semantic neutral colors. Existing destructive/status distinctions, permission checks, restoration and sanction logic are retained. Native GET filters remain native. CI for B2/B3 was not available at preparation time; full visual acceptance remains outstanding.
+
+### DFR-04C — Profile and member discovery
+
+Profile view, loading and unavailable states, member directory and its unavailable state explicitly opt into Kanagawa. Profile links, interests, achievements, tabs and member card hover use semantic tokens. Forum author reputation dialog fields and journal dividers follow the same palette. Profile scope unit assertion updated. Existing profile visibility, wall actions, rankings and reputation permissions remain unchanged. Personal Hub menu and Mission Control were migrated in DFR-03. CI and browser acceptance pending.
+
+### DFR-04D — Settings and notifications
+
+Profile settings and unavailable state, platform appearance form and notification center opt into Kanagawa. Two-factor panels use consistent control radii; notification unread surfaces, markers, dividers and keyboard focus use semantic tokens. Existing native form controls retain their submission semantics. Authentication, privacy, session management, 2FA, shell variant persistence and notification read actions are unchanged. Added profile settings scope assertion. CI and browser acceptance pending.
+
+### DFR-04E — Command Deck internal surfaces
+
+Administrative feature views inherit the existing Kanagawa shell scope. Community administration, section settings, tags, moderator assignment, ranking and XP settings, bans, appeals, rules and static page management use semantic neutral surfaces, dividers, text and control radii. Native form submission, role checks, server actions and destructive/status distinctions remain intact. Rich editor implementation and UI Kit comparison scope are unchanged. CI and browser acceptance pending; remaining literal color and focus audit belongs to DFR-04F.
+
+### DFR-04F1 — Consistency audit and acceptance blockers
+
+Public static pages and placeholder module routes now explicitly opt into Kanagawa; community error controls use semantic foreground and focus. Source inspection confirms DesignScope defaults to v1 and uses React context for portals, and the public shell leaves route children outside its chrome scopes. Media Library still has literal legacy colors; AuthGateway uses separate CSS modules. Neither was migrated in this pass, pending a boundary review of media/upload and authentication surfaces. Editor document rendering remains unchanged.
+
+CI evidence: PR #253 is open/draft; at 9d9c02fc check-runs was empty and the latest listed Actions runs were for 8e74266c (successful). Quality Gate listens to pull_request and pushes to main/develop, not arbitrary feature-branch pushes. Missing PR-triggered runs are not evidence of passing checks; the exact cause is unconfirmed. Do not activate globally or merge until the current head passes CI and browser acceptance, including portal inheritance and upload regression.
+
+### DFR-04F2 — Media catalog and authentication
+
+Media catalog route and loading state opt into Kanagawa; catalog filters remain native GET controls. No upload or storage actions were changed. AuthGateway retains its layout and native forms, with an explicit scope, matte surfaces, semantic colors, larger form text, visible keyboard focus and reduced-motion support. Demo content and authentication contracts are unchanged. Browser acceptance of auth layout and media/upload separation remains required.
+
+### DFR-04F3 — Targeted consistency corrections
+
+Pagination popup height now respects both the 16rem cap and Radix available height. Dropdown minimum width and expanded personal menu maximum width respect available space. Forum state panels and post rating controls use semantic foreground/status colors and keyboard focus; moderation tabs follow the same focus and motion contract. No vote, pagination or navigation behavior changed. These are targeted source-level corrections, not a completed exhaustive literal-color inventory. Browser collision, nested scope and upload regression remain acceptance gates.
+
+### DFR-04F4 — Quality gate stabilization
+
+Added regression tests for explicit nested legacy portal scope and Kanagawa dialog backdrop inheritance. Existing UI Kit tests cover palette switching, select, popover and confirmation portals; application shell smoke checks keep main unscoped. At 27e5df00 both check-runs and PR workflow runs were empty; PR #253 remains open and draft. Connector exposes reruns of existing jobs but no workflow dispatch for a new SHA. A normal authenticated Git push to the feature branch is the next diagnostic; do not rerun an old SHA as evidence of current quality. No CI configuration or PR lifecycle changes were made. Upload Center visual regression and full current-head quality checks remain outstanding.

@@ -54,7 +54,7 @@ export function ForumTagsManager({
   return (
     <Card
       title="Теги розділу"
-      icon={<Tags className="size-5 text-violet-300" aria-hidden="true" />}
+      icon={<Tags className="size-5 text-link" aria-hidden="true" />}
       action={
         <select
           aria-label="Розділ"
@@ -70,14 +70,14 @@ export function ForumTagsManager({
         </select>
       }
     >
-      <p className="-mt-1 mb-3 text-xs text-slate-400">
+      <p className="-mt-1 mb-3 text-xs text-muted-foreground">
         Учасники обирають теги лише з цього списку. Вимкнений тег зникає з
         вибору, але лишається на старих темах. Зміни зберігаються одразу.
       </p>
       {forumId ? (
         <TagList key={forumId} forumId={forumId} />
       ) : (
-        <p className="text-sm text-slate-400">Спершу створіть розділ.</p>
+        <p className="text-sm text-muted-foreground">Спершу створіть розділ.</p>
       )}
     </Card>
   );
@@ -106,7 +106,7 @@ function TagList({ forumId }: { forumId: string }) {
 
   if (tags === null) {
     return (
-      <p role="status" className="text-sm text-slate-400">
+      <p role="status" className="text-sm text-muted-foreground">
         {message ?? (pending ? "Завантаження…" : "")}
       </p>
     );
@@ -115,16 +115,16 @@ function TagList({ forumId }: { forumId: string }) {
   return (
     <div className="space-y-3">
       {message ? (
-        <p role="status" className="text-sm text-slate-200">
+        <p role="status" className="text-sm text-foreground">
           {message}
         </p>
       ) : null}
       {tags.length === 0 ? (
-        <p className="text-sm text-slate-400">
+        <p className="text-sm text-muted-foreground">
           У цьому розділі ще немає тегів.
         </p>
       ) : (
-        <ul className="divide-y divide-white/[0.05] rounded-lg border border-white/[0.07]">
+        <ul className="divide-y divide-border rounded-md border border-border">
           {tags.map((tag) => (
             <TagRow
               key={tag.id}
@@ -212,7 +212,7 @@ function TagRow({
         disabled={!changed || pending || problem !== null}
         title={problem ?? "Зберегти зміни тегу"}
         onClick={() => save()}
-        className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-white/15 px-3 text-sm text-white hover:border-violet-400 disabled:opacity-40"
+        className="inline-flex h-9 items-center gap-1.5 rounded-md border border-border px-3 text-sm text-white hover:bg-secondary disabled:opacity-40"
       >
         <Check className="size-4" aria-hidden="true" />
         Зберегти
@@ -263,7 +263,7 @@ function NewTag({
 
   return (
     <form
-      className="grid gap-2 rounded-lg border border-dashed border-white/15 p-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-center"
+      className="grid gap-2 rounded-md border border-dashed border-border p-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-center"
       onSubmit={(event) => {
         event.preventDefault();
         create();
@@ -291,7 +291,7 @@ function NewTag({
       <button
         type="submit"
         disabled={pending || !label.trim() || problem !== null}
-        className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-primary px-3 text-sm font-semibold text-white hover:bg-violet-500 disabled:opacity-50"
+        className="inline-flex h-9 items-center gap-1.5 rounded-md bg-primary px-3 text-sm font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
       >
         <Plus className="size-4" aria-hidden="true" />
         Додати тег

@@ -45,11 +45,11 @@ function BanRow({ ban }: { ban: BanItem }) {
   }
 
   return (
-    <li className="space-y-2 rounded-xl border border-white/[0.07] bg-card p-4 text-sm">
+    <li className="space-y-2 rounded-card border border-border bg-card p-4 text-sm">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <span className="font-semibold">{ban.subjectName ?? "Учасник"}</span>
-        <span className="text-xs text-slate-500">{ban.reference}</span>
-        <span className="text-xs text-slate-400">
+        <span className="text-xs text-muted-foreground">{ban.reference}</span>
+        <span className="text-xs text-muted-foreground">
           {formatBanDate(ban.issuedAt)} · забанив {ban.issuedByName ?? "—"}
         </span>
         {lifting ? null : (
@@ -63,16 +63,16 @@ function BanRow({ ban }: { ban: BanItem }) {
           </Button>
         )}
       </div>
-      <p className="break-words text-slate-300">
+      <p className="break-words text-foreground">
         Правило {ban.ruleCode}: {ban.ruleText}
       </p>
-      <p className="whitespace-pre-line break-words text-slate-400">
+      <p className="whitespace-pre-line break-words text-muted-foreground">
         {ban.comment}
       </p>
       {lifting ? (
         <div className="space-y-2">
           <label className="block space-y-1">
-            <span className="text-slate-300">Причина зняття</span>
+            <span className="text-foreground">Причина зняття</span>
             <input
               value={reason}
               onChange={(event) => setReason(event.target.value)}

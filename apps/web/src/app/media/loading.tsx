@@ -12,8 +12,9 @@
  * ===============================================================
  */
 
+import { DesignScope } from "@/components/ui/design-scope";
 import { LoadingState } from "@/components/states/async-states";
 
 export default function MediaLoading() {
-  return <LoadingState title="Scanning the Media Library" />;
+  return <DesignScope revision="kanagawa"><LoadingState title="Scanning the Media Library" /></DesignScope>;
 }

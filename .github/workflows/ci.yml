@@ -55,6 +55,14 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Reject tracked runtime uploads
+        shell: bash
+        run: |
+          if [ -n "$(git ls-files -- apps/api/uploads/ uploads/)" ]; then
+            echo "::error::Runtime uploads must not be tracked in Git."
+            exit 1
+          fi
+
       - name: Enable Corepack
         run: corepack enable
 
@@ -122,6 +130,20 @@ jobs:
           path: apps/api/test-results/api-e2e.json
           if-no-files-found: ignore
 
+  api-watch-windows:
+    name: API watch restart (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: corepack enable
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: node --test scripts/api-dev-watch.test.mjs
+
   web-e2e:
     name: Web smoke test
     runs-on: ubuntu-latest
@@ -133,6 +155,8 @@ jobs:
           node-version-file: .node-version
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: Build frontend dependencies
+        run: pnpm exec turbo run build --filter=@dss/web^...
       - run: pnpm --filter @dss/web exec playwright install --with-deps chromium
       - run: pnpm --filter @dss/web test:e2e --retries=0 --workers=2 --forbid-only
       - name: Upload Web failure evidence
