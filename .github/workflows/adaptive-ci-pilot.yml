@@ -1,60 +1,24 @@
-name: Adaptive CI pilot
+name: Adaptive development checks
 
 on:
-  pull_request:
-    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
-  push:
-    branches: [feature/ci-optimization]
   workflow_dispatch:
     inputs:
       integration:
         description: Run frontend integration checks
         type: boolean
         default: true
+  workflow_call:
+    inputs:
+      integration:
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
-concurrency:
-  group: adaptive-pilot-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
-  classify:
-    name: Adaptive scope
-    runs-on: ubuntu-latest
-    outputs:
-      mode: ${{ steps.scope.outputs.mode }}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - run: corepack enable
-      - uses: actions/setup-node@v4
-        with:
-          node-version-file: .node-version
-      - run: node --test scripts/ci/*.test.mjs
-      - name: Classify complete PR diff
-        id: scope
-        env:
-          BASE: ${{ github.event.pull_request.base.sha }}
-          HEAD: ${{ github.event.pull_request.head.sha }}
-          DRAFT: ${{ github.event.pull_request.draft }}
-        run: |
-          mode="$(node scripts/ci/classify-changes.mjs "$BASE" "$HEAD" "$DRAFT")"
-          case "$mode" in
-            docs|frontend|full) ;;
-            *) mode=full ;;
-          esac
-          echo "mode=$mode" >> "$GITHUB_OUTPUT"
-          echo "Adaptive scope: $mode" >> "$GITHUB_STEP_SUMMARY"
-
   fast:
-    name: Fast frontend pilot
-    needs: classify
-    # Exercise the pilot even when the CI implementation itself requires full CI.
-    if: (github.event_name == 'workflow_dispatch' && inputs.integration) || needs.classify.outputs.mode == 'frontend' || github.head_ref == 'feature/ci-optimization' || github.ref == 'refs/heads/feature/ci-optimization'
+    name: Fast frontend
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -75,12 +39,12 @@ jobs:
           restore-keys: |
             next-compiler-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.node-version', 'pnpm-lock.yaml', 'apps/web/next.config.*', 'turbo.json') }}-
       - name: Lint, types, tests and build
-        run: pnpm exec turbo run lint typecheck test build --filter=@dss/web --concurrency=2
+        run: pnpm exec turbo run lint typecheck test build --filter=@dss/web... --concurrency=2
 
   integration:
-    name: Frontend integration pilot
+    name: Frontend integration
     needs: fast
-    if: (github.event_name == 'workflow_dispatch' && inputs.integration) || github.ref == 'refs/heads/feature/ci-optimization'
+    if: inputs.integration
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

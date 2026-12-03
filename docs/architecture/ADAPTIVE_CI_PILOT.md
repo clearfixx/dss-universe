@@ -1,30 +1,28 @@
-# Adaptive CI pilot usage
+# DSS Adaptive CI
 
 ## Execution policy
 
-- Adaptive CI pilot provides draft frontend feedback, manual integration dispatch and pilot branch push checks.
-- Adaptive PR validation is PR-only. Full scope invokes the existing reusable full workflows; Required Merge Gate always runs and rejects drafts or missing successful evidence.
-- Main/develop pushes retain standalone full validation.
-- Classification uses the complete PR diff. Unknown paths, backend, lockfile, GraphQL and CI changes select full. Non-draft PRs always select full.
-- The classifier is a path policy, not a complete dependency graph. Fast feedback is not merge evidence.
-- Integration runs existing Playwright smoke tests with zero retries and two workers, not backend integration. Manual dispatch becomes available after default branch integration.
+- PR-only Adaptive PR validation classifies the complete base-to-head diff once. Draft frontend scope calls reusable development checks; docs-only runs classification. Draft full scope invokes full checks for early feedback. Converting to draft skips expensive jobs but Required Merge Gate still runs and rejects draft state.
+- Manual Adaptive development checks runs Fast, optionally Integration. Fast selects @dss/web and its transitive workspace dependencies using --filter=@dss/web... for lint, types, tests and build; packages without a task do not execute that task. Integration uses existing Chromium smoke tests, zero retries and two workers. No special pilot branch triggers remain.
+- Ready PRs always select Full: quality, native, containment. Unknown paths, backend, lockfile, schema, GraphQL and CI changes select full. Required Merge Gate is PR-only, always runs and requires successful full evidence. Fast is not merge evidence.
+- Main/develop pushes retain standalone full checks. Main uses distinct concurrency groups per run, so new main pushes do not cancel older runs; develop keeps latest-only policy. This does not guarantee runner availability or completion.
 
-## Observed benchmark (2026-12-01)
+## Observed benchmark (2026-12-01, before hardening)
 
 | Scope | Elapsed | Evidence |
 | --- | --- | --- |
 | Legacy quality job | 15m32s | DS-02 baseline |
 | Fast including classification | 1m38s | f9652267 |
 | Integration including fast | 3m13s | f9652267 |
-| Full quality job | 17m26s | 2f12a2fe, ready PR 330 |
-| Retried web smoke | 1m48s | job 142748211627 |
+| Full quality job | 17m26s | 2f12a2fe |
+| Post-merge Full quality | 19m05s | e50050a3 |
 
-Different scopes are not equivalent benchmarks. Full coverage is retained. Ubuntu package downloads failed before browser tests on one attempt; retry succeeded. Draft gate rejected successful full evidence as intended; ready gate passed after retry (job 142749620484).
+Different scopes are not equivalent. PR #330 merged after passing all executed checks; main e50050a3 passed eight checks after macOS retry. Hardening timings require new evidence.
 
-## Merge protection acceptance
+## Active merge protection
 
-The PR-only workflow separates the required status from push/manual skipped jobs. Validate the new revision before configuring protection. Require the exact Required Merge Gate check from GitHub Actions, require PR and up-to-date base, block force pushes and deletion. No permanent bypass. Do not merge until owner approval. Rules are not active yet. Verify unique check name and mandatory full reusable jobs. Workflow edits require review; this pilot does not protect against an authorized contributor rewriting the gate itself.
+Ruleset 28496431 protects default branch: PR required, strict up-to-date, Required Merge Gate from GitHub Actions, no bypass, force push or deletion, zero approvals. Changes to .github/ and scripts/ci/ require explicit owner approval before merge. This is an operational agreement, not technical isolation from authorized contributors rewriting CI. Preserve branch-specific checks during integration. Do not merge on fast, skipped or stale evidence.
 
 ## Remaining limitations
 
-No complete dependency graph, scheduled full run or isolated API E2E parallelism yet. Mixed long-lived PRs select full. The new PR-only gate requires exact-revision validation. Action runtime deprecation and runner package availability remain follow-up items.
+Path classifier is not complete dependency graph. Mixed long-lived PRs select full. No scheduled full or isolated API E2E parallelism. Strict up-to-date may cause repeated checks; intentionally retained. Runtime deprecation and runner availability remain follow-ups. Validate hardening on exact PR revision before merging.
