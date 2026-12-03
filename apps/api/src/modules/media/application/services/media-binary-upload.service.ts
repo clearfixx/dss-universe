@@ -267,7 +267,7 @@ export class MediaBinaryUploadService {
         },
       ];
     }
-    if (policyKey === 'content-image') {
+    if (policyKey === 'content-image' || policyKey === 'news-cover') {
       return [640, 1280].map((width) => ({
         name: `content-${width}`,
         storageKey: `${prefix}/content-${width}.webp`,

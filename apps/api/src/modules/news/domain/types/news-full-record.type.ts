@@ -12,4 +12,7 @@
  * ===============================================================
  */
 import type { FullNewsItem } from './short-news.type';
-export type NewsFullRecord = Omit<FullNewsItem, 'attachments'>;
+export type NewsFullRecord = Omit<
+  FullNewsItem,
+  'attachments' | 'lockedAttachmentGateIds'
+>;

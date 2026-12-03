@@ -35,6 +35,7 @@ import type {
   CreateNewsDraft,
   NewsArticle,
   NewsEditorialListPage,
+  NewsCalendarQuery,
   NewsEditorialListQuery,
   SaveNewsDraft,
 } from '../../domain/types/news-article.type';
@@ -64,6 +65,41 @@ export class PrismaNewsRepository implements NewsRepository {
       where: { language_slug: { language, slug } },
     });
     return article ? this.toDomain(article) : null;
+  }
+
+  async listCalendar(input: NewsCalendarQuery): Promise<NewsArticle[]> {
+    const rows = await this.prisma.newsArticle.findMany({
+      where: {
+        ...(input.includeAll ? {} : { authorId: input.actorId }),
+        OR: [
+          {
+            status: {
+              in: [
+                'DRAFT',
+                'IN_REVIEW',
+                'CHANGES_REQUESTED',
+                'APPROVED',
+                'SCHEDULED',
+              ],
+            },
+            scheduledFor: { gte: input.from, lt: input.to },
+          },
+          {
+            status: 'PUBLISHED',
+            OR: [
+              { displayPublishedAt: { gte: input.from, lt: input.to } },
+              {
+                displayPublishedAt: null,
+                publishedAt: { gte: input.from, lt: input.to },
+              },
+            ],
+          },
+        ],
+      },
+      orderBy: [{ scheduledFor: 'asc' }, { id: 'asc' }],
+      take: 500,
+    });
+    return rows.map((row) => this.toDomain(row));
   }
 
   async listEditorial(

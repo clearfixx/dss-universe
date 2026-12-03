@@ -22,7 +22,11 @@
  * 🚀 Build. Share. Grow.
  * ===============================================================
  */
-import { ConflictException, Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+} from '@nestjs/common';
 import { Prisma, type NewsArticle as NewsArticleRow } from '@prisma/client';
 import type { EditorDocument } from '@dss/editor';
 import { randomUUID } from 'node:crypto';
@@ -30,6 +34,7 @@ import { AuditWriterService } from '@api/core/audit';
 import { PrismaService } from '@api/core/database';
 import { createEventEnvelope, OutboxWriterService } from '@api/core/events';
 import { PrismaInteractionTargetWriter } from '@api/modules/interactions/infrastructure';
+import { newsTagSlug } from '@api/modules/news/domain/rules/news-tag.rules';
 import { syncDocumentMediaReferences } from '../../media-references/sync-document-media-references';
 import {
   NEWS_INTERACTION_KIND,
@@ -43,6 +48,7 @@ import {
 const PRODUCER = 'dss.api.news';
 const OWNER_TYPE = 'NewsArticle';
 const ATTACHMENT_PURPOSE = 'news.attachment';
+const NEWS_MEDIA_PURPOSE = 'news.media';
 @Injectable()
 export class PrismaNewsDraftTransaction implements NewsDraftTransaction {
   constructor(
@@ -81,6 +87,11 @@ export class PrismaNewsDraftTransaction implements NewsDraftTransaction {
             plainText: input.plainText,
             searchText: input.searchText,
             coverMediaId: input.coverMediaId,
+            allowComments: input.allowComments ?? true,
+            scheduledFor: input.scheduledFor ?? null,
+            shortDocument: input.shortDocument
+              ? (input.shortDocument as unknown as Prisma.InputJsonValue)
+              : Prisma.DbNull,
             searchProjection: {
               create: {
                 sourceVersion: 1,
@@ -97,6 +108,8 @@ export class PrismaNewsDraftTransaction implements NewsDraftTransaction {
           input.authorId,
           input.attachmentMediaIds,
         );
+        await this.syncTaxonomy(transaction, articleId, input);
+        await this.syncNewsMedia(transaction, articleId, input);
         const revision = await transaction.newsRevision.create({
           data: {
             articleId,
@@ -156,6 +169,12 @@ export class PrismaNewsDraftTransaction implements NewsDraftTransaction {
           'News slug already exists for this language.',
         );
       }
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2003'
+      ) {
+        throw new BadRequestException('Selected News author does not exist.');
+      }
       throw error;
     }
   }
@@ -167,7 +186,7 @@ export class PrismaNewsDraftTransaction implements NewsDraftTransaction {
         const changed = await transaction.newsArticle.updateMany({
           where: {
             id: input.articleId,
-            authorId: input.authorId,
+            authorId: input.ownerId ?? input.authorId,
             currentVersion: input.baseVersion,
             status: { in: ['DRAFT', 'CHANGES_REQUESTED'] },
           },
@@ -183,6 +202,13 @@ export class PrismaNewsDraftTransaction implements NewsDraftTransaction {
             plainText: input.plainText,
             searchText: input.searchText,
             coverMediaId: input.coverMediaId,
+            allowComments: input.allowComments ?? true,
+            ...(input.scheduledFor !== undefined
+              ? { scheduledFor: input.scheduledFor }
+              : {}),
+            shortDocument: input.shortDocument
+              ? (input.shortDocument as unknown as Prisma.InputJsonValue)
+              : Prisma.DbNull,
             currentVersion: nextVersion,
           },
         });
@@ -204,6 +230,8 @@ export class PrismaNewsDraftTransaction implements NewsDraftTransaction {
           input.authorId,
           input.attachmentMediaIds,
         );
+        await this.syncTaxonomy(transaction, input.articleId, input);
+        await this.syncNewsMedia(transaction, input.articleId, input);
         const revision = await transaction.newsRevision.create({
           data: {
             articleId: input.articleId,
@@ -273,6 +301,79 @@ export class PrismaNewsDraftTransaction implements NewsDraftTransaction {
       ...article,
       document: article.document as unknown as EditorDocument,
     };
+  }
+
+  /** One primary category and the entered tags; both replaced on every save. */
+  private async syncTaxonomy(
+    transaction: Prisma.TransactionClient,
+    articleId: string,
+    input: CreateNewsDraft,
+  ): Promise<void> {
+    const categoryId = input.categoryId ?? null;
+    if (categoryId) {
+      const category = await transaction.newsCategory.findUnique({
+        where: { id: categoryId },
+      });
+      if (!category || !category.isActive) {
+        throw new BadRequestException('Selected News category is unavailable.');
+      }
+      if (!category.allowedPostTypes.includes(input.postType)) {
+        throw new BadRequestException(
+          'The selected News category does not accept this post type.',
+        );
+      }
+    }
+    await transaction.newsArticleCategory.deleteMany({ where: { articleId } });
+    if (categoryId) {
+      await transaction.newsArticleCategory.create({
+        data: { articleId, categoryId, isPrimary: true, position: 0 },
+      });
+    }
+    await transaction.newsArticleTag.deleteMany({ where: { articleId } });
+    for (const name of input.tagNames ?? []) {
+      const slug = newsTagSlug(name);
+      const tag = await transaction.newsTag.upsert({
+        where: { slug },
+        create: { name, slug },
+        update: {},
+      });
+      await transaction.newsArticleTag.create({
+        data: { articleId, tagId: tag.id },
+      });
+    }
+  }
+
+  /** Cover, video and gallery files, so editors can preview them. */
+  private async syncNewsMedia(
+    transaction: Prisma.TransactionClient,
+    articleId: string,
+    input: CreateNewsDraft,
+  ): Promise<void> {
+    const template = (input.templateData ?? {}) as Record<string, unknown>;
+    const mediaIds: string[] = input.coverMediaId ? [input.coverMediaId] : [];
+    if (typeof template.mediaId === 'string') mediaIds.push(template.mediaId);
+    if (Array.isArray(template.imageMediaIds)) {
+      for (const id of template.imageMediaIds) {
+        if (typeof id === 'string') mediaIds.push(id);
+      }
+    }
+    // Only files that exist can be referenced; other ids are opaque coordinates.
+    const existing = mediaIds.length
+      ? await transaction.media.findMany({
+          where: { id: { in: mediaIds } },
+          select: { id: true },
+        })
+      : [];
+    await syncDocumentMediaReferences(
+      transaction,
+      {
+        targetType: OWNER_TYPE,
+        targetId: articleId,
+        purpose: NEWS_MEDIA_PURPOSE,
+      },
+      input.actorId ?? input.authorId,
+      existing.map((row) => row.id),
+    );
   }
 
   private async syncAttachments(

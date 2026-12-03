@@ -4,10 +4,20 @@ import {
   NotFoundException,
   UseGuards,
 } from '@nestjs/common';
-import { Args, ID, Mutation, Query, Resolver } from '@nestjs/graphql';
+import {
+  Args,
+  GraphQLISODateTime,
+  ID,
+  Mutation,
+  Parent,
+  Query,
+  ResolveField,
+  Resolver,
+} from '@nestjs/graphql';
 import { AuthUser, JwtAuthGuard, type AuthenticatedUser } from '@api/core/auth';
 import { Permission, PermissionsService } from '@api/core/authorization';
 import { NewsService } from '../../application/services/news.service';
+import { editorialActionsFor } from '../../domain/rules/news-editorial-actions.rules';
 import { NewsWorkflowService } from '../../application/services/news-workflow.service';
 import type { NewsArticle } from '../../domain/types/news-article.type';
 import type {
@@ -24,6 +34,7 @@ import {
 } from './models/news-editorial.enums';
 import {
   NewsEditorialArticleModel,
+  NewsEditorialAccessModel,
   NewsEditorialDecisionModel,
   NewsEditorialTransitionModel,
   NewsEditorialPageModel,
@@ -68,6 +79,30 @@ export class NewsEditorialResolver {
     };
   }
 
+  @Query(() => [NewsEditorialArticleModel])
+  async newsCalendar(
+    @AuthUser() actor: AuthenticatedUser,
+    @Args('from', { type: () => GraphQLISODateTime }) from: Date,
+    @Args('to', { type: () => GraphQLISODateTime }) to: Date,
+  ): Promise<NewsEditorialArticleModel[]> {
+    if (!(from < to) || to.getTime() - from.getTime() > 62 * 86_400_000) {
+      throw new BadRequestException(
+        'Calendar range must be ordered and at most 62 days.',
+      );
+    }
+    const profile = await this.permissions.getAccessProfileByUserId(actor.id);
+    const includeAll =
+      profile.permissions.includes(Permission.NewsReview) ||
+      profile.permissions.includes(Permission.NewsPublish);
+    const items = await this.news.listCalendar({
+      actorId: actor.id,
+      includeAll,
+      from,
+      to,
+    });
+    return items.map((item) => this.toArticle(item));
+  }
+
   @Query(() => NewsEditorialArticleModel)
   async newsEditorialArticle(
     @AuthUser() actor: AuthenticatedUser,
@@ -84,8 +119,26 @@ export class NewsEditorialResolver {
     @AuthUser() actor: AuthenticatedUser,
     @Args('input') input: CreateNewsDraftInput,
   ): Promise<NewsEditorialArticleModel> {
+    const canPublish = await this.canPublishNews(actor.id);
+    if (!canPublish && input.scheduledFor) {
+      throw new ForbiddenException(
+        'Only News publishers may set a publication date.',
+      );
+    }
+    let authorId = actor.id;
+    if (input.authorId && input.authorId !== actor.id) {
+      // Only publishers may create News on behalf of another user.
+      const profile = await this.permissions.getAccessProfileByUserId(actor.id);
+      if (!profile.permissions.includes(Permission.NewsPublish)) {
+        throw new ForbiddenException(
+          'Only News publishers may choose another author.',
+        );
+      }
+      authorId = input.authorId;
+    }
     const article = await this.news.createDraft({
-      authorId: actor.id,
+      actorId: actor.id,
+      authorId,
       postType: input.postType,
       visibility: input.visibility,
       language: input.language,
@@ -95,6 +148,11 @@ export class NewsEditorialResolver {
       documentJson: input.documentJson,
       templateData: this.parseTemplate(input.templateDataJson),
       coverMediaId: input.coverMediaId ?? null,
+      allowComments: input.allowComments ?? true,
+      categoryId: input.categoryId ?? null,
+      tagNames: input.tagNames ?? [],
+      shortDocumentJson: input.shortDocumentJson ?? null,
+      scheduledFor: canPublish ? (input.scheduledFor ?? null) : null,
     });
     return this.toArticle(article);
   }
@@ -104,20 +162,36 @@ export class NewsEditorialResolver {
     @AuthUser() actor: AuthenticatedUser,
     @Args('input') input: SaveNewsDraftInput,
   ): Promise<NewsEditorialArticleModel> {
-    const article = await this.news.saveDraft(actor.id, {
-      articleId: input.articleId,
-      baseVersion: input.baseVersion,
-      changeSummary: input.changeSummary ?? null,
-      postType: input.postType,
-      visibility: input.visibility,
-      language: input.language,
-      slug: input.slug,
-      title: input.title,
-      shortText: input.shortText,
-      documentJson: input.documentJson,
-      templateData: this.parseTemplate(input.templateDataJson),
-      coverMediaId: input.coverMediaId ?? null,
-    });
+    const canPublish = await this.canPublishNews(actor.id);
+    if (!canPublish && input.scheduledFor) {
+      throw new ForbiddenException(
+        'Only News publishers may set a publication date.',
+      );
+    }
+    const article = await this.news.saveDraft(
+      actor.id,
+      {
+        articleId: input.articleId,
+        baseVersion: input.baseVersion,
+        changeSummary: input.changeSummary ?? null,
+        postType: input.postType,
+        visibility: input.visibility,
+        language: input.language,
+        slug: input.slug,
+        title: input.title,
+        shortText: input.shortText,
+        documentJson: input.documentJson,
+        templateData: this.parseTemplate(input.templateDataJson),
+        coverMediaId: input.coverMediaId ?? null,
+        allowComments: input.allowComments ?? true,
+        categoryId: input.categoryId ?? null,
+        tagNames: input.tagNames ?? [],
+        shortDocumentJson: input.shortDocumentJson ?? null,
+        // Only publishers change the planned date; undefined keeps the stored one.
+        scheduledFor: canPublish ? input.scheduledFor : undefined,
+      },
+      { canEditAny: await this.canEditAnyNews(actor.id) },
+    );
     return this.toArticle(article);
   }
 
@@ -196,6 +270,32 @@ export class NewsEditorialResolver {
     );
   }
 
+  /** News publishers and reviewers may edit drafts they did not write. */
+  /** Publishers may pick the author and plan publication; nobody else may. */
+  private async canPublishNews(actorId: string): Promise<boolean> {
+    const profile = await this.permissions.getAccessProfileByUserId(actorId);
+    return profile.permissions.includes(Permission.NewsPublish);
+  }
+
+  @Query(() => NewsEditorialAccessModel)
+  async newsEditorialAccess(
+    @AuthUser() actor: AuthenticatedUser,
+  ): Promise<NewsEditorialAccessModel> {
+    const profile = await this.permissions.getAccessProfileByUserId(actor.id);
+    return {
+      canPublish: profile.permissions.includes(Permission.NewsPublish),
+      canReview: profile.permissions.includes(Permission.NewsReview),
+    };
+  }
+
+  private async canEditAnyNews(actorId: string): Promise<boolean> {
+    const profile = await this.permissions.getAccessProfileByUserId(actorId);
+    return (
+      profile.permissions.includes(Permission.NewsPublish) ||
+      profile.permissions.includes(Permission.NewsReview)
+    );
+  }
+
   private parseTemplate(value?: string): unknown {
     if (!value) return {};
     try {
@@ -219,6 +319,23 @@ export class NewsEditorialResolver {
     }
   }
 
+  /** The editorial actions this viewer may run now; the server still re-checks each one. */
+  @ResolveField(() => [String])
+  async availableActions(
+    @Parent() article: NewsEditorialArticleModel,
+    @AuthUser() actor: AuthenticatedUser,
+  ): Promise<string[]> {
+    const profile = await this.permissions.getAccessProfileByUserId(actor.id);
+    const canReview = profile.permissions.includes(Permission.NewsReview);
+    const canPublish = profile.permissions.includes(Permission.NewsPublish);
+    return editorialActionsFor(article.status, {
+      isAuthor: article.authorId === actor.id,
+      canManageAny: canReview || canPublish,
+      canReview,
+      canPublish,
+    });
+  }
+
   private toArticle(article: NewsArticle): NewsEditorialArticleModel {
     return {
       ...article,
@@ -226,6 +343,9 @@ export class NewsEditorialResolver {
       status: article.status as NewsArticleStatusModel,
       visibility: article.visibility as NewsVisibilityModel,
       documentJson: JSON.stringify(article.document),
+      shortDocumentJson: article.shortDocument
+        ? JSON.stringify(article.shortDocument)
+        : null,
       templateDataJson: JSON.stringify(article.templateData ?? {}),
     };
   }

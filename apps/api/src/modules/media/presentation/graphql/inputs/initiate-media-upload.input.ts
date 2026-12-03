@@ -28,6 +28,9 @@ const MEDIA_UPLOAD_POLICY_KEYS: readonly MediaUploadPolicyKey[] = [
   'avatar',
   'cover',
   'content-image',
+  'content-video',
+  'news-attachment',
+  'news-cover',
   'attachment',
 ];
 

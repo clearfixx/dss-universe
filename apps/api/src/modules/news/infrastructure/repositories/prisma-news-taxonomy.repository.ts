@@ -121,6 +121,33 @@ export class PrismaNewsTaxonomyRepository implements NewsTaxonomyRepository {
     );
   }
 
+  listActiveCategories(): Promise<NewsCategory[]> {
+    return this.prisma.newsCategory.findMany({
+      where: { isActive: true },
+      orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+    });
+  }
+
+  async articleTaxonomy(
+    articleId: string,
+  ): Promise<{ categoryId: string | null; tagNames: string[] }> {
+    const [category, tags] = await Promise.all([
+      this.prisma.newsArticleCategory.findFirst({
+        where: { articleId, isPrimary: true },
+        orderBy: { position: 'asc' },
+      }),
+      this.prisma.newsArticleTag.findMany({
+        where: { articleId },
+        include: { tag: { select: { name: true } } },
+        orderBy: { tagId: 'asc' },
+      }),
+    ]);
+    return {
+      categoryId: category?.categoryId ?? null,
+      tagNames: tags.map((row) => row.tag.name),
+    };
+  }
+
   async categoryExists(id: string): Promise<boolean> {
     return (await this.prisma.newsCategory.count({ where: { id } })) === 1;
   }
