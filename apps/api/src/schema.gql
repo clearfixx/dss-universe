@@ -3496,6 +3496,7 @@ type ResearchPublishedPage {
   documentJson: String!
   generation: Int!
   id: ID!
+  interactionTargetId: ID!
   language: String!
   primaryCategory: ResearchCategoryEntry
   revisionId: ID!

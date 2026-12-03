@@ -393,6 +393,7 @@ export class ResearchLabDelivery
       },
       select: {
         id: true,
+        interactionTargetId: true,
         language: true,
         slug: true,
         state: true,
@@ -464,6 +465,7 @@ export class ResearchLabDelivery
         : new Set<string>();
     return {
       id: page.id,
+      interactionTargetId: page.interactionTargetId,
       language: page.language,
       slug: page.slug,
       state: page.state,

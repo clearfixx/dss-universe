@@ -32,7 +32,7 @@ describe("application shell navigation contracts", () => {
   it("keeps module routes unique and identifies nested routes", () => {
     const hrefs = MODULE_NAVIGATION.map((item) => item.href);
     expect(new Set(hrefs).size).toBe(hrefs.length);
-    expect(hrefs).not.toContain("/research");
+    expect(hrefs).toContain("/research");
     expect(hrefs).not.toContain("/academy");
     expect(currentModule("/newsroom/new")?.href).toBe("/newsroom");
     expect(currentModule("/news/en/article")?.href).toBe("/news");
@@ -49,10 +49,9 @@ describe("application shell navigation contracts", () => {
   });
 
   it("builds contextual, not global, sidebar navigation", () => {
-    expect(moduleSidebarItems("/newsroom/new").map((item) => item.href)).toEqual([
-      "/newsroom",
-      "/newsroom/new",
-    ]);
+    expect(
+      moduleSidebarItems("/newsroom/new").map((item) => item.href),
+    ).toEqual(["/newsroom", "/newsroom/new"]);
     expect(moduleSidebarItems("/newsroom").map((item) => item.href)).toEqual([
       "/newsroom",
       "/newsroom/new",
@@ -93,7 +92,7 @@ describe("application shell navigation contracts", () => {
         expect(guestRoutes).not.toContain(item.href);
       }
     }
-    expect(guestRoutes).toEqual(["/community", "/news"]);
+    expect(guestRoutes).toEqual(["/community", "/news", "/research"]);
     expect(visibleModules(true).map((item) => item.href)).toEqual(
       MODULE_NAVIGATION.filter((item) => !item.requiresAdminDeck).map(
         (item) => item.href,
@@ -124,8 +123,13 @@ describe("application shell navigation contracts", () => {
     ]);
   });
   it("uses route-owned titles only for the exact active path", () => {
-    const page = { pathname: "/news/uk/typed-title", title: "  Перевірена назва статті  " };
-    expect(trustedPageTitle(page.pathname, page)).toBe("Перевірена назва статті");
+    const page = {
+      pathname: "/news/uk/typed-title",
+      title: "  Перевірена назва статті  ",
+    };
+    expect(trustedPageTitle(page.pathname, page)).toBe(
+      "Перевірена назва статті",
+    );
     expect(breadcrumbsForPath(page.pathname, page)).toEqual([
       { href: "/news", label: "Новини" },
       { href: page.pathname, label: "Перевірена назва статті" },
@@ -141,26 +145,34 @@ describe("application shell navigation contracts", () => {
     expect(breadcrumbsForPath("/news/uk/%3Cscript%3E").at(-1)?.label).toBe(
       "Поточна сторінка",
     );
-    expect(breadcrumbsForPath("/news/uk/article", {
-      pathname: "/news/uk/article",
-      title: "   ",
-    }).at(-1)?.label).toBe("Поточна сторінка");
-    expect(breadcrumbsForPath("/newsroom/123", {
-      pathname: "/newsroom/123",
-      title: "Редагування матеріалу",
-    }).at(-1)?.label).toBe("Редагування матеріалу");
-    expect(breadcrumbsForPath("/news", {
-      pathname: "/news",
-      title: "Новини DSS",
-    })).toEqual([{ href: "/news", label: "Новини DSS" }]);
+    expect(
+      breadcrumbsForPath("/news/uk/article", {
+        pathname: "/news/uk/article",
+        title: "   ",
+      }).at(-1)?.label,
+    ).toBe("Поточна сторінка");
+    expect(
+      breadcrumbsForPath("/newsroom/123", {
+        pathname: "/newsroom/123",
+        title: "Редагування матеріалу",
+      }).at(-1)?.label,
+    ).toBe("Редагування матеріалу");
+    expect(
+      breadcrumbsForPath("/news", {
+        pathname: "/news",
+        title: "Новини DSS",
+      }),
+    ).toEqual([{ href: "/news", label: "Новини DSS" }]);
   });
 
   it("renders contextual profile and administrative settings without global launcher entries", () => {
     const profilePath = "/profile/dss_user";
-    expect(breadcrumbsForPath(profilePath, {
-      pathname: profilePath,
-      title: "DSS Developer",
-    })).toEqual([{ href: profilePath, label: "DSS Developer" }]);
+    expect(
+      breadcrumbsForPath(profilePath, {
+        pathname: profilePath,
+        title: "DSS Developer",
+      }),
+    ).toEqual([{ href: profilePath, label: "DSS Developer" }]);
     expect(breadcrumbsForPath(profilePath)).toEqual([
       { href: profilePath, label: "Поточна сторінка" },
     ]);
@@ -173,17 +185,20 @@ describe("application shell navigation contracts", () => {
     expect(breadcrumbsForPath("/settings/unknown")).toEqual([]);
     expect(currentModule(profilePath)).toBeNull();
     expect(currentModule("/settings/platform-appearance")).toBeNull();
-    expect(MODULE_NAVIGATION.map((entry) => entry.href)).not.toContain(profilePath);
+    expect(MODULE_NAVIGATION.map((entry) => entry.href)).not.toContain(
+      profilePath,
+    );
     expect(MODULE_NAVIGATION.map((entry) => entry.href)).not.toContain(
       "/settings/platform-appearance",
     );
   });
 
   it("does not use route owners' stale titles across contextual paths", () => {
-    expect(breadcrumbsForPath("/profile/b", {
-      pathname: "/profile/a",
-      title: "Private profile display name",
-    })).toEqual([{ href: "/profile/b", label: "Поточна сторінка" }]);
+    expect(
+      breadcrumbsForPath("/profile/b", {
+        pathname: "/profile/a",
+        title: "Private profile display name",
+      }),
+    ).toEqual([{ href: "/profile/b", label: "Поточна сторінка" }]);
   });
-
 });
