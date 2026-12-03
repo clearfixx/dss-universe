@@ -17,6 +17,11 @@ export interface NewsTaxonomyRepository {
     input: CreateNewsFieldDefinition,
   ): Promise<NewsFieldDefinition>;
   categoryExists(id: string): Promise<boolean>;
+  listActiveCategories(): Promise<NewsCategory[]>;
+  articleTaxonomy(articleId: string): Promise<{
+    categoryId: string | null;
+    tagNames: string[];
+  }>;
   scopeFieldKeyExists(
     categoryId: string | null,
     postType: NewsPostType | null,

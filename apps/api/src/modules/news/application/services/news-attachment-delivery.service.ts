@@ -66,6 +66,30 @@ export class NewsAttachmentDeliveryService {
     });
   }
 
+  /** Gate IDs of files the viewer's projection withheld (no media ID left). */
+  lockedGateIds(documentJson: string): string[] {
+    const gates = new Set<string>();
+    const visit = (value: unknown): void => {
+      if (!value || typeof value !== 'object') return;
+      if (Array.isArray(value)) {
+        value.forEach((child: unknown) => visit(child));
+        return;
+      }
+      const node = value as Record<string, unknown>;
+      const attrs = node.attrs as Record<string, unknown> | undefined;
+      if (
+        node.type === 'attachment' &&
+        typeof attrs?.gateId === 'string' &&
+        typeof attrs.mediaId !== 'string'
+      ) {
+        gates.add(attrs.gateId);
+      }
+      visit(node.content);
+    };
+    visit((JSON.parse(documentJson) as { content?: unknown }).content);
+    return [...gates];
+  }
+
   private attachmentLabels(document: unknown): Map<string, string> {
     const attachments = new Map<string, string>();
     const visit = (value: unknown): void => {

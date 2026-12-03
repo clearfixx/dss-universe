@@ -119,6 +119,8 @@ export const config = {
   matcher: ["/((?!api|banned/files|_next/static|_next/image|favicon.ico|.*\\..*).*)"],
 };
 
+const INVALID_CREDENTIALS_MESSAGE = "Invalid email or password";
+
 async function refreshSession(refreshToken: string): Promise<RefreshResult> {
   try {
     const response = await fetch(
@@ -149,7 +151,17 @@ async function refreshSession(refreshToken: string): Promise<RefreshResult> {
       data?: { refreshTokens?: { tokens?: RefreshedSession } };
       errors?: unknown[];
     };
-    if (body.errors?.length) return { status: "rejected" };
+    // Only the API's credential denial rejects the session. Any other GraphQL
+    // error (for example a database failure) keeps the cookies for a retry.
+    if (body.errors?.length) {
+      const denied = body.errors.some(
+        (error) =>
+          typeof error === "object" &&
+          error !== null &&
+          (error as { message?: unknown }).message === INVALID_CREDENTIALS_MESSAGE,
+      );
+      return { status: denied ? "rejected" : "unavailable" };
+    }
 
     const session = body.data?.refreshTokens?.tokens;
     if (

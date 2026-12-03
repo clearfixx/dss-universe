@@ -18,10 +18,29 @@ import {
   mergeAttributes,
   type Extensions,
 } from "@tiptap/core";
+import Color from "@tiptap/extension-color";
 import TextAlign from "@tiptap/extension-text-align";
+import { TextStyle } from "@tiptap/extension-text-style";
 import StarterKit from "@tiptap/starter-kit";
 import type { EditorProfile } from "@dss/editor";
 import { getEditorProfileDefinition } from "@dss/editor";
+
+/** Font size lives on the text-style mark next to the colour. */
+const FontSizeStyle = TextStyle.extend({
+  addAttributes() {
+    return {
+      ...this.parent?.(),
+      fontSize: {
+        default: null,
+        parseHTML: (element: HTMLElement) => element.style.fontSize || null,
+        renderHTML: (attributes: Record<string, unknown>) =>
+          attributes.fontSize
+            ? { style: `font-size: ${String(attributes.fontSize)}` }
+            : {},
+      },
+    };
+  },
+});
 
 /** Whose post a forum quote copies; ordinary quotes leave these empty. */
 const QuoteSource = Extension.create({
@@ -114,6 +133,24 @@ const AttachmentNode = Node.create({
       "data-dss-attachment-id": HTMLAttributes.mediaId,
     }),
     `📎 ${String(HTMLAttributes.label ?? "Attachment")}`,
+  ],
+});
+
+/** Click-to-reveal block: a title, then content that is folded by default. */
+const SpoilerNode = Node.create({
+  name: "spoiler",
+  group: "block",
+  content: "block+",
+  defining: true,
+  addAttributes: () => ({
+    summary: { default: "Сполер" },
+  }),
+  parseHTML: () => [{ tag: "details[data-dss-spoiler]" }],
+  renderHTML: ({ HTMLAttributes, node }) => [
+    "details",
+    mergeAttributes(HTMLAttributes, { "data-dss-spoiler": "" }),
+    ["summary", {}, String(node.attrs.summary ?? "Сполер")],
+    ["div", {}, 0],
   ],
 });
 
@@ -318,11 +355,18 @@ export function createEditorExtensions(profile: EditorProfile): Extensions {
           ? { levels: [...definition.headingLevels] as [1, 2, 3, 4] }
           : false,
       link: {
-        autolink: true,
+        // News never auto-links typed or pasted URLs: they are removed and
+        // external links are created through the link dialog (/go, nofollow).
+        autolink: definition.profile !== "NEWS",
         openOnClick: false,
         defaultProtocol: "https",
         protocols: ["http", "https", "mailto"],
-        HTMLAttributes: { rel: "nofollow ugc noopener noreferrer" },
+        HTMLAttributes: {
+          rel:
+            definition.profile === "NEWS"
+              ? "nofollow noindex"
+              : "nofollow ugc noopener noreferrer",
+        },
       },
     }),
     TextAlign.configure({
@@ -343,18 +387,26 @@ export function createEditorExtensions(profile: EditorProfile): Extensions {
   if (definition.allowedNodes.includes("contentGate")) {
     extensions.push(ContentGateNode);
   }
-  if (definition.allowedNodes.includes("table")) {
-    extensions.push(
-      TableNode,
-      TableRowNode,
-      TableHeaderNode,
-      TableCellNode,
-      TaskListNode,
-      TaskItemNode,
-      FootnoteReferenceNode,
-      FootnoteDefinitionNode,
-      TableOfContentsNode,
-    );
+  if (definition.allowedNodes.includes("spoiler")) {
+    extensions.push(SpoilerNode);
+  }
+  if (definition.allowedMarks.includes("textStyle")) {
+    extensions.push(FontSizeStyle, Color.configure({ types: ["textStyle"] }));
+  }
+  // Each document-grade structure follows its own allowance: News takes
+  // tables and a table of contents, but not task lists or footnotes.
+  const allowed = new Set(definition.allowedNodes);
+  if (allowed.has("table")) {
+    extensions.push(TableNode, TableRowNode, TableHeaderNode, TableCellNode);
+  }
+  if (allowed.has("taskList")) {
+    extensions.push(TaskListNode, TaskItemNode);
+  }
+  if (allowed.has("footnoteReference")) {
+    extensions.push(FootnoteReferenceNode, FootnoteDefinitionNode);
+  }
+  if (allowed.has("tableOfContents")) {
+    extensions.push(TableOfContentsNode);
   }
   return extensions;
 }

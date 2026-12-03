@@ -119,6 +119,7 @@ export class PrismaNewsDeliveryReadUnit implements NewsDeliveryReader {
         ...short,
         documentJson: content.documentJson,
         templateDataJson: content.templateDataJson,
+        shortDocumentJson: content.shortDocumentJson,
         allowComments: content.allowComments,
         allowRating: content.allowRating,
         allowSharing: content.allowSharing,

@@ -634,12 +634,18 @@ input CreateModerationAnnotationInput {
 }
 
 input CreateNewsDraftInput {
+  allowComments: Boolean = true
+  authorId: ID
+  categoryId: ID
   coverMediaId: ID
   documentJson: String!
   language: String!
   postType: NewsPostType!
+  scheduledFor: DateTime
+  shortDocumentJson: String
   shortText: String!
   slug: String!
+  tagNames: [String!]
   templateDataJson: String
   title: String!
   visibility: NewsVisibility!
@@ -1697,12 +1703,14 @@ type FullNews {
   id: ID!
   interactionTargetId: ID!
   language: String!
+  lockedAttachmentGateIds: [ID!]!
   pin: NewsPin
   postType: NewsPostType!
   primaryCategory: NewsCategorySummary
   publishedAt: DateTime!
   related: [NewsRelatedItem!]!
   sharing: NewsSharing!
+  shortDocumentJson: String
   shortText: String!
   slug: String!
   tags: [NewsTagSummary!]!
@@ -2443,6 +2451,13 @@ input NewsBrowseInput {
   tagSlug: String
 }
 
+type NewsCategoryOption {
+  allowedPostTypes: [NewsPostType!]!
+  id: ID!
+  name: String!
+  slug: String!
+}
+
 type NewsCategorySummary {
   icon: String
   id: ID!
@@ -2484,6 +2499,11 @@ input NewsDecisionInput {
   reason: String
 }
 
+type NewsEditorialAccess {
+  canPublish: Boolean!
+  canReview: Boolean!
+}
+
 enum NewsEditorialAction {
   APPROVED
   CHANGES_REQUESTED
@@ -2501,6 +2521,8 @@ type NewsEditorialArticle {
   approvedAt: DateTime
   approvedVersion: Int
   authorId: ID!
+  availableActions: [String!]!
+  categoryId: ID
   coverMediaId: ID
   createdAt: DateTime!
   currentVersion: Int!
@@ -2513,11 +2535,13 @@ type NewsEditorialArticle {
   postType: NewsPostType!
   publishedAt: DateTime
   scheduledFor: DateTime
+  shortDocumentJson: String
   shortText: String!
   showOnHomepage: Boolean!
   slug: String!
   status: NewsArticleStatus!
   submittedAt: DateTime
+  tagNames: [String!]!
   templateDataJson: String!
   title: String!
   updatedAt: DateTime!
@@ -2967,8 +2991,11 @@ type Query {
   myUnreadResearchReviewCount: Int!
   myUnreadResearchSubscriptionCount: Int!
   news(input: NewsBrowseInput): NumberedNewsPage!
+  newsCalendar(from: DateTime!, to: DateTime!): [NewsEditorialArticle!]!
+  newsCategories: [NewsCategoryOption!]!
   newsComments(articleId: ID!, page: Int! = 1, pageSize: Int): NewsCommentsPage!
   newsDiscussionTopic(articleId: ID!): ForumTopic
+  newsEditorialAccess: NewsEditorialAccess!
   newsEditorialArticle(articleId: ID!): NewsEditorialArticle!
   newsNavigation(articleId: ID!): NewsNavigation!
   newsRatingVotes(articleId: ID!, page: Int! = 1, pageSize: Int! = 20): NewsRatingVotePage!
@@ -3728,15 +3755,21 @@ input SaveForumSettingsInput {
 }
 
 input SaveNewsDraftInput {
+  allowComments: Boolean = true
   articleId: ID!
+  authorId: ID
   baseVersion: Int!
+  categoryId: ID
   changeSummary: String
   coverMediaId: ID
   documentJson: String!
   language: String!
   postType: NewsPostType!
+  scheduledFor: DateTime
+  shortDocumentJson: String
   shortText: String!
   slug: String!
+  tagNames: [String!]
   templateDataJson: String
   title: String!
   visibility: NewsVisibility!

@@ -16,6 +16,7 @@
  * 🚀 Build. Share. Grow.
  * ===============================================================
  */
+import { headingAnchor } from "./heading-anchor";
 import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
 
@@ -60,13 +61,16 @@ function plain(node: DocumentNode): string {
 export function indexDocument(root: DocumentNode) {
   const headings: Context["headings"] = [];
   const notes = new Map<string, number>();
+  const anchors = new Map<string, number>();
   const visit = (node: DocumentNode) => {
-    if (node.type === "heading")
+    if (node.type === "heading") {
+      const text = plain(node);
       headings.push({
-        id: `section-${headings.length + 1}`,
-        text: plain(node),
+        id: headingAnchor(text, anchors),
+        text,
         level: Number(node.attrs?.level ?? 2),
       });
+    }
     if (node.type === "footnoteReference") {
       const id = text(node.attrs?.noteId);
       if (id && !notes.has(id)) notes.set(id, notes.size + 1);
@@ -75,6 +79,24 @@ export function indexDocument(root: DocumentNode) {
   };
   visit(root);
   return { headings, notes };
+}
+
+const FONT_SIZES = new Set(["12px", "14px", "16px", "18px", "20px", "24px", "32px"]);
+
+/** Colour and size from a text-style mark, re-checked before any CSS is set. */
+function textStyleCss(
+  attrs: Record<string, unknown> | undefined,
+): CSSProperties | null {
+  const style: CSSProperties = {};
+  const color = attrs?.color;
+  if (typeof color === "string" && /^#[0-9a-f]{6}$/i.test(color)) {
+    style.color = color;
+  }
+  const fontSize = attrs?.fontSize;
+  if (typeof fontSize === "string" && FONT_SIZES.has(fontSize)) {
+    style.fontSize = fontSize;
+  }
+  return Object.keys(style).length ? style : null;
 }
 
 function marked(node: DocumentNode, key: string): ReactNode {
@@ -91,13 +113,17 @@ function marked(node: DocumentNode, key: string): ReactNode {
           {content}
         </code>
       );
+    if (mark.type === "textStyle") {
+      const style = textStyleCss(mark.attrs);
+      if (style) content = <span key={markKey} style={style}>{content}</span>;
+    }
     const href = mark.type === "link" ? safeHref(mark.attrs?.href) : null;
     if (href)
       content = (
         <a
           key={markKey}
           href={href}
-          rel="noopener noreferrer"
+          rel={mark.attrs?.rel === "nofollow noindex" ? "nofollow noindex noopener noreferrer" : "noopener noreferrer"}
           className="text-violet-300 underline underline-offset-4"
         >
           {content}
@@ -295,6 +321,15 @@ function renderer(context: Context) {
           </div>
         );
       }
+      case "spoiler":
+        return (
+          <details key={key} className="rounded-lg border border-white/10 p-3">
+            <summary className="cursor-pointer font-medium text-violet-300">
+              {text(node.attrs?.summary) || "Сполер"}
+            </summary>
+            <div className="mt-2">{children(node, key)}</div>
+          </details>
+        );
       case "tableOfContents":
         return context.headings.length ? (
           <nav

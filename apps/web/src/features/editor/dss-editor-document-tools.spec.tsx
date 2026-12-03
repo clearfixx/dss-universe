@@ -60,9 +60,13 @@ describe("DssEditor document tools", () => {
     ).toBeInTheDocument();
 
     unmount();
+    // News gets tables and a TOC (owner request, 2026-12) but not task lists.
     render(<DssEditor profile="NEWS" />);
     expect(
-      screen.queryByRole("button", { name: "Insert table" }),
+      await screen.findByRole("button", { name: "Insert table" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Insert task list" }),
     ).not.toBeInTheDocument();
   });
 

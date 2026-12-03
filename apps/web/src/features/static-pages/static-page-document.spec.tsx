@@ -26,8 +26,8 @@ describe("static page document", () => {
       },
       { type: "footnoteDefinition", attrs: { noteId: "n" } },
     ]);
-    expect(out).toContain('href="#section-1"');
-    expect(out).toContain('id="section-1"');
+    expect(out).toContain('href="#section-rules"');
+    expect(out).toContain('id="section-rules"');
     expect(out).toContain('href="#note-1"');
     expect(out).toContain('id="note-1"');
   });

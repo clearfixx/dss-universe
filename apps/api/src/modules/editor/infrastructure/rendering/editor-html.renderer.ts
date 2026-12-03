@@ -13,7 +13,12 @@
  */
 
 import { Inject, Injectable } from '@nestjs/common';
-import type { EditorDocument, EditorMark, EditorNode } from '@dss/editor';
+import {
+  EDITOR_FONT_SIZES,
+  type EditorDocument,
+  type EditorMark,
+  type EditorNode,
+} from '@dss/editor';
 
 import {
   EDITOR_CODE_HIGHLIGHTER,
@@ -108,6 +113,10 @@ export class EditorHtmlRenderer {
         const noteId = this.attr(node, 'noteId');
         return `<aside class="dss-footnote-definition" id="footnote-${noteId}"><a href="#footnote-reference-${noteId}">[${noteId}]</a>${children}</aside>`;
       }
+      case 'spoiler': {
+        const summary = this.escape(this.attr(node, 'summary') || 'Сполер');
+        return `<details class="dss-spoiler"><summary>${summary}</summary>${children}</details>`;
+      }
       default:
         return '';
     }
@@ -168,8 +177,31 @@ export class EditorHtmlRenderer {
           const href = mark.attrs?.href;
           return `<a href="${this.escape(typeof href === 'string' ? href : '')}" rel="nofollow ugc noopener noreferrer">${content}</a>`;
         }
+        case 'textStyle': {
+          const css = this.textStyleCss(mark.attrs);
+          return css
+            ? `<span style="${this.escape(css)}">${content}</span>`
+            : content;
+        }
       }
     }, value);
+  }
+
+  /** Re-checks colour and size before they reach a style attribute. */
+  private textStyleCss(attrs: EditorMark['attrs']): string {
+    const declarations: string[] = [];
+    const color = attrs?.color;
+    if (typeof color === 'string' && /^#[0-9a-f]{6}$/i.test(color)) {
+      declarations.push(`color: ${color}`);
+    }
+    const fontSize = attrs?.fontSize;
+    if (
+      typeof fontSize === 'string' &&
+      (EDITOR_FONT_SIZES as readonly string[]).includes(fontSize)
+    ) {
+      declarations.push(`font-size: ${fontSize}`);
+    }
+    return declarations.join('; ');
   }
 
   private textContent(node: EditorNode): string {

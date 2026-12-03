@@ -14,7 +14,7 @@
  * 🚀 Build. Share. Grow.
  * ===============================================================
  */
-export type EditorUploadMode = "image" | "attachment";
+export type EditorUploadMode = "image" | "attachment" | "video";
 
 const IMAGE_TYPES: Record<string, string> = {
   jpg: "image/jpeg",
@@ -31,13 +31,19 @@ const FILE_TYPES: Record<string, string> = {
   md: "text/markdown",
 };
 
+const VIDEO_TYPES: Record<string, string> = {
+  mp4: "video/mp4",
+  webm: "video/webm",
+};
+
 const LIMITS: Record<EditorUploadMode, number> = {
   image: 5 * 1024 * 1024,
   attachment: 25 * 1024 * 1024,
+  video: 200 * 1024 * 1024,
 };
 
 const typesFor = (mode: EditorUploadMode) =>
-  mode === "image" ? IMAGE_TYPES : FILE_TYPES;
+  mode === "image" ? IMAGE_TYPES : mode === "video" ? VIDEO_TYPES : FILE_TYPES;
 
 const extensionOf = (name: string) =>
   name.includes(".") ? name.split(".").pop()!.toLowerCase() : "";
@@ -52,8 +58,8 @@ export function uploadAccept(mode: EditorUploadMode): string {
  * The declared type comes from the extension: browsers report none for
  * Markdown, and Windows names ZIP differently from the policy.
  */
-export function uploadMimeType(name: string): string | null {
-  return FILE_TYPES[extensionOf(name)] ?? null;
+export function uploadMimeType(name: string, mode: EditorUploadMode = "attachment"): string | null {
+  return typesFor(mode)[extensionOf(name)] ?? null;
 }
 
 export function isImageFile(file: File): boolean {
@@ -66,6 +72,7 @@ export function uploadProblem(
   mode: EditorUploadMode,
 ): string | null {
   if (!(extensionOf(file.name) in typesFor(mode))) {
+    if (mode === "video") return "Такий тип не підтримується. Можна MP4 або WebM.";
     return mode === "image"
       ? "Такий тип не підтримується. Можна JPG, PNG або WebP."
       : "Такий тип не підтримується. Можна JPG, PNG, WebP, PDF, ZIP, TXT або MD.";

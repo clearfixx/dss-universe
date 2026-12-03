@@ -49,6 +49,14 @@ export class NewsTaxonomyService {
     return this.taxonomy.createCategory(normalized);
   }
 
+  listActiveCategories() {
+    return this.taxonomy.listActiveCategories();
+  }
+
+  articleTaxonomy(articleId: string) {
+    return this.taxonomy.articleTaxonomy(articleId);
+  }
+
   createTag(input: CreateNewsTag) {
     const normalized = {
       ...input,

@@ -38,7 +38,12 @@ import {
   ListTodo,
   LockKeyhole,
   NotebookText,
+  CaseSensitive,
+  EyeOff,
   Paperclip,
+  Palette,
+  Pilcrow,
+  Smile,
   Quote,
   Redo2,
   Sparkles,
@@ -58,7 +63,9 @@ import type {
 import {
   createEmptyEditorDocument,
   DSS_EDITOR_SCHEMA_VERSION,
+  repairEditorDocument,
   EDITOR_CODE_LANGUAGES,
+  EDITOR_FONT_SIZES,
   EDITOR_TOOL_DEFINITIONS,
   getEditorProfileDefinition,
   resolveEditorProfile,
@@ -66,6 +73,13 @@ import {
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 
 import { createEditorExtensions } from "./editor-extensions";
+import { EditorLinkDialog } from "./editor-link-dialog";
+import { sanitizePastedHtml } from "./editor-paste";
+import {
+  LINK_REL,
+  linkHrefFromInput,
+  sanitizeNewsLinks,
+} from "./editor-links";
 import { isolateSelectedLines, wrapSelectionInCodeBlock } from "./editor-lines";
 import { EditorAiDialog, type EditorAiSelection } from "./editor-ai-dialog";
 import { EditorContentGateDialog } from "./editor-content-gate-dialog";
@@ -103,6 +117,8 @@ type DssEditorProps = {
   name?: string;
   editable?: boolean;
   ariaLabel?: string;
+  /** Narrows the toolbar to these tools; the profile still decides what is possible. */
+  tools?: readonly EditorToolId[];
   /**
    * One-line form that grows while writing: tools sit beside the text and the
    * technical footer is left out. Shows `placeholder` while empty.
@@ -138,6 +154,22 @@ const LINE_TOOLS = new Set<EditorToolId>([
   "codeBlock",
 ]);
 
+/** Emoji offered in the News toolbar; inserted as ordinary text. */
+const EMOJI_CHOICES = [
+  "🙂",
+  "😀",
+  "😂",
+  "😍",
+  "👍",
+  "👏",
+  "🔥",
+  "🎉",
+  "❤️",
+  "😮",
+  "😢",
+  "🤔",
+];
+
 const TOOL_PRESENTATION: Record<
   EditorToolId,
   { label: string; icon: LucideIcon }
@@ -164,6 +196,11 @@ const TOOL_PRESENTATION: Record<
   taskList: { label: "Insert task list", icon: ListTodo },
   footnote: { label: "Insert footnote", icon: NotebookText },
   tableOfContents: { label: "Insert table of contents", icon: ListTree },
+  textColor: { label: "Колір тексту", icon: Palette },
+  fontSize: { label: "Розмір тексту", icon: CaseSensitive },
+  paragraph: { label: "Абзац або заголовок", icon: Pilcrow },
+  emoji: { label: "Емодзі", icon: Smile },
+  spoiler: { label: "Сполер", icon: EyeOff },
   undo: { label: "Undo", icon: Undo2 },
   redo: { label: "Redo", icon: Redo2 },
 };
@@ -175,6 +212,7 @@ export function DssEditor({
   name = "documentJson",
   editable = true,
   ariaLabel = "DSS Editor",
+  tools,
   compact = false,
   placeholder,
   onDocumentChange,
@@ -187,18 +225,48 @@ export function DssEditor({
   const [gatedFile, setGatedFile] = useState<number | null>(null);
   const [activeAiSource, setActiveAiSource] = useState("");
   const definition = getEditorProfileDefinition(profile);
-  const resolved = useMemo(
+  const fullToolbar = useMemo(
     () => resolveEditorProfile(profile, permissions),
     [permissions, profile],
   );
-  const document = initialDocument ?? createEmptyEditorDocument(profile);
+  const resolved = useMemo(() => {
+    if (!tools) return fullToolbar;
+    const allowed = new Set<EditorToolId>(tools);
+    return {
+      ...fullToolbar,
+      toolbar: fullToolbar.toolbar
+        .map((group) => ({
+          ...group,
+          tools: group.tools.filter((tool) => allowed.has(tool)),
+        }))
+        .filter((group) => group.tools.length > 0),
+    };
+  }, [fullToolbar, tools]);
+  // Stored documents may predate today's rules: repair them before editing.
+  const document = useMemo(
+    () =>
+      repairEditorDocument(
+        initialDocument ?? createEmptyEditorDocument(profile),
+      ),
+    [initialDocument, profile],
+  );
   const extensions = useMemo(() => createEditorExtensions(profile), [profile]);
   const editor = useEditor({
     extensions,
     content: document.content,
     editable,
     immediatelyRender: false,
+    editorProps: {
+      transformPastedHTML: (html: string) =>
+        profile === "NEWS" ? sanitizePastedHtml(html) : html,
+    },
     onUpdate: ({ editor: current }) => {
+      if (profile === "NEWS") {
+        // Cleans links and raw URLs in a later turn, outside this update.
+        queueMicrotask(() => {
+          if (!current.isDestroyed) sanitizeNewsLinks(current);
+        });
+      }
       onDocumentChange?.({
         schemaVersion: DSS_EDITOR_SCHEMA_VERSION,
         profile,
@@ -207,6 +275,7 @@ export function DssEditor({
     },
   });
   const [dragging, setDragging] = useState(false);
+  const [emojiOpen, setEmojiOpen] = useState(false);
   const uploads = useEditorUploads((uploaded) => {
     if (!editor || editor.isDestroyed) return;
     // Appended at the end without moving the cursor: the author keeps typing.
@@ -222,7 +291,7 @@ export function DssEditor({
       mediaNode(uploaded.mode, uploaded.mediaId, uploaded.label),
       { updateSelection: false },
     );
-  }, onUploadingChange);
+  }, onUploadingChange, profile === "NEWS" ? "news-attachment" : "attachment");
   const takesFiles =
     editable &&
     !onRequestAction &&
@@ -286,6 +355,15 @@ export function DssEditor({
       taskList: current?.isActive("taskList") ?? false,
       footnote: current?.isActive("footnoteReference") ?? false,
       tableOfContents: current?.isActive("tableOfContents") ?? false,
+      headingLevel: current?.isActive("heading", { level: 2 })
+        ? 2
+        : current?.isActive("heading", { level: 3 })
+          ? 3
+          : current?.isActive("heading", { level: 4 })
+            ? 4
+            : 0,
+      textColor: String(current?.getAttributes("textStyle").color ?? ""),
+      fontSize: String(current?.getAttributes("textStyle").fontSize ?? ""),
       canUndo: current?.can().undo() ?? false,
       canRedo: current?.can().redo() ?? false,
     }),
@@ -307,6 +385,9 @@ export function DssEditor({
     taskList: false,
     footnote: false,
     tableOfContents: false,
+    headingLevel: 0,
+    textColor: "",
+    fontSize: "",
     canUndo: false,
     canRedo: false,
   };
@@ -334,8 +415,34 @@ export function DssEditor({
     return (
       EDITOR_TOOL_DEFINITIONS[toolId].action === "DIALOG" &&
       !onRequestAction &&
-      !INTERNAL_DIALOG_TOOLS.has(toolId as DialogToolId)
+      !isInternalDialog(toolId)
     );
+  };
+  /** News links use a built-in dialog; other profiles hand links to their host. */
+  const isInternalDialog = (toolId: EditorToolId): boolean =>
+    INTERNAL_DIALOG_TOOLS.has(toolId as DialogToolId) ||
+    (toolId === "link" && profile === "NEWS");
+  const applyLink = (input: string): string | null => {
+    if (!editor) return "Редактор недоступний.";
+    const href = linkHrefFromInput(input);
+    if (!href) return "Вкажіть повну адресу з https:// або внутрішній шлях, що починається з /.";
+    const rel = LINK_REL;
+    const { empty } = editor.state.selection;
+    if (empty) {
+      editor
+        .chain()
+        .focus()
+        .insertContent({
+          type: "text",
+          text: input.trim(),
+          marks: [{ type: "link", attrs: { href, rel } }],
+        })
+        .run();
+    } else {
+      editor.chain().focus().extendMarkRange("link").setLink({ href, rel }).run();
+    }
+    setActiveDialog(null);
+    return null;
   };
   const requestDialog = (toolId: EditorToolId): void => {
     if (EDITOR_TOOL_DEFINITIONS[toolId].action !== "DIALOG") return;
@@ -344,7 +451,7 @@ export function DssEditor({
       onRequestAction({ profile, toolId: dialogTool });
       return;
     }
-    if (INTERNAL_DIALOG_TOOLS.has(dialogTool)) {
+    if (isInternalDialog(toolId)) {
       if (dialogTool === "aiAssist" && editor) {
         const { from, to } = editor.state.selection;
         setActiveAiSource(editor.state.doc.textBetween(from, to, "\n"));
@@ -388,6 +495,21 @@ export function DssEditor({
         tr.setNodeMarkup(position, undefined, { ...node.attrs, gateId });
       }
     });
+    editor.view.dispatch(tr);
+  };
+  /** Deletes the n-th attached file from the text. */
+  const removeFile = (index: number): void => {
+    if (!editor) return;
+    let seen = 0;
+    const { tr, doc } = editor.state;
+    let target: { from: number; to: number } | null = null;
+    doc.descendants((node, position) => {
+      if (node.type.name !== "attachment") return;
+      if (seen++ === index) target = { from: position, to: position + node.nodeSize };
+    });
+    if (!target) return;
+    const { from, to } = target as { from: number; to: number };
+    tr.delete(from, to);
     editor.view.dispatch(tr);
   };
   const insertContentGate = (gateId: string): void => {
@@ -443,6 +565,26 @@ export function DssEditor({
     }
     setActiveAiSource("");
     setActiveDialog(null);
+  };
+  const applyTextColor = (color: string): void => {
+    editor?.chain().focus().setColor(color).run();
+  };
+  const applyFontSize = (size: string): void => {
+    editor
+      ?.chain()
+      .focus()
+      .setMark("textStyle", { fontSize: size || null })
+      .run();
+  };
+  const applyParagraph = (level: string): void => {
+    if (!editor) return;
+    const chain = editor.chain().focus();
+    if (level === "0") chain.setParagraph().run();
+    else chain.setHeading({ level: Number(level) as 2 | 3 | 4 }).run();
+  };
+  const insertEmoji = (emoji: string): void => {
+    editor?.chain().focus().insertContent(emoji).run();
+    setEmojiOpen(false);
   };
   const runTool = (toolId: EditorToolId): void => {
     if (!editor) return;
@@ -541,6 +683,20 @@ export function DssEditor({
           .run();
         break;
       }
+      case "spoiler":
+        chain
+          .insertContent({
+            type: "spoiler",
+            attrs: { summary: "Сполер" },
+            content: [
+              {
+                type: "paragraph",
+                content: [{ type: "text", text: "Прихований текст" }],
+              },
+            ],
+          })
+          .run();
+        break;
       case "tableOfContents":
         chain.insertContent({ type: "tableOfContents" }).run();
         break;
@@ -613,6 +769,87 @@ export function DssEditor({
               {group.tools.map((toolId) => {
                 const presentation = TOOL_PRESENTATION[toolId];
                 const Icon = presentation.icon;
+                if (toolId === "textColor") {
+                  return (
+                    <label
+                      key={toolId}
+                      className={styles.toolField}
+                      title={presentation.label}
+                    >
+                      <Icon size={16} aria-hidden="true" />
+                      <span className="sr-only">{presentation.label}</span>
+                      <input
+                        type="color"
+                        aria-label={presentation.label}
+                        value={state.textColor || "#000000"}
+                        onChange={(event) => applyTextColor(event.target.value)}
+                      />
+                    </label>
+                  );
+                }
+                if (toolId === "fontSize") {
+                  return (
+                    <select
+                      key={toolId}
+                      className={styles.toolField}
+                      aria-label={presentation.label}
+                      value={state.fontSize}
+                      onChange={(event) => applyFontSize(event.target.value)}
+                    >
+                      <option value="">Розмір</option>
+                      {EDITOR_FONT_SIZES.map((size) => (
+                        <option key={size} value={size}>
+                          {size}
+                        </option>
+                      ))}
+                    </select>
+                  );
+                }
+                if (toolId === "paragraph") {
+                  return (
+                    <select
+                      key={toolId}
+                      className={styles.toolField}
+                      aria-label={presentation.label}
+                      value={String(state.headingLevel)}
+                      onChange={(event) => applyParagraph(event.target.value)}
+                    >
+                      <option value="0">Абзац</option>
+                      <option value="2">Заголовок 2</option>
+                      <option value="3">Заголовок 3</option>
+                      <option value="4">Заголовок 4</option>
+                    </select>
+                  );
+                }
+                if (toolId === "emoji") {
+                  return (
+                    <Fragment key={toolId}>
+                      <Tool
+                        tool={toolId}
+                        label={presentation.label}
+                        active={emojiOpen}
+                        disabled={false}
+                        onClick={() => setEmojiOpen((open) => !open)}
+                      >
+                        <Icon size={16} />
+                      </Tool>
+                      {emojiOpen ? (
+                        <span role="group" aria-label="Емодзі">
+                          {EMOJI_CHOICES.map((emoji) => (
+                            <button
+                              key={emoji}
+                              type="button"
+                              className={styles.toolField}
+                              onClick={() => insertEmoji(emoji)}
+                            >
+                              {emoji}
+                            </button>
+                          ))}
+                        </span>
+                      ) : null}
+                    </Fragment>
+                  );
+                }
                 return (
                   <Tool
                     key={toolId}
@@ -637,16 +874,21 @@ export function DssEditor({
         onCancelImages={uploads.cancelImages}
         onDismiss={uploads.remove}
       />
-      {editable &&
-      (profile === "FORUM_TOPIC" || profile === "FORUM_REPLY") &&
-      permissions.includes("CONTENT_GATE_CONFIGURE") ? (
+      {editable && editorAttachedFiles(canonical.content).length ? (
         <EditorFileGates
           files={editorAttachedFiles(canonical.content)}
+          canHide={
+            (profile === "FORUM_TOPIC" ||
+              profile === "FORUM_REPLY" ||
+              profile === "NEWS") &&
+            permissions.includes("CONTENT_GATE_CONFIGURE")
+          }
           onHide={(index) => {
             setGatedFile(index);
             setActiveDialog("contentGate");
           }}
           onReveal={(index) => setFileGate(index, null)}
+          onRemove={removeFile}
         />
       ) : null}
       <input
@@ -664,6 +906,12 @@ export function DssEditor({
           {definition.maxCharacters.toLocaleString()}
         </span>
       </div>
+      {activeDialog === "link" ? (
+        <EditorLinkDialog
+          onClose={() => setActiveDialog(null)}
+          onSubmit={applyLink}
+        />
+      ) : null}
       {activeDialog === "mention" ? (
         <EditorMentionDialog
           onClose={() => setActiveDialog(null)}
@@ -705,7 +953,7 @@ export function DssEditor({
 }
 
 function mediaNode(
-  mode: "image" | "attachment",
+  mode: "image" | "attachment" | "video",
   mediaId: string,
   label: string,
 ) {

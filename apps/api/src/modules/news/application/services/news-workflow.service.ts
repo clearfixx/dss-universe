@@ -69,7 +69,8 @@ export class NewsWorkflowService {
     articleId: string,
   ): Promise<NewsEditorialTransitionResult> {
     const article = await this.article(articleId);
-    if (article.authorId !== actorId) {
+    // Editors with News rights may submit any draft on the author's behalf.
+    if (article.authorId !== actorId && !(await this.canManageAny(actorId))) {
       throw new ForbiddenException('Only the News author may submit it.');
     }
     if (article.status !== 'DRAFT' && article.status !== 'CHANGES_REQUESTED') {
@@ -210,6 +211,14 @@ export class NewsWorkflowService {
     const article = await this.news.findById(articleId);
     if (!article) throw new NotFoundException('News article was not found.');
     return article;
+  }
+
+  private async canManageAny(actorId: string): Promise<boolean> {
+    const profile = await this.permissions.getAccessProfileByUserId(actorId);
+    return (
+      profile.permissions.includes(Permission.NewsPublish) ||
+      profile.permissions.includes(Permission.NewsReview)
+    );
   }
 
   private async requirePermission(
