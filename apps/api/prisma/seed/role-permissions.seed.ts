@@ -78,6 +78,7 @@ const ROLE_PERMISSIONS: Record<string, PermissionKey[]> = {
     Permission.UsersUpdate,
     Permission.UsersDelete,
     Permission.UsersBan,
+    Permission.UsersAccountsManage,
 
     Permission.RolesRead,
     Permission.RolesCreate,

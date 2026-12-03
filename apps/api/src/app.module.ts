@@ -78,6 +78,7 @@ import { ModerationBansIntegrationModule } from './composition/moderation-bans/m
 import { IdentityCompositionModule } from './composition/identity/identity-composition.module';
 import { UsersProfileIntegrationModule } from './composition/users-profiles/users-profile-integration.module';
 import { AccessGroupIntegrationModule } from './composition/access-groups/access-group-integration.module';
+import { AdminUserAccountsModule } from './composition/admin-user-accounts/admin-user-accounts.module';
 import { IamTransactionCompositionModule } from './composition/iam-transactions/iam-transaction-composition.module';
 import { IamSubjectReadCompositionModule } from './composition/iam-subject-reads/iam-subject-read-composition.module';
 import { AuthorizationReadCompositionModule } from './composition/authorization-reads/authorization-read-composition.module';
@@ -137,6 +138,7 @@ import { UsersModule } from './modules/users/users.module';
     StaticPagesModule,
     UsersProfileIntegrationModule,
     AccessGroupIntegrationModule,
+    AdminUserAccountsModule,
     IamTransactionCompositionModule,
     IamSubjectReadCompositionModule,
     AuthorizationReadCompositionModule,

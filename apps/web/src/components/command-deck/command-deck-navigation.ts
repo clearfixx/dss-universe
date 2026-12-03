@@ -91,7 +91,12 @@ export const COMMAND_DECK_GROUPS: readonly CommandDeckGroup[] = [
   {
     label: "Community",
     entries: [
-      { label: "Users", icon: Users },
+      {
+        label: "Users",
+        icon: Users,
+        href: "/command-deck/users",
+        matches: ["/command-deck/users"],
+      },
       {
         label: "Moderation",
         icon: ShieldAlert,

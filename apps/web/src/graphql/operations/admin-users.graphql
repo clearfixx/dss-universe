@@ -1,0 +1,122 @@
+query AdminUsersPage($pagination: UsersPageInput) {
+  adminUsers(pagination: $pagination) {
+    total
+    page
+    limit
+    totalPages
+    items {
+      id
+      username
+      displayName
+      avatarUrl
+      createdAt
+      lastSeenAt
+      isOnline
+      status
+      roles
+      lastSession {
+        ipAddress
+        userAgent
+      }
+    }
+  }
+}
+
+mutation IssueModerationReadOnlyForUser($input: IssueModerationReadOnlyInput!) {
+  issueModerationReadOnly(input: $input) {
+    sanctionId
+  }
+}
+
+query AdminUserDetail($id: ID!) {
+  adminUser(id: $id) {
+    id
+    username
+    displayName
+    avatarUrl
+    coverUrl
+    createdAt
+    updatedAt
+    lastSeenAt
+    isOnline
+    status
+    roles
+    email
+    emailVerifiedAt
+    bio
+    location
+    website
+    technologies
+    interests
+    loginFailedAttempts
+    loginLockedUntil
+    deactivatedAt
+    authVersion
+    twoFactorEnabled
+    followerCount
+    followingCount
+    lastSession {
+      ipAddress
+      userAgent
+    }
+    activeSessions {
+      id
+      ipAddress
+      userAgent
+      createdAt
+      expiresAt
+    }
+  }
+}
+
+mutation UpdateAdminUser($id: ID!, $input: UpdateAdminUserInput!) {
+  updateAdminUser(id: $id, input: $input) {
+    id
+    username
+    displayName
+    bio
+    location
+    website
+    technologies
+    interests
+    status
+  }
+}
+
+mutation SetAdminUserPassword($userId: ID!, $input: SetAdminUserPasswordInput!) {
+  setAdminUserPassword(userId: $userId, input: $input)
+}
+
+mutation ChangeAdminUserEmail($userId: ID!, $input: ChangeAdminUserEmailInput!) {
+  changeAdminUserEmail(userId: $userId, input: $input)
+}
+
+query AdminUserGamification($userId: ID!) {
+  adminUserGamification(userId: $userId) {
+    level
+    communityPoints
+    reputation
+    titles {
+      grantId
+      name
+      color
+      badge
+      grantedAt
+      selected
+    }
+    achievements {
+      awardId
+      name
+      kind
+      reason
+      awardedAt
+      revoked
+    }
+  }
+}
+
+query AdminActiveAccountBan($subjectId: ID!) {
+  activeAccountBan(subjectId: $subjectId) {
+    id
+  }
+}
