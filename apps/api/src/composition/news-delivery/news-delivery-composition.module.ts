@@ -25,6 +25,8 @@ import { ResearchLabModule } from '@api/modules/research-lab';
 import { ForumModule } from '@api/modules/forum';
 import { NEWS_SEARCH_SOURCE } from './news-search-source';
 import { SharedSearchResolver } from './shared-search.resolver';
+import { NewsAuthorCandidatesResolver } from './news-author-candidates.resolver';
+import { NewsAuthorCandidatesService } from './infrastructure/news-author-candidates.service';
 import { Global, Module } from '@nestjs/common';
 import { PrismaModule } from '@api/core/database';
 import { AuthorizationModule } from '@api/core/authorization';
@@ -44,6 +46,8 @@ import { ScopedNewsSearchSource } from './infrastructure/scoped-news-search.sour
   imports: [PrismaModule, AuthorizationModule, ResearchLabModule, ForumModule],
   providers: [
     SharedSearchResolver,
+    NewsAuthorCandidatesResolver,
+    NewsAuthorCandidatesService,
     { provide: NEWS_SEARCH_SOURCE, useClass: ScopedNewsSearchSource },
     PrismaNewsSearchSession,
     NewsCategoryScope,

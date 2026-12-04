@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { newsListDate, newsRowActions } from "./news-admin-model";
+import { newsListDate, newsRowActions, resolveNewsPage } from "./news-admin-model";
 
 describe("news admin row actions", () => {
   it("offers take-down only for published articles", () => {
@@ -26,5 +26,28 @@ describe("news list date", () => {
     expect(
       newsListDate({ displayPublishedAt: null, publishedAt: null, createdAt: "2026-01-01" }),
     ).toBe("2026-01-01");
+  });
+});
+
+describe("news page resolution", () => {
+  it("serves the first page for a missing or invalid value", () => {
+    expect(resolveNewsPage(undefined, 3)).toEqual({ page: 1, redirectTo: null });
+    expect(resolveNewsPage("abc", 3)).toEqual({ page: 1, redirectTo: null });
+    expect(resolveNewsPage("0", 3)).toEqual({ page: 1, redirectTo: null });
+    expect(resolveNewsPage("-4", 3)).toEqual({ page: 1, redirectTo: null });
+  });
+
+  it("serves the first and the last page as they are", () => {
+    expect(resolveNewsPage("1", 3)).toEqual({ page: 1, redirectTo: null });
+    expect(resolveNewsPage("3", 3)).toEqual({ page: 3, redirectTo: null });
+  });
+
+  it("redirects a page past the end to the last page", () => {
+    expect(resolveNewsPage("9", 3)).toEqual({ page: 3, redirectTo: 3 });
+  });
+
+  it("keeps an empty list on page 1 without redirecting", () => {
+    expect(resolveNewsPage("2", 0)).toEqual({ page: 1, redirectTo: null });
+    expect(resolveNewsPage(undefined, 0)).toEqual({ page: 1, redirectTo: null });
   });
 });

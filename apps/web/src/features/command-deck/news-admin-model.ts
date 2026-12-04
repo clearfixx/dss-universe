@@ -50,3 +50,19 @@ export function newsListDate(article: {
 }): string {
   return article.displayPublishedAt ?? article.publishedAt ?? article.createdAt;
 }
+
+/**
+ * Resolves the requested page of the editorial list. An invalid value is the first
+ * page; a page past the last one redirects to the last page; an empty list stays on page 1.
+ */
+export function resolveNewsPage(
+  raw: string | undefined,
+  totalPages: number,
+): Readonly<{ page: number; redirectTo: number | null }> {
+  const parsed = Number.parseInt(raw ?? "", 10);
+  const requested = Number.isInteger(parsed) && parsed >= 1 ? parsed : 1;
+  if (totalPages < 1) return { page: 1, redirectTo: null };
+  if (requested > totalPages)
+    return { page: totalPages, redirectTo: totalPages };
+  return { page: requested, redirectTo: null };
+}

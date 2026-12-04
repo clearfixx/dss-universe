@@ -21,9 +21,17 @@
  */
 import { FolderTree, Newspaper, Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useMemo, useState, useTransition, type FormEvent } from "react";
+import { useEffect, useMemo, useState, useTransition, type FormEvent } from "react";
 
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { NewsImageField } from "@/features/newsroom/news-image-field";
 import type { NewsCategoryInput, NewsPostType } from "@/gql/graphql";
 
@@ -76,6 +84,8 @@ export function NewsCategoriesManager({
   const [errors, setErrors] = useState<CategoryFormErrors>({});
   const [serverError, setServerError] = useState<string | null>(null);
   const [pending, start] = useTransition();
+  const [initialSnapshot, setInitialSnapshot] = useState<string | null>(null);
+  const [leaving, setLeaving] = useState<(() => void) | null>(null);
 
   const tree = useMemo(() => categoryTree(categories), [categories]);
   const editingId = editing?.mode === "edit" ? editing.category.id : null;
@@ -92,28 +102,64 @@ export function NewsCategoriesManager({
     return [...known, ...stale];
   }, [audience, editingCategory]);
 
-  const parentOfEditing = editingCategory?.parentId
-    ? categories.find(({ id }) => id === editingCategory.parentId)
+  // The notices follow the form: a new parent or a changed own access updates them at once.
+  const formParent = form?.parentId
+    ? categories.find(({ id }) => id === form.parentId)
     : undefined;
-  const inherited = editingCategory
-    ? inheritedLimitNotices(editingCategory, parentOfEditing)
+  const inherited = form
+    ? inheritedLimitNotices(
+        {
+          parentId: form.parentId || null,
+          accessMode: form.restricted ? "RESTRICTED" : "PUBLIC",
+        },
+        formParent,
+      )
     : [];
+  const dirty =
+    form !== null &&
+    initialSnapshot !== null &&
+    JSON.stringify(form) !== initialSnapshot;
+
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
 
   function open(next: Editing) {
-    setEditing(next);
-    setForm(
+    const nextForm =
       next.mode === "create"
         ? emptyCategoryForm(next.parentId)
-        : categoryFormFrom(next.category),
-    );
+        : categoryFormFrom(next.category);
+    setEditing(next);
+    setForm(nextForm);
+    setInitialSnapshot(JSON.stringify(nextForm));
     setTab("general");
     setErrors({});
     setServerError(null);
   }
 
+  // Any change of the open category goes through here: unsaved edits ask first, and
+  // nothing changes while a save is running.
+  function requestChange(action: () => void) {
+    if (pending) return;
+    if (dirty) setLeaving(() => action);
+    else action();
+  }
+
+  function discardAndLeave() {
+    const next = leaving;
+    setLeaving(null);
+    next?.();
+  }
+
   function close() {
     setEditing(null);
     setForm(null);
+    setInitialSnapshot(null);
     setErrors({});
     setServerError(null);
   }
@@ -156,7 +202,7 @@ export function NewsCategoriesManager({
             адміністраторам, для інших її новини дають 404.
           </p>
         </div>
-        <Button type="button" onClick={() => open({ mode: "create", parentId: null })}>
+        <Button type="button" disabled={pending} onClick={() => requestChange(() => open({ mode: "create", parentId: null }))}>
           <Plus className="size-4" aria-hidden="true" /> Нова категорія
         </Button>
       </header>
@@ -179,9 +225,10 @@ export function NewsCategoriesManager({
                 <li key={root.id} className="py-3">
                   <CategoryRow
                     category={root}
-                    onEdit={() => open({ mode: "edit", category: root })}
-                    onAddChild={() => open({ mode: "create", parentId: root.id })}
+                    onEdit={() => requestChange(() => open({ mode: "edit", category: root }))}
+                    onAddChild={() => requestChange(() => open({ mode: "create", parentId: root.id }))}
                     selected={editingId === root.id}
+                    disabled={pending}
                   />
                   {tree.childrenOf(root.id).length > 0 ? (
                     <ul className="mt-2 space-y-1 border-l border-border pl-5">
@@ -189,8 +236,9 @@ export function NewsCategoriesManager({
                         <li key={child.id} className="py-2">
                           <CategoryRow
                             category={child}
-                            onEdit={() => open({ mode: "edit", category: child })}
+                            onEdit={() => requestChange(() => open({ mode: "edit", category: child }))}
                             selected={editingId === child.id}
+                    disabled={pending}
                           />
                         </li>
                       ))}
@@ -422,7 +470,7 @@ export function NewsCategoriesManager({
               ) : null}
 
               <div className="flex items-center justify-end gap-2 pt-2">
-                <Button type="button" variant="ghost" onClick={close} disabled={pending}>
+                <Button type="button" variant="ghost" onClick={() => requestChange(close)} disabled={pending}>
                   Скасувати
                 </Button>
                 <Button type="submit" disabled={pending} aria-busy={pending}>
@@ -433,6 +481,24 @@ export function NewsCategoriesManager({
           </Card>
         ) : null}
       </div>
+      <Dialog open={leaving !== null} onOpenChange={(open) => !open && setLeaving(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Відкинути незбережені зміни?</DialogTitle>
+            <DialogDescription>
+              Зміни в поточній категорії ще не збережено. Якщо продовжити, вони буде втрачено.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button type="button" variant="ghost" onClick={() => setLeaving(null)}>
+              Продовжити редагування
+            </Button>
+            <Button type="button" variant="destructive" onClick={discardAndLeave}>
+              Відкинути зміни
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
@@ -483,11 +549,13 @@ function CategoryRow({
   onEdit,
   onAddChild,
   selected,
+  disabled,
 }: {
   category: ManagedNewsCategory;
   onEdit: () => void;
   onAddChild?: () => void;
   selected: boolean;
+  disabled: boolean;
 }) {
   const badges: string[] = [];
   if (!category.switches.active) badges.push("Вимкнена");
@@ -512,11 +580,11 @@ function CategoryRow({
       </div>
       <span className="text-sm tabular-nums text-muted-foreground">{newsCountLabel(category)}</span>
       <div className="flex gap-3 text-sm">
-        <button type="button" onClick={onEdit} className="text-link hover:underline">
+        <button type="button" onClick={onEdit} disabled={disabled} className="text-link hover:underline disabled:opacity-50">
           Редагувати
         </button>
         {onAddChild ? (
-          <button type="button" onClick={onAddChild} className="text-link hover:underline">
+          <button type="button" onClick={onAddChild} disabled={disabled} className="text-link hover:underline disabled:opacity-50">
             + Підкатегорія
           </button>
         ) : null}

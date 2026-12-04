@@ -11,6 +11,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
 }));
+vi.mock("./news-author-actions", () => ({
+  findNewsAuthors: vi.fn(),
+}));
 vi.mock("./news-admin-actions", () => ({
   archiveNewsArticle: vi.fn(),
   changeNewsAuthor: vi.fn(),
@@ -41,12 +44,11 @@ const row = (
   displayPublishedAt: null,
   createdAt: "2026-12-01T09:00:00Z",
 });
-const authors = [{ id: "author-1", label: "Редакторка" }];
 const pageInfo = { page: 1, totalPages: 1, total: 2 };
 
 describe("NewsAdminList", () => {
   it("shows the empty state when there are no articles", () => {
-    render(<NewsAdminList rows={[]} authors={authors} pageInfo={{ page: 1, totalPages: 0, total: 0 }} />);
+    render(<NewsAdminList rows={[]} authorLabels={{ "author-1": "Редакторка" }} pageInfo={{ page: 1, totalPages: 0, total: 0 }} />);
     expect(screen.getByText(/Новин ще немає/)).toBeTruthy();
   });
 
@@ -54,7 +56,7 @@ describe("NewsAdminList", () => {
     render(
       <NewsAdminList
         rows={[row("p", "PUBLISHED"), row("d", "DRAFT")]}
-        authors={authors}
+        authorLabels={{ "author-1": "Редакторка" }}
         pageInfo={pageInfo}
       />,
     );
@@ -68,7 +70,7 @@ describe("NewsAdminList", () => {
       ok: false,
       error: { code: "ACCESS_DENIED", message: "Administrative role is required." },
     } as never);
-    render(<NewsAdminList rows={[row("p", "PUBLISHED")]} authors={authors} pageInfo={pageInfo} />);
+    render(<NewsAdminList rows={[row("p", "PUBLISHED")]} authorLabels={{ "author-1": "Редакторка" }} pageInfo={pageInfo} />);
 
     fireEvent.click(screen.getByRole("button", { name: "Архівувати" }));
     expect(archiveNewsArticle).not.toHaveBeenCalled();
@@ -82,7 +84,7 @@ describe("NewsAdminList", () => {
   });
 
   it("can cancel a pending take-down without calling the API", () => {
-    render(<NewsAdminList rows={[row("p", "PUBLISHED")]} authors={authors} pageInfo={pageInfo} />);
+    render(<NewsAdminList rows={[row("p", "PUBLISHED")]} authorLabels={{ "author-1": "Редакторка" }} pageInfo={pageInfo} />);
     fireEvent.click(screen.getByRole("button", { name: "Зняти з публікації" }));
     fireEvent.click(screen.getByRole("button", { name: "Скасувати" }));
     expect(unpublishNewsArticle).not.toHaveBeenCalled();

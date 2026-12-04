@@ -159,7 +159,7 @@ function harness() {
   const reader = new PrismaNewsDeliveryReadUnit(
     prisma,
     news as unknown as PrismaNewsDeliveryRepository,
-    profiles,
+    profiles as never,
     interactions,
     scope as never,
   );

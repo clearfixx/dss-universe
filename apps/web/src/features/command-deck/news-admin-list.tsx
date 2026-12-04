@@ -9,11 +9,12 @@
  *
  * 🎯 Purpose:
  * Command Deck › Новини: every News article with its status, date and author,
- * and the editorial actions Unpublish, Archive and Change author.
+ * the editorial actions Unpublish, Archive and Change author, and page navigation.
  *
  * ⚠️ Important:
- * Destructive actions take two steps (confirm or cancel). Each result is shown:
- * a refusal from the API is never hidden. Edit opens the newsroom editor.
+ * Destructive actions take two steps. The author is chosen in a dialog with the
+ * async picker. Each result is shown; a refusal from the API is never hidden.
+ * Pages are real URLs (?page=), so reloads and back navigation keep the place.
  *
  * 🚀 Build. Share. Grow.
  * ===============================================================
@@ -23,9 +24,19 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { NewsPagination } from "@/features/news/news-pagination";
 import type { NewsArticleStatus } from "@/gql/graphql";
 
-import { field } from "./community-hub-admin-kit";
+import type { NewsAuthorChoice } from "./news-author-actions";
+import { NewsAuthorPicker } from "./news-author-picker";
 import {
   archiveNewsArticle,
   changeNewsAuthor,
@@ -48,38 +59,46 @@ export type NewsAdminRow = Readonly<{
   createdAt: string;
 }>;
 
-type Pending = Readonly<{ id: string; action: "unpublish" | "archive" | "author" }> | null;
+type Confirm = Readonly<{ id: string; action: "unpublish" | "archive" }>;
+type Result = Readonly<{ ok: true; message: string }> | Readonly<{ ok: false; message: string }>;
 
 export function NewsAdminList({
   rows,
-  authors,
+  authorLabels,
   pageInfo,
 }: {
   rows: readonly NewsAdminRow[];
-  authors: ReadonlyArray<{ id: string; label: string }>;
+  authorLabels: Readonly<Record<string, string>>;
   pageInfo: Readonly<{ page: number; totalPages: number; total: number }>;
 }) {
   const router = useRouter();
-  const [confirm, setConfirm] = useState<Pending>(null);
-  const [authorId, setAuthorId] = useState("");
-  const [message, setMessage] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [confirm, setConfirm] = useState<Confirm | null>(null);
+  const [authorFor, setAuthorFor] = useState<NewsAdminRow | null>(null);
+  const [choice, setChoice] = useState<NewsAuthorChoice | null>(null);
+  const [notice, setNotice] = useState<Result | null>(null);
   const [pending, start] = useTransition();
-  const labelOf = new Map(authors.map(({ id, label }) => [id, label]));
 
-  function run(action: () => Promise<{ ok: boolean; error?: { message: string } }>, done: string) {
-    setMessage(null);
-    setError(null);
+  function label(authorId: string) {
+    return authorLabels[authorId] ?? "Автор недоступний";
+  }
+
+  function run(work: () => Promise<{ ok: boolean; error?: { message: string } }>, done: string, after?: () => void) {
+    setNotice(null);
     start(async () => {
-      const result = await action();
+      const result = await work();
       if (!result.ok) {
-        setError(result.error?.message ?? "Дію не виконано.");
+        setNotice({ ok: false, message: result.error?.message ?? "Дію не виконано." });
         return;
       }
       setConfirm(null);
-      setMessage(done);
+      after?.();
+      setNotice({ ok: true, message: done });
       router.refresh();
     });
+  }
+
+  function goToPage(page: number) {
+    router.push(`/command-deck/news?page=${page}`);
   }
 
   if (rows.length === 0)
@@ -91,8 +110,11 @@ export function NewsAdminList({
 
   return (
     <section className="space-y-3">
-      {message ? <p role="status" className="text-sm text-success">{message}</p> : null}
-      {error ? <p role="alert" className="text-sm text-danger">{error}</p> : null}
+      {notice ? (
+        <p role={notice.ok ? "status" : "alert"} className={notice.ok ? "text-sm text-success" : "text-sm text-danger"}>
+          {notice.message}
+        </p>
+      ) : null}
       <ul className="divide-y divide-border rounded-card border border-border bg-card">
         {rows.map((row) => {
           const actions = newsRowActions(row.status);
@@ -106,7 +128,7 @@ export function NewsAdminList({
                   <p className="mt-1 flex flex-wrap gap-3 text-xs text-muted-foreground">
                     <span>{NEWS_STATUS_LABEL[row.status]}</span>
                     <time dateTime={newsListDate(row)}>{new Date(newsListDate(row)).toLocaleDateString("uk-UA")}</time>
-                    <span>{labelOf.get(row.authorId) ?? "Автор недоступний"}</span>
+                    <span>{label(row.authorId)}</span>
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-2 text-sm">
@@ -128,8 +150,8 @@ export function NewsAdminList({
                   {actions.changeAuthor ? (
                     <Button type="button" variant="ghost" size="sm" disabled={pending}
                       onClick={() => {
-                        setAuthorId(row.authorId);
-                        setConfirm({ id: row.id, action: "author" });
+                        setChoice(null);
+                        setAuthorFor(row);
                       }}>
                       Змінити автора
                     </Button>
@@ -147,8 +169,7 @@ export function NewsAdminList({
                         Підтвердити
                       </Button>
                     </>
-                  ) : null}
-                  {confirm.action === "archive" ? (
+                  ) : (
                     <>
                       <span>Архівована стаття зникає з сайту. Відновлення — лише адміністратором.</span>
                       <Button type="button" variant="destructive" size="sm" disabled={pending}
@@ -156,23 +177,7 @@ export function NewsAdminList({
                         Архівувати
                       </Button>
                     </>
-                  ) : null}
-                  {confirm.action === "author" ? (
-                    <>
-                      <label className="flex items-center gap-2">
-                        <span>Автор</span>
-                        <select className={field} value={authorId} onChange={(e) => setAuthorId(e.target.value)}>
-                          {authors.map(({ id, label }) => (
-                            <option key={id} value={id}>{label}</option>
-                          ))}
-                        </select>
-                      </label>
-                      <Button type="button" size="sm" disabled={pending || !authorId || authorId === row.authorId}
-                        onClick={() => run(() => changeNewsAuthor(row.id, authorId), "Автора змінено.")}>
-                        Зберегти автора
-                      </Button>
-                    </>
-                  ) : null}
+                  )}
                   <Button type="button" variant="ghost" size="sm" disabled={pending} onClick={() => setConfirm(null)}>
                     Скасувати
                   </Button>
@@ -182,9 +187,60 @@ export function NewsAdminList({
           );
         })}
       </ul>
-      <p className="text-xs text-muted-foreground">
-        Сторінка {pageInfo.page} з {Math.max(pageInfo.totalPages, 1)} · усього {pageInfo.total}
-      </p>
+
+      <NewsPagination
+        mode="PAGES"
+        totalPages={pageInfo.totalPages}
+        activePages={[pageInfo.page]}
+        canLoadMore={false}
+        onPageChange={goToPage}
+        onLoadMore={() => undefined}
+        noun="сторінку"
+      />
+
+      <Dialog open={authorFor !== null} onOpenChange={(open) => !open && !pending && setAuthorFor(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Змінити автора</DialogTitle>
+            <DialogDescription>
+              Оберіть користувача з пошуку. Зміна записується в журнал аудиту.
+            </DialogDescription>
+          </DialogHeader>
+          {authorFor ? (
+            <NewsAuthorPicker
+              current={{ id: authorFor.authorId, label: label(authorFor.authorId) }}
+              onSelect={setChoice}
+              disabled={pending}
+            />
+          ) : null}
+          {choice ? (
+            <p className="text-sm">
+              Новий автор: <strong>{choice.displayName ?? choice.username}</strong> (@{choice.username})
+            </p>
+          ) : null}
+          <DialogFooter>
+            <Button type="button" variant="ghost" disabled={pending} onClick={() => setAuthorFor(null)}>
+              Скасувати
+            </Button>
+            <Button
+              type="button"
+              disabled={pending || !choice || !authorFor || choice.id === authorFor.authorId}
+              onClick={() => {
+                if (!authorFor || !choice) return;
+                const articleId = authorFor.id;
+                const authorId = choice.id;
+                run(
+                  () => changeNewsAuthor(articleId, authorId),
+                  "Автора змінено.",
+                  () => setAuthorFor(null),
+                );
+              }}
+            >
+              Зберегти автора
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </section>
   );
 }

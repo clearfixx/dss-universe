@@ -19,15 +19,16 @@
  */
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 
 import { CommandDeckFrame } from "@/components/command-deck/command-deck-frame";
 import { loadAdminCommandDeckAccess } from "@/features/auth/admin-access";
 import {
-  loadNewsAuthorChoices,
+  loadNewsAuthorLabels,
   loadNewsEditorialList,
 } from "@/features/command-deck/command-deck-data";
 import { NewsAdminList } from "@/features/command-deck/news-admin-list";
+import { resolveNewsPage } from "@/features/command-deck/news-admin-model";
 import { toForumError } from "@/features/forum/forum-errors";
 
 export const metadata: Metadata = {
@@ -51,15 +52,11 @@ export default async function CommandDeckNewsPage({
 }) {
   if (!(await loadAdminCommandDeckAccess())) notFound();
   const { page: rawPage } = await searchParams;
-  const page = Math.max(1, Number.parseInt(rawPage ?? "1", 10) || 1);
+  const requested = Math.max(1, Number.parseInt(rawPage ?? "1", 10) || 1);
 
   let list: Awaited<ReturnType<typeof loadNewsEditorialList>>;
-  let authors: Awaited<ReturnType<typeof loadNewsAuthorChoices>>;
   try {
-    [list, authors] = await Promise.all([
-      loadNewsEditorialList(page),
-      loadNewsAuthorChoices(),
-    ]);
+    list = await loadNewsEditorialList(requested);
   } catch (error) {
     const forbidden = toForumError(error).code === "ACCESS_DENIED";
     return (
@@ -78,6 +75,21 @@ export default async function CommandDeckNewsPage({
     );
   }
 
+  const { page, redirectTo } = resolveNewsPage(rawPage, list.totalPages);
+  if (redirectTo !== null) redirect("/command-deck/news?page=" + redirectTo);
+
+  const rows = list.items.map((article) => ({
+    id: article.id,
+    title: article.title,
+    shortText: article.shortText,
+    status: article.status,
+    authorId: article.authorId,
+    publishedAt: isoOrNull(article.publishedAt),
+    displayPublishedAt: isoOrNull(article.displayPublishedAt),
+    createdAt: String(article.createdAt),
+  }));
+  const authorLabels = await loadNewsAuthorLabels(rows.map(({ authorId }) => authorId));
+
   return (
     <CommandDeckFrame breadcrumbs={BREADCRUMBS}>
       <header className="flex flex-wrap items-center gap-3">
@@ -93,18 +105,9 @@ export default async function CommandDeckNewsPage({
       </header>
       <div className="mt-4">
         <NewsAdminList
-          rows={list.items.map((article) => ({
-            id: article.id,
-            title: article.title,
-            shortText: article.shortText,
-            status: article.status,
-            authorId: article.authorId,
-            publishedAt: isoOrNull(article.publishedAt),
-            displayPublishedAt: isoOrNull(article.displayPublishedAt),
-            createdAt: String(article.createdAt),
-          }))}
-          authors={authors}
-          pageInfo={{ page: list.page, totalPages: list.totalPages, total: list.total }}
+          rows={rows}
+          authorLabels={authorLabels}
+          pageInfo={{ page, totalPages: list.totalPages, total: list.total }}
         />
       </div>
     </CommandDeckFrame>
