@@ -92,6 +92,23 @@ export class PrismaForumReadModels {
     return new Map(rows.map((row) => [row.postId, row.value]));
   }
 
+  /** Who thanked each post, first thanks first. */
+  async postThanks(postIds: readonly string[]): Promise<Map<string, string[]>> {
+    const map = new Map<string, string[]>();
+    if (postIds.length === 0) return map;
+    const rows = await this.prisma.forumPostThanks.findMany({
+      where: { postId: { in: [...postIds] } },
+      orderBy: [{ createdAt: 'asc' }, { userId: 'asc' }],
+      select: { postId: true, userId: true },
+    });
+    for (const { postId, userId } of rows) {
+      const list = map.get(postId);
+      if (list) list.push(userId);
+      else map.set(postId, [userId]);
+    }
+    return map;
+  }
+
   /** Which of the posts the viewer has saved. */
   async viewerBookmarks(
     viewerId: string,

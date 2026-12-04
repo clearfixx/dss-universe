@@ -83,6 +83,16 @@ fragment ForumPostFields on ForumPost {
   documentJson
   autoHidden
   viewerBookmarked
+  thanks {
+    total
+    viewerThanked
+    members {
+      id
+      username
+      displayName
+      avatarUrl
+    }
+  }
   replyToNumber
   quotedNumbers
   revision

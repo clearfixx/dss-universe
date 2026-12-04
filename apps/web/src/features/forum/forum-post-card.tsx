@@ -33,6 +33,7 @@ import { ForumStaffNote } from "./forum-staff-note";
 import { staffTagRoles } from "./forum-staff-tags-model";
 import { ForumAuthorReputation } from "./forum-author-reputation";
 import { ForumPostRating } from "./forum-post-rating";
+import { ForumPostThanks } from "./forum-post-thanks";
 import { ForumPostActionBar } from "./forum-post-action-bar";
 import { ForumPostEditScope } from "./forum-post-edit-scope";
 
@@ -419,6 +420,15 @@ export function ForumPostCard({
                 : null
             }
           />
+
+          {visible ? (
+            <ForumPostThanks
+              postId={post.id}
+              thanks={post.thanks}
+              canThank={viewerId !== null && !own && Boolean(post.documentJson)}
+              path={path}
+            />
+          ) : null}
         </div>
       </ForumPostEditScope>
     </article>

@@ -35,6 +35,8 @@ import { ForumModerationService } from '@api/modules/forum/infrastructure/prisma
 import { ForumStructureService } from '@api/modules/forum/infrastructure/prisma-forum-structure';
 import { ForumTopicsService } from '@api/modules/forum/infrastructure/prisma-forum-topics';
 import type { ForumViewerFactsReader } from '@api/modules/forum/contracts/forum-viewer-facts.contract';
+import { ForumThanksService } from '@api/modules/forum/infrastructure/prisma-forum-thanks';
+import { PrismaForumReadModels } from '@api/modules/forum/infrastructure/prisma-forum-read-models';
 import { ForumPostMediaResolver } from '@api/modules/forum/presentation/forum-topics.resolver';
 import { ForumFileDownloadsService } from '@api/modules/forum/infrastructure/prisma-forum-file-downloads';
 import { PrismaMediaAttachmentPolicy } from '@api/modules/media/infrastructure/repositories/prisma-media-attachment-policy';
@@ -317,6 +319,22 @@ describe('Forum post media (e2e)', () => {
       data: { removedAt: new Date() },
     });
     await expect(open()).resolves.toBeNull();
+  });
+
+  it('keeps one thanks per member and none for oneself', async () => {
+    const s = await scene();
+    const thanks = new ForumThanksService(fixture.prisma, topics);
+    const [post] = (await topics.posts(s.author, s.topic.id, 1, 20)).items;
+    const reader = await user();
+    await thanks.set(reader, post.id, true);
+    await thanks.set(reader, post.id, true);
+    const reads = new PrismaForumReadModels(fixture.prisma);
+    expect((await reads.postThanks([post.id])).get(post.id)).toEqual([reader]);
+    await expect(thanks.set(s.author, post.id, true)).rejects.toMatchObject({
+      code: 'ACCESS_DENIED',
+    });
+    await thanks.set(reader, post.id, false);
+    expect((await reads.postThanks([post.id])).size).toBe(0);
   });
 
   it('shows guests only the preview of an image attached as a file', async () => {

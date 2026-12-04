@@ -141,6 +141,7 @@ type Loaders = {
   section: DataLoader<string, SectionFacts | null>;
   cards: DataLoader<string, ForumMemberCard | null>;
   votes: DataLoader<string, number | null>;
+  thanks: DataLoader<string, string[]>;
   bookmarks: DataLoader<string, boolean>;
   stats: DataLoader<string, ForumActivityStats>;
   forumModerators: DataLoader<string, string[]>;
@@ -196,6 +197,10 @@ export class ForumReadLoaders {
           if (!viewerId) return postIds.map(() => null);
           const votes = await this.reads.viewerVotes(viewerId, postIds);
           return postIds.map((id) => votes.get(id) ?? null);
+        }),
+        thanks: new DataLoader(async (postIds) => {
+          const map = await this.reads.postThanks(postIds);
+          return postIds.map((id) => map.get(id) ?? []);
         }),
         bookmarks: new DataLoader(async (postIds) => {
           if (!viewerId) return postIds.map(() => false);
@@ -389,6 +394,13 @@ export class ForumTopicReadResolver extends ForumReadResolverBase {
   }
 }
 
+@ObjectType('ForumPostThanks')
+class ForumPostThanksModel {
+  @Field(() => Int) total!: number;
+  @Field() viewerThanked!: boolean;
+  @Field(() => [ForumMemberModel]) members!: ForumMemberModel[];
+}
+
 @Resolver(() => ForumPostModel)
 export class ForumPostReadResolver extends ForumReadResolverBase {
   constructor(
@@ -411,6 +423,17 @@ export class ForumPostReadResolver extends ForumReadResolverBase {
   })
   viewerVote(@Parent() post: ForumPostModel, @Context() ctx: RequestContext) {
     return this.loaders.for(ctx).votes.load(post.id);
+  }
+
+  @ResolveField(() => ForumPostThanksModel)
+  async thanks(@Parent() post: ForumPostModel, @Context() ctx: RequestContext) {
+    const ids = await this.loaders.for(ctx).thanks.load(post.id);
+    const cards = await Promise.all(ids.map((id) => this.card(ctx, id)));
+    return {
+      total: ids.length,
+      viewerThanked: ids.includes(ctx.req.user?.id ?? ''),
+      members: cards.filter((card) => card !== null),
+    };
   }
 
   @ResolveField(() => Boolean, {

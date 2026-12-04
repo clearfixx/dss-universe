@@ -479,6 +479,7 @@ model User {
   forumPostReports        ForumPostReport[]            @relation("ForumPostReporter")
   forumPostBookmarks      ForumPostBookmark[]
   forumFileDownloads      ForumFileDownload[]
+  forumPostThanks         ForumPostThanks[]
   forumSignature          ForumSignature?
   forumSubmissions        ForumSubmission[]
   forumSignatureBans      ForumSignatureBan[]
@@ -3358,6 +3359,7 @@ model ForumPost {
   reports     ForumPostReport[]
   bookmarks   ForumPostBookmark[]
   fileDownloads ForumFileDownload[]
+  thanks        ForumPostThanks[]
 
   @@unique([topicId, number])
   @@index([authorId, createdAt])
@@ -3419,6 +3421,20 @@ model ForumFileDownload {
   @@index([postId, mediaId, lastAt])
   @@index([userId])
   @@map("forum_file_downloads")
+}
+
+/// «Подякувати»: not a vote, it changes no rating, reputation or points.
+model ForumPostThanks {
+  postId    String
+  userId    String
+  createdAt DateTime @default(now())
+
+  user User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  post ForumPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@id([postId, userId])
+  @@index([userId])
+  @@map("forum_post_thanks")
 }
 
 model ForumPostBookmark {

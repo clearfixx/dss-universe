@@ -1266,6 +1266,7 @@ type ForumPost {
   signatureControl: ForumSignatureControl
   staffNotes: [ForumStaffNote!]!
   state: ForumPostState!
+  thanks: ForumPostThanks!
   topicId: ID!
 
   """The signed-in viewer saved this post."""
@@ -1368,6 +1369,12 @@ enum ForumPostState {
   HIDDEN
   PURGED
   VISIBLE
+}
+
+type ForumPostThanks {
+  members: [ForumMember!]!
+  total: Int!
+  viewerThanked: Boolean!
 }
 
 type ForumPostVote {
@@ -2499,6 +2506,9 @@ type Mutation {
 
   """Returns whether the post is saved afterwards."""
   setForumPostBookmark(postId: ID!, saved: Boolean!): Boolean!
+
+  """Returns whether the viewer thanks the post afterwards."""
+  setForumPostThanks(postId: ID!, thanked: Boolean!): Boolean!
   setForumPremoderation(forumId: ID!, mode: ForumPremoderationMode!, threshold: Int!): ForumPremoderationSetting!
   setForumSignaturesEnabled(enabled: Boolean!): Boolean!
   setForumTopicCurator(curatorId: ID, topicId: ID!): ForumTopic!

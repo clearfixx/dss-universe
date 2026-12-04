@@ -61,6 +61,7 @@ export async function eraseForumPost(
   });
   await tx.forumPostBookmark.deleteMany({ where: { postId } });
   await tx.forumFileDownload.deleteMany({ where: { postId } });
+  await tx.forumPostThanks.deleteMany({ where: { postId } });
   // Purge is the only removal that releases the post's files; hiding and
   // deleting keep references. Files themselves stay with Media.
   await media?.sync(tx, postId, actorId, []);
