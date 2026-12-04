@@ -41,7 +41,11 @@ import {
 import type { ForumModerationActor } from '../domain/forum-moderation.rules';
 import { canEditPost } from '../domain/forum-topic.rules';
 import type { ForumViewerFacts } from '../domain/types/forum-structure.type';
-import type { ForumTopicSummary } from '../domain/types/forum-topic.type';
+import {
+  FORUM_TOPIC_KINDS,
+  type ForumTopicKind,
+  type ForumTopicSummary,
+} from '../domain/types/forum-topic.type';
 import { ForumTopicsService } from './prisma-forum-topics';
 
 const PRODUCER = 'dss.api.forum';
@@ -281,6 +285,46 @@ export class ForumCurationService {
     return rows.map(({ id }) => id);
   }
 
+  /** Whoever may edit the first post may change the topic type. */
+  async setKind(
+    actorId: string,
+    topicId: string,
+    kind: ForumTopicKind,
+  ): Promise<ForumTopicSummary> {
+    const { topic, actor } = await this.scope(actorId, topicId);
+    const first = await this.prisma.forumPost.findFirstOrThrow({
+      where: { topicId, number: 1 },
+    });
+    if (!canEditPost(topic, first, actor, new Date())) {
+      this.denied('You cannot change the type of this topic.');
+    }
+    if (!FORUM_TOPIC_KINDS.includes(kind)) {
+      throw new ForumCommandError('INVALID_INPUT', 'Unknown topic type.');
+    }
+    if (topic.kind !== kind) {
+      if (topic.acceptedAnswerPostId !== null) {
+        throw new ForumCommandError(
+          'CONFLICT',
+          'Clear the accepted answer before changing the topic type.',
+        );
+      }
+      await this.prisma.$transaction(async (tx) => {
+        const updated = await tx.forumTopic.updateMany({
+          where: { id: topicId, kind: topic.kind, acceptedAnswerPostId: null },
+          data: { kind },
+        });
+        if (updated.count !== 1) {
+          throw new ForumCommandError('CONFLICT', 'The topic changed.');
+        }
+        await this.record(tx, actorId, 'ForumTopic', topicId, 'topic.kind', {
+          from: topic.kind,
+          to: kind,
+        });
+      });
+    }
+    return this.topics.topic(actorId, topicId);
+  }
+
   async attachPoll(
     actorId: string,
     topicId: string,
@@ -292,8 +336,10 @@ export class ForumCurationService {
     },
   ): Promise<{ pollId: string }> {
     const { topic, actor, forum } = await this.scope(actorId, topicId);
-    if (topic.authorId !== actorId && !actor.moderator) {
-      this.denied('Only the topic author or a moderator can add a poll.');
+    if (topic.authorId !== actorId && !actor.moderator && !actor.curator) {
+      this.denied(
+        'Only the topic author, curator or a moderator can add a poll.',
+      );
     }
     if (!forum.allowPolls) {
       this.denied('Polls are turned off in this section.');

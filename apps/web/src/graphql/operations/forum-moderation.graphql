@@ -10,6 +10,12 @@ mutation SetForumTopicPinned($topicId: ID!, $pinned: Boolean!) {
   }
 }
 
+mutation SetForumTopicKind($topicId: ID!, $kind: ForumTopicKind!) {
+  setForumTopicKind(topicId: $topicId, kind: $kind) {
+    id
+  }
+}
+
 mutation SetForumTopicCurator($topicId: ID!, $curatorId: ID) {
   setForumTopicCurator(topicId: $topicId, curatorId: $curatorId) {
     ...ForumTopicSummary

@@ -186,6 +186,28 @@ describe('Forum curation (e2e)', () => {
     ).resolves.toBe(1);
   });
 
+  it('changes the topic type for whoever edits its first post', async () => {
+    const s = await scene('DISCUSSION');
+    await expect(
+      curation.setKind(s.helper, s.topic.id, 'QUESTION'),
+    ).rejects.toMatchObject({ code: 'ACCESS_DENIED' });
+    await expect(
+      curation.setKind(s.author, s.topic.id, 'QUESTION'),
+    ).resolves.toMatchObject({ kind: 'QUESTION' });
+    await curation.acceptAnswer(s.author, s.topic.id, s.reply.id);
+    await expect(
+      curation.setKind(s.moderator, s.topic.id, 'DISCUSSION'),
+    ).rejects.toMatchObject({ code: 'CONFLICT' });
+    await curation.clearAcceptedAnswer(s.moderator, s.topic.id);
+    await fixture.prisma.forumTopic.update({
+      where: { id: s.topic.id },
+      data: { curatorId: s.helper },
+    });
+    await expect(
+      curation.setKind(s.helper, s.topic.id, 'DISCUSSION'),
+    ).resolves.toMatchObject({ kind: 'DISCUSSION' });
+  });
+
   it('rejects answers in discussions and self-accepted replies', async () => {
     const discussion = await scene('DISCUSSION');
     await expect(

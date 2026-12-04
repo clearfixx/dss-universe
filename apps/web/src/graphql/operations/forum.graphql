@@ -179,6 +179,7 @@ query ForumCategories {
       active
       allowsGatedContent
       allowAttachments
+      allowPolls
       allowTopics
       allowReplies
       teamOnly
@@ -199,6 +200,7 @@ query ForumCategories {
         active
         allowsGatedContent
         allowAttachments
+        allowPolls
         allowTopics
         allowReplies
         teamOnly

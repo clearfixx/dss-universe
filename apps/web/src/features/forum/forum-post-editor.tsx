@@ -26,7 +26,18 @@ import { useState, useTransition, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { DssEditor } from "@/features/editor/dss-editor";
 
-import { addForumStaffNote, editForumPost } from "./forum-actions";
+import {
+  addForumStaffNote,
+  attachForumTopicPoll,
+  editForumPost,
+  setForumTopicKind,
+} from "./forum-actions";
+import {
+  EMPTY_POLL,
+  ForumPollFields,
+  forumPollInput,
+  type ForumPollDraft,
+} from "./forum-poll-fields";
 import { forumEditorPermissions } from "./forum-editor-permissions";
 import { useForumPostEdit } from "./forum-post-edit-scope";
 import { STAFF_TAGS, type ForumStaffTagRole } from "./forum-staff-tags-model";
@@ -40,6 +51,7 @@ export function ForumPostEditor({
   staffRoles = [],
   allowsGatedContent = false,
   allowsAttachments = false,
+  topic = null,
   children,
 }: {
   post: Readonly<{
@@ -56,6 +68,12 @@ export function ForumPostEditor({
   allowsGatedContent?: boolean;
   /** The section lets posts carry files. */
   allowsAttachments?: boolean;
+  /** Type settings offered with the first post. */
+  topic?: Readonly<{
+    id: string;
+    kind: "QUESTION" | "DISCUSSION";
+    canAddPoll: boolean;
+  }> | null;
   /** The read-only rendering shown while not editing. */
   children: ReactNode;
 }) {
@@ -65,6 +83,10 @@ export function ForumPostEditor({
     () => JSON.parse(post.documentJson) as EditorDocument,
   );
   const [title, setTitle] = useState(topicTitle);
+  const [kind, setKind] = useState(topic?.kind ?? "DISCUSSION");
+  const [pollDraft, setPollDraft] = useState<ForumPollDraft>(EMPTY_POLL);
+  const poll = forumPollInput(pollDraft);
+  const typed = post.number === 1 ? topic : null;
   const [tagRole, setTagRole] = useState<ForumStaffTagRole | null>(null);
   const [tagText, setTagText] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -90,6 +112,25 @@ export function ForumPostEditor({
             : result.error.message,
         );
         return;
+      }
+      if (typed && kind !== typed.kind) {
+        const changed = await setForumTopicKind(typed.id, kind, path);
+        if (!changed.ok) {
+          setError(
+            `Допис збережено, але тип не змінено: ${changed.error.message}`,
+          );
+          return;
+        }
+      }
+      if (typed?.canAddPoll && poll.input) {
+        const added = await attachForumTopicPoll(typed.id, poll.input, path);
+        if (!added.ok) {
+          setError(
+            `Допис збережено, але опитування не додано: ${added.error.message}`,
+          );
+          return;
+        }
+        setPollDraft(EMPTY_POLL);
       }
       const note = tagText.trim();
       if (tagRole && note) {
@@ -121,6 +162,31 @@ export function ForumPostEditor({
             className="w-full rounded-md border border-input bg-field px-3 py-2 text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40"
           />
         </label>
+      ) : null}
+      {typed ? (
+        <fieldset className="flex flex-wrap items-center gap-4 text-sm">
+          <legend className="mb-1 text-foreground">Тип теми</legend>
+          {(
+            [
+              ["QUESTION", "Питання"],
+              ["DISCUSSION", "Обговорення"],
+            ] as const
+          ).map(([value, label]) => (
+            <label key={value} className="flex items-center gap-2">
+              <input
+                type="radio"
+                name={`topic-kind-${typed.id}`}
+                checked={kind === value}
+                onChange={() => setKind(value)}
+                className="accent-primary"
+              />
+              {label}
+            </label>
+          ))}
+        </fieldset>
+      ) : null}
+      {typed?.canAddPoll ? (
+        <ForumPollFields value={pollDraft} onChange={setPollDraft} />
       ) : null}
       <DssEditor
         profile={post.number === 1 ? "FORUM_TOPIC" : "FORUM_REPLY"}
@@ -198,7 +264,11 @@ export function ForumPostEditor({
         >
           Скасувати
         </Button>
-        <Button type="button" onClick={save} disabled={pending || uploading}>
+        <Button
+          type="button"
+          onClick={save}
+          disabled={pending || uploading || poll.invalid}
+        >
           {uploading
             ? "Файли обробляються…"
             : pending

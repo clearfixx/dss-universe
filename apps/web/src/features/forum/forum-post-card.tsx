@@ -69,6 +69,7 @@ export function ForumPostCard({
   topicAuthorId,
   curatorId,
   curator = null,
+  topicType = null,
   accepted,
   grouped = false,
   viewerId,
@@ -101,6 +102,8 @@ export function ForumPostCard({
   /** Named in the system notice of the first post. */
   curator?: { username: string; displayName?: string | null } | null;
   accepted: boolean;
+  /** Type settings of the topic, edited with its first post. */
+  topicType?: React.ComponentProps<typeof ForumPostEditor>["topic"];
   /** true inside the shared replies block, which draws the frame itself. */
   grouped?: boolean;
   viewerId: string | null;
@@ -319,6 +322,7 @@ export function ForumPostCard({
                 <ForumPostEditor
                   post={{ ...post, documentJson: post.documentJson }}
                   topicTitle={topicTitle}
+                  topic={topicType}
                   path={path}
                   staffRoles={staffTagRoles(abilities.staffRole)}
                   allowsGatedContent={allowsGatedContent}

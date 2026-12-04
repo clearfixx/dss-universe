@@ -90,7 +90,7 @@ import {
 
 const enumOf = <T extends string>(values: readonly T[]) =>
   Object.fromEntries(values.map((value) => [value, value])) as Record<T, T>;
-const TopicKindEnum = enumOf(FORUM_TOPIC_KINDS);
+export const TopicKindEnum = enumOf(FORUM_TOPIC_KINDS);
 const TopicStateEnum = enumOf(FORUM_TOPIC_STATES);
 const PostStateEnum = enumOf(FORUM_POST_STATES);
 const TopicSortEnum = enumOf(FORUM_TOPIC_SORTS);

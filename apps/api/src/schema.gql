@@ -2529,6 +2529,7 @@ type Mutation {
   setForumPremoderation(forumId: ID!, mode: ForumPremoderationMode!, threshold: Int!): ForumPremoderationSetting!
   setForumSignaturesEnabled(enabled: Boolean!): Boolean!
   setForumTopicCurator(curatorId: ID, topicId: ID!): ForumTopic!
+  setForumTopicKind(kind: ForumTopicKind!, topicId: ID!): ForumTopic!
   setForumTopicPinned(pinned: Boolean!, topicId: ID!): ForumTopic!
   setForumTopicTags(tagIds: [ID!]!, topicId: ID!): ForumTopic!
   setForumTrashRetention(days: Int!): ForumTrashRetention!
