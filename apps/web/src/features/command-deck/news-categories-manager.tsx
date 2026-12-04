@@ -129,6 +129,25 @@ export function NewsCategoriesManager({
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty]);
 
+  // Internal navigation (client links such as the Command Deck sidebar) asks first too.
+  useEffect(() => {
+    if (!dirty) return;
+    const guardLinks = (event: MouseEvent) => {
+      if (event.defaultPrevented || event.button !== 0) return;
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const target = event.target instanceof Element ? event.target : null;
+      const anchor = target?.closest("a[href]");
+      if (!anchor || anchor.getAttribute("target") === "_blank") return;
+      const href = anchor.getAttribute("href") ?? "";
+      if (!href.startsWith("/") || href.startsWith("//")) return;
+      event.preventDefault();
+      event.stopPropagation();
+      setLeaving(() => () => router.push(href));
+    };
+    document.addEventListener("click", guardLinks, true);
+    return () => document.removeEventListener("click", guardLinks, true);
+  }, [dirty, router]);
+
   function open(next: Editing) {
     const nextForm =
       next.mode === "create"

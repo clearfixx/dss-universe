@@ -54,6 +54,27 @@ describe("NewsAuthorPicker", () => {
     expect(screen.getByRole("option", { name: /Ана/ })).toBeTruthy();
   });
 
+  it("clears the highlighted candidate when the search text changes", async () => {
+    vi.mocked(findNewsAuthors).mockResolvedValue(
+      okPage([
+        { id: "u1", username: "ana", displayName: "Ана" },
+        { id: "u2", username: "boris", displayName: null },
+      ]),
+    );
+    const onSelect = vi.fn();
+    render(<NewsAuthorPicker current={{ id: "cur", label: "Поточна" }} onSelect={onSelect} />);
+    await screen.findByRole("option", { name: /Ана/ });
+    const input = screen.getByRole("combobox");
+    fireEvent.keyDown(input, { key: "ArrowDown" });
+    fireEvent.keyDown(input, { key: "ArrowDown" });
+    expect(screen.getByRole("option", { name: /boris/ }).getAttribute("aria-selected")).toBe("true");
+    fireEvent.change(input, { target: { value: "bo" } });
+    expect(screen.getAllByRole("option").every((o) => o.getAttribute("aria-selected") === "false")).toBe(true);
+    expect(input.getAttribute("aria-activedescendant")).toBeNull();
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(onSelect).not.toHaveBeenCalled();
+  });
+
   it("selects the highlighted candidate with the keyboard", async () => {
     vi.mocked(findNewsAuthors).mockResolvedValue(
       okPage([

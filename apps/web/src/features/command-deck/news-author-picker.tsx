@@ -95,6 +95,7 @@ export function NewsAuthorPicker({
   }
 
   function retry() {
+    setActive(-1);
     setAttempt((n) => n + 1);
   }
 
@@ -110,6 +111,7 @@ export function NewsAuthorPicker({
       onSelect(items[active]);
     } else if (event.key === "Escape") {
       setTerm("");
+      setActive(-1);
     }
   }
 
@@ -131,7 +133,10 @@ export function NewsAuthorPicker({
           aria-controls={listId}
           aria-autocomplete="list"
           aria-activedescendant={active >= 0 ? `${listId}-${active}` : undefined}
-          onChange={(event) => setTerm(event.target.value)}
+          onChange={(event) => {
+            setTerm(event.target.value);
+            setActive(-1);
+          }}
           onKeyDown={onKeyDown}
         />
       </label>

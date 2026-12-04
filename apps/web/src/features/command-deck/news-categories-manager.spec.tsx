@@ -1,8 +1,9 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+const { push } = vi.hoisted(() => ({ push: vi.fn() }));
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
+  useRouter: () => ({ push, refresh: vi.fn() }),
 }));
 vi.mock("./news-categories-actions", () => ({
   saveNewsCategory: vi.fn(),
@@ -99,6 +100,21 @@ describe("NewsCategoriesManager form state safety", () => {
     expect(dialog).toBeTruthy();
     fireEvent.click(within(dialog).getByRole("button", { name: "Продовжити редагування" }));
     expect((screen.getByLabelText("Назва") as HTMLInputElement).value).toBe("Огляди змінено");
+  });
+
+  it("asks before a client link leaves the editor with unsaved changes, and follows it only after discard", () => {
+    renderManager([otherRoot]);
+    fireEvent.click(rowEdit("Огляди"));
+    fireEvent.change(screen.getByLabelText("Назва"), { target: { value: "Змінено" } });
+    const link = document.createElement("a");
+    link.setAttribute("href", "/command-deck/users");
+    document.body.appendChild(link);
+    fireEvent.click(link);
+    expect(push).not.toHaveBeenCalled();
+    const dialog = screen.getByRole("dialog", { name: "Відкинути незбережені зміни?" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Відкинути зміни" }));
+    expect(push).toHaveBeenCalledWith("/command-deck/users");
+    link.remove();
   });
 
   it("switches to the other category after the user discards the changes", async () => {
