@@ -39,6 +39,9 @@ import {
   AdminUserDetailDocument,
   AdminActiveAccountBanDocument,
   AdminUserGamificationDocument,
+  ManagedNewsCategoriesDocument,
+  NewsCategoryAudienceOptionsDocument,
+  EditorialNewsDocument,
 } from "@/gql/graphql";
 import { apiClient } from "@/lib/api-client";
 import { getClient } from "@/lib/apollo/rsc-client";
@@ -259,4 +262,52 @@ export async function loadAdminUserGamification(userId: string) {
   });
   if (!result.data) throw new Error("GAMIFICATION_UNAVAILABLE");
   return result.data.adminUserGamification;
+}
+
+/** News categories with counters, plus the roles and groups an audience can use. */
+export async function loadNewsCategoryAdmin() {
+  const [categories, audience] = await Promise.all([
+    getClient().query({
+      query: ManagedNewsCategoriesDocument,
+      context: await authContext(),
+      fetchPolicy: "no-cache",
+    }),
+    getClient().query({
+      query: NewsCategoryAudienceOptionsDocument,
+      context: await authContext(),
+      fetchPolicy: "no-cache",
+    }),
+  ]);
+  if (!categories.data || !audience.data)
+    throw new Error("NEWS_CATEGORY_ADMIN_UNAVAILABLE");
+  return {
+    categories: categories.data.managedNewsCategories,
+    audience: audience.data.newsCategoryAudienceOptions,
+  };
+}
+
+/** One page of every News article for editors, newest first from the API. */
+export async function loadNewsEditorialList(page: number) {
+  const result = await getClient().query({
+    query: EditorialNewsDocument,
+    variables: { input: { page, pageSize: 20 } },
+    context: await authContext(),
+    fetchPolicy: "no-cache",
+  });
+  if (!result.data) throw new Error("NEWS_EDITORIAL_UNAVAILABLE");
+  return result.data.editorialNews;
+}
+
+/** Users who can be chosen as an article author (first page, up to 50). */
+export async function loadNewsAuthorChoices() {
+  const result = await getClient().query({
+    query: AdminUsersPageDocument,
+    variables: { pagination: { page: 1, limit: 50 } },
+    context: await authContext(),
+    fetchPolicy: "no-cache",
+  });
+  return (result.data?.adminUsers.items ?? []).map(({ id, username, displayName }) => ({
+    id,
+    label: displayName ? displayName + " (" + username + ")" : username,
+  }));
 }

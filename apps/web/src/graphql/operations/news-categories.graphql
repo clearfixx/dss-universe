@@ -1,0 +1,59 @@
+query ManagedNewsCategories {
+  managedNewsCategories {
+    id
+    parentId
+    name
+    slug
+    description
+    icon
+    bannerMediaId
+    sortOrder
+    accessMode
+    audienceKeys
+    allowedPostTypes
+    articleCount
+    childCount
+    switches {
+      active
+      allowComments
+      allowIndexing
+      allowRating
+      searchable
+    }
+    seo {
+      title
+      description
+      keywords
+      ogTitle
+      ogDescription
+      ogImageMediaId
+    }
+    createdAt
+    updatedAt
+  }
+}
+
+query NewsCategoryAudienceOptions {
+  newsCategoryAudienceOptions {
+    roles {
+      key
+      label
+    }
+    groups {
+      key
+      label
+    }
+  }
+}
+
+mutation CreateNewsCategory($input: NewsCategoryInput!) {
+  createNewsCategory(input: $input) {
+    id
+  }
+}
+
+mutation UpdateNewsCategory($id: ID!, $input: NewsCategoryInput!) {
+  updateNewsCategory(id: $id, input: $input) {
+    id
+  }
+}
