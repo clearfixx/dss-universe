@@ -524,4 +524,334 @@ describe('News category visibility regressions (e2e)', () => {
     });
     expect(created.id).toBeDefined();
   });
+
+  describe('effective category access along the hierarchy', () => {
+    async function child(
+      parentId: string,
+      extra: Record<string, unknown> = {},
+    ) {
+      return prisma.newsCategory.create({
+        data: {
+          slug: 'child-' + randomUUID().slice(0, 8),
+          name: 'Synthetic child',
+          parentId,
+          ...extra,
+        },
+      });
+    }
+    async function visibleInSearch(articleId: string, token?: string) {
+      const page = await sharedSearch(token);
+      return page.items.some(({ id }) => id === articleId);
+    }
+    async function readable(slug: string, token?: string) {
+      const body = await graphql(
+        'query($slug:String!){fullNews(language:"uk",slug:$slug){id}}',
+        { slug },
+        token,
+      );
+      expect(body.errors).toBeUndefined();
+      return Boolean(body.data?.fullNews);
+    }
+    const memberToken = () => member.tokens.accessToken;
+    const plainToken = () => plain.tokens.accessToken;
+    const adminToken = () => admin.tokens.accessToken;
+    const delegateToken = () => delegate.tokens.accessToken;
+
+    it('public parent + restricted child: the child is restricted, the parent stays public', async () => {
+      const c = await child(cats.open.id, {
+        accessMode: 'RESTRICTED',
+        audience: { create: [{ subjectKey: 'group:' + staffGroupKey }] },
+      });
+      const art = await publish([c.id], 'public-parent-restricted-child');
+      expect(await visibleInSearch(arts.open.id)).toBe(true);
+      expect(await visibleInSearch(art.id)).toBe(false);
+      expect(await visibleInSearch(art.id, memberToken())).toBe(true);
+      expect(await visibleInSearch(art.id, plainToken())).toBe(false);
+      expect(await readable(art.slug)).toBe(false);
+      expect(await readable(art.slug, memberToken())).toBe(true);
+    });
+
+    it('restricted parent + public child: the child inherits the parent restriction', async () => {
+      const c = await child(cats.staff.id);
+      const art = await publish([c.id], 'restricted-parent-public-child');
+      expect(await visibleInSearch(art.id)).toBe(false);
+      expect(await visibleInSearch(art.id, plainToken())).toBe(false);
+      expect(await visibleInSearch(art.id, memberToken())).toBe(true);
+      expect(await visibleInSearch(art.id, adminToken())).toBe(true);
+      expect(await readable(art.slug)).toBe(false);
+      const meta = await graphql(
+        'query($slug:String!){newsCategoryMeta(slug:$slug){slug}}',
+        { slug: c.slug },
+      );
+      expect(meta.errors).toBeUndefined();
+      expect(meta.data?.newsCategoryMeta).toBeNull();
+    });
+
+    it('restricted parent + restricted child with different groups requires both (AND)', async () => {
+      const groups = app.get(AccessGroupsService);
+      const other = await groups.create(owner.user.id, {
+        key: 'vis-' + randomUUID().slice(0, 8),
+        displayName: 'Synthetic second audience',
+        capabilities: [],
+      });
+      const c = await child(cats.staff.id, {
+        accessMode: 'RESTRICTED',
+        audience: { create: [{ subjectKey: 'group:' + other.key }] },
+      });
+      const art = await publish([c.id], 'and-two-groups');
+      expect(await visibleInSearch(art.id, memberToken())).toBe(false);
+      expect(await visibleInSearch(art.id, plainToken())).toBe(false);
+      await groups.grant(owner.user.id, {
+        groupId: other.id,
+        subjectId: member.user.id,
+        validFrom: new Date(Date.now() - 60000),
+        validUntil: null,
+      });
+      expect(await visibleInSearch(art.id, memberToken())).toBe(true);
+    });
+
+    it('inactive parent hides an active child; reactivation restores it without touching the child', async () => {
+      const c = await child(cats.off.id);
+      const art = await publish([c.id], 'inactive-parent-active-child');
+      expect(await visibleInSearch(art.id)).toBe(false);
+      expect(await visibleInSearch(art.id, plainToken())).toBe(false);
+      expect(await visibleInSearch(art.id, delegateToken())).toBe(false);
+      expect(await visibleInSearch(art.id, memberToken())).toBe(false);
+      expect(await visibleInSearch(art.id, adminToken())).toBe(true);
+      const before = await prisma.newsCategory.findUniqueOrThrow({
+        where: { id: c.id },
+      });
+      expect(before.isActive).toBe(true);
+
+      await prisma.newsCategory.update({
+        where: { id: cats.off.id },
+        data: { isActive: true },
+      });
+      expect(await visibleInSearch(art.id)).toBe(true);
+      expect(await readable(art.slug, plainToken())).toBe(true);
+      const after = await prisma.newsCategory.findUniqueOrThrow({
+        where: { id: c.id },
+      });
+      expect(after).toMatchObject({ parentId: cats.off.id, isActive: true });
+    });
+
+    it('a delegated news.taxonomy.manage permission gives no bypass over a hidden child', async () => {
+      const c = await child(cats.staff.id);
+      const art = await publish([c.id], 'delegate-no-bypass');
+      expect(await visibleInSearch(art.id, delegateToken())).toBe(false);
+      expect(await readable(art.slug, delegateToken())).toBe(false);
+    });
+
+    it('hides a child of a hidden parent from the category picker and refuses its assignment', async () => {
+      const c = await child(cats.staff.id);
+      const names = async (token: string) => {
+        const body = await graphql('query{newsCategories{slug}}', {}, token);
+        expect(body.errors).toBeUndefined();
+        return (body.data!.newsCategories as { slug: string }[]).map(
+          ({ slug }) => slug,
+        );
+      };
+      expect(await names(plainToken())).not.toContain(c.slug);
+      expect(await names(memberToken())).toContain(c.slug);
+      const base = {
+        language: 'uk',
+        postType: 'STANDARD' as const,
+        visibility: 'PUBLIC' as const,
+        title: 'Synthetic child assignment',
+        shortText: 'Synthetic child assignment summary',
+        documentJson: JSON.stringify(createEmptyEditorDocument('NEWS')),
+        coverMediaId: null,
+        categoryId: c.id,
+      };
+      await expect(
+        app.get(NewsService).createDraft({
+          ...base,
+          authorId: plain.user.id,
+          actorId: plain.user.id,
+          slug: 'vis-' + randomUUID(),
+        }),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      const created = await app.get(NewsService).createDraft({
+        ...base,
+        authorId: member.user.id,
+        actorId: member.user.id,
+        slug: 'vis-' + randomUUID(),
+      });
+      expect(created.id).toBeDefined();
+    });
+
+    it('applies the same effective rule to interactions on a child of a hidden parent', async () => {
+      const c = await child(cats.staff.id);
+      const art = await publish([c.id], 'interaction-child');
+      const decisions = app.get<NewsInteractionDecisions>(
+        NEWS_INTERACTION_DECISIONS,
+      );
+      expect(
+        await decisions.authorize({
+          articleId: art.id,
+          interactionTargetId: art.interactionTargetId,
+          viewer: 'GUEST',
+          capability: 'COMMENT',
+        }),
+      ).toEqual({ allowed: false, reason: 'NEWS_CATEGORY_UNAVAILABLE' });
+      expect(
+        await decisions.authorize({
+          articleId: art.id,
+          interactionTargetId: art.interactionTargetId,
+          viewer: 'AUTHENTICATED',
+          viewerId: member.user.id,
+          capability: 'COMMENT',
+        }),
+      ).toEqual({ allowed: true });
+    });
+
+    it('does not expose a related article in a hidden category', async () => {
+      const hidden = await publish(
+        [(await child(cats.staff.id)).id],
+        'related-hidden-target',
+      );
+      const visibleSource = await publish([cats.open.id], 'related-source');
+      await prisma.newsInternalLink.create({
+        data: {
+          sourceArticleId: visibleSource.id,
+          targetArticleId: hidden.id,
+          type: 'RELATED',
+          anchorText: 'Synthetic related',
+          createdById: owner.user.id,
+        },
+      });
+      const related = async (token?: string) => {
+        const body = await graphql(
+          'query($slug:String!){fullNews(language:"uk",slug:$slug){related{title}}}',
+          { slug: visibleSource.slug },
+          token,
+        );
+        expect(body.errors).toBeUndefined();
+        return (
+          (body.data?.fullNews as { related: { title: string }[] } | null)
+            ?.related ?? []
+        ).map(({ title }) => title);
+      };
+      expect(await related()).not.toContain('Synthetic related-hidden-target');
+      expect(await related(memberToken())).toContain(
+        'Synthetic related-hidden-target',
+      );
+    });
+
+    it('chronological navigation skips a hidden neighbor and discloses nothing for a hidden current article', async () => {
+      const c = await child(cats.staff.id);
+      const base = Date.now() + 3_600_000;
+      const first = await publish([cats.open.id], 'nav-first');
+      const hidden = await publish([c.id], 'nav-hidden');
+      const last = await publish([cats.open.id], 'nav-last');
+      await prisma.newsArticle.update({
+        where: { id: first.id },
+        data: {
+          publishedAt: new Date(base + 1000),
+          displayPublishedAt: new Date(base + 1000),
+        },
+      });
+      await prisma.newsArticle.update({
+        where: { id: hidden.id },
+        data: {
+          publishedAt: new Date(base + 2000),
+          displayPublishedAt: new Date(base + 2000),
+        },
+      });
+      await prisma.newsArticle.update({
+        where: { id: last.id },
+        data: {
+          publishedAt: new Date(base + 3000),
+          displayPublishedAt: new Date(base + 3000),
+        },
+      });
+      const navigate = async (articleId: string, token?: string) => {
+        const body = await graphql(
+          'query($articleId:ID!){newsNavigation(articleId:$articleId){previous{id} next{id}}}',
+          { articleId },
+          token,
+        );
+        expect(body.errors).toBeUndefined();
+        return body.data!.newsNavigation as {
+          previous: { id: string } | null;
+          next: { id: string } | null;
+        };
+      };
+      const guestNext = await navigate(first.id);
+      expect(guestNext.next?.id).toBe(last.id);
+      expect(guestNext.next?.id).not.toBe(hidden.id);
+      expect((await navigate(first.id, memberToken())).next?.id).toBe(
+        hidden.id,
+      );
+      // A hidden current article answers as unavailable: no neighbor is disclosed.
+      expect(await navigate(hidden.id)).toEqual({ previous: null, next: null });
+    });
+
+    it('lets a non-admin editor with the taxonomy permission read neither the hidden article nor its neighbors', async () => {
+      const c = await child(cats.staff.id);
+      const art = await publish([c.id], 'delegate-navigation');
+      const body = await graphql(
+        'query($articleId:ID!){newsNavigation(articleId:$articleId){previous{id} next{id}}}',
+        { articleId: art.id },
+        delegateToken(),
+      );
+      expect(body.errors).toBeUndefined();
+      expect(body.data?.newsNavigation).toEqual({ previous: null, next: null });
+    });
+  });
+
+  describe('author change', () => {
+    const adminToken = () => admin.tokens.accessToken;
+    it('refuses the change without the administrative role and writes no audit record', async () => {
+      const target = arts.open;
+      const body = await graphql(
+        'mutation($articleId:ID!,$authorId:ID!){result:setNewsArticleAuthor(articleId:$articleId,authorId:$authorId){id}}',
+        { articleId: target.id, authorId: member.user.id },
+        plain.tokens.accessToken,
+      );
+      expect(body.errors?.length ?? 0).toBeGreaterThan(0);
+      expect(body.data?.result ?? null).toBeNull();
+      expect(
+        await prisma.newsArticle.findUniqueOrThrow({
+          where: { id: target.id },
+        }),
+      ).toMatchObject({ authorId: owner.user.id });
+      expect(
+        await prisma.auditRecord.count({
+          where: { action: 'news.article.author-changed', targetId: target.id },
+        }),
+      ).toBe(0);
+    });
+
+    it('changes the author as an administrator and records the change in the audit log', async () => {
+      // Administrative role and the publishing permission are both required (fail closed).
+      const publish = await prisma.permission.upsert({
+        where: { key: 'news.publish' },
+        update: {},
+        create: { key: 'news.publish', label: 'Synthetic publish' },
+      });
+      await prisma.userPermission.create({
+        data: { userId: admin.user.id, permissionId: publish.id },
+      });
+      const target = arts.open;
+      const body = await graphql(
+        'mutation($articleId:ID!,$authorId:ID!){result:setNewsArticleAuthor(articleId:$articleId,authorId:$authorId){id}}',
+        { articleId: target.id, authorId: member.user.id },
+        adminToken(),
+      );
+      expect(body.errors).toBeUndefined();
+      expect(
+        await prisma.newsArticle.findUniqueOrThrow({
+          where: { id: target.id },
+        }),
+      ).toMatchObject({ authorId: member.user.id });
+      const record = await prisma.auditRecord.findFirst({
+        where: { action: 'news.article.author-changed', targetId: target.id },
+      });
+      expect(record).toMatchObject({
+        actorId: admin.user.id,
+        metadata: { previousAuthorId: owner.user.id, authorId: member.user.id },
+      });
+    });
+  });
 });

@@ -62,6 +62,7 @@ export class PrismaNewsSearchSession {
   async categoryVisibilityFacts(transaction: Prisma.TransactionClient): Promise<
     Array<{
       id: string;
+      parentId: string | null;
       isActive: boolean;
       accessMode: 'PUBLIC' | 'RESTRICTED';
       audienceKeys: string[];
@@ -70,6 +71,7 @@ export class PrismaNewsSearchSession {
     const rows = await transaction.newsCategory.findMany({
       select: {
         id: true,
+        parentId: true,
         isActive: true,
         accessMode: true,
         audience: { select: { subjectKey: true } },

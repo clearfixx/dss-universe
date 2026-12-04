@@ -147,8 +147,14 @@ export class PrismaNewsDeliveryRepository {
     articleId: string,
     hiddenCategoryIds?: readonly string[],
   ): Promise<NewsChronologicalNavigation> {
+    // An article in a hidden category is unavailable: no neighbors are disclosed for it.
     const current = await transaction.newsArticle.findFirst({
-      where: { id: articleId, status: 'PUBLISHED', publishedAt: { not: null } },
+      where: {
+        id: articleId,
+        status: 'PUBLISHED',
+        publishedAt: { not: null },
+        ...hiddenCategoryWhere(hiddenCategoryIds),
+      },
       select: { id: true, language: true, publishedAt: true },
     });
     if (!current?.publishedAt) return { previous: null, next: null };

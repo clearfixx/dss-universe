@@ -23,6 +23,8 @@ export const NEWS_CATEGORY_AUDIENCE_KEY_PATTERN =
 
 export type NewsCategoryVisibilityInput = Readonly<{
   id: string;
+  /** Parent category id; a child inherits the visibility limits of its parent chain. */
+  parentId?: string | null;
   isActive: boolean;
   accessMode: 'PUBLIC' | 'RESTRICTED';
   audienceKeys: readonly string[];
@@ -125,11 +127,31 @@ export function newsCategoryVisibleTo(
 }
 
 /** Ids of the categories the viewer must not see (their content is excluded). */
+/**
+ * A category is visible only when it and every ancestor are visible to the viewer.
+ * A missing ancestor or a cycle fails closed.
+ */
+function visibleThroughChain(
+  id: string,
+  byId: ReadonlyMap<string, NewsCategoryVisibilityInput>,
+  viewer: NewsCategoryViewer,
+  path: Set<string> = new Set(),
+): boolean {
+  if (path.has(id)) return false;
+  path.add(id);
+  const category = byId.get(id);
+  if (!category || !newsCategoryVisibleTo(category, viewer)) return false;
+  if (!category.parentId) return true;
+  return visibleThroughChain(category.parentId, byId, viewer, path);
+}
+
+/** Ids of the categories hidden from the viewer, including children of hidden parents. */
 export function hiddenNewsCategoryIds(
   categories: readonly NewsCategoryVisibilityInput[],
   viewer: NewsCategoryViewer,
 ): string[] {
+  const byId = new Map(categories.map((category) => [category.id, category]));
   return categories
-    .filter((category) => !newsCategoryVisibleTo(category, viewer))
+    .filter(({ id }) => !visibleThroughChain(id, byId, viewer))
     .map(({ id }) => id);
 }

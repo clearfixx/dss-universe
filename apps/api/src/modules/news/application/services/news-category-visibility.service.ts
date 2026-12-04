@@ -34,7 +34,6 @@ import {
 import {
   hiddenNewsCategoriesFor,
   newsCategoryViewerFor,
-  newsCategoryVisibleTo,
   type NewsCategoryAccessFacts,
   type NewsCategoryViewer,
   type NewsCategoryVisibilityInput,
@@ -92,13 +91,14 @@ export class NewsCategoryVisibilityService {
     postType: string,
     actorId: string,
   ): Promise<void> {
-    const category: NewsCategoryAssignmentFact | undefined = (
-      await this.news.categoryVisibilityFacts()
-    ).find(({ id }) => id === categoryId);
+    const facts = await this.news.categoryVisibilityFacts();
+    const category: NewsCategoryAssignmentFact | undefined = facts.find(
+      ({ id }) => id === categoryId,
+    );
     if (!category || !category.isActive) {
       throw new BadRequestException('News category is not available.');
     }
-    if (!newsCategoryVisibleTo(category, await this.viewerOf(actorId))) {
+    if ((await this.hiddenAmong(facts, actorId)).includes(categoryId)) {
       throw new ForbiddenException(
         'News category is not available to this editor.',
       );

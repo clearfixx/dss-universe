@@ -8,6 +8,7 @@ describe('NewsTaxonomyService', () => {
   let service: NewsTaxonomyService;
   let createCategory: jest.Mock;
 
+  const visibility = { hiddenCategoryIds: jest.fn().mockResolvedValue([]) };
   beforeEach(() => {
     createCategory = jest.fn();
     repository = {
@@ -30,7 +31,8 @@ describe('NewsTaxonomyService', () => {
         tagNames: [],
       }),
     };
-    service = new NewsTaxonomyService(repository);
+    visibility.hiddenCategoryIds.mockResolvedValue([]);
+    service = new NewsTaxonomyService(repository, visibility as never);
   });
 
   it('normalizes hierarchical category metadata', async () => {
@@ -145,6 +147,7 @@ describe('NewsTaxonomyService', () => {
   });
 
   it('returns no public meta for a hidden category', async () => {
+    visibility.hiddenCategoryIds.mockResolvedValue(['c1']);
     repository.findCategoryBySlug.mockResolvedValue({
       id: 'c1',
       parentId: null,

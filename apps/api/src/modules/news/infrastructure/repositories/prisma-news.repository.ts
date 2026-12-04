@@ -84,6 +84,7 @@ export class PrismaNewsRepository implements NewsRepository {
     const rows = await this.prisma.newsCategory.findMany({
       select: {
         id: true,
+        parentId: true,
         isActive: true,
         accessMode: true,
         allowedPostTypes: true,

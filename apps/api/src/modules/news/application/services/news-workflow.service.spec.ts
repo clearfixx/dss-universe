@@ -33,6 +33,7 @@ describe('NewsWorkflowService', () => {
   let permissions: Pick<PermissionsService, 'getAccessProfileByUserId'>;
   let access: jest.Mock;
   let transition: jest.Mock;
+  let setAuthor: jest.Mock;
   let findMediaById: jest.Mock;
   let service: NewsWorkflowService;
   const draft = {
@@ -63,6 +64,7 @@ describe('NewsWorkflowService', () => {
       listCalendar: jest.fn(),
       saveDraft: jest.fn(),
     };
+    setAuthor = jest.fn();
     transition = jest
       .fn()
       .mockImplementation((input: NewsEditorialTransition) =>
@@ -82,7 +84,7 @@ describe('NewsWorkflowService', () => {
     workflow = {
       transition,
       publishDue: jest.fn().mockResolvedValue([]),
-      setAuthor: jest.fn(),
+      setAuthor,
     };
     access = jest.fn().mockResolvedValue({ roles: [], permissions: [] });
     findMediaById = jest.fn();
@@ -238,5 +240,23 @@ describe('NewsWorkflowService', () => {
     await expect(
       service.schedule('publisher-1', draft.id, new Date()),
     ).rejects.toBeInstanceOf(BadRequestException);
+  });
+  it('refuses an author change without news.publish and writes nothing', async () => {
+    news.findById.mockResolvedValue({ ...draft, status: 'PUBLISHED' });
+    await expect(
+      service.setAuthor('editor-1', draft.id, 'new-author'),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    expect(setAuthor).not.toHaveBeenCalled();
+  });
+
+  it('changes the author with news.publish through the transactional workflow', async () => {
+    access.mockResolvedValue({ roles: [], permissions: ['news.publish'] });
+    news.findById.mockResolvedValue({ ...draft, status: 'PUBLISHED' });
+    await service.setAuthor('publisher-1', draft.id, 'new-author');
+    expect(setAuthor).toHaveBeenCalledWith({
+      articleId: draft.id,
+      actorId: 'publisher-1',
+      authorId: 'new-author',
+    });
   });
 });

@@ -10,10 +10,8 @@ import {
   NEWS_TAXONOMY_REPOSITORY,
   type NewsTaxonomyRepository,
 } from '../../domain/repositories/news-taxonomy.repository.interface';
-import {
-  NEWS_CATEGORY_AUDIENCE_KEY_PATTERN,
-  newsCategoryVisibleTo,
-} from '../../domain/rules/news-category.rules';
+import { NEWS_CATEGORY_AUDIENCE_KEY_PATTERN } from '../../domain/rules/news-category.rules';
+import { NewsCategoryVisibilityService } from './news-category-visibility.service';
 import type {
   CreateNewsCategory,
   CreateNewsFieldDefinition,
@@ -57,6 +55,7 @@ export class NewsTaxonomyService {
   constructor(
     @Inject(NEWS_TAXONOMY_REPOSITORY)
     private readonly taxonomy: NewsTaxonomyRepository,
+    private readonly visibility: NewsCategoryVisibilityService,
   ) {}
 
   async createCategory(input: CreateNewsCategory) {
@@ -85,7 +84,7 @@ export class NewsTaxonomyService {
     );
     if (
       !category ||
-      !newsCategoryVisibleTo(category, { isAdmin: false, audienceKeys: [] })
+      (await this.visibility.hiddenCategoryIds()).includes(category.id)
     ) {
       return null;
     }
