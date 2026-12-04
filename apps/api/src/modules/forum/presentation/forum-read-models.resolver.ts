@@ -373,6 +373,11 @@ export class ForumTopicReadResolver extends ForumReadResolverBase {
   }
 
   @ResolveField(() => ForumMemberModel, { nullable: true })
+  curator(@Parent() topic: ForumTopicModel, @Context() ctx: RequestContext) {
+    return this.card(ctx, topic.curatorId);
+  }
+
+  @ResolveField(() => ForumMemberModel, { nullable: true })
   author(@Parent() topic: ForumTopicModel, @Context() ctx: RequestContext) {
     return this.card(ctx, topic.authorId);
   }

@@ -296,9 +296,12 @@ describe('Forum section limits (e2e)', () => {
     );
 
     projectedFor.length = 0;
+    const reader = await user({ accessRole: 'CONTRIBUTOR' });
     await topics.posts(member, topic.id, 1, 20);
+    await topics.posts(reader, topic.id, 1, 20);
+    // The author reads their own hidden blocks without any check.
     await topics.posts(contributor, topic.id, 1, 20);
-    expect(projectedFor).toEqual([null, contributor]);
+    expect(projectedFor).toEqual([null, reader]);
 
     // Replies may hide content as well (owner 2026-11-27).
     const replyDoc = JSON.parse(doc(gate({ type: 'paragraph' }))) as {

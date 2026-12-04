@@ -136,6 +136,7 @@ export default async function ForumTopicRoute({ params, searchParams }: Props) {
       grouped={grouped}
       topicAuthorId={topic.author?.id ?? ""}
       curatorId={topic.curatorId ?? null}
+      curator={topic.curator ?? null}
       topicId={topic.id}
       abilities={abilities}
       topicState={topic.state}

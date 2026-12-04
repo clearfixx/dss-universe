@@ -196,6 +196,22 @@ describe('Forum operations (e2e)', () => {
     ).resolves.toMatchObject({ curatorId: null });
   });
 
+  it('lets the moderator of one section assign its curator', async () => {
+    const s = await scene();
+    const topic = await thread(s.forumA.id, s.author, 0);
+    const local = await user();
+    await structure.assignModerator(
+      s.admin,
+      s.forumA.categoryId,
+      local,
+      s.forumA.id,
+    );
+    const curator = await user();
+    await expect(
+      operations.setCurator(local, topic.id, curator),
+    ).resolves.toMatchObject({ curatorId: curator });
+  });
+
   it('moves a topic with its curator, drops forum tags and needs scope in both categories', async () => {
     const s = await scene();
     const topic = await thread(s.forumA.id, s.author, 0);

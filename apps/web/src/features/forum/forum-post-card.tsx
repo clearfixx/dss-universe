@@ -17,7 +17,7 @@
  * ЁЯЪА Build. Share. Grow.
  * ===============================================================
  */
-import { CheckCircle2, EyeOff, Trash2 } from "lucide-react";
+import { CheckCircle2, EyeOff, Trash2, UserCog } from "lucide-react";
 import Link from "next/link";
 
 import type { ForumPostFieldsFragment } from "@/gql/graphql";
@@ -50,7 +50,7 @@ const joinedFormatter = new Intl.DateTimeFormat("uk-UA", {
 
 const TOMBSTONE: Record<string, string> = {
   HIDDEN: "Допис приховано модератором.",
-  DELETED: "Допис видалено модератором.",
+  DELETED: "Це повідомлення видалене.",
   PURGED: "Допис остаточно видалено адміністратором.",
 };
 
@@ -68,6 +68,7 @@ export function ForumPostCard({
   post,
   topicAuthorId,
   curatorId,
+  curator = null,
   accepted,
   grouped = false,
   viewerId,
@@ -97,6 +98,8 @@ export function ForumPostCard({
   post: ForumPostFieldsFragment;
   topicAuthorId: string;
   curatorId: string | null;
+  /** Named in the system notice of the first post. */
+  curator?: { username: string; displayName?: string | null } | null;
   accepted: boolean;
   /** true inside the shared replies block, which draws the frame itself. */
   grouped?: boolean;
@@ -381,6 +384,21 @@ export function ForumPostCard({
             documentJson={post.documentJson}
           />
 
+          {post.number === 1 && curator ? (
+            <p className="flex items-center gap-2 rounded-md border border-border bg-secondary px-3 py-2 text-sm text-muted-foreground">
+              <UserCog className="size-4 shrink-0" aria-hidden="true" />
+              <span>
+                Куратор теми —{" "}
+                <Link
+                  href={`/profile/${curator.username}`}
+                  className="font-medium text-link hover:underline"
+                >
+                  {forumMemberName(curator)}
+                </Link>
+              </span>
+            </p>
+          ) : null}
+
           {post.staffNotes.map((note) => (
             <ForumStaffNote key={note.id} note={note} />
           ))}
@@ -404,6 +422,8 @@ export function ForumPostCard({
             topicId={topicId}
             post={post}
             abilities={abilities}
+            curatorId={curatorId}
+            viewerId={viewerId}
             isAccepted={accepted}
             path={path}
             canReply={canReply}

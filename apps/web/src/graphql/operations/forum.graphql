@@ -48,6 +48,12 @@ fragment ForumTopicSummary on ForumTopic {
   acceptedAnswerPostId
   mergedIntoTopicId
   curatorId
+  curator {
+    id
+    username
+    displayName
+    avatarUrl
+  }
   viewerLastReadNumber
   viewerAbilities {
     moderate

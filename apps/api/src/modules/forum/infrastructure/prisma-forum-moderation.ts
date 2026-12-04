@@ -464,6 +464,7 @@ export class ForumModerationService {
         number: true,
         state: true,
         authorId: true,
+        moderatedById: true,
       },
     });
     if (!post) this.notFound('Post');

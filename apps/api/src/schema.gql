@@ -1633,6 +1633,7 @@ type ForumTopic {
   author: ForumMember
   authorId: ID!
   createdAt: DateTime!
+  curator: ForumMember
   curatorId: ID
   forumId: ID!
   id: ID!

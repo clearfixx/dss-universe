@@ -390,7 +390,9 @@ export class ForumTopicsService implements ForumInteractionDecisions {
     };
     if (
       post.state !== 'VISIBLE' ||
-      (!actor.moderator && !forum.grant.editOwn) ||
+      (!actor.moderator &&
+        topic.curatorId !== actorId &&
+        !forum.grant.editOwn) ||
       !canEditPost(topic, post, actor, new Date())
     ) {
       throw new ForumCommandError(

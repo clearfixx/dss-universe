@@ -161,6 +161,49 @@ describe('Forum moderation (e2e)', () => {
     };
   }
 
+  it('lets the curator edit, close and remove replies of the topic only', async () => {
+    const s = await scene();
+    const curator = await user();
+    const replier = await user();
+    const first = await topics.reply(replier, {
+      topicId: s.topic.id,
+      documentJson: 'one',
+      replyToNumber: null,
+      quotedNumbers: [],
+    });
+    await fixture.prisma.forumPostingCooldown.deleteMany({
+      where: { userId: replier },
+    });
+    const second = await topics.reply(replier, {
+      topicId: s.topic.id,
+      documentJson: 'two',
+      replyToNumber: null,
+      quotedNumbers: [],
+    });
+    await expect(
+      moderation.hidePost(curator, first.id, 'off topic'),
+    ).rejects.toMatchObject({ code: 'ACCESS_DENIED' });
+    await fixture.prisma.forumTopic.update({
+      where: { id: s.topic.id },
+      data: { curatorId: curator },
+    });
+    await expect(
+      topics.editPost(curator, {
+        postId: first.id,
+        expectedRevision: 1,
+        documentJson: 'tidied',
+      }),
+    ).resolves.toMatchObject({ revision: 2 });
+    await moderation.deletePost(curator, first.id, 'off topic');
+    await moderation.restorePost(curator, first.id);
+    await moderation.hidePost(s.moderator, second.id, 'rules');
+    await expect(
+      moderation.restorePost(curator, second.id),
+    ).rejects.toMatchObject({ code: 'ACCESS_DENIED' });
+    await topics.closeTopic(curator, s.topic.id);
+    await topics.reopenTopic(curator, s.topic.id);
+  });
+
   it('deletes a reply as a tombstone visible in full only to staff, and restores it', async () => {
     const s = await scene();
     await expect(
