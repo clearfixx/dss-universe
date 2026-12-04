@@ -27,6 +27,7 @@ import { NEWS_SEARCH_SOURCE } from './news-search-source';
 import { SharedSearchResolver } from './shared-search.resolver';
 import { Global, Module } from '@nestjs/common';
 import { PrismaModule } from '@api/core/database';
+import { AuthorizationModule } from '@api/core/authorization';
 import { NEWS_DELIVERY_READER } from '@api/modules/news';
 import {
   PrismaNewsDeliveryRepository,
@@ -35,14 +36,17 @@ import {
 import { PrismaPublicProfileReader } from '@api/modules/users/infrastructure';
 import { PrismaInteractionDeliveryReader } from '@api/modules/interactions/infrastructure';
 import { PrismaNewsDeliveryReadUnit } from './infrastructure/prisma-news-delivery.read-unit';
+import { NewsCategoryScope } from './infrastructure/news-category-scope';
+import { ScopedNewsSearchSource } from './infrastructure/scoped-news-search.source';
 
 @Global()
 @Module({
-  imports: [PrismaModule, ResearchLabModule, ForumModule],
+  imports: [PrismaModule, AuthorizationModule, ResearchLabModule, ForumModule],
   providers: [
     SharedSearchResolver,
-    { provide: NEWS_SEARCH_SOURCE, useExisting: PrismaNewsSearchSession },
+    { provide: NEWS_SEARCH_SOURCE, useClass: ScopedNewsSearchSource },
     PrismaNewsSearchSession,
+    NewsCategoryScope,
     PrismaNewsDeliveryRepository,
     PrismaPublicProfileReader,
     PrismaInteractionDeliveryReader,

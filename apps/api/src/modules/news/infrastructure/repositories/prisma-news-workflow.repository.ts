@@ -23,6 +23,35 @@ export class PrismaNewsWorkflowRepository implements NewsWorkflowRepository {
     private readonly outbox: OutboxWriterService,
   ) {}
 
+  async setAuthor(input: {
+    articleId: string;
+    actorId: string;
+    authorId: string;
+  }): Promise<{ previousAuthorId: string; authorId: string }> {
+    return this.prisma.$transaction(async (transaction) => {
+      const current = await transaction.newsArticle.findUniqueOrThrow({
+        where: { id: input.articleId },
+        select: { authorId: true },
+      });
+      await transaction.newsArticle.update({
+        where: { id: input.articleId },
+        data: { authorId: input.authorId },
+      });
+      await this.audit.append(transaction, {
+        action: 'news.article.author-changed',
+        actorType: 'USER',
+        actorId: input.actorId,
+        targetType: OWNER_TYPE,
+        targetId: input.articleId,
+        metadata: {
+          previousAuthorId: current.authorId,
+          authorId: input.authorId,
+        },
+      });
+      return { previousAuthorId: current.authorId, authorId: input.authorId };
+    });
+  }
+
   transition(
     input: NewsEditorialTransition,
   ): Promise<NewsEditorialTransitionResult | null> {
@@ -200,6 +229,16 @@ export class PrismaNewsWorkflowRepository implements NewsWorkflowRepository {
           scheduledById: null,
           displayPublishedAt: null,
         };
+      case 'UNPUBLISHED':
+        // Back in moderation: it needs a fresh approval and loses its public dates.
+        return {
+          publishedAt: null,
+          displayPublishedAt: null,
+          approvedAt: null,
+          approvedVersion: null,
+        };
+      case 'ARCHIVED':
+        return { archivedAt: now };
       case 'PUBLISHED':
         return {
           publishedAt: now,

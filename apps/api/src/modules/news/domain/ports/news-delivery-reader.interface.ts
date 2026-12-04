@@ -31,6 +31,7 @@ export interface NewsDeliveryReader {
   ): Promise<ShortNewsNumberedPage>;
   chronologicalNavigation(
     articleId: string,
+    viewerId?: string,
   ): Promise<NewsChronologicalNavigation>;
   findFullBySlug(
     language: string,

@@ -277,6 +277,10 @@ enum NewsEditorialAction {
   SCHEDULED
   SCHEDULE_CANCELLED
   PUBLISHED
+  /// Published News taken back to moderation (IN_REVIEW).
+  UNPUBLISHED
+  /// Soft delete from the Command Deck list; the item leaves the public site.
+  ARCHIVED
 }
 
 enum NewsPaginationMode {
@@ -840,30 +844,64 @@ model NewsInternalLink {
   @@map("news_internal_links")
 }
 
+enum NewsCategoryAccessMode {
+  /// Visible to every viewer (subject to the category's active switch).
+  PUBLIC
+  /// Visible only to viewers whose audience keys match `NewsCategoryAudience`.
+  RESTRICTED
+}
+
 model NewsCategory {
-  id               String         @id @default(uuid())
+  id               String                 @id @default(uuid())
   parentId         String?
   name             String
-  slug             String         @unique
+  slug             String                 @unique
   description      String?
   icon             String?
-  sortOrder        Int            @default(0)
-  isActive         Boolean        @default(true)
-  allowedPostTypes NewsPostType[] @default([STANDARD, TEXT, GALLERY, VIDEO, AUDIO])
-  allowComments    Boolean        @default(true)
-  allowRating      Boolean        @default(true)
-  allowIndexing    Boolean        @default(true)
-  createdAt        DateTime       @default(now())
-  updatedAt        DateTime       @updatedAt
+  /// Category banner (Media reference); rendered on the category page.
+  bannerMediaId    String?
+  sortOrder        Int                    @default(0)
+  /// Visibility switch. false = hidden: content is visible to admins only, others get 404.
+  isActive         Boolean                @default(true)
+  accessMode       NewsCategoryAccessMode @default(PUBLIC)
+  allowedPostTypes NewsPostType[]         @default([STANDARD, TEXT, GALLERY, VIDEO, AUDIO])
+  /// false = comments are off for every News item of this category.
+  allowComments    Boolean                @default(true)
+  /// false = rating is off for every News item of this category.
+  allowRating      Boolean                @default(true)
+  /// false = search engines are asked not to index the category's content (noindex).
+  allowIndexing    Boolean                @default(true)
+  /// false = content of this category is left out of the site search.
+  searchable       Boolean                @default(true)
+  seoTitle         String?
+  seoDescription   String?
+  seoKeywords      String?
+  ogTitle          String?
+  ogDescription    String?
+  ogImageMediaId   String?
+  createdAt        DateTime               @default(now())
+  updatedAt        DateTime               @updatedAt
 
-  parent           NewsCategory?         @relation("NewsCategoryTree", fields: [parentId], references: [id], onDelete: Restrict)
-  children         NewsCategory[]        @relation("NewsCategoryTree")
+  parent           NewsCategory?          @relation("NewsCategoryTree", fields: [parentId], references: [id], onDelete: Restrict)
+  children         NewsCategory[]         @relation("NewsCategoryTree")
+  audience         NewsCategoryAudience[]
   articles         NewsArticleCategory[]
   fieldDefinitions NewsFieldDefinition[]
   pins             NewsPin[]
 
   @@index([parentId, isActive, sortOrder])
   @@map("news_categories")
+}
+
+model NewsCategoryAudience {
+  categoryId String
+  subjectKey String
+
+  category NewsCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@id([categoryId, subjectKey])
+  @@index([subjectKey, categoryId])
+  @@map("news_category_audience")
 }
 
 model NewsArticleCategory {

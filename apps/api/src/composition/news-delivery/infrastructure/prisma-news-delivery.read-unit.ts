@@ -40,6 +40,7 @@ import {
   PrismaNewsDeliveryRepository,
   type NewsDeliveryContent,
 } from '@api/modules/news/infrastructure';
+import { NewsCategoryScope } from './news-category-scope';
 import { PrismaPublicProfileReader } from '@api/modules/users/infrastructure';
 import {
   PrismaInteractionDeliveryReader,
@@ -58,11 +59,33 @@ export class PrismaNewsDeliveryReadUnit implements NewsDeliveryReader {
     private readonly news: PrismaNewsDeliveryRepository,
     private readonly profiles: PrismaPublicProfileReader,
     private readonly interactions: PrismaInteractionDeliveryReader,
+    private readonly scope: NewsCategoryScope,
   ) {}
+
+  private async scoped<T extends { viewerId?: string }>(
+    transaction: Prisma.TransactionClient,
+    input: T,
+  ): Promise<T & { hiddenCategoryIds: string[] }> {
+    return {
+      ...input,
+      hiddenCategoryIds: await this.hiddenCategories(
+        transaction,
+        input.viewerId,
+      ),
+    };
+  }
+
+  private hiddenCategories(
+    transaction: Prisma.TransactionClient,
+    viewerId?: string,
+  ): Promise<string[]> {
+    return this.scope.hiddenCategoryIds(transaction, viewerId);
+  }
 
   browseShort(input: ShortNewsQuery) {
     return this.prisma.$transaction(async (transaction) => {
-      const page = await this.news.browseShort(transaction, input);
+      const scoped = await this.scoped(transaction, input);
+      const page = await this.news.browseShort(transaction, scoped);
       const items = await this.hydrate(
         transaction,
         [...page.items, ...page.pinnedItems],
@@ -78,7 +101,8 @@ export class PrismaNewsDeliveryReadUnit implements NewsDeliveryReader {
 
   browseShortNumbered(input: ShortNewsNumberedQuery) {
     return this.prisma.$transaction(async (transaction) => {
-      const page = await this.news.browseShortNumbered(transaction, input);
+      const scoped = await this.scoped(transaction, input);
+      const page = await this.news.browseShortNumbered(transaction, scoped);
       const items = await this.hydrate(
         transaction,
         [...page.items, ...page.pinnedItems],
@@ -92,9 +116,12 @@ export class PrismaNewsDeliveryReadUnit implements NewsDeliveryReader {
     }, SNAPSHOT);
   }
 
-  chronologicalNavigation(articleId: string) {
+  chronologicalNavigation(articleId: string, viewerId?: string) {
     // News-only navigation retains its existing independent-read policy.
-    return this.news.chronologicalNavigation(this.prisma, articleId);
+    // Independent read (no snapshot), as before: only the viewer scope is added.
+    return this.hiddenCategories(this.prisma, viewerId).then((hidden) =>
+      this.news.chronologicalNavigation(this.prisma, articleId, hidden),
+    );
   }
 
   findFullBySlug(
@@ -103,11 +130,13 @@ export class PrismaNewsDeliveryReadUnit implements NewsDeliveryReader {
     viewerId?: string,
   ): Promise<NewsFullRecord | null> {
     return this.prisma.$transaction(async (transaction) => {
+      const hidden = await this.hiddenCategories(transaction, viewerId);
       const content = await this.news.findFullBySlug(
         transaction,
         language,
         slug,
         viewerId,
+        hidden,
       );
       if (!content) return null;
       const [short] = await this.hydrate(transaction, [content], viewerId);
@@ -148,6 +177,7 @@ export class PrismaNewsDeliveryReadUnit implements NewsDeliveryReader {
         articleId,
         'rating',
         viewerId,
+        await this.hiddenCategories(transaction, viewerId),
       );
       if (!article)
         return { items: [], total: 0, page, pageSize, totalPages: 0 };
@@ -183,6 +213,7 @@ export class PrismaNewsDeliveryReadUnit implements NewsDeliveryReader {
         articleId,
         'comments',
         viewerId,
+        await this.hiddenCategories(transaction, viewerId),
       );
       if (!article)
         return { items: [], total: 0, page, pageSize, totalPages: 0 };

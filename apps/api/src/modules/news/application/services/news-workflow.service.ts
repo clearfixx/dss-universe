@@ -149,6 +149,40 @@ export class NewsWorkflowService {
     });
   }
 
+  /** Assigns the byline of an article; requires news.publish. */
+  async setAuthor(actorId: string, articleId: string, authorId: string) {
+    await this.requirePermission(actorId, Permission.NewsPublish);
+    await this.article(articleId);
+    await this.workflow.setAuthor({ articleId, actorId, authorId });
+    return this.article(articleId);
+  }
+
+  /** Takes a published News item back to moderation (IN_REVIEW). */
+  async unpublish(
+    actorId: string,
+    articleId: string,
+  ): Promise<NewsEditorialTransitionResult> {
+    await this.requirePermission(actorId, Permission.NewsPublish);
+    const article = await this.article(articleId);
+    if (article.status !== 'PUBLISHED') {
+      throw new ConflictException('Only published News may be taken down.');
+    }
+    return this.transition(article, actorId, 'IN_REVIEW', 'UNPUBLISHED', null);
+  }
+
+  /** Soft delete: the item is archived and leaves the public site. */
+  async archive(
+    actorId: string,
+    articleId: string,
+  ): Promise<NewsEditorialTransitionResult> {
+    await this.requirePermission(actorId, Permission.NewsPublish);
+    const article = await this.article(articleId);
+    if (article.status === 'ARCHIVED') {
+      throw new ConflictException('This News article is already archived.');
+    }
+    return this.transition(article, actorId, 'ARCHIVED', 'ARCHIVED', null);
+  }
+
   async schedule(
     actorId: string,
     articleId: string,

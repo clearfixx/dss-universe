@@ -447,12 +447,15 @@ describe('Hybrid News search bounded work and pagination (e2e)', () => {
     const smallerCorpus = corpora.get(250)!;
     const search = app.get(PrismaNewsSearchSession);
     const start = performance.now();
-    const page = await search.searchArticles({
-      term: 'alpha gamma',
-      page: 6,
-      pageSize: 50,
-      viewerId,
-    });
+    const page = await search.searchArticles(
+      {
+        term: 'alpha gamma',
+        page: 6,
+        pageSize: 50,
+        viewerId,
+      },
+      () => Promise.resolve([]),
+    );
 
     expect(page.total).toBe(1250);
     expect(page.items.map(({ id }) => id)).toEqual(

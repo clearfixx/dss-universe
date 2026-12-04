@@ -26,6 +26,7 @@ describe('NewsService', () => {
   let repository: jest.Mocked<NewsRepository>;
   let editor: NewsDocumentNormalizer;
   let service: NewsService;
+  let categories: { assertAssignable: jest.Mock };
   let createDraft: jest.Mock;
   let saveDraft: jest.Mock;
   let normalize: jest.Mock;
@@ -46,6 +47,12 @@ describe('NewsService', () => {
     repository = {
       createDraft,
       findById: jest.fn(),
+      categoryGates: jest.fn().mockResolvedValue({
+        allowComments: true,
+        allowRating: true,
+        categoryIds: [],
+      }),
+      categoryVisibilityFacts: jest.fn().mockResolvedValue([]),
       findBySlug: jest.fn().mockResolvedValue(null),
       listEditorial: jest.fn(),
       listCalendar: jest.fn(),
@@ -54,12 +61,55 @@ describe('NewsService', () => {
     editor = {
       normalize,
     };
+    categories = { assertAssignable: jest.fn().mockResolvedValue(undefined) };
     service = new NewsService(
       repository,
       editor,
       new NewsPostTemplateService(),
       { findById: findMediaById } satisfies NewsMediaEvidenceReader,
+      categories as never,
     );
+  });
+  it('checks category assignment for the acting editor before saving', async () => {
+    repository.createDraft.mockResolvedValue({
+      id: 'article-1',
+    } as NewsArticle);
+    await service.createDraft({
+      authorId: 'author-1',
+      actorId: 'editor-1',
+      postType: 'STANDARD',
+      visibility: 'PUBLIC',
+      language: 'uk',
+      slug: 'station-update',
+      title: 'Station update',
+      shortText: 'A concise station update.',
+      documentJson: JSON.stringify(document),
+      coverMediaId: null,
+      categoryId: 'staff',
+    });
+    expect(categories.assertAssignable).toHaveBeenCalledWith(
+      'staff',
+      'STANDARD',
+      'editor-1',
+    );
+  });
+  it('rejects a hidden category before anything is written', async () => {
+    categories.assertAssignable.mockRejectedValue(new Error('hidden'));
+    await expect(
+      service.createDraft({
+        authorId: 'author-1',
+        postType: 'STANDARD',
+        visibility: 'PUBLIC',
+        language: 'uk',
+        slug: 'station-update',
+        title: 'Station update',
+        shortText: 'A concise station update.',
+        documentJson: JSON.stringify(document),
+        coverMediaId: null,
+        categoryId: 'staff',
+      }),
+    ).rejects.toThrow('hidden');
+    expect(createDraft).not.toHaveBeenCalled();
   });
   it('normalizes a NEWS document and creates the canonical draft', async () => {
     const created = { id: 'article-1' } as NewsArticle;

@@ -44,7 +44,10 @@ import {
 } from '../src/modules/content-access/domain/ports/content-audience-reader.interface';
 import { AppModule } from '../src/app.module';
 import { AuthenticationPresentationService } from '../src/composition/identity/application/authentication-presentation.service';
-import { PrismaNewsSearchSession } from '../src/modules/news/infrastructure';
+import {
+  NEWS_SEARCH_SOURCE,
+  type NewsSearchSource,
+} from '../src/composition/news-delivery/news-search-source';
 import { NewsService } from '../src/modules/news/application/services/news.service';
 import { NewsDeliveryService } from '../src/modules/news/application/services/news-delivery.service';
 import { NewsSearchBackfillService } from '../src/modules/news/application/services/news-search-backfill.service';
@@ -229,7 +232,7 @@ describe('Viewer-safe live News search (e2e)', () => {
   }
 
   it('uses literal search terms and counts authorized categories before shared pagination', async () => {
-    const source = app.get(PrismaNewsSearchSession);
+    const source = app.get<NewsSearchSource>(NEWS_SEARCH_SOURCE);
     const term = 'вартість 10%_UA';
     const hit = await article([paragraph('open')], term);
     await article([paragraph('open')], 'вартість 100xUA');

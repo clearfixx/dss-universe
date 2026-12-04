@@ -15,6 +15,7 @@ import {
   Resolver,
 } from '@nestjs/graphql';
 import { AuthUser, JwtAuthGuard, type AuthenticatedUser } from '@api/core/auth';
+import { NewsAdminRoleGuard } from './guards/news-admin-role.guard';
 import { Permission, PermissionsService } from '@api/core/authorization';
 import { NewsService } from '../../application/services/news.service';
 import { editorialActionsFor } from '../../domain/rules/news-editorial-actions.rules';
@@ -201,6 +202,38 @@ export class NewsEditorialResolver {
     @Args('articleId', { type: () => ID }) articleId: string,
   ): Promise<NewsEditorialTransitionModel> {
     return this.toTransition(await this.workflow.submit(actor.id, articleId));
+  }
+
+  @Mutation(() => NewsEditorialArticleModel)
+  @UseGuards(NewsAdminRoleGuard)
+  async setNewsArticleAuthor(
+    @AuthUser() actor: AuthenticatedUser,
+    @Args('articleId', { type: () => ID }) articleId: string,
+    @Args('authorId', { type: () => ID }) authorId: string,
+  ): Promise<NewsEditorialArticleModel> {
+    return this.toArticle(
+      await this.workflow.setAuthor(actor.id, articleId, authorId),
+    );
+  }
+
+  @Mutation(() => NewsEditorialTransitionModel)
+  @UseGuards(NewsAdminRoleGuard)
+  async unpublishNews(
+    @AuthUser() actor: AuthenticatedUser,
+    @Args('articleId', { type: () => ID }) articleId: string,
+  ): Promise<NewsEditorialTransitionModel> {
+    return this.toTransition(
+      await this.workflow.unpublish(actor.id, articleId),
+    );
+  }
+
+  @Mutation(() => NewsEditorialTransitionModel)
+  @UseGuards(NewsAdminRoleGuard)
+  async archiveNews(
+    @AuthUser() actor: AuthenticatedUser,
+    @Args('articleId', { type: () => ID }) articleId: string,
+  ): Promise<NewsEditorialTransitionModel> {
+    return this.toTransition(await this.workflow.archive(actor.id, articleId));
   }
 
   @Mutation(() => NewsEditorialTransitionModel)
