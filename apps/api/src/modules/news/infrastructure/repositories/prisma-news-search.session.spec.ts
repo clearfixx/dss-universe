@@ -122,12 +122,15 @@ describe('PrismaNewsSearchSession', () => {
     h.state.categories = [{ slug: 'platform', total: 3 }];
 
     await expect(
-      h.session.searchArticles({
-        term: '  10%_UA\\marker  ',
-        page: 2,
-        pageSize: 1,
-        viewerId: 'viewer',
-      }),
+      h.session.searchArticles(
+        {
+          term: '  10%_UA\\marker  ',
+          page: 2,
+          pageSize: 1,
+          viewerId: 'viewer',
+        },
+        () => Promise.resolve([]),
+      ),
     ).resolves.toEqual({
       items: h.state.sharedItems,
       total: 3,
@@ -160,9 +163,9 @@ describe('PrismaNewsSearchSession', () => {
     { term: 'x', page: Number.MAX_SAFE_INTEGER, pageSize: 50 },
   ])('rejects invalid shared query %# before SQL', async (query) => {
     const h = harness();
-    await expect(h.session.searchArticles(query)).rejects.toThrow(
-      'Invalid search query.',
-    );
+    await expect(
+      h.session.searchArticles(query, () => Promise.resolve([])),
+    ).rejects.toThrow('Invalid search query.');
     expect(h.transaction).not.toHaveBeenCalled();
   });
 

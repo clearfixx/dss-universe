@@ -22,6 +22,8 @@ export type NewsInteractionRequest = Readonly<{
   articleId: string;
   interactionTargetId: string;
   viewer: NewsInteractionViewer;
+  /** The authenticated subject; absent for guests. Drives category visibility. */
+  viewerId?: string;
   capability: NewsInteractionCapability;
 }>;
 export type NewsInteractionDecision = Readonly<{

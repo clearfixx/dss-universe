@@ -23,17 +23,9 @@
  * 🚀 Build. Share. Grow.
  * ===============================================================
  */
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '@api/core/database';
-import {
-  ACCESS_CAPABILITY_DECISIONS,
-  Permission,
-  SUBJECT_ACCESS_READER,
-  type AccessCapabilityDecisions,
-  type SubjectAccessReader,
-} from '@api/core/authorization';
-import { hiddenNewsCategoryIds } from '@api/modules/news/domain/rules/news-category.rules';
 import type {
   NewsDeliveryReader,
   ShortNewsQuery,
@@ -46,9 +38,9 @@ import type {
 } from '@api/modules/news';
 import {
   PrismaNewsDeliveryRepository,
-  PrismaNewsSearchSession,
   type NewsDeliveryContent,
 } from '@api/modules/news/infrastructure';
+import { NewsCategoryScope } from './news-category-scope';
 import { PrismaPublicProfileReader } from '@api/modules/users/infrastructure';
 import {
   PrismaInteractionDeliveryReader,
@@ -67,11 +59,7 @@ export class PrismaNewsDeliveryReadUnit implements NewsDeliveryReader {
     private readonly news: PrismaNewsDeliveryRepository,
     private readonly profiles: PrismaPublicProfileReader,
     private readonly interactions: PrismaInteractionDeliveryReader,
-    @Inject(ACCESS_CAPABILITY_DECISIONS)
-    private readonly access: AccessCapabilityDecisions,
-    @Inject(SUBJECT_ACCESS_READER)
-    private readonly subjects: SubjectAccessReader,
-    private readonly visibility: PrismaNewsSearchSession,
+    private readonly scope: NewsCategoryScope,
   ) {}
 
   private async scoped<T extends { viewerId?: string }>(
@@ -87,35 +75,11 @@ export class PrismaNewsDeliveryReadUnit implements NewsDeliveryReader {
     };
   }
 
-  /**
-   * Categories the viewer may not see: switched off (admins excepted) or
-   * restricted to audience groups the viewer is not in.
-   */
-  private async hiddenCategories(
+  private hiddenCategories(
     transaction: Prisma.TransactionClient,
     viewerId?: string,
   ): Promise<string[]> {
-    const categories =
-      await this.visibility.categoryVisibilityFacts(transaction);
-    if (
-      categories.every(
-        ({ isActive, accessMode }) => isActive && accessMode === 'PUBLIC',
-      )
-    ) {
-      return [];
-    }
-    const viewer = { isAdmin: false, audienceKeys: [] as string[] };
-    if (viewerId) {
-      const [audience, profile] = await Promise.all([
-        this.access.audience(viewerId, new Date()),
-        this.subjects.getAccessProfileByUserId(viewerId),
-      ]);
-      viewer.isAdmin = profile.permissions.includes(
-        Permission.NewsTaxonomyManage,
-      );
-      viewer.audienceKeys = [...(audience?.groups ?? [])];
-    }
-    return hiddenNewsCategoryIds(categories, viewer);
+    return this.scope.hiddenCategoryIds(transaction, viewerId);
   }
 
   browseShort(input: ShortNewsQuery) {

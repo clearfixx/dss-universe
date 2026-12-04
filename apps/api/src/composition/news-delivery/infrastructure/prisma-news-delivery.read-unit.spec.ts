@@ -153,19 +153,15 @@ function harness() {
     ratingPage: jest.fn().mockResolvedValue(votePage),
     commentsPage: jest.fn().mockResolvedValue(commentPage),
   };
-  const access = { audience: jest.fn().mockResolvedValue(null) };
-  const subjects = { getAccessProfileByUserId: jest.fn() };
-  const visibility = {
-    categoryVisibilityFacts: jest.fn().mockResolvedValue([]),
+  const scope = {
+    hiddenCategoryIds: jest.fn().mockResolvedValue([]),
   };
   const reader = new PrismaNewsDeliveryReadUnit(
     prisma,
     news as unknown as PrismaNewsDeliveryRepository,
     profiles,
     interactions,
-    access as never,
-    subjects,
-    visibility as never,
+    scope as never,
   );
   return {
     reader,
@@ -175,9 +171,7 @@ function harness() {
     news,
     profiles,
     interactions,
-    access,
-    subjects,
-    visibility,
+    scope,
     record,
     page,
     number,
@@ -211,6 +205,7 @@ describe('PrismaNewsDeliveryReadUnit', () => {
         ...Object.values(h.news),
         h.profiles.read,
         ...Object.values(h.interactions),
+        h.scope.hiddenCategoryIds,
       ]) {
         const calls = mock.mock.calls as unknown[][];
         for (const call of calls) expect(call[0]).toBe(h.client);
@@ -356,82 +351,49 @@ describe('PrismaNewsDeliveryReadUnit', () => {
         hiddenCategoryIds: string[];
       };
 
-    it('excludes nothing when every category is active and public', async () => {
+    it('delegates the hidden set to the shared scope policy with the viewer', async () => {
       const h = harness();
-      h.visibility.categoryVisibilityFacts.mockResolvedValue([
-        { id: 'open', isActive: true, accessMode: 'PUBLIC', audienceKeys: [] },
-      ]);
-      await h.reader.browseShort({ first: 3 });
-      expect(hiddenIn(h).hiddenCategoryIds).toEqual([]);
-    });
-
-    it('hides switched-off and restricted categories from guests', async () => {
-      const h = harness();
-      h.visibility.categoryVisibilityFacts.mockResolvedValue([
-        { id: 'off', isActive: false, accessMode: 'PUBLIC', audienceKeys: [] },
-        {
-          id: 'staff',
-          isActive: true,
-          accessMode: 'RESTRICTED',
-          audienceKeys: ['role:moderator'],
-        },
-        { id: 'open', isActive: true, accessMode: 'PUBLIC', audienceKeys: [] },
-      ]);
-      await h.reader.browseShort({ first: 3 });
+      h.scope.hiddenCategoryIds.mockResolvedValue(['off', 'staff']);
+      await h.reader.browseShort({ first: 3, viewerId: 'viewer' });
+      expect(h.scope.hiddenCategoryIds).toHaveBeenCalledWith(
+        h.client,
+        'viewer',
+      );
       expect(hiddenIn(h).hiddenCategoryIds).toEqual(['off', 'staff']);
     });
 
-    it('shows a restricted category to a viewer in its audience group', async () => {
+    it('passes a guest read without a viewer to the scope', async () => {
       const h = harness();
-      h.access.audience.mockResolvedValue({ groups: ['role:moderator'] });
-      h.subjects.getAccessProfileByUserId.mockResolvedValue({
-        permissions: [],
-        roles: [],
-      });
-      h.visibility.categoryVisibilityFacts.mockResolvedValue([
-        {
-          id: 'staff',
-          isActive: true,
-          accessMode: 'RESTRICTED',
-          audienceKeys: ['role:moderator'],
-        },
-        { id: 'off', isActive: false, accessMode: 'PUBLIC', audienceKeys: [] },
-      ]);
-      await h.reader.browseShort({ first: 3, viewerId: 'viewer' });
-      expect(hiddenIn(h).hiddenCategoryIds).toEqual(['off']);
+      await h.reader.browseShortNumbered({ page: 2, pageSize: 3 });
+      expect(h.scope.hiddenCategoryIds).toHaveBeenCalledWith(
+        h.client,
+        undefined,
+      );
     });
 
-    it('hides a restricted category from a viewer with no eligible audience', async () => {
+    it('scopes navigation of a single article without a snapshot', async () => {
       const h = harness();
-      h.access.audience.mockResolvedValue(null);
-      h.subjects.getAccessProfileByUserId.mockResolvedValue({
-        permissions: [],
-        roles: [],
-      });
-      h.visibility.categoryVisibilityFacts.mockResolvedValue([
-        {
-          id: 'staff',
-          isActive: true,
-          accessMode: 'RESTRICTED',
-          audienceKeys: ['role:moderator'],
-        },
-      ]);
-      await h.reader.browseShort({ first: 3, viewerId: 'viewer' });
-      expect(hiddenIn(h).hiddenCategoryIds).toEqual(['staff']);
+      h.scope.hiddenCategoryIds.mockResolvedValue(['staff']);
+      await h.reader.chronologicalNavigation('article', 'viewer');
+      expect(h.scope.hiddenCategoryIds).toHaveBeenCalledWith(
+        h.prisma,
+        'viewer',
+      );
+      expect(h.news.chronologicalNavigation).toHaveBeenCalledWith(
+        h.prisma,
+        'article',
+        ['staff'],
+      );
+      expect(h.transaction).not.toHaveBeenCalled();
     });
 
-    it('lets a News administrator see switched-off and restricted categories', async () => {
+    it('fails closed: a scope failure stops the read before any owner query', async () => {
       const h = harness();
-      h.access.audience.mockResolvedValue({ groups: [] });
-      h.subjects.getAccessProfileByUserId.mockResolvedValue({
-        permissions: ['news.taxonomy.manage'],
-        roles: ['admin'],
-      });
-      h.visibility.categoryVisibilityFacts.mockResolvedValue([
-        { id: 'off', isActive: false, accessMode: 'PUBLIC', audienceKeys: [] },
-      ]);
-      await h.reader.browseShort({ first: 3, viewerId: 'admin' });
-      expect(hiddenIn(h).hiddenCategoryIds).toEqual([]);
+      h.scope.hiddenCategoryIds.mockRejectedValue(new Error('scope down'));
+      await expect(h.reader.browseShort({ first: 3 })).rejects.toThrow(
+        'scope down',
+      );
+      expect(h.news.browseShort).not.toHaveBeenCalled();
     });
   });
 });

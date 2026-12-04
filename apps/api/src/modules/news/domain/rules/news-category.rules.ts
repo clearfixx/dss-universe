@@ -33,6 +33,87 @@ export type NewsCategoryViewer = Readonly<{
   audienceKeys: readonly string[];
 }>;
 
+/**
+ * Roles that see switched-off and restricted categories. The approved model grants
+ * this by administrative role only: a delegated permission such as
+ * news.taxonomy.manage manages categories but does not read hidden content.
+ */
+export const NEWS_CATEGORY_ADMIN_ROLES: readonly string[] = ['admin', 'owner'];
+
+/** The one viewer context for category rules: roles and audience groups of the viewer. */
+export function newsCategoryViewerOf(input: {
+  roles: readonly string[];
+  audienceGroups: readonly string[];
+}): NewsCategoryViewer {
+  return {
+    isAdmin: input.roles.some((role) =>
+      NEWS_CATEGORY_ADMIN_ROLES.includes(role.toLowerCase()),
+    ),
+    audienceKeys: [...input.audienceGroups],
+  };
+}
+
+/** Guests hold no audience and no administrative role. */
+export const NEWS_CATEGORY_GUEST_VIEWER: NewsCategoryViewer = Object.freeze({
+  isAdmin: false,
+  audienceKeys: Object.freeze([]),
+});
+
+/**
+ * The access facts a viewer context needs. Satisfied structurally by the
+ * authorization ports, so the domain does not import the Auth module.
+ */
+export type NewsCategoryAccessFacts = Readonly<{
+  audience(
+    subjectId: string,
+    at: Date,
+  ): Promise<Readonly<{ groups: readonly string[] }> | null>;
+  getAccessProfileByUserId(
+    subjectId: string,
+  ): Promise<Readonly<{ roles: readonly string[] }>>;
+}>;
+
+/** Builds the viewer context for a subject (guests when absent). */
+export async function newsCategoryViewerFor(
+  access: NewsCategoryAccessFacts,
+  viewerId?: string,
+): Promise<NewsCategoryViewer> {
+  if (!viewerId) return NEWS_CATEGORY_GUEST_VIEWER;
+  const [audience, profile] = await Promise.all([
+    access.audience(viewerId, new Date()),
+    access.getAccessProfileByUserId(viewerId),
+  ]);
+  return newsCategoryViewerOf({
+    roles: profile.roles,
+    audienceGroups: audience?.groups ?? [],
+  });
+}
+
+/**
+ * The one News category access decision for a viewer: the ids hidden from them,
+ * over category facts the caller has read (in its own snapshot when needed).
+ */
+export async function hiddenNewsCategoriesFor(
+  categories: readonly NewsCategoryVisibilityInput[],
+  access: NewsCategoryAccessFacts,
+  viewerId?: string,
+): Promise<string[]> {
+  if (allNewsCategoriesOpen(categories)) return [];
+  return hiddenNewsCategoryIds(
+    categories,
+    await newsCategoryViewerFor(access, viewerId),
+  );
+}
+
+/** True when every category is active and public, so no viewer lookup can change the result. */
+export function allNewsCategoriesOpen(
+  categories: readonly NewsCategoryVisibilityInput[],
+): boolean {
+  return categories.every(
+    ({ isActive, accessMode }) => isActive && accessMode === 'PUBLIC',
+  );
+}
+
 export function newsCategoryVisibleTo(
   category: Omit<NewsCategoryVisibilityInput, 'id'>,
   viewer: NewsCategoryViewer,

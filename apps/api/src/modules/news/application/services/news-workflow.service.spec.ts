@@ -52,9 +52,12 @@ describe('NewsWorkflowService', () => {
     news = {
       createDraft: jest.fn(),
       findById: jest.fn().mockResolvedValue(draft),
-      categoryGates: jest
-        .fn()
-        .mockResolvedValue({ allowComments: true, allowRating: true }),
+      categoryGates: jest.fn().mockResolvedValue({
+        allowComments: true,
+        allowRating: true,
+        categoryIds: [],
+      }),
+      categoryVisibilityFacts: jest.fn().mockResolvedValue([]),
       findBySlug: jest.fn(),
       listEditorial: jest.fn(),
       listCalendar: jest.fn(),

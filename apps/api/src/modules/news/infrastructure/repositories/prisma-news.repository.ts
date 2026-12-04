@@ -30,7 +30,10 @@ import {
   NEWS_DRAFT_TRANSACTION,
   type NewsDraftTransaction,
 } from '../../domain/ports/news-draft-transaction.interface';
-import type { NewsRepository } from '../../domain/repositories/news.repository.interface';
+import type {
+  NewsCategoryAssignmentFact,
+  NewsRepository,
+} from '../../domain/repositories/news.repository.interface';
 import type {
   CreateNewsDraft,
   NewsArticle,
@@ -57,19 +60,40 @@ export class PrismaNewsRepository implements NewsRepository {
     return article ? this.toDomain(article) : null;
   }
 
-  async categoryGates(
-    articleId: string,
-  ): Promise<{ allowComments: boolean; allowRating: boolean }> {
+  async categoryGates(articleId: string): Promise<{
+    allowComments: boolean;
+    allowRating: boolean;
+    categoryIds: string[];
+  }> {
     const links = await this.prisma.newsArticleCategory.findMany({
       where: { articleId },
       select: {
-        category: { select: { allowComments: true, allowRating: true } },
+        category: {
+          select: { id: true, allowComments: true, allowRating: true },
+        },
       },
     });
     return {
       allowComments: links.every(({ category }) => category.allowComments),
       allowRating: links.every(({ category }) => category.allowRating),
+      categoryIds: links.map(({ category }) => category.id),
     };
+  }
+
+  async categoryVisibilityFacts(): Promise<NewsCategoryAssignmentFact[]> {
+    const rows = await this.prisma.newsCategory.findMany({
+      select: {
+        id: true,
+        isActive: true,
+        accessMode: true,
+        allowedPostTypes: true,
+        audience: { select: { subjectKey: true } },
+      },
+    });
+    return rows.map(({ audience, ...row }) => ({
+      ...row,
+      audienceKeys: audience.map(({ subjectKey }) => subjectKey),
+    }));
   }
 
   async findBySlug(

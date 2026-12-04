@@ -18,8 +18,9 @@ import {
   ResolveField,
   Resolver,
 } from '@nestjs/graphql';
-import { JwtAuthGuard } from '@api/core/auth';
+import { AuthUser, JwtAuthGuard, type AuthenticatedUser } from '@api/core/auth';
 
+import { NewsCategoryVisibilityService } from '../../application/services/news-category-visibility.service';
 import { NewsTaxonomyService } from '../../application/services/news-taxonomy.service';
 import { NewsPostTypeModel } from './models/news-delivery.enums';
 import {
@@ -39,11 +40,20 @@ export class NewsCategoryOptionModel {
 @Resolver(() => NewsEditorialArticleModel)
 @UseGuards(JwtAuthGuard)
 export class NewsTaxonomyResolver {
-  constructor(private readonly taxonomy: NewsTaxonomyService) {}
+  constructor(
+    private readonly taxonomy: NewsTaxonomyService,
+    private readonly visibility: NewsCategoryVisibilityService,
+  ) {}
 
+  /** Lists the categories the actor may assign: hidden ones are not offered. */
   @Query(() => [NewsCategoryOptionModel])
-  async newsCategories(): Promise<NewsCategoryOptionModel[]> {
-    const categories = await this.taxonomy.listActiveCategories();
+  async newsCategories(
+    @AuthUser() actor: AuthenticatedUser,
+  ): Promise<NewsCategoryOptionModel[]> {
+    const hidden = new Set(await this.visibility.hiddenCategoryIds(actor.id));
+    const categories = (await this.taxonomy.listActiveCategories()).filter(
+      ({ id }) => !hidden.has(id),
+    );
     return categories.map((category) => ({
       id: category.id,
       name: category.name,

@@ -31,10 +31,15 @@ describe('NewsInteractionPolicy', () => {
     categoryGates: jest.fn().mockResolvedValue({
       allowComments: true,
       allowRating: true,
+      categoryIds: [],
     }),
+  };
+  const visibility = {
+    hiddenCategoryIds: jest.fn().mockResolvedValue([]),
   };
   const policy = new NewsInteractionPolicy(
     repository as unknown as NewsRepository,
+    visibility as never,
   );
   beforeEach(() => repository.findById.mockReset().mockResolvedValue(article));
   it.each(['READ', 'COMMENT', 'REACT', 'BOOKMARK', 'SHARE'] as const)(
@@ -87,6 +92,44 @@ describe('NewsInteractionPolicy', () => {
       ).toEqual({ allowed: false, reason });
     },
   );
+  it.each(['READ', 'COMMENT', 'REACT', 'BOOKMARK', 'SHARE'] as const)(
+    'hides %s on an article whose category the viewer may not see',
+    async (capability) => {
+      repository.categoryGates.mockResolvedValue({
+        allowComments: true,
+        allowRating: true,
+        categoryIds: ['staff'],
+      });
+      visibility.hiddenCategoryIds.mockResolvedValue(['staff']);
+      expect(
+        await policy.authorize({
+          articleId: 'article',
+          interactionTargetId: 'target',
+          viewer: 'AUTHENTICATED',
+          viewerId: 'viewer',
+          capability,
+        }),
+      ).toEqual({ allowed: false, reason: 'NEWS_CATEGORY_UNAVAILABLE' });
+      expect(visibility.hiddenCategoryIds).toHaveBeenCalledWith('viewer');
+    },
+  );
+  it('keeps an article visible through a category the guest may see', async () => {
+    repository.categoryGates.mockResolvedValue({
+      allowComments: true,
+      allowRating: true,
+      categoryIds: ['open'],
+    });
+    visibility.hiddenCategoryIds.mockResolvedValue(['staff']);
+    expect(
+      await policy.authorize({
+        articleId: 'article',
+        interactionTargetId: 'target',
+        viewer: 'GUEST',
+        capability: 'READ',
+      }),
+    ).toEqual({ allowed: true });
+    expect(visibility.hiddenCategoryIds).toHaveBeenCalledWith(undefined);
+  });
   it('rejects missing or mismatched owner records before publication/flag checks', async () => {
     repository.findById
       .mockResolvedValueOnce(null)

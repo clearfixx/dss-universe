@@ -58,7 +58,7 @@ export class PrismaNewsSearchSession {
     private readonly projector: NewsSearchBatchProjector,
   ) {}
 
-  /** Category visibility facts for viewer scoping; the viewer policy is decided by the caller. */
+  /** Category visibility facts read in the caller transaction; hiddenCategoryIds applies the policy. */
   async categoryVisibilityFacts(transaction: Prisma.TransactionClient): Promise<
     Array<{
       id: string;
@@ -148,12 +148,17 @@ export class PrismaNewsSearchSession {
   }
 
   /** Shared search counts each article once, including feed pins. */
-  async searchArticles(query: {
-    term: string;
-    page: number;
-    pageSize: number;
-    viewerId?: string;
-  }) {
+  async searchArticles(
+    query: {
+      term: string;
+      page: number;
+      pageSize: number;
+      viewerId?: string;
+    },
+    hiddenCategoryIdsFor: (
+      transaction: Prisma.TransactionClient,
+    ) => Promise<readonly string[]>,
+  ) {
     const { page, pageSize, viewerId } = query;
     const term = query.term.trim();
     if (
@@ -170,11 +175,16 @@ export class PrismaNewsSearchSession {
     const search = term.replace(/[\\%_]/g, '\\$&');
     return this.prisma.$transaction(
       async (transaction) => {
+        // Hidden categories are resolved in this snapshot, so every aggregate agrees.
+        const hiddenCategoryIds = [
+          ...(await hiddenCategoryIdsFor(transaction)),
+        ];
         await this.populateMatches(transaction, {
           search,
           page,
           pageSize,
           viewerId,
+          hiddenCategoryIds,
         });
         const [count] = await transaction.$queryRaw<{ total: number }[]>`
         SELECT count(*)::integer AS total FROM pg_temp."dss_news_search_matches"

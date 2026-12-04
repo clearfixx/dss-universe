@@ -83,6 +83,10 @@ export class InteractionOwnerBindingsService
             articleId: request.ownerId,
             interactionTargetId: request.targetId,
             viewer: this.viewerKind(request.viewer),
+            viewerId:
+              request.viewer?.kind === 'AUTHENTICATED'
+                ? request.viewer.subjectId
+                : undefined,
             capability,
           }),
         );
