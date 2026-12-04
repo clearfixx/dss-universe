@@ -1006,6 +1006,11 @@ input ForumChangeInput {
   resetAccess: Boolean! = false
 }
 
+type ForumCuratedTopic {
+  id: ID!
+  title: String!
+}
+
 type ForumDeviceInfo {
   browser: String
   kind: ForumDeviceKind!
@@ -1170,6 +1175,11 @@ type ForumMember {
   username: String!
 }
 
+type ForumMemberRoles {
+  sections: [ForumModeratorSection!]!
+  topics: [ForumCuratedTopic!]!
+}
+
 """Public standing shown next to forum posts."""
 type ForumMemberStats {
   level: Int!
@@ -1214,6 +1224,12 @@ type ForumModeratorAssignment {
   moderator: ForumMember
   moderatorId: ID!
   revokedAt: DateTime
+}
+
+type ForumModeratorSection {
+  category: Boolean!
+  id: ID!
+  title: String!
 }
 
 type ForumOwnSignature {
@@ -3161,6 +3177,7 @@ type Query {
   forumFileDownloaders(mediaId: ID!, postId: ID!): ForumFileDownloaderList!
   forumFollowed(forumId: ID!): Boolean!
   forumHubStats: ForumHubStats!
+  forumMemberRoles(userId: ID!): ForumMemberRoles!
 
   """
   Forum moderation events of the sections the viewer moderates, newest first.
