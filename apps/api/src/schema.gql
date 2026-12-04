@@ -1034,6 +1034,18 @@ enum ForumDiscoverSort {
   NEW
 }
 
+type ForumFileDownloader {
+  count: Int!
+  lastAt: DateTime!
+  member: ForumMember
+  userId: ID!
+}
+
+type ForumFileDownloaderList {
+  items: [ForumFileDownloader!]!
+  total: Int!
+}
+
 """Content kinds allowed inside hidden blocks."""
 enum ForumGateBlockType {
   CODE
@@ -1267,10 +1279,19 @@ type ForumPost {
 
 type ForumPostAttachment {
   attached: Boolean!
+
+  """False for guests: downloading needs an account."""
+  canDownload: Boolean!
+
+  """The file owner and administrators."""
+  canSeeDownloaders: Boolean!
   checksumMd5: String
   checksumSha256: String!
 
-  """Null for guests: downloading needs an account."""
+  """Downloads by others than the owner."""
+  downloadCount: Int!
+
+  """Pictures in the text only; attached files use downloadForumFile."""
   downloadUrl: String
   extension: String!
   filename: String!
@@ -2359,6 +2380,9 @@ type Mutation {
 
   """Closes the open reports of a post as unfounded."""
   dismissForumPostReports(postId: ID!): Int!
+
+  """Counts the download and returns a short-lived file link."""
+  downloadForumFile(mediaId: ID!, postId: ID!): String!
   editComment(input: EditCommentInput!): Comment!
   editForumPost(input: EditForumPostInput!): ForumPost!
 
@@ -3121,6 +3145,9 @@ type Query {
   Open and closed topics across every forum the viewer can see (guests included).
   """
   forumDiscoverTopics(filter: ForumDiscoverFilter! = ALL, limit: Int! = 10, page: Int! = 1, sort: ForumDiscoverSort! = NEW): ForumTopicPage!
+
+  """For the file owner and administrators."""
+  forumFileDownloaders(mediaId: ID!, postId: ID!): ForumFileDownloaderList!
   forumFollowed(forumId: ID!): Boolean!
   forumHubStats: ForumHubStats!
 

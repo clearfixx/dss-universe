@@ -107,7 +107,9 @@ fragment ForumPostFields on ForumPost {
     checksumMd5
     attached
     previewUrl
-    downloadUrl
+    canDownload
+    downloadCount
+    canSeeDownloaders
   }
   moderation {
     at

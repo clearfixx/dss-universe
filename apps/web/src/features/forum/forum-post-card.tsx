@@ -375,6 +375,7 @@ export function ForumPostCard({
           )}
 
           <ForumPostFiles
+            postId={post.id}
             files={post.attachments}
             documentJson={post.documentJson}
           />

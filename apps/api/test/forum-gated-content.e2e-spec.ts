@@ -178,17 +178,41 @@ describe('Forum gated content (e2e)', () => {
     ).rejects.toMatchObject({ code: 'INVALID_INPUT' });
   });
 
-  it('requires the author to read every hidden block they save', async () => {
+  it('lets authors set conditions they do not meet themselves', async () => {
     const { forumId } = await forum(true);
-    const outsider = await user();
+    const author = await user();
+    const { topic, firstPostId } = await topics.createTopic(author, {
+      forumId,
+      kind: 'DISCUSSION',
+      title: 'Strict conditions',
+      documentJson: 'GATED',
+    });
+    // The author and an administrator read it; another member does not.
+    const own = (await topics.posts(author, topic.id, 1, 20)).items[0];
+    expect(own.documentJson).toContain(SECRET);
+    const boss = await user({
+      seesAllCategories: true,
+      moderatesAllCategories: true,
+    });
+    const seen = (await topics.posts(boss, topic.id, 1, 20)).items[0];
+    expect(seen.documentJson).toContain(SECRET);
+    const other = await user();
+    const locked = (await topics.posts(other, topic.id, 1, 20)).items[0];
+    expect(locked.documentJson).not.toContain(SECRET);
     await expect(
-      topics.createTopic(outsider, {
-        forumId,
-        kind: 'DISCUSSION',
-        title: 'Borrowed gate',
+      topics.editPost(author, {
+        postId: firstPostId,
+        expectedRevision: 1,
         documentJson: 'GATED',
       }),
-    ).rejects.toMatchObject({ code: 'ACCESS_DENIED' });
+    ).resolves.toMatchObject({ revision: 2 });
+    await expect(
+      topics.editPost(boss, {
+        postId: firstPostId,
+        expectedRevision: 2,
+        documentJson: 'GATED',
+      }),
+    ).resolves.toMatchObject({ revision: 3 });
   });
 
   it('redacts hidden blocks per viewer and never for authorized viewers', async () => {

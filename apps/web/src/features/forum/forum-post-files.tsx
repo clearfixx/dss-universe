@@ -10,8 +10,8 @@
  * type icon or thumbnail, name, type, size, checksums and the download.
  *
  * ⚠️ Important:
- * The API lists only files the viewer may see and gives guests no download
- * link; this block only presents what arrived.
+ * The API lists only files the viewer may see and issues links to members
+ * only; this block presents what arrived.
  *
  * 🚀 Build. Share. Grow.
  * ===============================================================
@@ -21,7 +21,6 @@
 import {
   Check,
   Copy,
-  Download,
   LockKeyhole,
   LockKeyholeOpen,
   Paperclip,
@@ -32,6 +31,7 @@ import { FileIcon, defaultStyles } from "react-file-icon";
 
 import type { ForumPostFieldsFragment } from "@/gql/graphql";
 
+import { ForumFileDownload } from "./forum-file-download";
 import { forumFileUrl } from "./forum-file-url";
 import { ForumGateNotice } from "./forum-gate-notice";
 
@@ -136,9 +136,11 @@ export function forumFileGates(documentJson: string | null | undefined) {
 }
 
 export function ForumPostFiles({
+  postId,
   files,
   documentJson,
 }: {
+  postId: string;
   files: readonly PostFile[];
   documentJson?: string | null;
 }) {
@@ -199,14 +201,14 @@ export function ForumPostFiles({
               </details>
             </div>
             <div className="self-center">
-              {file.downloadUrl ? (
-                <a
-                  href={forumFileUrl(file.downloadUrl)}
-                  className="inline-flex items-center gap-2 rounded-lg border border-white/10 bg-white/[0.04] px-3 py-1.5 text-sm text-slate-200 hover:border-violet-400/40"
-                >
-                  <Download className="size-4" aria-hidden="true" />
-                  Завантажити
-                </a>
+              {file.canDownload ? (
+                <ForumFileDownload
+                  postId={postId}
+                  mediaId={file.mediaId}
+                  filename={file.filename}
+                  count={file.downloadCount}
+                  canSeeDownloaders={file.canSeeDownloaders}
+                />
               ) : (
                 <Link
                   href="/login"

@@ -478,6 +478,7 @@ model User {
   pollBallots             PollBallot[]
   forumPostReports        ForumPostReport[]            @relation("ForumPostReporter")
   forumPostBookmarks      ForumPostBookmark[]
+  forumFileDownloads      ForumFileDownload[]
   forumSignature          ForumSignature?
   forumSubmissions        ForumSubmission[]
   forumSignatureBans      ForumSignatureBan[]
@@ -3356,6 +3357,7 @@ model ForumPost {
   network     ForumPostNetwork?
   reports     ForumPostReport[]
   bookmarks   ForumPostBookmark[]
+  fileDownloads ForumFileDownload[]
 
   @@unique([topicId, number])
   @@index([authorId, createdAt])
@@ -3401,6 +3403,24 @@ model ForumPostReport {
 }
 
 /// A member's private saved post.
+/// Who downloaded an attached file of a post; one row per member and file.
+model ForumFileDownload {
+  postId  String
+  mediaId String
+  userId  String
+  count   Int      @default(1)
+  firstAt DateTime @default(now())
+  lastAt  DateTime @default(now())
+
+  user User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  post ForumPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@id([postId, mediaId, userId])
+  @@index([postId, mediaId, lastAt])
+  @@index([userId])
+  @@map("forum_file_downloads")
+}
+
 model ForumPostBookmark {
   userId    String
   postId    String

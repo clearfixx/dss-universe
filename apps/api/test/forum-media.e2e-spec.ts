@@ -34,7 +34,9 @@ import type { ForumViewerFacts } from '@api/modules/forum';
 import { ForumModerationService } from '@api/modules/forum/infrastructure/prisma-forum-moderation';
 import { ForumStructureService } from '@api/modules/forum/infrastructure/prisma-forum-structure';
 import { ForumTopicsService } from '@api/modules/forum/infrastructure/prisma-forum-topics';
+import type { ForumViewerFactsReader } from '@api/modules/forum/contracts/forum-viewer-facts.contract';
 import { ForumPostMediaResolver } from '@api/modules/forum/presentation/forum-topics.resolver';
+import { ForumFileDownloadsService } from '@api/modules/forum/infrastructure/prisma-forum-file-downloads';
 import { PrismaMediaAttachmentPolicy } from '@api/modules/media/infrastructure/repositories/prisma-media-attachment-policy';
 import { MediaUrlSignerService } from '@api/modules/media/application/services/media-url-signer.service';
 import { PrismaReferencedLinks } from '@api/modules/media/infrastructure/repositories/prisma-referenced-links';
@@ -50,6 +52,7 @@ describe('Forum post media (e2e)', () => {
   let media: ForumPostMediaAdapter;
   let signer: MediaUrlSignerService;
   const facts = new Map<string, Partial<ForumViewerFacts>>();
+  let viewers: ForumViewerFactsReader;
 
   function documentWith(mediaIds: string[]): EditorDocument {
     const empty = createEmptyEditorDocument('FORUM_REPLY');
@@ -70,7 +73,7 @@ describe('Forum post media (e2e)', () => {
 
   beforeAll(async () => {
     fixture = await createIsolatedApiSchemaFixture();
-    const viewers = {
+    viewers = {
       read: (subjectId: string | null) =>
         Promise.resolve({
           subjectId,
@@ -247,7 +250,18 @@ describe('Forum post media (e2e)', () => {
       attached: true,
       previewUrl: null,
     });
-    const token = attachments[0].downloadUrl!.replace('/api/media/signed/', '');
+    expect(attachments[0]).toMatchObject({
+      downloadUrl: null,
+      canDownload: true,
+    });
+    const downloads = new ForumFileDownloadsService(
+      fixture.prisma,
+      topics,
+      viewers,
+      media,
+    );
+    const link = await downloads.download(s.author, post.id, own);
+    const token = link.replace('/api/media/signed/', '');
     const payload = signer.verify(token);
     expect(payload).toMatchObject({ mediaId: own, subjectId: s.author });
     const files = new PrismaMediaRepository(
@@ -267,7 +281,34 @@ describe('Forum post media (e2e)', () => {
     // Guests see the cards but get no way to download.
     const guest = await read([own, shared], null);
     expect(guest).toHaveLength(2);
-    expect(guest.map(({ downloadUrl }) => downloadUrl)).toEqual([null, null]);
+    expect(guest.map(({ canDownload }) => canDownload)).toEqual([false, false]);
+    // The owner's own downloads are listed but not counted.
+    await downloads.download(replier, post.id, own);
+    await downloads.download(replier, post.id, own);
+    await downloads.download(s.author, post.id, own);
+    const stats = await downloads.stats(
+      replier,
+      { id: post.id, authorId: replier },
+      [own, shared],
+    );
+    expect(stats.counts.get(own)).toBe(2);
+    expect(stats.canSeeDownloaders).toBe(true);
+    const list = await downloads.downloaders(replier, post.id, own);
+    expect(list.total).toBe(2);
+    expect(
+      list.items.map(({ userId, count }) => [userId, count]).sort(),
+    ).toEqual(
+      [
+        [replier, 2],
+        [s.author, 2],
+      ].sort(),
+    );
+    await expect(
+      downloads.downloaders(s.author, post.id, own),
+    ).rejects.toMatchObject({ code: 'ACCESS_DENIED' });
+    await expect(
+      downloads.download(s.author, post.id, randomUUID()),
+    ).rejects.toMatchObject({ code: 'NOT_FOUND' });
     // Files of blocks removed from the viewer's document are never listed.
     await expect(read([], s.author)).resolves.toEqual([]);
     // Taking the file out of the post revokes links already issued.

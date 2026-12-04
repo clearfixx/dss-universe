@@ -57,6 +57,7 @@ import {
 import { AuthUser, JwtAuthGuard, type AuthenticatedUser } from '@api/core/auth';
 import { OptionalViewerJwtGuard } from '@api/core/auth/guards/optional-viewer-jwt.guard';
 import { ForumCommandError } from '../domain/errors/forum-command.error';
+import { ForumFileDownloadsService } from '../infrastructure/prisma-forum-file-downloads';
 import {
   FORUM_POST_STATES,
   FORUM_REPLY_SORTS,
@@ -318,9 +319,16 @@ class ForumPostAttachmentModel {
   @Field(() => String, { nullable: true }) previewUrl!: string | null;
   @Field(() => String, {
     nullable: true,
-    description: 'Null for guests: downloading needs an account.',
+    description:
+      'Pictures in the text only; attached files use downloadForumFile.',
   })
   downloadUrl!: string | null;
+  @Field({ description: 'False for guests: downloading needs an account.' })
+  canDownload!: boolean;
+  @Field(() => Int, { description: 'Downloads by others than the owner.' })
+  downloadCount!: number;
+  @Field({ description: 'The file owner and administrators.' })
+  canSeeDownloaders!: boolean;
 }
 
 /**
@@ -333,6 +341,8 @@ export class ForumPostMediaResolver {
     @Optional()
     @Inject(FORUM_POST_MEDIA)
     private readonly media?: ForumPostMedia,
+    @Optional()
+    private readonly downloads?: ForumFileDownloadsService,
   ) {}
 
   @ResolveField(() => [ForumPostAttachmentModel])
@@ -347,13 +357,23 @@ export class ForumPostMediaResolver {
     const inline = collectEditorMediaIds(document, ['mediaReference']);
     const attached = collectEditorMediaIds(document, ['attachment']);
     if (!inline.length && !attached.length) return [];
-    return [
-      ...(await this.media.attachments(
-        post.id,
-        { inline, attached },
-        ctx.req.user?.id ?? null,
-      )),
-    ];
+    const viewerId = ctx.req.user?.id ?? null;
+    const files = await this.media.attachments(
+      post.id,
+      { inline, attached },
+      viewerId,
+    );
+    const stats = attached.length
+      ? await this.downloads?.stats(viewerId, post, attached)
+      : undefined;
+    return files.map((file) => ({
+      ...file,
+      // A listed file is taken through downloadForumFile, which counts it.
+      downloadUrl: file.attached ? null : file.downloadUrl,
+      canDownload: file.attached && file.downloadUrl !== null,
+      downloadCount: stats?.counts.get(file.mediaId) ?? 0,
+      canSeeDownloaders: file.attached && (stats?.canSeeDownloaders ?? false),
+    }));
   }
 }
 
