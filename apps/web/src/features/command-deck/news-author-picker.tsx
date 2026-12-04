@@ -29,7 +29,6 @@ import { field } from "./community-hub-admin-kit";
 import {
   findNewsAuthors,
   type NewsAuthorChoice,
-  type NewsAuthorPage,
 } from "./news-author-actions";
 
 type Status = "loading" | "ready" | "error";
