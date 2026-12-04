@@ -2588,6 +2588,20 @@ type NewsAuthor {
   username: String!
 }
 
+type NewsAuthorCandidate {
+  displayName: String
+  id: ID!
+  username: String!
+}
+
+type NewsAuthorCandidatePage {
+  items: [NewsAuthorCandidate!]!
+  page: Int!
+  pageSize: Int!
+  total: Int!
+  totalPages: Int!
+}
+
 input NewsBrowseInput {
   categorySlug: String
   featured: Boolean
@@ -3211,6 +3225,8 @@ type Query {
   myUnreadResearchReviewCount: Int!
   myUnreadResearchSubscriptionCount: Int!
   news(input: NewsBrowseInput): NumberedNewsPage!
+  newsAuthorCandidates(page: Int! = 1, pageSize: Int! = 10, term: String): NewsAuthorCandidatePage!
+  newsAuthorsByIds(ids: [ID!]!): [NewsAuthorCandidate!]!
   newsCalendar(from: DateTime!, to: DateTime!): [NewsEditorialArticle!]!
   newsCategories: [NewsCategoryOption!]!
   newsCategoryAudienceOptions: NewsAudienceOptions!

@@ -1,0 +1,24 @@
+mutation UnpublishNews($articleId: ID!) {
+  unpublishNews(articleId: $articleId) {
+    article {
+      id
+      status
+    }
+  }
+}
+
+mutation ArchiveNews($articleId: ID!) {
+  archiveNews(articleId: $articleId) {
+    article {
+      id
+      status
+    }
+  }
+}
+
+mutation SetNewsArticleAuthor($articleId: ID!, $authorId: ID!) {
+  setNewsArticleAuthor(articleId: $articleId, authorId: $authorId) {
+    id
+    authorId
+  }
+}

@@ -39,6 +39,10 @@ import {
   AdminUserDetailDocument,
   AdminActiveAccountBanDocument,
   AdminUserGamificationDocument,
+  ManagedNewsCategoriesDocument,
+  NewsCategoryAudienceOptionsDocument,
+  EditorialNewsDocument,
+  NewsAuthorsByIdsDocument,
 } from "@/gql/graphql";
 import { apiClient } from "@/lib/api-client";
 import { getClient } from "@/lib/apollo/rsc-client";
@@ -259,4 +263,66 @@ export async function loadAdminUserGamification(userId: string) {
   });
   if (!result.data) throw new Error("GAMIFICATION_UNAVAILABLE");
   return result.data.adminUserGamification;
+}
+
+/** News categories with counters, plus the roles and groups an audience can use. */
+export async function loadNewsCategoryAdmin() {
+  const [categories, audience] = await Promise.all([
+    getClient().query({
+      query: ManagedNewsCategoriesDocument,
+      context: await authContext(),
+      fetchPolicy: "no-cache",
+    }),
+    getClient().query({
+      query: NewsCategoryAudienceOptionsDocument,
+      context: await authContext(),
+      fetchPolicy: "no-cache",
+    }),
+  ]);
+  if (!categories.data || !audience.data)
+    throw new Error("NEWS_CATEGORY_ADMIN_UNAVAILABLE");
+  return {
+    categories: categories.data.managedNewsCategories,
+    audience: audience.data.newsCategoryAudienceOptions,
+  };
+}
+
+/** One page of every News article for editors, newest first from the API. */
+export async function loadNewsEditorialList(page: number) {
+  const result = await getClient().query({
+    query: EditorialNewsDocument,
+    variables: { input: { page, pageSize: 20 } },
+    context: await authContext(),
+    fetchPolicy: "no-cache",
+  });
+  if (!result.data) throw new Error("NEWS_EDITORIAL_UNAVAILABLE");
+  return result.data.editorialNews;
+}
+
+/**
+ * Display labels of the current authors of the listed articles. Non-blocking: when the
+ * lookup fails the list still renders, with "Автор недоступний" for those rows.
+ */
+export async function loadNewsAuthorLabels(
+  ids: readonly string[],
+): Promise<Record<string, string>> {
+  if (!ids.length) return {};
+  try {
+    const result = await getClient().query({
+      query: NewsAuthorsByIdsDocument,
+      variables: { ids: [...new Set(ids)] },
+      context: await authContext(),
+      fetchPolicy: "no-cache",
+    });
+    return Object.fromEntries(
+      (result.data?.newsAuthorsByIds ?? []).map((author) => [
+        author.id,
+        author.displayName
+          ? author.displayName + " (" + author.username + ")"
+          : author.username,
+      ]),
+    );
+  } catch {
+    return {};
+  }
 }

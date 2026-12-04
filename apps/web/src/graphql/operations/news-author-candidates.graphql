@@ -1,0 +1,21 @@
+query NewsAuthorCandidates($term: String, $page: Int, $pageSize: Int) {
+  newsAuthorCandidates(term: $term, page: $page, pageSize: $pageSize) {
+    total
+    page
+    pageSize
+    totalPages
+    items {
+      id
+      username
+      displayName
+    }
+  }
+}
+
+query NewsAuthorsByIds($ids: [ID!]!) {
+  newsAuthorsByIds(ids: $ids) {
+    id
+    username
+    displayName
+  }
+}
