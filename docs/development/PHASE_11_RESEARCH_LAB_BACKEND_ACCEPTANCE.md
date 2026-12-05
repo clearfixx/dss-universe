@@ -2,9 +2,8 @@
 
 This document records the Phase 11 backend evidence against the accepted
 [Research Lab matrix](PHASE_11_RESEARCH_LAB_BRAINSTORM.md). The separate
-verification UI, generated frontend client and critical browser flows require
-frontend integration before the whole phase can be accepted. The active App
-Shell frontend branch is outside this backend work.
+verification UI, generated frontend client and critical browser flows are
+recorded in the [frontend acceptance report](PHASE_11_RESEARCH_LAB_FRONTEND_ACCEPTANCE.md).
 
 ## Functional and security matrix
 
@@ -49,9 +48,8 @@ rollback remains a snapshot/forward-correction operation as described in the
 [runbook](PHASE_11_RESEARCH_LAB_OPERATIONS.md); Prisma has no automatic down
 migration.
 
-## Remaining phase acceptance
+## Phase integration
 
-The backend does not establish responsive behavior, accessibility, frontend
-client parity or browser end-to-end flows. Those RL-7 checks require the
-dedicated frontend integration and its own green quality gate. The phase should
-not be marked complete from backend evidence alone.
+This backend evidence is paired with the [RL-7 frontend report](PHASE_11_RESEARCH_LAB_FRONTEND_ACCEPTANCE.md).
+The phase is complete only after the frontend PR passes its Merge Gate and is
+integrated into `main`.

@@ -1,0 +1,357 @@
+fragment ResearchPageFields on ResearchPublishedPage {
+  id
+  interactionTargetId
+  language
+  slug
+  state
+  generation
+  revisionId
+  title
+  summary
+  documentJson
+  coverMediaId
+  primaryCategory {
+    id
+    name
+    slug
+  }
+  categories {
+    id
+    name
+    slug
+  }
+  tags {
+    id
+    name
+    slug
+  }
+  technologies {
+    id
+    name
+    slug
+  }
+}
+
+query ResearchCatalog($after: ID, $limit: Int!, $language: String!) {
+  researchSitemap(after: $after, limit: $limit) {
+    id
+    language
+    slug
+    title
+    description
+    updatedAt
+  }
+  researchCategories {
+    id
+    name
+    slug
+    parentId
+  }
+  researchNavigation(language: $language) {
+    id
+    targetId
+    targetKind
+    slug
+    title
+    children {
+      id
+      targetId
+      targetKind
+      slug
+      title
+    }
+  }
+}
+
+query ResearchSearch($term: String!, $page: Int!, $pageSize: Int!) {
+  search(source: RESEARCH_LAB, term: $term, page: $page, pageSize: $pageSize) {
+    total
+    categories {
+      slug
+      total
+    }
+    items {
+      id
+      language
+      slug
+      title
+      excerpt
+      publishedAt
+    }
+  }
+}
+
+query ResearchPageByRoute($language: String!, $slug: String!) {
+  researchPageByRoute(language: $language, slug: $slug) {
+    ...ResearchPageFields
+  }
+}
+
+query ResearchPageById($id: ID!) {
+  researchPage(id: $id) {
+    ...ResearchPageFields
+  }
+}
+
+query ResearchRelatedPages($pageId: ID!) {
+  researchRelatedPages(pageId: $pageId, limit: 6) {
+    id
+    language
+    slug
+    title
+  }
+}
+
+query ResearchOwnDrafts {
+  researchOwnDrafts(limit: 50) {
+    id
+    pageId
+    version
+    updatedAt
+  }
+}
+
+query ResearchOwnDraft($pageId: ID!) {
+  researchOwnDraft(pageId: $pageId) {
+    id
+    pageId
+    version
+    title
+    summary
+    proposedSlug
+    documentJson
+    basePublishedRevisionId
+    updatedAt
+  }
+}
+
+query ResearchReviewQueue {
+  researchReviewQueue(limit: 50) {
+    id
+    pageId
+    number
+    createdAt
+  }
+}
+
+query ResearchPendingRevision($pageId: ID!, $revisionId: ID!) {
+  researchPendingRevision(pageId: $pageId, revisionId: $revisionId) {
+    id
+    pageId
+    number
+    title
+    summary
+    editSummary
+    documentJson
+  }
+  researchRevisionReviewHistory(pageId: $pageId, revisionId: $revisionId) {
+    id
+    action
+    actorId
+    reason
+    createdAt
+  }
+}
+
+query ResearchHistory($pageId: ID!) {
+  researchRevisionHistory(pageId: $pageId, limit: 50) {
+    id
+    number
+    authorId
+    createdAt
+    editSummary
+    publicationDecision
+    state
+  }
+}
+
+query ResearchDiff($pageId: ID!, $from: ID!, $to: ID!) {
+  researchRevisionDiff(pageId: $pageId, from: $from, to: $to) {
+    fromDocumentJson
+    toDocumentJson
+  }
+}
+
+query ResearchAudience($pageId: ID!) {
+  researchPageAudience(pageId: $pageId) {
+    visibility
+    groupKeys
+  }
+}
+
+query ResearchInteractionSettings($pageId: ID!) {
+  researchInteractionSettings(pageId: $pageId) {
+    allowComments
+    allowRating
+  }
+}
+
+mutation CreateResearchDraft($input: ResearchDraftInput!) {
+  createResearchDraft(input: $input) {
+    pageId
+    draftId
+    version
+  }
+}
+
+mutation StartResearchDraft($pageId: ID!) {
+  startResearchDraft(pageId: $pageId) {
+    pageId
+    draftId
+    version
+  }
+}
+
+mutation SaveResearchDraft($input: ResearchSaveDraftInput!) {
+  saveResearchDraft(input: $input) {
+    pageId
+    draftId
+    version
+  }
+}
+
+mutation SubmitResearchDraft($input: ResearchSubmitInput!) {
+  submitResearchDraft(input: $input) {
+    pageId
+    revisionId
+    number
+    state
+  }
+}
+
+mutation SelfPublishResearchDraft($input: ResearchSubmitInput!) {
+  selfPublishResearchDraft(input: $input) {
+    pageId
+    revisionId
+    number
+    state
+  }
+}
+
+mutation RequestResearchChanges($input: ResearchDecisionInput!) {
+  requestResearchChanges(input: $input) {
+    pageId
+    revisionId
+    number
+    state
+  }
+}
+
+mutation RejectResearchRevision($input: ResearchDecisionInput!) {
+  rejectResearchRevision(input: $input) {
+    pageId
+    revisionId
+    number
+    state
+  }
+}
+
+mutation PublishResearchRevision($input: ResearchDecisionInput!) {
+  publishResearchRevision(input: $input) {
+    pageId
+    revisionId
+    number
+    state
+  }
+}
+
+mutation RollbackResearchPage($input: ResearchRollbackInput!) {
+  rollbackResearchPage(input: $input) {
+    pageId
+    revisionId
+    number
+    state
+  }
+}
+
+mutation SetResearchPageAudience(
+  $pageId: ID!
+  $visibility: ResearchPageAudience!
+  $groupKeys: [String!]!
+) {
+  setResearchPageAudience(
+    pageId: $pageId
+    visibility: $visibility
+    groupKeys: $groupKeys
+  ) {
+    visibility
+    groupKeys
+  }
+}
+
+mutation SetResearchInteractionSetting(
+  $pageId: ID!
+  $setting: ResearchInteractionSetting!
+  $enabled: Boolean!
+) {
+  setResearchInteractionSetting(
+    pageId: $pageId
+    setting: $setting
+    enabled: $enabled
+  ) {
+    allowComments
+    allowRating
+  }
+}
+
+mutation SubscribeResearchPage($targetId: ID!) {
+  subscribeResearchTarget(targetId: $targetId, targetType: PAGE)
+}
+
+mutation UnsubscribeResearchPage($targetId: ID!) {
+  unsubscribeResearchTarget(targetId: $targetId, targetType: PAGE)
+}
+
+query ResearchPageSubscribed($targetId: ID!) {
+  researchTargetSubscribed(targetId: $targetId, targetType: PAGE)
+}
+
+query ResearchInteractions($targetId: ID!) {
+  commentsForTarget(
+    interactionTargetId: $targetId
+    pagination: { page: 1, limit: 20 }
+  ) {
+    total
+    items {
+      id
+      authorId
+      body
+      createdAt
+      isDeleted
+      parentId
+    }
+  }
+  reactionSummary(interactionTargetId: $targetId) {
+    score
+    upvotes
+    downvotes
+    viewerReaction
+  }
+}
+
+mutation CreateResearchComment($input: CreateCommentInput!) {
+  createComment(input: $input) {
+    id
+    body
+  }
+}
+
+mutation SetResearchVote($input: SetReactionInput!) {
+  setReaction(input: $input) {
+    summary {
+      score
+      upvotes
+      downvotes
+      viewerReaction
+    }
+  }
+}
+
+mutation ClearResearchVote($targetId: ID!) {
+  clearReaction(interactionTargetId: $targetId) {
+    score
+    upvotes
+    downvotes
+    viewerReaction
+  }
+}
