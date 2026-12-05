@@ -20,6 +20,7 @@
  */
 import { mentionedMemberIds } from '../domain/forum-mention.rules';
 import { FORUM_MENTIONS, type ForumMentions } from './forum-mentions.port';
+import { normalizeTopicTagIds } from '../domain/forum-curation.rules';
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable, Optional } from '@nestjs/common';
 import { collectEditorMediaIds } from '@dss/editor';
@@ -185,6 +186,8 @@ export class ForumTopicsService implements ForumInteractionDecisions {
       kind: ForumTopicKind;
       title: string;
       documentJson: string;
+      /** Part of writing the topic, so no editing right is needed. */
+      tagIds?: string[] | null;
     },
     client?: ForumClientInfo,
     mode: ForumCreationMode = 'publish',
@@ -202,6 +205,7 @@ export class ForumTopicsService implements ForumInteractionDecisions {
       );
     }
     const title = normalizeTopicTitle(input.title);
+    const tagIds = await this.offeredTags(forum.id, input.tagIds ?? []);
     const content = this.content(
       input.documentJson,
       'topic',
@@ -266,6 +270,14 @@ export class ForumTopicsService implements ForumInteractionDecisions {
         authorId: actorId,
         title,
       });
+      if (tagIds.length) {
+        await tx.forumTopicTag.createMany({
+          data: tagIds.map((tagId) => ({ topicId, tagId })),
+        });
+        await this.record(tx, actorId, 'ForumTopic', topicId, 'tags.set', {
+          tagIds,
+        });
+      }
     });
     return { topic: await this.summary(topicId), firstPostId: postId };
   }
@@ -2111,13 +2123,32 @@ export class ForumTopicsService implements ForumInteractionDecisions {
     return { skip: (safePage - 1) * take, take, safePage };
   }
 
+  /** The chosen tags, all of them from the forum's active curated list. */
+  private async offeredTags(
+    forumId: string,
+    chosen: readonly string[],
+  ): Promise<string[]> {
+    const ids = normalizeTopicTagIds([...chosen]);
+    if (!ids.length) return ids;
+    const offered = await this.prisma.forumTag.count({
+      where: { id: { in: ids }, forumId, active: true },
+    });
+    if (offered !== ids.length) {
+      throw new ForumCommandError(
+        'INVALID_INPUT',
+        "Tags must come from the forum's active curated list.",
+      );
+    }
+    return ids;
+  }
+
   private async record(
     tx: TransactionClient,
     actorId: string,
     targetType: 'ForumTopic' | 'ForumPost',
     targetId: string,
     action: string,
-    metadata: Record<string, string | number | boolean | null>,
+    metadata: Record<string, string | number | boolean | null | string[]>,
   ): Promise<void> {
     await this.audit.append(tx, {
       action: 'forum.' + action.replaceAll('.', '_'),

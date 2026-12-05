@@ -32,7 +32,6 @@ import {
   attachForumTopicPoll,
   createForumTopic,
   getForumSectionTags,
-  setForumTopicTags,
 } from "./forum-actions";
 import { submitTopicForReview } from "./forum-premoderation-actions";
 import { forumEditorPermissions } from "./forum-editor-permissions";
@@ -122,7 +121,7 @@ export function ForumTopicComposer({
         title: title.trim(),
         documentJson: JSON.stringify(document),
       };
-      const created = await createForumTopic(input);
+      const created = await createForumTopic({ ...input, tagIds });
       if (!created.ok) {
         // A forum with premoderation refuses to publish; try the queue,
         // which keeps the tags and the poll until approval.
@@ -145,10 +144,6 @@ export function ForumTopicComposer({
       }
       const topicId = created.data.topic.id;
       const followUps: string[] = [];
-      if (tagIds.length) {
-        const tagged = await setForumTopicTags(topicId, tagIds);
-        if (!tagged.ok) followUps.push(`теги: ${tagged.error.message}`);
-      }
       if (poll) {
         const attached = await attachForumTopicPoll(topicId, poll);
         if (!attached.ok) {

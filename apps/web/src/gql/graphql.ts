@@ -126,6 +126,7 @@ export type CreateForumTopicInput = {
   documentJson: string;
   forumId: string | number;
   kind?: ForumTopicKind;
+  tagIds?: Array<string | number> | null | undefined;
   title: string;
 };
 

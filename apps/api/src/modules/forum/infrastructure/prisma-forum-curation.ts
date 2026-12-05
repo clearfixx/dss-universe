@@ -39,7 +39,6 @@ import {
   normalizeTopicTagIds,
 } from '../domain/forum-curation.rules';
 import type { ForumModerationActor } from '../domain/forum-moderation.rules';
-import { canEditPost } from '../domain/forum-topic.rules';
 import type { ForumViewerFacts } from '../domain/types/forum-structure.type';
 import {
   FORUM_REPLY_EDIT_WINDOW_MS,
@@ -217,12 +216,9 @@ export class ForumCurationService {
     topicId: string,
     tagIds: string[],
   ): Promise<ForumTopicSummary> {
-    const { topic, actor } = await this.scope(actorId, topicId);
-    const firstPost = await this.prisma.forumPost.findFirstOrThrow({
-      where: { topicId, number: 1 },
-      select: { number: true, authorId: true, createdAt: true },
-    });
-    if (!canEditPost(topic, firstPost, actor, new Date())) {
+    const { topic, actor, forum } = await this.scope(actorId, topicId);
+    const first = await this.firstPost(topicId);
+    if (!this.topics.mayEditPost(topic, first, actor, forum.grant)) {
       this.denied('You can no longer change the tags of this topic.');
     }
     const ids = normalizeTopicTagIds(tagIds);

@@ -156,6 +156,12 @@ export class CreateForumTopicInput {
   kind!: ForumTopicKind;
   @Field() @IsString() title!: string;
   @Field() @IsString() documentJson!: string;
+  @Field(() => [ID], { nullable: true })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(20)
+  @IsString({ each: true })
+  tagIds?: string[] | null;
 }
 
 @InputType()

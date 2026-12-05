@@ -733,6 +733,7 @@ input CreateForumTopicInput {
   documentJson: String!
   forumId: ID!
   kind: ForumTopicKind! = DISCUSSION
+  tagIds: [ID!]
   title: String!
 }
 
