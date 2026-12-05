@@ -81,9 +81,10 @@ export function canEditPost(
   actor: ForumPostActor,
   now: Date,
 ): boolean {
-  if (actor.moderator) return true;
+  // The curator keeps the whole topic in order (owner 2026-12-03).
+  if (actor.moderator || topic.curatorId === actor.id) return true;
   if (post.number === 1) {
-    if (topic.curatorId !== null) return topic.curatorId === actor.id;
+    if (topic.curatorId !== null) return false;
     return post.authorId === actor.id && topic.state === 'OPEN';
   }
   return (

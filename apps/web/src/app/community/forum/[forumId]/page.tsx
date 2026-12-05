@@ -380,7 +380,16 @@ export default async function ForumSectionRoute({
                   </p>
                 ) : null}
                 <ForumModeratorLine
-                  members={forum.moderators}
+                  members={[
+                    ...new Map(
+                      [
+                        ...forum.moderators,
+                        ...(parent?.moderators ?? []),
+                        ...category.moderators,
+                      ].map((member) => [member.id, member]),
+                    ).values(),
+                  ]}
+                  emptyText="Модераторів немає"
                   className="mt-1.5"
                 />
               </div>

@@ -57,6 +57,7 @@ import {
 import { AuthUser, JwtAuthGuard, type AuthenticatedUser } from '@api/core/auth';
 import { OptionalViewerJwtGuard } from '@api/core/auth/guards/optional-viewer-jwt.guard';
 import { ForumCommandError } from '../domain/errors/forum-command.error';
+import { ForumFileDownloadsService } from '../infrastructure/prisma-forum-file-downloads';
 import {
   FORUM_POST_STATES,
   FORUM_REPLY_SORTS,
@@ -89,7 +90,7 @@ import {
 
 const enumOf = <T extends string>(values: readonly T[]) =>
   Object.fromEntries(values.map((value) => [value, value])) as Record<T, T>;
-const TopicKindEnum = enumOf(FORUM_TOPIC_KINDS);
+export const TopicKindEnum = enumOf(FORUM_TOPIC_KINDS);
 const TopicStateEnum = enumOf(FORUM_TOPIC_STATES);
 const PostStateEnum = enumOf(FORUM_POST_STATES);
 const TopicSortEnum = enumOf(FORUM_TOPIC_SORTS);
@@ -318,9 +319,20 @@ class ForumPostAttachmentModel {
   @Field(() => String, { nullable: true }) previewUrl!: string | null;
   @Field(() => String, {
     nullable: true,
-    description: 'Null for guests: downloading needs an account.',
+    description:
+      'Pictures in the text only; attached files use downloadForumFile.',
   })
   downloadUrl!: string | null;
+  @Field({ description: 'False for guests: downloading needs an account.' })
+  canDownload!: boolean;
+  @Field(() => Int, { description: 'Downloads by others than the owner.' })
+  downloadCount!: number;
+  @Field({ description: 'The file owner and administrators.' })
+  canSeeDownloaders!: boolean;
+  @Field({
+    description: 'The viewer owns the file; own downloads not counted.',
+  })
+  ownedByViewer!: boolean;
 }
 
 /**
@@ -333,6 +345,8 @@ export class ForumPostMediaResolver {
     @Optional()
     @Inject(FORUM_POST_MEDIA)
     private readonly media?: ForumPostMedia,
+    @Optional()
+    private readonly downloads?: ForumFileDownloadsService,
   ) {}
 
   @ResolveField(() => [ForumPostAttachmentModel])
@@ -345,15 +359,32 @@ export class ForumPostMediaResolver {
       typeof collectEditorMediaIds
     >[0];
     const inline = collectEditorMediaIds(document, ['mediaReference']);
-    const attached = collectEditorMediaIds(document, ['attachment']);
+    const viewerId = ctx.req.user?.id ?? null;
+    const attached = this.downloads
+      ? await this.downloads.listed(viewerId, {
+          id: post.id,
+          documentJson: post.documentJson,
+        })
+      : collectEditorMediaIds(document, ['attachment']);
     if (!inline.length && !attached.length) return [];
-    return [
-      ...(await this.media.attachments(
-        post.id,
-        { inline, attached },
-        ctx.req.user?.id ?? null,
-      )),
-    ];
+    const files = await this.media.attachments(
+      post.id,
+      { inline, attached },
+      viewerId,
+    );
+    const stats = attached.length
+      ? await this.downloads?.stats(viewerId, post.id, attached)
+      : undefined;
+    return files.map((file) => ({
+      ...file,
+      // A listed file is taken through downloadForumFile, which counts it.
+      downloadUrl: file.attached ? null : file.downloadUrl,
+      canDownload: file.attached && file.downloadUrl !== null,
+      downloadCount: stats?.counts.get(file.mediaId) ?? 0,
+      canSeeDownloaders:
+        file.attached && (stats?.listable.has(file.mediaId) ?? false),
+      ownedByViewer: stats?.own.has(file.mediaId) ?? false,
+    }));
   }
 }
 

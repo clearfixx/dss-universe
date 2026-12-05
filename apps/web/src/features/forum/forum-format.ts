@@ -70,9 +70,9 @@ export function canEditForumPost(input: {
   now?: number;
 }): boolean {
   if (!input.viewerId) return false;
-  if (input.moderator) return true;
+  if (input.moderator || input.curatorId === input.viewerId) return true;
   if (input.post.number === 1) {
-    if (input.curatorId !== null) return input.curatorId === input.viewerId;
+    if (input.curatorId !== null) return false;
     return (
       input.post.authorId === input.viewerId && input.topicState === "OPEN"
     );

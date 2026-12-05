@@ -17,7 +17,7 @@
  * ЁЯЪА Build. Share. Grow.
  * ===============================================================
  */
-import { CheckCircle2, EyeOff, Trash2 } from "lucide-react";
+import { CheckCircle2, EyeOff, Trash2, UserCog } from "lucide-react";
 import Link from "next/link";
 
 import type { ForumPostFieldsFragment } from "@/gql/graphql";
@@ -33,6 +33,7 @@ import { ForumStaffNote } from "./forum-staff-note";
 import { staffTagRoles } from "./forum-staff-tags-model";
 import { ForumAuthorReputation } from "./forum-author-reputation";
 import { ForumPostRating } from "./forum-post-rating";
+import { ForumPostThanks } from "./forum-post-thanks";
 import { ForumPostActionBar } from "./forum-post-action-bar";
 import { ForumPostEditScope } from "./forum-post-edit-scope";
 
@@ -49,7 +50,7 @@ const joinedFormatter = new Intl.DateTimeFormat("uk-UA", {
 
 const TOMBSTONE: Record<string, string> = {
   HIDDEN: "Допис приховано модератором.",
-  DELETED: "Допис видалено модератором.",
+  DELETED: "Це повідомлення видалене.",
   PURGED: "Допис остаточно видалено адміністратором.",
 };
 
@@ -67,6 +68,8 @@ export function ForumPostCard({
   post,
   topicAuthorId,
   curatorId,
+  curator = null,
+  topicType = null,
   accepted,
   grouped = false,
   viewerId,
@@ -96,7 +99,11 @@ export function ForumPostCard({
   post: ForumPostFieldsFragment;
   topicAuthorId: string;
   curatorId: string | null;
+  /** Named in the system notice of the first post. */
+  curator?: { username: string; displayName?: string | null } | null;
   accepted: boolean;
+  /** Type settings of the topic, edited with its first post. */
+  topicType?: React.ComponentProps<typeof ForumPostEditor>["topic"];
   /** true inside the shared replies block, which draws the frame itself. */
   grouped?: boolean;
   viewerId: string | null;
@@ -315,6 +322,7 @@ export function ForumPostCard({
                 <ForumPostEditor
                   post={{ ...post, documentJson: post.documentJson }}
                   topicTitle={topicTitle}
+                  topic={topicType}
                   path={path}
                   staffRoles={staffTagRoles(abilities.staffRole)}
                   allowsGatedContent={allowsGatedContent}
@@ -375,9 +383,25 @@ export function ForumPostCard({
           )}
 
           <ForumPostFiles
+            postId={post.id}
             files={post.attachments}
             documentJson={post.documentJson}
           />
+
+          {post.number === 1 && curator ? (
+            <p className="flex items-center gap-2 rounded-md border border-border bg-secondary px-3 py-2 text-sm text-muted-foreground">
+              <UserCog className="size-4 shrink-0" aria-hidden="true" />
+              <span>
+                Куратор теми —{" "}
+                <Link
+                  href={`/profile/${curator.username}`}
+                  className="font-medium text-link hover:underline"
+                >
+                  {forumMemberName(curator)}
+                </Link>
+              </span>
+            </p>
+          ) : null}
 
           {post.staffNotes.map((note) => (
             <ForumStaffNote key={note.id} note={note} />
@@ -402,6 +426,8 @@ export function ForumPostCard({
             topicId={topicId}
             post={post}
             abilities={abilities}
+            curatorId={curatorId}
+            viewerId={viewerId}
             isAccepted={accepted}
             path={path}
             canReply={canReply}
@@ -418,6 +444,15 @@ export function ForumPostCard({
                 : null
             }
           />
+
+          {visible ? (
+            <ForumPostThanks
+              postId={post.id}
+              thanks={post.thanks}
+              canThank={viewerId !== null && !own && Boolean(post.documentJson)}
+              path={path}
+            />
+          ) : null}
         </div>
       </ForumPostEditScope>
     </article>

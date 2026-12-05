@@ -319,8 +319,15 @@ export class ForumModerationService {
     const normalized =
       target === 'VISIBLE' ? null : normalizeModerationReason(reason ?? '');
     await this.prisma.$transaction(async (tx) => {
+      // The decision holds only for what was judged: the same state, the same
+      // moderator's mark and, for a curator, a topic still theirs.
       const updated = await tx.forumPost.updateMany({
-        where: { id: postId, state: post.state },
+        where: {
+          id: postId,
+          state: post.state,
+          moderatedById: post.moderatedById,
+          ...(actor.moderator ? {} : { topic: { curatorId: actorId } }),
+        },
         data:
           target === 'VISIBLE'
             ? {
@@ -464,6 +471,7 @@ export class ForumModerationService {
         number: true,
         state: true,
         authorId: true,
+        moderatedById: true,
       },
     });
     if (!post) this.notFound('Post');

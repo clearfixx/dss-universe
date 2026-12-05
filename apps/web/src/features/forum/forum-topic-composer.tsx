@@ -20,7 +20,7 @@
  * ===============================================================
  */
 import { createEmptyEditorDocument, type EditorDocument } from "@dss/editor";
-import { HelpCircle, MessagesSquare, Plus, Send, Trash2 } from "lucide-react";
+import { HelpCircle, MessagesSquare, Send } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
@@ -36,6 +36,12 @@ import {
 } from "./forum-actions";
 import { submitTopicForReview } from "./forum-premoderation-actions";
 import { forumEditorPermissions } from "./forum-editor-permissions";
+import {
+  EMPTY_POLL,
+  ForumPollFields,
+  forumPollInput,
+  type ForumPollDraft,
+} from "./forum-poll-fields";
 
 export type ForumComposerSection = Readonly<{
   id: string;
@@ -70,10 +76,7 @@ export function ForumTopicComposer({
   );
   const [available, setAvailable] = useState<Tag[]>([]);
   const [tagIds, setTagIds] = useState<string[]>([]);
-  const [pollOn, setPollOn] = useState(false);
-  const [question, setQuestion] = useState("");
-  const [options, setOptions] = useState(["", ""]);
-  const [anonymous, setAnonymous] = useState(false);
+  const [pollDraft, setPollDraft] = useState<ForumPollDraft>(EMPTY_POLL);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const [uploading, setUploading] = useState(false);
@@ -102,8 +105,7 @@ export function ForumTopicComposer({
     };
   }, [initialForumId]);
 
-  const pollOptions = options.map((o) => o.trim()).filter(Boolean);
-  const pollInvalid = pollOn && (!question.trim() || pollOptions.length < 2);
+  const { input: poll, invalid: pollInvalid } = forumPollInput(pollDraft);
   const invalid =
     !section ||
     title.trim().length < MIN_TITLE ||
@@ -120,14 +122,6 @@ export function ForumTopicComposer({
         title: title.trim(),
         documentJson: JSON.stringify(document),
       };
-      const poll = pollOn
-        ? {
-            question: question.trim(),
-            options: pollOptions,
-            maxChoices: 1,
-            visibility: anonymous ? ("ANONYMOUS" as const) : ("OPEN" as const),
-          }
-        : null;
       const created = await createForumTopic(input);
       if (!created.ok) {
         // A forum with premoderation refuses to publish; try the queue,
@@ -321,109 +315,7 @@ export function ForumTopicComposer({
         </fieldset>
       ) : null}
 
-      <section className="rounded-card border border-border bg-secondary p-4">
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            role="switch"
-            aria-checked={pollOn}
-            aria-label="Додати опитування"
-            onClick={() => setPollOn(!pollOn)}
-            className={`relative h-5 w-9 shrink-0 rounded-full transition ${
-              pollOn ? "bg-violet-600" : "bg-secondary"
-            }`}
-          >
-            <span
-              className={`absolute top-0.5 size-4 rounded-full bg-white transition-all ${
-                pollOn ? "left-[1.125rem]" : "left-0.5"
-              }`}
-            />
-          </button>
-          <span className="text-sm font-semibold" aria-hidden="true">
-            Додати опитування
-          </span>
-        </div>
-        {pollOn ? (
-          <div className="mt-3 grid gap-4 md:grid-cols-[minmax(0,1fr)_13rem]">
-            <div className="space-y-2">
-              <input
-                className={field}
-                value={question}
-                onChange={(event) => setQuestion(event.target.value)}
-                placeholder="Питання опитування"
-                aria-label="Питання опитування"
-              />
-              {options.map((option, index) => (
-                <div key={index} className="flex gap-2">
-                  <input
-                    className={field}
-                    value={option}
-                    onChange={(event) =>
-                      setOptions(
-                        options.map((o, i) =>
-                          i === index ? event.target.value : o,
-                        ),
-                      )
-                    }
-                    placeholder={`Варіант ${index + 1}`}
-                    aria-label={`Варіант ${index + 1}`}
-                  />
-                  {options.length > 2 ? (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setOptions(options.filter((_, i) => i !== index))
-                      }
-                      aria-label={`Прибрати варіант ${index + 1}`}
-                      className="rounded-md px-2 text-muted-foreground hover:bg-secondary hover:text-rose-300"
-                    >
-                      <Trash2 className="size-4" aria-hidden="true" />
-                    </button>
-                  ) : null}
-                </div>
-              ))}
-              {options.length < 10 ? (
-                <button
-                  type="button"
-                  onClick={() => setOptions([...options, ""])}
-                  className="inline-flex items-center gap-1 text-sm text-link hover:text-link"
-                >
-                  <Plus className="size-4" aria-hidden="true" />
-                  Додати варіант
-                </button>
-              ) : null}
-            </div>
-            <fieldset className="space-y-2 text-sm md:border-l md:border-border md:pl-4">
-              <legend className="mb-2 font-medium text-foreground">
-                Тип опитування
-              </legend>
-              <label className="flex items-start gap-2">
-                <input
-                  type="radio"
-                  name="poll-visibility"
-                  checked={!anonymous}
-                  onChange={() => setAnonymous(false)}
-                  className="mt-1 accent-primary"
-                />
-                Відкрите (видно, хто голосував)
-              </label>
-              <label className="flex items-start gap-2">
-                <input
-                  type="radio"
-                  name="poll-visibility"
-                  checked={anonymous}
-                  onChange={() => setAnonymous(true)}
-                  className="mt-1 accent-primary"
-                />
-                Анонімне
-              </label>
-              <p className="pt-1 text-xs text-muted-foreground">
-                Без дедлайну; голос не можна змінити.
-              </p>
-            </fieldset>
-          </div>
-        ) : null}
-      </section>
+      <ForumPollFields value={pollDraft} onChange={setPollDraft} />
 
       <div className="flex flex-wrap items-center gap-3 border-t border-border pt-4">
         {error ? (
@@ -431,7 +323,9 @@ export function ForumTopicComposer({
             {error}
           </p>
         ) : (
-          <p className="text-xs text-muted-foreground">Кулдаун між дописами: 60 с.</p>
+          <p className="text-xs text-muted-foreground">
+            Кулдаун між дописами: 60 с.
+          </p>
         )}
         <div className="ml-auto flex flex-wrap gap-2">
           <Link
