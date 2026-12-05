@@ -388,13 +388,7 @@ export class ForumTopicsService implements ForumInteractionDecisions {
       id: actorId,
       moderator: await this.isModerator(viewer, categoryId, forum),
     };
-    if (
-      post.state !== 'VISIBLE' ||
-      (!actor.moderator &&
-        topic.curatorId !== actorId &&
-        !forum.grant.editOwn) ||
-      !canEditPost(topic, post, actor, new Date())
-    ) {
+    if (!this.mayEditPost(topic, post, actor, forum.grant)) {
       throw new ForumCommandError(
         'ACCESS_DENIED',
         'You can no longer edit this post.',
@@ -1543,6 +1537,23 @@ export class ForumTopicsService implements ForumInteractionDecisions {
       viewer,
       forum: scope,
     };
+  }
+
+  /**
+   * The one rule of who may edit a post now. Moderators and the topic's
+   * curator do not need the section's own-post editing right.
+   */
+  mayEditPost(
+    topic: Parameters<typeof canEditPost>[0],
+    post: Parameters<typeof canEditPost>[1] & { state: string },
+    actor: Parameters<typeof canEditPost>[2],
+    grant: Pick<ForumAccessGrant, 'editOwn'>,
+  ): boolean {
+    return (
+      post.state === 'VISIBLE' &&
+      (actor.moderator || topic.curatorId === actor.id || grant.editOwn) &&
+      canEditPost(topic, post, actor, new Date())
+    );
   }
 
   /** Category moderator, supermoderator or structure manager. */

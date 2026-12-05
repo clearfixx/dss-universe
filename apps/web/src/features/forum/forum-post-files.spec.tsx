@@ -29,6 +29,7 @@ const file = {
   canDownload: true,
   downloadCount: 3,
   canSeeDownloaders: false,
+  ownedByViewer: false,
 };
 
 vi.mock("./forum-file-actions", () => ({

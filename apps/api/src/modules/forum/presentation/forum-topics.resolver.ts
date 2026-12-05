@@ -329,6 +329,10 @@ class ForumPostAttachmentModel {
   downloadCount!: number;
   @Field({ description: 'The file owner and administrators.' })
   canSeeDownloaders!: boolean;
+  @Field({
+    description: 'The viewer owns the file; own downloads not counted.',
+  })
+  ownedByViewer!: boolean;
 }
 
 /**
@@ -355,16 +359,21 @@ export class ForumPostMediaResolver {
       typeof collectEditorMediaIds
     >[0];
     const inline = collectEditorMediaIds(document, ['mediaReference']);
-    const attached = collectEditorMediaIds(document, ['attachment']);
-    if (!inline.length && !attached.length) return [];
     const viewerId = ctx.req.user?.id ?? null;
+    const attached = this.downloads
+      ? await this.downloads.listed(viewerId, {
+          id: post.id,
+          documentJson: post.documentJson,
+        })
+      : collectEditorMediaIds(document, ['attachment']);
+    if (!inline.length && !attached.length) return [];
     const files = await this.media.attachments(
       post.id,
       { inline, attached },
       viewerId,
     );
     const stats = attached.length
-      ? await this.downloads?.stats(viewerId, post, attached)
+      ? await this.downloads?.stats(viewerId, post.id, attached)
       : undefined;
     return files.map((file) => ({
       ...file,
@@ -372,7 +381,9 @@ export class ForumPostMediaResolver {
       downloadUrl: file.attached ? null : file.downloadUrl,
       canDownload: file.attached && file.downloadUrl !== null,
       downloadCount: stats?.counts.get(file.mediaId) ?? 0,
-      canSeeDownloaders: file.attached && (stats?.canSeeDownloaders ?? false),
+      canSeeDownloaders:
+        file.attached && (stats?.listable.has(file.mediaId) ?? false),
+      ownedByViewer: stats?.own.has(file.mediaId) ?? false,
     }));
   }
 }

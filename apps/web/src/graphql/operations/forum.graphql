@@ -126,6 +126,7 @@ fragment ForumPostFields on ForumPost {
     canDownload
     downloadCount
     canSeeDownloaders
+    ownedByViewer
   }
   moderation {
     at

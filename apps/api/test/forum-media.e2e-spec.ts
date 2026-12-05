@@ -44,6 +44,7 @@ import { MediaUrlSignerService } from '@api/modules/media/application/services/m
 import { PrismaReferencedLinks } from '@api/modules/media/infrastructure/repositories/prisma-referenced-links';
 import { PrismaMediaRepository } from '@api/modules/media/infrastructure/repositories/prisma-media.repository';
 import { ForumPostMediaAdapter } from '../src/composition/media-references/infrastructure/forum-post-media.adapter';
+import { PrismaMediaPublicationEvidenceReader } from '@api/modules/media/infrastructure/repositories/prisma-media-publication-evidence.reader';
 import { createIsolatedApiSchemaFixture } from './helpers/migrated-api-schema.fixture';
 
 describe('Forum post media (e2e)', () => {
@@ -110,6 +111,7 @@ describe('Forum post media (e2e)', () => {
       fixture.prisma,
       new PrismaMediaAttachmentPolicy(fixture.prisma),
       new PrismaReferencedLinks(fixture.prisma, signer),
+      new PrismaMediaPublicationEvidenceReader(fixture.prisma),
     );
     structure = new ForumStructureService(
       fixture.prisma,
@@ -288,13 +290,11 @@ describe('Forum post media (e2e)', () => {
     await downloads.download(replier, post.id, own);
     await downloads.download(replier, post.id, own);
     await downloads.download(s.author, post.id, own);
-    const stats = await downloads.stats(
-      replier,
-      { id: post.id, authorId: replier },
-      [own, shared],
-    );
+    const stats = await downloads.stats(replier, post.id, [own, shared]);
     expect(stats.counts.get(own)).toBe(2);
-    expect(stats.canSeeDownloaders).toBe(true);
+    // Ownership is Media's: the post author does not own the shared file.
+    expect([...stats.own]).toEqual([own]);
+    expect([...stats.listable]).toEqual([own]);
     const list = await downloads.downloaders(replier, post.id, own);
     expect(list.total).toBe(2);
     expect(
@@ -311,6 +311,35 @@ describe('Forum post media (e2e)', () => {
     await expect(
       downloads.download(s.author, post.id, randomUUID()),
     ).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    // The shared file belongs to s.author although replier wrote the post.
+    await downloads.download(replier, post.id, shared);
+    await downloads.download(s.author, post.id, shared);
+    const sharedStats = await downloads.stats(s.author, post.id, [shared]);
+    expect(sharedStats.counts.get(shared)).toBe(1);
+    expect(sharedStats.listable.has(shared)).toBe(true);
+    await expect(
+      downloads.downloaders(s.author, post.id, shared),
+    ).resolves.toMatchObject({ total: 2 });
+    await expect(
+      downloads.downloaders(replier, post.id, shared),
+    ).rejects.toMatchObject({ code: 'ACCESS_DENIED' });
+    await expect(
+      downloads.downloaders(s.admin, post.id, shared),
+    ).resolves.toMatchObject({ total: 2 });
+    // No history for a file the post does not hold.
+    await expect(
+      downloads.downloaders(s.admin, post.id, randomUUID()),
+    ).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    // Nor for a file that stopped being ready.
+    await fixture.prisma.media.update({
+      where: { id: shared },
+      data: { status: 'PENDING' },
+    });
+    for (const viewer of [s.author, s.admin]) {
+      await expect(
+        downloads.downloaders(viewer, post.id, shared),
+      ).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    }
     // Files of blocks removed from the viewer's document are never listed.
     await expect(read([], s.author)).resolves.toEqual([]);
     // Taking the file out of the post revokes links already issued.
@@ -319,6 +348,109 @@ describe('Forum post media (e2e)', () => {
       data: { removedAt: new Date() },
     });
     await expect(open()).resolves.toBeNull();
+    for (const viewer of [replier, s.admin]) {
+      await expect(
+        downloads.downloaders(viewer, post.id, own),
+      ).rejects.toMatchObject({ code: 'NOT_FOUND' });
+      await expect(
+        downloads.download(viewer, post.id, own),
+      ).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    }
+  });
+
+  it('gives a file owner their own file from a locked block, nothing else', async () => {
+    const s = await scene();
+    const owner = await user();
+    const theirs = await file(owner, 'PUBLIC');
+    const other = await file(s.author, 'PRIVATE');
+    await fixture.prisma.forumPostingCooldown.deleteMany({
+      where: { userId: s.author },
+    });
+    const post = await topics.reply(s.author, {
+      topicId: s.topic.id,
+      documentJson: JSON.stringify([theirs, other]),
+      replyToNumber: null,
+      quotedNumbers: [],
+    });
+    const gateId = randomUUID();
+    const empty = createEmptyEditorDocument('FORUM_REPLY');
+    await fixture.prisma.forumPost.update({
+      where: { id: post.id },
+      data: {
+        document: {
+          ...empty,
+          content: {
+            type: 'doc',
+            content: [theirs, other].map((mediaId) => ({
+              type: 'attachment',
+              attrs: { mediaId, label: 'file', gateId },
+            })),
+          },
+        } as never,
+      },
+    });
+    const locked = new EditorContentDeliveryService(
+      new EditorService(
+        new EditorHtmlRenderer({ highlight: () => Promise.resolve('') }),
+      ),
+      {
+        evaluate: (id) =>
+          Promise.resolve({
+            gateId: id,
+            allowed: false,
+            bypassed: false,
+            unmet: ['REPUTATION'],
+            notice: 'fixture',
+          }),
+      },
+    );
+    const gatedTopics = new ForumTopicsService(
+      fixture.prisma,
+      new AuditWriterService(new AuditRedactionService()),
+      new OutboxWriterService(),
+      viewers,
+      {} as never,
+      structure,
+      {
+        project: (documentJson) => Promise.resolve({ documentJson, gates: [] }),
+      },
+      locked,
+      media,
+    );
+    const downloads = new ForumFileDownloadsService(
+      fixture.prisma,
+      gatedTopics,
+      viewers,
+      media,
+    );
+    const view = await gatedTopics.readablePost(owner, post.id);
+    expect(view.documentJson).not.toContain(theirs);
+    expect(view.documentJson).not.toContain(other);
+    await expect(downloads.listed(owner, view)).resolves.toEqual([theirs]);
+    const resolver = new ForumPostMediaResolver(media, downloads);
+    const shown = await resolver.attachments(
+      { id: post.id, documentJson: view.documentJson } as never,
+      { req: { user: { id: owner } as never } },
+    );
+    expect(shown).toMatchObject([
+      { mediaId: theirs, ownedByViewer: true, canSeeDownloaders: true },
+    ]);
+    await expect(downloads.download(owner, post.id, theirs)).resolves.toContain(
+      '/api/media/signed/',
+    );
+    await expect(
+      downloads.download(owner, post.id, other),
+    ).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    await expect(
+      downloads.downloaders(owner, post.id, theirs),
+    ).resolves.toMatchObject({ total: 1 });
+    const outsider = await user();
+    await expect(
+      downloads.download(outsider, post.id, theirs),
+    ).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    await expect(
+      downloads.downloaders(outsider, post.id, theirs),
+    ).rejects.toMatchObject({ code: 'NOT_FOUND' });
   });
 
   it('keeps one thanks per member and none for oneself', async () => {

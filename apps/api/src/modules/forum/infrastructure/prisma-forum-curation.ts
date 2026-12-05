@@ -42,6 +42,7 @@ import type { ForumModerationActor } from '../domain/forum-moderation.rules';
 import { canEditPost } from '../domain/forum-topic.rules';
 import type { ForumViewerFacts } from '../domain/types/forum-structure.type';
 import {
+  FORUM_REPLY_EDIT_WINDOW_MS,
   FORUM_TOPIC_KINDS,
   type ForumTopicKind,
   type ForumTopicSummary,
@@ -291,11 +292,9 @@ export class ForumCurationService {
     topicId: string,
     kind: ForumTopicKind,
   ): Promise<ForumTopicSummary> {
-    const { topic, actor } = await this.scope(actorId, topicId);
-    const first = await this.prisma.forumPost.findFirstOrThrow({
-      where: { topicId, number: 1 },
-    });
-    if (!canEditPost(topic, first, actor, new Date())) {
+    const { topic, actor, forum } = await this.scope(actorId, topicId);
+    const first = await this.firstPost(topicId);
+    if (!this.topics.mayEditPost(topic, first, actor, forum.grant)) {
       this.denied('You cannot change the type of this topic.');
     }
     if (!FORUM_TOPIC_KINDS.includes(kind)) {
@@ -350,6 +349,19 @@ export class ForumCurationService {
         'Polls can be added only to open topics.',
       );
     }
+    // A poll is part of the first post. Right after writing it the author may
+    // add one even without the own-post editing right: a topic with a poll
+    // is created in two steps.
+    const first = await this.firstPost(topicId);
+    const fresh =
+      Date.now() - first.createdAt.getTime() <= FORUM_REPLY_EDIT_WINDOW_MS;
+    if (
+      !this.topics.mayEditPost(topic, first, actor, {
+        editOwn: forum.grant.editOwn || fresh,
+      })
+    ) {
+      this.denied('You can no longer add a poll to this topic.');
+    }
     try {
       return await this.polls.createPoll({
         interactionTargetId: topic.interactionTargetId,
@@ -368,6 +380,13 @@ export class ForumCurationService {
       }
       throw error;
     }
+  }
+
+  private firstPost(topicId: string) {
+    return this.prisma.forumPost.findFirstOrThrow({
+      where: { topicId, number: 1 },
+      select: { number: true, authorId: true, createdAt: true, state: true },
+    });
   }
 
   private async scope(actorId: string, topicId: string) {

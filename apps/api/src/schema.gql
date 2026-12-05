@@ -1314,6 +1314,9 @@ type ForumPostAttachment {
   filename: String!
   mediaId: ID!
   mimeType: String!
+
+  """The viewer owns the file; own downloads not counted."""
+  ownedByViewer: Boolean!
   previewUrl: String
   size: Int!
 }

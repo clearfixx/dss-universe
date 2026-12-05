@@ -121,6 +121,7 @@ describe('Forum section limits (e2e)', () => {
           ),
         sync: () => Promise.resolve(),
         attachments: () => Promise.resolve([]),
+        owners: () => Promise.resolve(new Map<string, string>()),
       },
     );
     moderation = new ForumModerationService(

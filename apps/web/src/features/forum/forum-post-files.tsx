@@ -208,6 +208,7 @@ export function ForumPostFiles({
                   filename={file.filename}
                   count={file.downloadCount}
                   canSeeDownloaders={file.canSeeDownloaders}
+                  ownedByViewer={file.ownedByViewer}
                 />
               ) : (
                 <Link

@@ -204,6 +204,51 @@ describe('Forum moderation (e2e)', () => {
     await topics.reopenTopic(curator, s.topic.id);
   });
 
+  it('refuses a curator’s decision when the post or the role changed meanwhile', async () => {
+    const s = await scene();
+    const curator = await user();
+    await fixture.prisma.forumTopic.update({
+      where: { id: s.topic.id },
+      data: { curatorId: curator },
+    });
+    // Runs `change` between the permission check and the write.
+    const meanwhile = (change: () => Promise<unknown>) => {
+      type Scope = (actorId: string, postId: string) => Promise<unknown>;
+      const target = moderation as unknown as { postScope: Scope };
+      const original: Scope = target.postScope.bind(moderation) as Scope;
+      jest
+        .spyOn(target, 'postScope')
+        .mockImplementationOnce(async (actorId, postId) => {
+          const scope = await original(actorId, postId);
+          await change();
+          return scope;
+        });
+    };
+    await moderation.deletePost(curator, s.reply.id, 'off topic');
+    meanwhile(() =>
+      fixture.prisma.forumPost.update({
+        where: { id: s.reply.id },
+        data: { moderatedById: s.moderator },
+      }),
+    );
+    await expect(
+      moderation.restorePost(curator, s.reply.id),
+    ).rejects.toMatchObject({ code: 'CONFLICT' });
+    await moderation.restorePost(s.moderator, s.reply.id);
+    meanwhile(() =>
+      fixture.prisma.forumTopic.update({
+        where: { id: s.topic.id },
+        data: { curatorId: null },
+      }),
+    );
+    await expect(
+      moderation.hidePost(curator, s.reply.id, 'off topic'),
+    ).rejects.toMatchObject({ code: 'CONFLICT' });
+    await expect(
+      fixture.prisma.forumPost.findUniqueOrThrow({ where: { id: s.reply.id } }),
+    ).resolves.toMatchObject({ state: 'VISIBLE' });
+  });
+
   it('deletes a reply as a tombstone visible in full only to staff, and restores it', async () => {
     const s = await scene();
     await expect(

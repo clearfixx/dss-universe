@@ -48,12 +48,14 @@ export function ForumFileDownload({
   filename,
   count,
   canSeeDownloaders,
+  ownedByViewer,
 }: {
   postId: string;
   mediaId: string;
   filename: string;
   count: number;
   canSeeDownloaders: boolean;
+  ownedByViewer: boolean;
 }) {
   const [error, setError] = useState<string | null>(null);
   const [taken, setTaken] = useState(0);
@@ -65,8 +67,8 @@ export function ForumFileDownload({
     start(async () => {
       const result = await downloadForumFile(postId, mediaId);
       if (!result.ok) return setError(result.error.message);
-      // The owner's own downloads do not count; the next load tells.
-      if (!canSeeDownloaders) setTaken((value) => value + 1);
+      // The owner's own downloads do not count.
+      if (!ownedByViewer) setTaken((value) => value + 1);
       window.location.assign(forumFileUrl(result.data));
     });
   }

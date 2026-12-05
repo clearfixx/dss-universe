@@ -12,6 +12,8 @@
  * the topic title for the first post, optimistic revision check.
  *
  * ⚠️ Important:
+ * Saving is several mutations (post, type, poll, staff tag). Each finished
+ * step is remembered, so saving again repeats only what failed.
  * Owner rules: a reply is editable for 10 minutes, the first post until the
  * topic gets a curator, moderators always. The API enforces it; a conflict
  * means someone else saved first.
@@ -21,7 +23,7 @@
  */
 import type { EditorDocument } from "@dss/editor";
 import { useRouter } from "next/navigation";
-import { useState, useTransition, type ReactNode } from "react";
+import { useRef, useState, useTransition, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
 import { DssEditor } from "@/features/editor/dss-editor";
@@ -87,6 +89,15 @@ export function ForumPostEditor({
   const [pollDraft, setPollDraft] = useState<ForumPollDraft>(EMPTY_POLL);
   const poll = forumPollInput(pollDraft);
   const typed = post.number === 1 ? topic : null;
+  // What this editing session has already stored on the server.
+  const saved = useRef<{
+    revision: number;
+    documentJson: string;
+    title: string;
+  } | null>(null);
+  const savedKind = useRef<"QUESTION" | "DISCUSSION" | null>(null);
+  const [pollAdded, setPollAdded] = useState(false);
+  const offersPoll = !!typed?.canAddPoll && !pollAdded;
   const [tagRole, setTagRole] = useState<ForumStaffTagRole | null>(null);
   const [tagText, setTagText] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -96,57 +107,71 @@ export function ForumPostEditor({
   function save() {
     setError(null);
     start(async () => {
-      const result = await editForumPost(
-        {
-          postId: post.id,
-          expectedRevision: post.revision,
-          documentJson: JSON.stringify(document),
-          title: post.number === 1 && title !== topicTitle ? title : null,
-        },
-        path,
-      );
-      if (!result.ok) {
-        setError(
-          result.error.code === "CONFLICT"
-            ? "Допис змінили в іншому вікні. Оновіть сторінку."
-            : result.error.message,
+      const documentJson = JSON.stringify(document);
+      const done = saved.current;
+      const storedTitle = done?.title ?? topicTitle;
+      if (!done || done.documentJson !== documentJson || done.title !== title) {
+        const result = await editForumPost(
+          {
+            postId: post.id,
+            expectedRevision: done?.revision ?? post.revision,
+            documentJson,
+            title: post.number === 1 && title !== storedTitle ? title : null,
+          },
+          path,
         );
-        return;
-      }
-      if (typed && kind !== typed.kind) {
-        const changed = await setForumTopicKind(typed.id, kind, path);
-        if (!changed.ok) {
+        if (!result.ok) {
           setError(
-            `Допис збережено, але тип не змінено: ${changed.error.message}`,
+            result.error.code === "CONFLICT"
+              ? "Допис змінили в іншому вікні. Оновіть сторінку."
+              : result.error.message,
           );
           return;
         }
+        saved.current = {
+          revision: result.data.revision,
+          documentJson,
+          title,
+        };
       }
-      if (typed?.canAddPoll && poll.input) {
+      const failed = (what: string, message: string) =>
+        setError(
+          `Допис збережено, але ${what}: ${message} Натисніть «Зберегти зміни», щоб повторити.`,
+        );
+      if (typed && kind !== (savedKind.current ?? typed.kind)) {
+        const changed = await setForumTopicKind(typed.id, kind, path);
+        if (!changed.ok) return failed("тип не змінено", changed.error.message);
+        savedKind.current = kind;
+      }
+      if (typed && offersPoll && poll.input) {
         const added = await attachForumTopicPoll(typed.id, poll.input, path);
         if (!added.ok) {
-          setError(
-            `Допис збережено, але опитування не додано: ${added.error.message}`,
-          );
-          return;
+          return failed("опитування не додано", added.error.message);
         }
+        setPollAdded(true);
         setPollDraft(EMPTY_POLL);
       }
       const note = tagText.trim();
       if (tagRole && note) {
         const added = await addForumStaffNote(post.id, note, path, tagRole);
-        if (!added.ok) {
-          setError(
-            `Допис збережено, але тег не додано: ${added.error.message}`,
-          );
-          return;
-        }
+        if (!added.ok) return failed("тег не додано", added.error.message);
       }
+      saved.current = null;
+      savedKind.current = null;
       setTagRole(null);
       setTagText("");
       setEditing(false);
       router.refresh();
     });
+  }
+
+  function cancel() {
+    // A half-finished save leaves the page behind the server; start afresh.
+    if (saved.current) router.refresh();
+    saved.current = null;
+    savedKind.current = null;
+    setError(null);
+    setEditing(false);
   }
 
   if (!editing) return <>{children}</>;
@@ -185,7 +210,7 @@ export function ForumPostEditor({
           ))}
         </fieldset>
       ) : null}
-      {typed?.canAddPoll ? (
+      {offersPoll ? (
         <ForumPollFields value={pollDraft} onChange={setPollDraft} />
       ) : null}
       <DssEditor
@@ -259,7 +284,7 @@ export function ForumPostEditor({
           type="button"
           variant="outline"
           className="ml-auto"
-          onClick={() => setEditing(false)}
+          onClick={cancel}
           disabled={pending}
         >
           Скасувати
@@ -267,7 +292,7 @@ export function ForumPostEditor({
         <Button
           type="button"
           onClick={save}
-          disabled={pending || uploading || poll.invalid}
+          disabled={pending || uploading || (offersPoll && poll.invalid)}
         >
           {uploading
             ? "Файли обробляються…"
