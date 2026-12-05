@@ -71,6 +71,7 @@ class ResearchTechnologyEntry {
 @ObjectType()
 class ResearchPublishedPage {
   @Field(() => ID) id!: string;
+  @Field(() => ID) interactionTargetId!: string;
   @Field() language!: string;
   @Field() slug!: string;
   @Field() state!: string;
