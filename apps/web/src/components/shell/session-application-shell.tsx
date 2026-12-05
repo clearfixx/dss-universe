@@ -2,6 +2,8 @@ import type { PropsWithChildren, ReactNode } from "react";
 
 import { loadAdminCommandDeckAccess } from "@/features/auth/admin-access";
 import { loadSessionViewer } from "@/features/auth/session-data";
+import { loadForumModerationOverview } from "@/features/forum/forum-data";
+import { loadViewerForumStats, loadViewerMenuProgress } from "@/features/profile/profile-data";
 import { loadShellVariant } from "@/features/appearance/appearance-data";
 import { loadUnreadMentionCount } from "@/features/notifications/mention-data";
 
@@ -33,18 +35,30 @@ export async function DssApplicationShell({
     loadSessionViewer(),
     loadShellVariant(),
   ]);
-  const [canAccessAdminDeck, unreadNotifications] = viewer
+  const [viewerProgress, viewerStats, unreadNotifications] = viewer
     ? await Promise.all([
-        loadAdminCommandDeckAccess(),
+        loadViewerMenuProgress(viewer.id),
+        loadViewerForumStats(),
         loadUnreadMentionCount(),
       ])
-    : [false, 0];
+    : [null, null, 0];
+  const [canAccessAdminDeck, canModerate] = viewer
+    ? await Promise.all([
+        loadAdminCommandDeckAccess(),
+        loadForumModerationOverview()
+          .then((overview) => Boolean(overview && overview !== "DENIED"))
+          .catch(() => false),
+      ])
+    : [false, false];
 
   return (
     <DssApplicationShellClient
       viewer={viewer}
       variant={variant}
       canAccessAdminDeck={canAccessAdminDeck}
+      canModerate={canModerate}
+      viewerProgress={viewerProgress}
+      viewerStats={viewerStats}
       unreadNotifications={unreadNotifications}
       toolbar={toolbar}
       pageTitle={pageTitle}

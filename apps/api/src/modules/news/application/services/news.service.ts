@@ -53,6 +53,7 @@ import type {
 } from '../../domain/types/news-article.type';
 import { normalizeNewsTagNames } from '../../domain/rules/news-tag.rules';
 import { NewsPostTemplateService } from './news-post-template.service';
+import { NewsCategoryVisibilityService } from './news-category-visibility.service';
 
 function coverMediaIds(input: { coverMediaId?: string | null }): string[] {
   return input.coverMediaId ? [input.coverMediaId] : [];
@@ -81,6 +82,7 @@ export class NewsService {
     private readonly templates: NewsPostTemplateService,
     @Inject(NEWS_MEDIA_EVIDENCE)
     private readonly media: NewsMediaEvidenceReader,
+    private readonly categories: NewsCategoryVisibilityService,
   ) {}
 
   async createDraft(input: CreateNewsDraftRequest): Promise<NewsArticle> {
@@ -111,10 +113,18 @@ export class NewsService {
       );
     }
 
+    const actorId = input.actorId ?? input.authorId;
+    if (input.categoryId) {
+      await this.categories.assertAssignable(
+        input.categoryId,
+        input.postType,
+        actorId,
+      );
+    }
     const projection = this.editor.normalize(input.documentJson);
     const attachmentMediaIds = await this.validateMediaReferences(
       projection.document,
-      [input.authorId, input.actorId ?? input.authorId],
+      [input.authorId, actorId],
     );
     const templateData = this.templates.normalize(
       input.postType,
@@ -191,6 +201,13 @@ export class NewsService {
     if (slugOwner && slugOwner.id !== input.articleId) {
       throw new ConflictException(
         'News slug already exists for this language.',
+      );
+    }
+    if (input.categoryId) {
+      await this.categories.assertAssignable(
+        input.categoryId,
+        input.postType,
+        actorId,
       );
     }
     const projection = this.editor.normalize(input.documentJson);

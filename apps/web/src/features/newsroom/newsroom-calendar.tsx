@@ -1,5 +1,7 @@
 import Link from "next/link";
 
+import { DesignScope } from "@/components/ui/design-scope";
+
 import {
   dayKey,
   formatCalendarMonth,
@@ -37,7 +39,7 @@ export function NewsroomCalendar<T extends CalendarItem>({
   const today = dayKey(now);
 
   return (
-    <div className="space-y-4">
+    <DesignScope revision="kanagawa" className="space-y-4">
       <section
         aria-label="Календар публікацій"
         className="space-y-4 rounded-card border border-border bg-card p-4 sm:p-6"
@@ -110,6 +112,6 @@ export function NewsroomCalendar<T extends CalendarItem>({
           })}
         </div>
       </section>
-    </div>
+    </DesignScope>
   );
 }

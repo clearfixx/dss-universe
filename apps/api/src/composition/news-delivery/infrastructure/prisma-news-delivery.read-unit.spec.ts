@@ -31,14 +31,19 @@ import type { InteractionDeliveryComment } from '@api/modules/interactions/infra
 import { PrismaNewsDeliveryReadUnit } from './prisma-news-delivery.read-unit';
 
 function harness() {
-  const client = {} as Prisma.TransactionClient;
+  const client = {
+    newsCategory: { findMany: jest.fn().mockResolvedValue([]) },
+  } as unknown as Prisma.TransactionClient;
   const transaction = jest
     .fn<
       Promise<unknown>,
       [(tx: Prisma.TransactionClient) => Promise<unknown>, unknown]
     >()
     .mockImplementation((read) => read(client));
-  const prisma = { $transaction: transaction } as unknown as PrismaService;
+  const prisma = {
+    $transaction: transaction,
+    newsCategory: { findMany: jest.fn().mockResolvedValue([]) },
+  } as unknown as PrismaService;
   const record: NewsDeliveryContent = {
     id: 'article',
     interactionTargetId: 'target',
@@ -148,11 +153,15 @@ function harness() {
     ratingPage: jest.fn().mockResolvedValue(votePage),
     commentsPage: jest.fn().mockResolvedValue(commentPage),
   };
+  const scope = {
+    hiddenCategoryIds: jest.fn().mockResolvedValue([]),
+  };
   const reader = new PrismaNewsDeliveryReadUnit(
     prisma,
     news as unknown as PrismaNewsDeliveryRepository,
-    profiles,
+    profiles as never,
     interactions,
+    scope as never,
   );
   return {
     reader,
@@ -162,6 +171,7 @@ function harness() {
     news,
     profiles,
     interactions,
+    scope,
     record,
     page,
     number,
@@ -195,6 +205,7 @@ describe('PrismaNewsDeliveryReadUnit', () => {
         ...Object.values(h.news),
         h.profiles.read,
         ...Object.values(h.interactions),
+        h.scope.hiddenCategoryIds,
       ]) {
         const calls = mock.mock.calls as unknown[][];
         for (const call of calls) expect(call[0]).toBe(h.client);
@@ -210,6 +221,7 @@ describe('PrismaNewsDeliveryReadUnit', () => {
     expect(h.news.chronologicalNavigation).toHaveBeenCalledWith(
       h.prisma,
       'article',
+      [],
     );
     expect(h.transaction).not.toHaveBeenCalled();
   });
@@ -333,4 +345,55 @@ describe('PrismaNewsDeliveryReadUnit', () => {
       ).rejects.toThrow('actor evidence is incomplete');
     },
   );
+  describe('category visibility scope of News reads', () => {
+    const hiddenIn = (h: ReturnType<typeof harness>) =>
+      (h.news.browseShort.mock.calls[0] as unknown[])[1] as {
+        hiddenCategoryIds: string[];
+      };
+
+    it('delegates the hidden set to the shared scope policy with the viewer', async () => {
+      const h = harness();
+      h.scope.hiddenCategoryIds.mockResolvedValue(['off', 'staff']);
+      await h.reader.browseShort({ first: 3, viewerId: 'viewer' });
+      expect(h.scope.hiddenCategoryIds).toHaveBeenCalledWith(
+        h.client,
+        'viewer',
+      );
+      expect(hiddenIn(h).hiddenCategoryIds).toEqual(['off', 'staff']);
+    });
+
+    it('passes a guest read without a viewer to the scope', async () => {
+      const h = harness();
+      await h.reader.browseShortNumbered({ page: 2, pageSize: 3 });
+      expect(h.scope.hiddenCategoryIds).toHaveBeenCalledWith(
+        h.client,
+        undefined,
+      );
+    });
+
+    it('scopes navigation of a single article without a snapshot', async () => {
+      const h = harness();
+      h.scope.hiddenCategoryIds.mockResolvedValue(['staff']);
+      await h.reader.chronologicalNavigation('article', 'viewer');
+      expect(h.scope.hiddenCategoryIds).toHaveBeenCalledWith(
+        h.prisma,
+        'viewer',
+      );
+      expect(h.news.chronologicalNavigation).toHaveBeenCalledWith(
+        h.prisma,
+        'article',
+        ['staff'],
+      );
+      expect(h.transaction).not.toHaveBeenCalled();
+    });
+
+    it('fails closed: a scope failure stops the read before any owner query', async () => {
+      const h = harness();
+      h.scope.hiddenCategoryIds.mockRejectedValue(new Error('scope down'));
+      await expect(h.reader.browseShort({ first: 3 })).rejects.toThrow(
+        'scope down',
+      );
+      expect(h.news.browseShort).not.toHaveBeenCalled();
+    });
+  });
 });

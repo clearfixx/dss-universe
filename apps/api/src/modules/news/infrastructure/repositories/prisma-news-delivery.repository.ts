@@ -38,6 +38,18 @@ import type {
 } from '../../domain/types/short-news.type';
 
 type SharedQuery = Omit<ShortNewsQuery, 'first' | 'cursor'>;
+
+/**
+ * Excludes News that sits in any category hidden from the viewer.
+ * Hidden = switched off, or restricted to groups the viewer is not in.
+ */
+export function hiddenCategoryWhere(
+  hiddenCategoryIds: readonly string[] | undefined,
+): Prisma.NewsArticleWhereInput {
+  return hiddenCategoryIds?.length
+    ? { categories: { none: { categoryId: { in: [...hiddenCategoryIds] } } } }
+    : {};
+}
 export type NewsDeliveryContent = Omit<
   ShortNewsItem,
   'author' | 'engagement'
@@ -133,9 +145,16 @@ export class PrismaNewsDeliveryRepository {
   async chronologicalNavigation(
     transaction: Prisma.TransactionClient,
     articleId: string,
+    hiddenCategoryIds?: readonly string[],
   ): Promise<NewsChronologicalNavigation> {
+    // An article in a hidden category is unavailable: no neighbors are disclosed for it.
     const current = await transaction.newsArticle.findFirst({
-      where: { id: articleId, status: 'PUBLISHED', publishedAt: { not: null } },
+      where: {
+        id: articleId,
+        status: 'PUBLISHED',
+        publishedAt: { not: null },
+        ...hiddenCategoryWhere(hiddenCategoryIds),
+      },
       select: { id: true, language: true, publishedAt: true },
     });
     if (!current?.publishedAt) return { previous: null, next: null };
@@ -144,6 +163,7 @@ export class PrismaNewsDeliveryRepository {
       visibility: 'PUBLIC' as const,
       language: current.language,
       publishedAt: { not: null },
+      ...hiddenCategoryWhere(hiddenCategoryIds),
     };
     const select = {
       id: true,
@@ -186,11 +206,17 @@ export class PrismaNewsDeliveryRepository {
     language: string,
     slug: string,
     viewerId?: string,
+    hiddenCategoryIds?: readonly string[],
   ): Promise<NewsFullContent | null> {
     const short = (
-      await this.rows(transaction, { language, viewerId }, 0, 1, undefined, {
-        slug,
-      })
+      await this.rows(
+        transaction,
+        { language, viewerId, hiddenCategoryIds },
+        0,
+        1,
+        undefined,
+        { slug },
+      )
     ).at(0);
     if (!short) return null;
     const article = await transaction.newsArticle.findUnique({
@@ -203,8 +229,21 @@ export class PrismaNewsDeliveryRepository {
         allowRating: true,
         allowSharing: true,
         allowIndexing: true,
+        categories: {
+          select: {
+            category: {
+              select: {
+                allowComments: true,
+                allowRating: true,
+                allowIndexing: true,
+              },
+            },
+          },
+        },
         outgoingLinks: {
-          where: { targetArticle: this.where({ viewerId }) },
+          where: {
+            targetArticle: this.where({ viewerId, hiddenCategoryIds }),
+          },
           orderBy: [{ position: 'asc' }, { createdAt: 'asc' }],
           select: {
             id: true,
@@ -233,10 +272,17 @@ export class PrismaNewsDeliveryRepository {
       shortDocumentJson: article.shortDocument
         ? JSON.stringify(article.shortDocument)
         : null,
-      allowComments: article.allowComments,
-      allowRating: article.allowRating,
+      // Category switches apply to every News item they hold.
+      allowComments:
+        article.allowComments &&
+        article.categories.every(({ category }) => category.allowComments),
+      allowRating:
+        article.allowRating &&
+        article.categories.every(({ category }) => category.allowRating),
       allowSharing: article.allowSharing,
-      allowIndexing: article.allowIndexing,
+      allowIndexing:
+        article.allowIndexing &&
+        article.categories.every(({ category }) => category.allowIndexing),
       related: article.outgoingLinks.flatMap((link) => {
         const date =
           link.targetArticle.displayPublishedAt ??
@@ -265,14 +311,24 @@ export class PrismaNewsDeliveryRepository {
     articleId: string,
     capability: 'comments' | 'rating',
     viewerId?: string,
+    hiddenCategoryIds?: readonly string[],
   ) {
     return transaction.newsArticle.findFirst({
       where: {
-        ...this.where({ viewerId }),
+        ...this.where({ viewerId, hiddenCategoryIds }),
         id: articleId,
         ...(capability === 'comments'
           ? { allowComments: true }
           : { allowRating: true }),
+        // A category switch turns the capability off for all of its News.
+        categories: {
+          none: {
+            category:
+              capability === 'comments'
+                ? { allowComments: false }
+                : { allowRating: false },
+          },
+        },
       },
       select: { interactionTargetId: true },
     });
@@ -313,6 +369,7 @@ export class PrismaNewsDeliveryRepository {
               },
             ]
           : []),
+        hiddenCategoryWhere(input.hiddenCategoryIds),
       ],
     };
   }

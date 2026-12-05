@@ -338,25 +338,25 @@ export function CommunityHubSettings({
   return (
     <div className="space-y-5">
       <header className="flex flex-wrap items-center gap-4">
-        <span className="flex size-14 items-center justify-center rounded-2xl bg-violet-600/25 text-violet-200">
+        <span className="flex size-14 items-center justify-center rounded-2xl bg-secondary text-link">
           <MessagesSquare className="size-7" aria-hidden="true" />
         </span>
         <div className="min-w-0 flex-1">
           <h1 className="text-3xl font-bold tracking-tight">Community Hub</h1>
-          <p className="text-sm text-slate-400">
+          <p className="text-sm text-muted-foreground">
             Керування форумом, спільнотою та взаємодією користувачів.
           </p>
         </div>
         <Link
           href="/community"
-          className="inline-flex h-10 items-center gap-2 rounded-lg border border-white/15 px-4 text-sm font-medium hover:border-violet-400"
+          className="inline-flex h-10 items-center gap-2 rounded-md border border-border px-4 text-sm font-medium hover:bg-secondary"
         >
           <ExternalLink className="size-4" aria-hidden="true" />
           Відкрити форум
         </Link>
         <Link
           href="/command-deck/gamification/xp-rules"
-          className="inline-flex h-10 items-center gap-2 rounded-lg border border-white/15 px-4 text-sm font-medium hover:border-violet-400"
+          className="inline-flex h-10 items-center gap-2 rounded-md border border-border px-4 text-sm font-medium hover:bg-secondary"
         >
           <Trophy className="size-4" aria-hidden="true" />
           Правила XP
@@ -365,7 +365,7 @@ export function CommunityHubSettings({
           type="button"
           onClick={save}
           disabled={!dirty || pending}
-          className="inline-flex h-10 items-center gap-2 rounded-lg bg-violet-600 px-4 text-sm font-semibold text-white hover:bg-violet-500 disabled:opacity-50"
+          className="inline-flex h-10 items-center gap-2 rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
         >
           <Check className="size-4" aria-hidden="true" />
           {pending ? "Зберігаємо…" : "Зберегти зміни"}
@@ -375,7 +375,7 @@ export function CommunityHubSettings({
         <p
           role="status"
           className={cn(
-            "rounded-lg px-3 py-2 text-sm",
+            "rounded-md px-3 py-2 text-sm",
             message === "Зміни збережено."
               ? "bg-emerald-500/10 text-emerald-200"
               : "bg-rose-500/10 text-rose-200",
@@ -395,16 +395,16 @@ export function CommunityHubSettings({
             {tiles.map(([label, value, hint, Icon]) => (
               <div
                 key={label}
-                className="flex items-center gap-3 rounded-xl border border-white/[0.07] bg-card p-4"
+                className="flex items-center gap-3 rounded-card border border-border bg-card p-4"
               >
-                <span className="flex size-11 items-center justify-center rounded-xl bg-violet-500/15 text-violet-200">
+                <span className="flex size-11 items-center justify-center rounded-card bg-secondary text-link">
                   <Icon className="size-5" aria-hidden="true" />
                 </span>
                 <div className="flex flex-col-reverse">
-                  <dt className="text-xs text-slate-400">
+                  <dt className="text-xs text-muted-foreground">
                     {label}
                     {hint ? (
-                      <span className="block text-[11px] text-slate-500">
+                      <span className="block text-[11px] text-muted-foreground">
                         {hint}
                       </span>
                     ) : null}
@@ -420,7 +420,7 @@ export function CommunityHubSettings({
               title="Структура форуму"
               icon={
                 <ListTree
-                  className="size-5 text-violet-300"
+                  className="size-5 text-link"
                   aria-hidden="true"
                 />
               }
@@ -435,7 +435,7 @@ export function CommunityHubSettings({
                           : new Set(categories.map(({ id }) => id)),
                       )
                     }
-                    className="inline-flex h-8 items-center gap-1 rounded-lg border border-white/10 px-2.5 text-xs text-slate-200 hover:border-violet-400"
+                    className="inline-flex h-8 items-center gap-1 rounded-md border border-border px-2.5 text-xs text-foreground hover:bg-secondary"
                   >
                     {expanded.size ? "Згорнути все" : "Розгорнути все"}
                     <ChevronDown className="size-3.5" aria-hidden="true" />
@@ -443,7 +443,7 @@ export function CommunityHubSettings({
                   <button
                     type="button"
                     onClick={() => setAdding(true)}
-                    className="inline-flex h-8 items-center gap-1 rounded-lg bg-violet-600 px-2.5 text-xs font-semibold text-white hover:bg-violet-500"
+                    className="inline-flex h-8 items-center gap-1 rounded-md bg-primary px-2.5 text-xs font-semibold text-primary-foreground hover:bg-primary/90"
                   >
                     <Plus className="size-3.5" aria-hidden="true" />
                     Додати розділ
@@ -454,7 +454,7 @@ export function CommunityHubSettings({
               <div className="-mx-4 -my-4 overflow-x-auto">
                 <table className="w-full min-w-[40rem] text-sm">
                   <thead>
-                    <tr className="text-xs text-slate-400">
+                    <tr className="text-xs text-muted-foreground">
                       <th className="px-4 py-2.5 text-left font-medium">
                         Розділ / Форум
                       </th>
@@ -569,7 +569,7 @@ export function CommunityHubSettings({
                 title={`Категорія: ${category.title}`}
                 icon={
                   <Folder
-                    className="size-5 text-violet-300"
+                    className="size-5 text-link"
                     aria-hidden="true"
                   />
                 }
@@ -591,7 +591,7 @@ export function CommunityHubSettings({
                   />
                   <div className="grid gap-3 sm:grid-cols-2">
                     <label className="space-y-1">
-                      <span className="text-xs text-slate-400">Видимість</span>
+                      <span className="text-xs text-muted-foreground">Видимість</span>
                       <select
                         className={field}
                         value={category.visibility}
@@ -647,12 +647,12 @@ export function CommunityHubSettings({
                 title="Оберіть розділ"
                 icon={
                   <Pencil
-                    className="size-5 text-violet-300"
+                    className="size-5 text-link"
                     aria-hidden="true"
                   />
                 }
               >
-                <p className="text-sm text-slate-400">
+                <p className="text-sm text-muted-foreground">
                   Натисніть на категорію чи форум у таблиці, щоб змінити його
                   налаштування.
                 </p>
@@ -665,7 +665,7 @@ export function CommunityHubSettings({
               title="Права доступу"
               icon={
                 <ShieldCheck
-                  className="size-5 text-violet-300"
+                  className="size-5 text-link"
                   aria-hidden="true"
                 />
               }
@@ -673,7 +673,7 @@ export function CommunityHubSettings({
                 forum ? (
                   <Link
                     href={`/command-deck/community-hub/sections/${forum.id}`}
-                    className="text-sm text-violet-300 hover:text-violet-200"
+                    className="text-sm text-link hover:text-link"
                   >
                     Керувати
                   </Link>
@@ -698,7 +698,7 @@ export function CommunityHubSettings({
                       setAccessDirty(true);
                     }}
                   />
-                  <p className="mt-2 text-xs text-slate-500">
+                  <p className="mt-2 text-xs text-muted-foreground">
                     {access?.source === "DEFAULT"
                       ? "Діють типові права платформи."
                       : access?.source === "CATEGORY" &&
@@ -710,7 +710,7 @@ export function CommunityHubSettings({
                   </p>
                 </>
               ) : (
-                <p className="text-sm text-slate-400">
+                <p className="text-sm text-muted-foreground">
                   Оберіть розділ у таблиці.
                 </p>
               )}
@@ -718,13 +718,13 @@ export function CommunityHubSettings({
             <Card
               title="Політика санкцій"
               icon={
-                <Scale className="size-5 text-violet-300" aria-hidden="true" />
+                <Scale className="size-5 text-link" aria-hidden="true" />
               }
               action={
                 <button
                   type="button"
                   onClick={() => setTab("sanctions")}
-                  className="text-sm text-violet-300 hover:text-violet-200"
+                  className="text-sm text-link hover:text-link"
                 >
                   Редагувати
                 </button>
@@ -733,27 +733,27 @@ export function CommunityHubSettings({
               <ul className="space-y-3 text-sm">
                 <li>
                   <p className="font-medium">Попередження → обмеження</p>
-                  <p className="text-xs text-slate-400">
+                  <p className="text-xs text-muted-foreground">
                     {policy.escalationWarningCount} попередження →{" "}
                     {policy.escalationReadOnlyDays} днів «Лише читання»
                   </p>
                 </li>
                 <li>
                   <p className="font-medium">Строк дії попередження</p>
-                  <p className="text-xs text-slate-400">
+                  <p className="text-xs text-muted-foreground">
                     {policy.warningLifetimeDays} днів
                   </p>
                 </li>
                 <li>
                   <p className="font-medium">Режим «Лише читання»</p>
-                  <p className="text-xs text-slate-400">
+                  <p className="text-xs text-muted-foreground">
                     Заборона створення тем і відповідей, до{" "}
                     {policy.readOnlyMaxDays} днів
                   </p>
                 </li>
                 <li>
                   <p className="font-medium">Ескалація порушень</p>
-                  <p className="text-xs text-slate-400">
+                  <p className="text-xs text-muted-foreground">
                     Автоматична, за повторні порушення
                   </p>
                 </li>
@@ -778,7 +778,7 @@ export function CommunityHubSettings({
       ) : tab === "sanctions" ? (
         <Card
           title="Політика санкцій"
-          icon={<Scale className="size-5 text-violet-300" aria-hidden="true" />}
+          icon={<Scale className="size-5 text-link" aria-hidden="true" />}
         >
           <div className="grid max-w-2xl gap-4 sm:grid-cols-2">
             <LabeledNumber
@@ -863,7 +863,7 @@ function Row({
   return (
     <tr
       className={cn(
-        "border-t border-white/[0.05]",
+        "border-t border-border",
         selected && "bg-violet-600/15",
       )}
     >
@@ -877,7 +877,7 @@ function Row({
               type="button"
               aria-label={open ? `Згорнути ${title}` : `Розгорнути ${title}`}
               onClick={onToggle}
-              className="text-slate-400 hover:text-white"
+              className="text-muted-foreground hover:text-foreground"
             >
               {open ? (
                 <ChevronDown className="size-4" aria-hidden="true" />
@@ -887,35 +887,35 @@ function Row({
             </button>
           ) : null}
           {depth === 0 ? (
-            <Folder className="size-4 text-slate-300" aria-hidden="true" />
+            <Folder className="size-4 text-foreground" aria-hidden="true" />
           ) : (
-            <Code2 className="size-4 text-violet-300" aria-hidden="true" />
+            <Code2 className="size-4 text-link" aria-hidden="true" />
           )}
           <button
             type="button"
             onClick={onSelect}
             className={cn(
-              "text-left hover:text-violet-200",
+              "text-left hover:text-link",
               depth === 0 && "font-semibold",
             )}
           >
             {title}
           </button>
           {count != null ? (
-            <span className="rounded-md bg-violet-500/20 px-1.5 text-[11px] text-violet-100">
+            <span className="rounded-md bg-violet-500/20 px-1.5 text-[11px] text-link">
               {count} {count === 1 ? "форум" : count < 5 ? "форуми" : "форумів"}
             </span>
           ) : null}
         </span>
       </td>
-      <td className="py-2 text-slate-300">{kind}</td>
+      <td className="py-2 text-foreground">{kind}</td>
       <td className="py-2">
         <span
           className={cn(
             "inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-xs",
             active
               ? "bg-emerald-500/15 text-emerald-300"
-              : "bg-white/[0.06] text-slate-400",
+              : "bg-secondary text-muted-foreground",
           )}
         >
           {active ? (
@@ -926,14 +926,14 @@ function Row({
           {active ? "Активний" : "Приховано"}
         </span>
       </td>
-      <td className="py-2 text-slate-300">{visibility}</td>
-      <td className="py-2 text-right text-slate-300">{position}</td>
+      <td className="py-2 text-foreground">{visibility}</td>
+      <td className="py-2 text-right text-foreground">{position}</td>
       <td className="py-2 pr-3 text-right">
         <button
           type="button"
           aria-label={`Редагувати ${title}`}
           onClick={onSelect}
-          className="rounded-md p-1 text-slate-400 hover:bg-white/[0.06] hover:text-white"
+          className="rounded-md p-1 text-muted-foreground hover:bg-secondary hover:text-foreground"
         >
           <Pencil className="size-4" aria-hidden="true" />
         </button>
@@ -962,14 +962,14 @@ function ForumPanel({
   return (
     <Card
       title={`Форум: ${forum.title}`}
-      icon={<Code2 className="size-5 text-violet-300" aria-hidden="true" />}
+      icon={<Code2 className="size-5 text-link" aria-hidden="true" />}
       action={
         <span
           className={cn(
             "rounded-md px-2 py-0.5 text-xs",
             forum.active
               ? "bg-emerald-500/15 text-emerald-300"
-              : "bg-white/[0.06] text-slate-400",
+              : "bg-secondary text-muted-foreground",
           )}
         >
           {forum.active ? "Активний" : "Приховано"}
@@ -982,19 +982,19 @@ function ForumPanel({
         </span>
         <Link
           href={`/command-deck/community-hub/sections/${forum.id}`}
-          className="rounded-md px-2.5 py-1 text-slate-300 hover:text-white"
+          className="rounded-md px-2.5 py-1 text-foreground hover:text-foreground"
         >
           Доступ і права
         </Link>
         <Link
           href={`/command-deck/community-hub/sections/${forum.id}?tab=content`}
-          className="rounded-md px-2.5 py-1 text-slate-300 hover:text-white"
+          className="rounded-md px-2.5 py-1 text-foreground hover:text-foreground"
         >
           Контент
         </Link>
         <Link
           href={`/command-deck/community-hub/sections/${forum.id}?tab=extra`}
-          className="rounded-md px-2.5 py-1 text-slate-300 hover:text-white"
+          className="rounded-md px-2.5 py-1 text-foreground hover:text-foreground"
         >
           Додатково
         </Link>
@@ -1015,7 +1015,7 @@ function ForumPanel({
         />
         <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_7rem]">
           <label className="space-y-1">
-            <span className="text-xs text-slate-400">Батьківський розділ</span>
+            <span className="text-xs text-muted-foreground">Батьківський розділ</span>
             <select
               className={field}
               value={parentValue}
@@ -1100,7 +1100,7 @@ export function LabeledInput({
 }) {
   return (
     <label className="block space-y-1">
-      <span className="text-xs text-slate-400">{label}</span>
+      <span className="text-xs text-muted-foreground">{label}</span>
       <input
         className={field}
         value={value}
@@ -1123,7 +1123,7 @@ export function LabeledNumber({
 }) {
   return (
     <label className="block space-y-1">
-      <span className="text-xs text-slate-400">{label}</span>
+      <span className="text-xs text-muted-foreground">{label}</span>
       <input
         type="number"
         min={min}
@@ -1148,7 +1148,7 @@ export function LabeledText({
 }) {
   return (
     <label className="block space-y-1">
-      <span className="text-xs text-slate-400">{label}</span>
+      <span className="text-xs text-muted-foreground">{label}</span>
       <textarea
         rows={3}
         maxLength={max}
@@ -1156,7 +1156,7 @@ export function LabeledText({
         value={value}
         onChange={(event) => onChange(event.target.value)}
       />
-      <span className="block text-right text-[11px] text-slate-500">
+      <span className="block text-right text-[11px] text-muted-foreground">
         {value.length} / {max}
       </span>
     </label>
@@ -1236,7 +1236,7 @@ function AddSectionDialog({
       aria-labelledby="add-section-title"
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
     >
-      <div className="w-full max-w-md space-y-4 rounded-xl border border-white/10 bg-card p-5">
+      <div className="w-full max-w-md space-y-4 rounded-card border border-border bg-card p-5">
         <div className="flex items-center">
           <h2 id="add-section-title" className="text-lg font-semibold">
             Додати розділ
@@ -1245,12 +1245,12 @@ function AddSectionDialog({
             type="button"
             aria-label="Закрити"
             onClick={onClose}
-            className="ml-auto text-slate-400 hover:text-white"
+            className="ml-auto text-muted-foreground hover:text-foreground"
           >
             <X className="size-5" aria-hidden="true" />
           </button>
         </div>
-        <div className="grid grid-cols-2 rounded-lg border border-white/10 p-0.5 text-sm">
+        <div className="grid grid-cols-2 rounded-md border border-border p-0.5 text-sm">
           {(["forum", "category"] as const).map((value) => (
             <button
               key={value}
@@ -1259,7 +1259,7 @@ function AddSectionDialog({
               onClick={() => setKind(value)}
               className={cn(
                 "h-9 rounded-md",
-                kind === value ? "bg-violet-600 text-white" : "text-slate-300",
+                kind === value ? "bg-violet-600 text-white" : "text-foreground",
               )}
             >
               {value === "forum" ? "Форум" : "Категорія"}
@@ -1274,7 +1274,7 @@ function AddSectionDialog({
         />
         {kind === "forum" ? (
           <label className="block space-y-1 text-sm">
-            <span className="text-xs text-slate-400">Де розмістити</span>
+            <span className="text-xs text-muted-foreground">Де розмістити</span>
             <select
               className={field}
               value={parent}
@@ -1297,7 +1297,7 @@ function AddSectionDialog({
             </select>
           </label>
         ) : null}
-        <p className="text-xs text-slate-500">
+        <p className="text-xs text-muted-foreground">
           Новий розділ створюється неактивним — увімкніть його, коли налаштуєте.
         </p>
         {error ? (
@@ -1309,7 +1309,7 @@ function AddSectionDialog({
           <button
             type="button"
             onClick={onClose}
-            className="h-10 rounded-lg border border-white/15 px-4 text-sm"
+            className="h-10 rounded-md border border-border px-4 text-sm"
           >
             Скасувати
           </button>
@@ -1317,7 +1317,7 @@ function AddSectionDialog({
             type="button"
             onClick={create}
             disabled={pending || !title.trim() || !slug.trim()}
-            className="h-10 rounded-lg bg-violet-600 px-4 text-sm font-semibold text-white disabled:opacity-50"
+            className="h-10 rounded-md bg-primary px-4 text-sm font-semibold text-white disabled:opacity-50"
           >
             {pending ? "Створюємо…" : "Створити"}
           </button>

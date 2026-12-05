@@ -83,6 +83,7 @@ describe('InteractionOwnerBindingsService', () => {
             interactionTargetId: 'target',
             articleId: 'article',
             viewer: 'AUTHENTICATED',
+            viewerId: 'viewer',
             capability,
           },
         ],

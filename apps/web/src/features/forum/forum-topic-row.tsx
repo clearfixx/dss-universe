@@ -44,7 +44,7 @@ const REPLIES = ["відповідь", "відповіді", "відповіде
 
 function StatusIcon({ topic }: { topic: Topic }) {
   if (topic.pinned)
-    return <Pin className="size-5 text-violet-300" aria-label="Закріплено" />;
+    return <Pin className="size-5 text-link" aria-label="Закріплено" />;
   if (topic.acceptedAnswerPostId)
     return (
       <CheckCircle2
@@ -53,15 +53,15 @@ function StatusIcon({ topic }: { topic: Topic }) {
       />
     );
   if (topic.state === "ARCHIVED")
-    return <Archive className="size-5 text-slate-400" aria-label="В архіві" />;
+    return <Archive className="size-5 text-muted-foreground" aria-label="В архіві" />;
   if (topic.state !== "OPEN")
     return <Lock className="size-5 text-amber-300" aria-label="Закрита" />;
   if (topic.kind === "QUESTION")
     return (
-      <HelpCircle className="size-5 text-slate-400" aria-label="Питання" />
+      <HelpCircle className="size-5 text-muted-foreground" aria-label="Питання" />
     );
   return (
-    <MessageSquare className="size-5 text-slate-400" aria-label="Обговорення" />
+    <MessageSquare className="size-5 text-muted-foreground" aria-label="Обговорення" />
   );
 }
 
@@ -79,7 +79,7 @@ export function ForumTopicRow({
   return (
     <li
       data-menu={menu ? true : undefined}
-      className="relative grid data-[menu]:pr-12 grid-cols-[0.5rem_1.5rem_minmax(0,1fr)] items-center gap-x-3 gap-y-1.5 border-b border-white/[0.06] px-3 py-2.5 last:border-b-0 hover:bg-white/[0.02] md:grid-cols-[0.5rem_1.5rem_minmax(0,1fr)_3.5rem_3.5rem_9.5rem] 2xl:grid-cols-[0.5rem_1.5rem_minmax(0,1fr)_minmax(0,10rem)_3rem_3rem_9rem]"
+      className="relative grid data-[menu]:pr-12 grid-cols-[0.5rem_1.5rem_minmax(0,1fr)] items-center gap-x-3 gap-y-1.5 border-b border-border px-3 py-2.5 last:border-b-0 hover:bg-secondary md:grid-cols-[0.5rem_1.5rem_minmax(0,1fr)_3.5rem_3.5rem_9.5rem] 2xl:grid-cols-[0.5rem_1.5rem_minmax(0,1fr)_minmax(0,10rem)_3rem_3rem_9rem]"
     >
       <span
         className={`size-2 rounded-full ${unread ? "bg-violet-400" : ""}`}
@@ -89,14 +89,14 @@ export function ForumTopicRow({
       <div className="min-w-0">
         <Link
           href={`/community/forum/topics/${topic.id}`}
-          className={`block truncate after:absolute after:inset-0 hover:text-violet-200 ${
-            unread ? "font-semibold text-white" : "text-slate-100"
+          className={`block truncate after:absolute after:inset-0 hover:text-link ${
+            unread ? "font-semibold text-white" : "text-foreground"
           }`}
         >
           {topic.title}
         </Link>
-        <span className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[11px] text-slate-500">
-          <span className="rounded bg-white/[0.06] px-1.5 py-px text-slate-300">
+        <span className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[11px] text-muted-foreground">
+          <span className="rounded bg-secondary px-1.5 py-px text-foreground">
             {topic.kind === "QUESTION" ? "Питання" : "Обговорення"}
           </span>
           <span className="md:hidden">
@@ -109,27 +109,27 @@ export function ForumTopicRow({
         {topic.tags.slice(0, 3).map((tag) => (
           <li
             key={tag.id}
-            className="truncate rounded bg-white/[0.05] px-1.5 py-0.5 text-[11px] text-slate-300"
+            className="truncate rounded bg-secondary px-1.5 py-0.5 text-[11px] text-foreground"
           >
             {tag.label}
           </li>
         ))}
         {topic.tags.length > 3 ? (
-          <li className="rounded bg-white/[0.05] px-1.5 py-0.5 text-[11px] text-slate-400">
+          <li className="rounded bg-secondary px-1.5 py-0.5 text-[11px] text-muted-foreground">
             +{topic.tags.length - 3}
           </li>
         ) : null}
       </ul>
       <span
-        className="hidden items-center gap-1 text-sm text-slate-300 md:flex"
+        className="hidden items-center gap-1 text-sm text-foreground md:flex"
         title="Відповіді"
       >
-        <MessageSquare className="size-4 text-slate-400" aria-hidden="true" />
+        <MessageSquare className="size-4 text-muted-foreground" aria-hidden="true" />
         {forumCount(replies)}
         <span className="sr-only">відповідей</span>
       </span>
       <span
-        className="hidden items-center gap-1 text-sm text-slate-400 md:flex"
+        className="hidden items-center gap-1 text-sm text-muted-foreground md:flex"
         title="Перегляди"
       >
         <Eye className="size-4" aria-hidden="true" />
@@ -139,10 +139,10 @@ export function ForumTopicRow({
       <span className="hidden min-w-0 items-center gap-2 md:flex">
         <ForumAvatar member={last} className="size-8 text-[11px]" />
         <span className="min-w-0 text-xs">
-          <span className="block truncate text-slate-200">
+          <span className="block truncate text-foreground">
             {forumMemberName(last)}
           </span>
-          <span className="block truncate text-slate-500">
+          <span className="block truncate text-muted-foreground">
             {forumAgo(topic.lastPostAt)}
           </span>
         </span>

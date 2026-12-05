@@ -91,13 +91,13 @@ export function ForumTrashTable({
       {message ? (
         <p
           role="status"
-          className="rounded-lg bg-white/[0.04] px-3 py-2 text-sm text-slate-200"
+          className="rounded-md bg-secondary px-3 py-2 text-sm text-foreground"
         >
           {message}
         </p>
       ) : null}
-      <div className="overflow-hidden rounded-xl border border-white/[0.07] bg-card">
-        <div className="hidden grid-cols-[2.5rem_minmax(0,1fr)_12rem_13rem_6rem] items-center gap-3 border-b border-white/[0.07] px-3 py-2.5 text-xs text-slate-400 md:grid">
+      <div className="overflow-hidden rounded-card border border-border bg-card">
+        <div className="hidden grid-cols-[2.5rem_minmax(0,1fr)_12rem_13rem_6rem] items-center gap-3 border-b border-border px-3 py-2.5 text-xs text-muted-foreground md:grid">
           <input
             type="checkbox"
             aria-label="Вибрати всі"
@@ -107,7 +107,7 @@ export function ForumTrashTable({
                 allSelected ? new Set() : new Set(items.map(({ id }) => id)),
               )
             }
-            className="size-4 accent-violet-500"
+            className="size-4 accent-primary"
           />
           <span>Тема</span>
           <span>Розділ</span>
@@ -121,7 +121,7 @@ export function ForumTrashTable({
               <li
                 key={topic.id}
                 className={cn(
-                  "grid grid-cols-[2.5rem_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 border-b border-white/[0.05] px-3 py-3 last:border-b-0 md:grid-cols-[2.5rem_minmax(0,1fr)_12rem_13rem_6rem]",
+                  "grid grid-cols-[2.5rem_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 border-b border-border px-3 py-3 last:border-b-0 md:grid-cols-[2.5rem_minmax(0,1fr)_12rem_13rem_6rem]",
                   selected.has(topic.id) && "bg-primary/10",
                 )}
               >
@@ -130,16 +130,16 @@ export function ForumTrashTable({
                   aria-label={`Вибрати «${topic.title}»`}
                   checked={selected.has(topic.id)}
                   onChange={() => toggle(topic.id)}
-                  className="size-4 accent-violet-500"
+                  className="size-4 accent-primary"
                 />
                 <div className="min-w-0">
                   <Link
                     href={`/community/forum/topics/${topic.id}`}
-                    className="block truncate font-medium text-white hover:text-violet-200"
+                    className="block truncate font-medium text-white hover:text-link"
                   >
                     {topic.title}
                   </Link>
-                  <span className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-slate-500">
+                  <span className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
                     <span className="inline-flex items-center gap-1">
                       <MessageSquare className="size-3.5" aria-hidden="true" />
                       {replies}
@@ -160,7 +160,7 @@ export function ForumTrashTable({
                       </span>
                     ) : null}
                     {topic.trashComment ? (
-                      <span className="w-full text-slate-400">
+                      <span className="w-full text-muted-foreground">
                         «{topic.trashComment}»
                       </span>
                     ) : null}
@@ -170,7 +170,7 @@ export function ForumTrashTable({
                     </span>
                   </span>
                 </div>
-                <span className="hidden truncate text-sm text-slate-300 md:block">
+                <span className="hidden truncate text-sm text-foreground md:block">
                   {sections[topic.forumId] ?? "—"}
                 </span>
                 <span className="hidden min-w-0 items-center gap-2 md:flex">
@@ -181,12 +181,12 @@ export function ForumTrashTable({
                     />
                   ) : null}
                   <span className="min-w-0 text-xs">
-                    <span className="block truncate text-slate-200">
+                    <span className="block truncate text-foreground">
                       {topic.trashedBy
                         ? forumMemberName(topic.trashedBy)
                         : "Невідомо"}
                     </span>
-                    <span className="block text-slate-500">
+                    <span className="block text-muted-foreground">
                       {topic.trashedAt ? forumAgo(topic.trashedAt) : "—"}
                     </span>
                   </span>
@@ -198,7 +198,7 @@ export function ForumTrashTable({
                     onClick={() => restore([topic.id])}
                     title="Відновити"
                     aria-label={`Відновити «${topic.title}»`}
-                    className="flex size-9 items-center justify-center rounded-lg border border-white/10 text-slate-200 hover:border-violet-400 disabled:opacity-50"
+                    className="flex size-9 items-center justify-center rounded-md border border-border text-foreground hover:bg-secondary disabled:opacity-50"
                   >
                     <RotateCcw className="size-4" aria-hidden="true" />
                   </button>
@@ -209,7 +209,7 @@ export function ForumTrashTable({
                       onClick={() => setPurging([topic.id])}
                       title="Видалити остаточно"
                       aria-label={`Видалити остаточно «${topic.title}»`}
-                      className="flex size-9 items-center justify-center rounded-lg border border-rose-500/30 text-rose-200 hover:bg-rose-500/10 disabled:opacity-50"
+                      className="flex size-9 items-center justify-center rounded-md border border-rose-500/30 text-rose-200 hover:bg-rose-500/10 disabled:opacity-50"
                     >
                       <Trash2 className="size-4" aria-hidden="true" />
                     </button>
@@ -221,13 +221,13 @@ export function ForumTrashTable({
         </ul>
       </div>
 
-      <div className="flex flex-wrap items-center gap-3 rounded-xl border border-white/[0.07] bg-card px-4 py-3">
-        <span className="text-sm text-slate-300">Вибрано: {selected.size}</span>
+      <div className="flex flex-wrap items-center gap-3 rounded-card border border-border bg-card px-4 py-3">
+        <span className="text-sm text-foreground">Вибрано: {selected.size}</span>
         <button
           type="button"
           disabled={pending || selected.size === 0}
           onClick={() => restore([...selected])}
-          className="inline-flex h-10 items-center gap-2 rounded-lg border border-white/15 px-4 text-sm font-medium text-white hover:border-violet-400 disabled:opacity-50"
+          className="inline-flex h-10 items-center gap-2 rounded-md border border-border px-4 text-sm font-medium text-white hover:bg-secondary disabled:opacity-50"
         >
           <RotateCcw className="size-4" aria-hidden="true" />
           {pending ? "Відновлюємо…" : "Відновити вибрані"}
@@ -237,13 +237,13 @@ export function ForumTrashTable({
             type="button"
             disabled={pending || selected.size === 0}
             onClick={() => setPurging([...selected])}
-            className="inline-flex h-10 items-center gap-2 rounded-lg border border-rose-500/40 px-4 text-sm font-medium text-rose-200 hover:bg-rose-500/10 disabled:opacity-50"
+            className="inline-flex h-10 items-center gap-2 rounded-md border border-rose-500/40 px-4 text-sm font-medium text-rose-200 hover:bg-rose-500/10 disabled:opacity-50"
           >
             <Trash2 className="size-4" aria-hidden="true" />
             Видалити остаточно
           </button>
         ) : (
-          <span className="text-xs text-slate-500">
+          <span className="text-xs text-muted-foreground">
             Остаточно видаляє лише власник платформи.
           </span>
         )}

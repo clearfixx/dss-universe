@@ -27,6 +27,8 @@ export enum NewsEditorialActionModel {
   SCHEDULED = 'SCHEDULED',
   SCHEDULE_CANCELLED = 'SCHEDULE_CANCELLED',
   PUBLISHED = 'PUBLISHED',
+  UNPUBLISHED = 'UNPUBLISHED',
+  ARCHIVED = 'ARCHIVED',
 }
 
 registerEnumType(NewsArticleStatusModel, { name: 'NewsArticleStatus' });

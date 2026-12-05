@@ -172,7 +172,7 @@ export function ForumTopicComposer({
   }
 
   const field =
-    "w-full rounded-lg border border-white/[0.09] bg-background px-3 py-2.5 text-sm text-white outline-none placeholder:text-slate-500 focus:border-violet-400";
+    "w-full rounded-md border border-input bg-field px-3 py-2.5 text-sm text-foreground outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40";
   const required = (
     <span className="text-rose-400" aria-hidden="true">
       {" "}
@@ -182,7 +182,7 @@ export function ForumTopicComposer({
 
   return (
     <form
-      className="space-y-4 rounded-xl border border-white/[0.07] bg-card p-4 sm:p-5"
+      className="space-y-4 rounded-card border border-border bg-card p-4 sm:p-5"
       onSubmit={(event) => {
         event.preventDefault();
         if (!invalid) submit();
@@ -212,7 +212,7 @@ export function ForumTopicComposer({
           <legend className="mb-1.5 font-semibold text-white">
             Тип теми{required}
           </legend>
-          <div className="grid grid-cols-2 rounded-lg border border-white/[0.09] bg-background p-0.5">
+          <div className="grid grid-cols-2 rounded-md border border-border bg-background p-0.5">
             {(
               [
                 ["QUESTION", "Питання", HelpCircle],
@@ -221,10 +221,10 @@ export function ForumTopicComposer({
             ).map(([value, label, Icon]) => (
               <label
                 key={value}
-                className={`flex h-9 cursor-pointer items-center justify-center gap-2 rounded-md text-sm font-medium transition has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-violet-400 ${
+                className={`flex h-9 cursor-pointer items-center justify-center gap-2 rounded-md text-sm font-medium transition motion-reduce:transition-none has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring ${
                   kind === value
-                    ? "bg-violet-600 text-white"
-                    : "text-slate-300 hover:text-white"
+                    ? "bg-primary text-primary-foreground"
+                    : "text-foreground hover:text-white"
                 }`}
               >
                 <input
@@ -255,7 +255,7 @@ export function ForumTopicComposer({
           placeholder="Коротко й зрозуміло: про що тема"
           required
         />
-        <span className="block text-right text-xs text-slate-500">
+        <span className="block text-right text-xs text-muted-foreground">
           {title.length} / {MAX_TITLE}
         </span>
       </label>
@@ -276,7 +276,7 @@ export function ForumTopicComposer({
           ariaLabel="Перший допис теми"
         />
         {section ? (
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-muted-foreground">
             {section.allowsGatedContent
               ? "Прихований блок можна додати з панелі редактора."
               : "Приховані блоки в цьому розділі вимкнені."}
@@ -287,7 +287,7 @@ export function ForumTopicComposer({
       {available.length ? (
         <fieldset className="space-y-1.5 text-sm">
           <legend className="mb-1.5 font-semibold text-white">Теги</legend>
-          <div className="flex flex-wrap gap-1.5 rounded-lg border border-white/[0.09] bg-background p-1.5">
+          <div className="flex flex-wrap gap-1.5 rounded-md border border-border bg-background p-1.5">
             {available.map((tag) => {
               const on = tagIds.includes(tag.id);
               return (
@@ -303,10 +303,10 @@ export function ForumTopicComposer({
                         : [...tagIds, tag.id],
                     )
                   }
-                  className={`rounded-md px-2.5 py-1 text-xs transition disabled:opacity-40 ${
+                  className={`rounded-md px-2.5 py-1 text-xs transition motion-reduce:transition-none disabled:opacity-40 ${
                     on
-                      ? "bg-violet-600 text-white"
-                      : "bg-white/[0.05] text-slate-300 hover:bg-white/[0.1]"
+                      ? "bg-primary text-primary-foreground"
+                      : "bg-secondary text-foreground hover:bg-secondary"
                   }`}
                 >
                   #{tag.label}
@@ -314,14 +314,14 @@ export function ForumTopicComposer({
               );
             })}
           </div>
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-muted-foreground">
             Оберіть теги з доступного переліку для цього розділу (до {MAX_TAGS}
             ).
           </p>
         </fieldset>
       ) : null}
 
-      <section className="rounded-xl border border-white/[0.07] bg-white/[0.015] p-4">
+      <section className="rounded-card border border-border bg-secondary p-4">
         <div className="flex items-center gap-3">
           <button
             type="button"
@@ -330,7 +330,7 @@ export function ForumTopicComposer({
             aria-label="Додати опитування"
             onClick={() => setPollOn(!pollOn)}
             className={`relative h-5 w-9 shrink-0 rounded-full transition ${
-              pollOn ? "bg-violet-600" : "bg-white/15"
+              pollOn ? "bg-violet-600" : "bg-secondary"
             }`}
           >
             <span
@@ -375,7 +375,7 @@ export function ForumTopicComposer({
                         setOptions(options.filter((_, i) => i !== index))
                       }
                       aria-label={`Прибрати варіант ${index + 1}`}
-                      className="rounded-lg px-2 text-slate-400 hover:bg-white/[0.05] hover:text-rose-300"
+                      className="rounded-md px-2 text-muted-foreground hover:bg-secondary hover:text-rose-300"
                     >
                       <Trash2 className="size-4" aria-hidden="true" />
                     </button>
@@ -386,15 +386,15 @@ export function ForumTopicComposer({
                 <button
                   type="button"
                   onClick={() => setOptions([...options, ""])}
-                  className="inline-flex items-center gap-1 text-sm text-violet-300 hover:text-violet-200"
+                  className="inline-flex items-center gap-1 text-sm text-link hover:text-link"
                 >
                   <Plus className="size-4" aria-hidden="true" />
                   Додати варіант
                 </button>
               ) : null}
             </div>
-            <fieldset className="space-y-2 text-sm md:border-l md:border-white/[0.07] md:pl-4">
-              <legend className="mb-2 font-medium text-slate-300">
+            <fieldset className="space-y-2 text-sm md:border-l md:border-border md:pl-4">
+              <legend className="mb-2 font-medium text-foreground">
                 Тип опитування
               </legend>
               <label className="flex items-start gap-2">
@@ -403,7 +403,7 @@ export function ForumTopicComposer({
                   name="poll-visibility"
                   checked={!anonymous}
                   onChange={() => setAnonymous(false)}
-                  className="mt-1 accent-violet-500"
+                  className="mt-1 accent-primary"
                 />
                 Відкрите (видно, хто голосував)
               </label>
@@ -413,11 +413,11 @@ export function ForumTopicComposer({
                   name="poll-visibility"
                   checked={anonymous}
                   onChange={() => setAnonymous(true)}
-                  className="mt-1 accent-violet-500"
+                  className="mt-1 accent-primary"
                 />
                 Анонімне
               </label>
-              <p className="pt-1 text-xs text-slate-500">
+              <p className="pt-1 text-xs text-muted-foreground">
                 Без дедлайну; голос не можна змінити.
               </p>
             </fieldset>
@@ -425,18 +425,18 @@ export function ForumTopicComposer({
         ) : null}
       </section>
 
-      <div className="flex flex-wrap items-center gap-3 border-t border-white/[0.07] pt-4">
+      <div className="flex flex-wrap items-center gap-3 border-t border-border pt-4">
         {error ? (
           <p role="alert" className="text-sm text-rose-300">
             {error}
           </p>
         ) : (
-          <p className="text-xs text-slate-500">Кулдаун між дописами: 60 с.</p>
+          <p className="text-xs text-muted-foreground">Кулдаун між дописами: 60 с.</p>
         )}
         <div className="ml-auto flex flex-wrap gap-2">
           <Link
             href={section ? `/community/forum/${section.id}` : "/community"}
-            className="inline-flex h-10 items-center rounded-lg border border-white/15 px-4 text-sm font-medium text-slate-200 hover:border-violet-400"
+            className="inline-flex h-10 items-center rounded-md border border-border px-4 text-sm font-medium text-foreground hover:bg-secondary"
           >
             Скасувати
           </Link>

@@ -33,7 +33,7 @@ import type { ForumResult } from "./forum-errors";
 export type ForumDialogField = Readonly<{
   name: string;
   label: string;
-  kind?: "text" | "textarea" | "select";
+  kind?: "text" | "textarea" | "select" | "date";
   placeholder?: string;
   required?: boolean;
   options?: ReadonlyArray<{ value: string; label: string }>;
@@ -99,7 +99,7 @@ export function ForumActionDialog({
   }
 
   const input =
-    "w-full rounded-lg border border-white/10 bg-slate-950 px-3 py-2 text-sm text-white outline-none focus:border-violet-400";
+    "w-full rounded-md border border-border bg-slate-950 px-3 py-2 text-sm text-white outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40";
 
   return (
     <>
@@ -115,7 +115,7 @@ export function ForumActionDialog({
           <div className="space-y-3">
             {fields.map((field) => (
               <label key={field.name} className="block space-y-1.5 text-sm">
-                <span className="text-slate-300">
+                <span className="text-foreground">
                   {field.label}
                   {field.required ? " *" : ""}
                 </span>
@@ -145,6 +145,7 @@ export function ForumActionDialog({
                   </select>
                 ) : (
                   <input
+                    type={field.kind === "date" ? "date" : "text"}
                     className={input}
                     placeholder={field.placeholder}
                     value={values[field.name] ?? ""}
@@ -154,7 +155,7 @@ export function ForumActionDialog({
                   />
                 )}
                 {field.hint ? (
-                  <span className="block text-xs text-slate-500">
+                  <span className="block text-xs text-muted-foreground">
                     {field.hint}
                   </span>
                 ) : null}

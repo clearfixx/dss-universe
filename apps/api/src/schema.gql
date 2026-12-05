@@ -161,6 +161,23 @@ type ActivityFeedVisit {
   visitedAt: String!
 }
 
+type AdminAuditPage {
+  items: [AdminAuditRecord!]!
+  limit: Int!
+  page: Int!
+  total: Int!
+  totalPages: Int!
+}
+
+type AdminAuditRecord {
+  action: String!
+  actorId: String
+  id: ID!
+  metadata: String
+  occurredAt: String!
+  reason: String
+}
+
 type AdminStaticPage {
   description: String!
   documentJson: String!
@@ -171,6 +188,96 @@ type AdminStaticPage {
   slug: String!
   title: String!
   updatedAt: DateTime!
+}
+
+type AdminUserAchievementAward {
+  awardId: ID!
+  awardedAt: String!
+  kind: String!
+  name: String!
+  reason: String!
+  revoked: Boolean!
+}
+
+type AdminUserActiveSession {
+  createdAt: String!
+  expiresAt: String!
+  id: ID!
+  ipAddress: String
+  userAgent: String
+}
+
+type AdminUserDetail {
+  activeSessions: [AdminUserActiveSession!]!
+  authVersion: Int!
+  avatarUrl: String
+  bio: String
+  coverUrl: String
+  createdAt: String!
+  deactivatedAt: String
+  displayName: String
+  email: String!
+  emailVerifiedAt: String
+  followerCount: Int!
+  followingCount: Int!
+  id: ID!
+  interests: [String!]!
+  isOnline: Boolean!
+  lastSeenAt: String
+  lastSession: AdminUserLastSession
+  location: String
+  loginFailedAttempts: Int!
+  loginLockedUntil: String
+  roles: [String!]!
+  status: String!
+  technologies: [String!]!
+  twoFactorEnabled: Boolean!
+  updatedAt: String!
+  username: String!
+  website: String
+}
+
+type AdminUserGamification {
+  achievements: [AdminUserAchievementAward!]!
+  communityPoints: Int!
+  level: Int!
+  reputation: Int!
+  titles: [AdminUserTitleGrant!]!
+}
+
+type AdminUserLastSession {
+  ipAddress: String
+  userAgent: String
+}
+
+type AdminUserRow {
+  avatarUrl: String
+  createdAt: String!
+  displayName: String
+  id: ID!
+  isOnline: Boolean!
+  lastSeenAt: String
+  lastSession: AdminUserLastSession
+  roles: [String!]!
+  status: String!
+  username: String!
+}
+
+type AdminUserTitleGrant {
+  badge: String!
+  color: String!
+  grantId: ID!
+  grantedAt: String!
+  name: String!
+  selected: Boolean!
+}
+
+type AdminUsersPage {
+  items: [AdminUserRow!]!
+  limit: Int!
+  page: Int!
+  total: Int!
+  totalPages: Int!
 }
 
 type ApiInfo {
@@ -288,6 +395,10 @@ input BookmarksPageInput {
 input CastPollBallotInput {
   optionIds: [ID!]!
   pollId: ID!
+}
+
+input ChangeAdminUserEmailInput {
+  email: String!
 }
 
 input ChangeEmailInput {
@@ -1890,6 +2001,26 @@ type LogoutResultModel {
   success: Boolean!
 }
 
+type ManagedNewsCategory {
+  accessMode: NewsCategoryAccessMode!
+  allowedPostTypes: [NewsPostType!]!
+  articleCount: Int!
+  audienceKeys: [String!]!
+  bannerMediaId: ID
+  childCount: Int!
+  createdAt: DateTime!
+  description: String
+  icon: String
+  id: ID!
+  name: String!
+  parentId: ID
+  seo: NewsCategorySeo!
+  slug: String!
+  sortOrder: Int!
+  switches: NewsCategorySwitches!
+  updatedAt: DateTime!
+}
+
 type ManagedNewsPin {
   articleId: ID!
   categoryId: ID
@@ -2168,6 +2299,7 @@ type Mutation {
   approveForumSubmission(id: ID!): ID!
   approveNews(input: NewsDecisionInput!): NewsEditorialTransition!
   archiveForumTopic(topicId: ID!): ForumTopic!
+  archiveNews(articleId: ID!): NewsEditorialTransition!
   archiveResearchPage(input: ResearchLifecycleInput!): Boolean!
   assignForumCategoryModerator(categoryId: ID!, moderatorId: ID!): ForumModeratorAssignment!
 
@@ -2180,6 +2312,7 @@ type Mutation {
   blockUser(userId: ID!): UserBlockResult!
   cancelNewsSchedule(input: NewsDecisionInput!): NewsEditorialTransition!
   castPollBallot(input: CastPollBallotInput!): Poll!
+  changeAdminUserEmail(input: ChangeAdminUserEmailInput!, userId: ID!): Boolean!
   changeViewerEmail(input: ChangeEmailInput!): LogoutResultModel!
   changeViewerPassword(input: ChangePasswordInput!): LogoutResultModel!
   clearForumAcceptedAnswer(topicId: ID!): ForumTopic!
@@ -2198,6 +2331,7 @@ type Mutation {
   createForumTag(forumId: ID!, input: ForumTagInput!): ForumTag!
   createForumTopic(input: CreateForumTopicInput!): ForumTopicCreated!
   createModerationAnnotation(input: CreateModerationAnnotationInput!): ModerationAnnotation!
+  createNewsCategory(input: NewsCategoryInput!): ManagedNewsCategory!
   createNewsDraft(input: CreateNewsDraftInput!): NewsEditorialArticle!
   createProfileWallPost(input: CreateWallPostInput!): ProfileWallPost!
   createResearchCategory(input: ResearchCreateCategoryInput!): ResearchCategoryEntry!
@@ -2336,6 +2470,7 @@ type Mutation {
   scheduleNews(input: ScheduleNewsInput!): NewsEditorialTransition!
   selectCustomTitle(grantId: ID!): UserTitleGrant!
   selfPublishResearchDraft(input: ResearchSubmitInput!): ResearchRevisionReceipt!
+  setAdminUserPassword(input: SetAdminUserPasswordInput!, userId: ID!): Boolean!
   setForumAutoHideThreshold(threshold: Int!): Int!
 
   """Returns whether the post is saved afterwards."""
@@ -2346,6 +2481,7 @@ type Mutation {
   setForumTopicPinned(pinned: Boolean!, topicId: ID!): ForumTopic!
   setForumTopicTags(tagIds: [ID!]!, topicId: ID!): ForumTopic!
   setForumTrashRetention(days: Int!): ForumTrashRetention!
+  setNewsArticleAuthor(articleId: ID!, authorId: ID!): NewsEditorialArticle!
   setNewsPin(input: SetNewsPinInput!): ManagedNewsPin!
   setReaction(input: SetReactionInput!): SetReactionPayload!
   setResearchEditProtection(level: ResearchEditProtection!, pageId: ID!): ResearchEditPolicy!
@@ -2375,9 +2511,11 @@ type Mutation {
   unfollowForum(forumId: ID!): Boolean!
   unfollowUser(userId: ID!): UserSocialGraphSummary!
   unlinkNewsDiscussion(articleId: ID!): Boolean!
+  unpublishNews(articleId: ID!): NewsEditorialTransition!
   unpublishStaticPage(id: ID!): AdminStaticPage!
   unsubscribeForumTopic(topicId: ID!): Boolean!
   unsubscribeResearchTarget(targetId: ID!, targetType: ResearchSubscriptionTargetType!): Boolean!
+  updateAdminUser(id: ID!, input: UpdateAdminUserInput!): AdminUserDetail!
   updateBirthday(input: BirthdayInput!): BirthdaySettings!
   updateCommunityEvent(id: ID!, input: CommunityEventInput!): CommunityEvent!
   updateCommunityMission(id: ID!, input: CommunityMissionInput!): CommunityMission!
@@ -2392,6 +2530,7 @@ type Mutation {
   updateForumTag(input: ForumTagInput!, tagId: ID!): ForumTag!
   updateLevelDefinition(input: UpdateLevelDefinitionInput!): LevelDefinition!
   updateModerationSanctionPolicy(input: ModerationSanctionPolicyInput!): ModerationSanctionPolicy!
+  updateNewsCategory(id: ID!, input: NewsCategoryInput!): ManagedNewsCategory!
   updateNewsSettings(input: UpdateNewsSettingsInput!): NewsSettings!
   updatePlatformAppearance(activeShellVariant: ShellVariant!): PlatformAppearance!
   updateReputationPolicy(input: UpdateReputationPolicyInput!): ReputationPolicy!
@@ -2432,11 +2571,35 @@ type NewsAttachment {
   size: Int!
 }
 
+type NewsAudienceOption {
+  key: String!
+  label: String!
+}
+
+type NewsAudienceOptions {
+  groups: [NewsAudienceOption!]!
+  roles: [NewsAudienceOption!]!
+}
+
 type NewsAuthor {
   avatarUrl: String
   displayName: String
   id: ID!
   username: String!
+}
+
+type NewsAuthorCandidate {
+  displayName: String
+  id: ID!
+  username: String!
+}
+
+type NewsAuthorCandidatePage {
+  items: [NewsAuthorCandidate!]!
+  page: Int!
+  pageSize: Int!
+  total: Int!
+  totalPages: Int!
 }
 
 input NewsBrowseInput {
@@ -2451,6 +2614,26 @@ input NewsBrowseInput {
   tagSlug: String
 }
 
+enum NewsCategoryAccessMode {
+  PUBLIC
+  RESTRICTED
+}
+
+input NewsCategoryInput {
+  accessMode: NewsCategoryAccessMode!
+  allowedPostTypes: [NewsPostType!]!
+  audienceKeys: [String!]!
+  bannerMediaId: ID
+  description: String
+  icon: String
+  name: String!
+  parentId: ID
+  seo: NewsCategorySeoInput!
+  slug: String!
+  sortOrder: Int!
+  switches: NewsCategorySwitchesInput!
+}
+
 type NewsCategoryOption {
   allowedPostTypes: [NewsPostType!]!
   id: ID!
@@ -2458,11 +2641,53 @@ type NewsCategoryOption {
   slug: String!
 }
 
+type NewsCategoryPublicMeta {
+  allowIndexing: Boolean!
+  icon: String
+  name: String!
+  seo: NewsCategorySeo!
+  slug: String!
+}
+
+type NewsCategorySeo {
+  description: String
+  keywords: String
+  ogDescription: String
+  ogImageMediaId: ID
+  ogTitle: String
+  title: String
+}
+
+input NewsCategorySeoInput {
+  description: String
+  keywords: String
+  ogDescription: String
+  ogImageMediaId: ID
+  ogTitle: String
+  title: String
+}
+
 type NewsCategorySummary {
   icon: String
   id: ID!
   name: String!
   slug: String!
+}
+
+type NewsCategorySwitches {
+  active: Boolean!
+  allowComments: Boolean!
+  allowIndexing: Boolean!
+  allowRating: Boolean!
+  searchable: Boolean!
+}
+
+input NewsCategorySwitchesInput {
+  active: Boolean!
+  allowComments: Boolean!
+  allowIndexing: Boolean!
+  allowRating: Boolean!
+  searchable: Boolean!
 }
 
 type NewsComment {
@@ -2506,11 +2731,13 @@ type NewsEditorialAccess {
 
 enum NewsEditorialAction {
   APPROVED
+  ARCHIVED
   CHANGES_REQUESTED
   PUBLISHED
   SCHEDULED
   SCHEDULE_CANCELLED
   SUBMITTED
+  UNPUBLISHED
 }
 
 type NewsEditorialArticle {
@@ -2520,6 +2747,7 @@ type NewsEditorialArticle {
   allowSharing: Boolean!
   approvedAt: DateTime
   approvedVersion: Int
+  author: NewsAuthor!
   authorId: ID!
   availableActions: [String!]!
   categoryId: ID
@@ -2533,6 +2761,7 @@ type NewsEditorialArticle {
   interactionTargetId: ID!
   language: String!
   postType: NewsPostType!
+  primaryCategory: NewsCategorySummary
   publishedAt: DateTime
   scheduledFor: DateTime
   shortDocumentJson: String
@@ -2847,6 +3076,10 @@ type Query {
   adminPlatformAppearance: PlatformAppearance!
   adminStaticPage(id: ID!): AdminStaticPage!
   adminStaticPages: [AdminStaticPage!]!
+  adminUser(id: ID!): AdminUserDetail!
+  adminUserAuditLog(pagination: UsersPageInput, userId: ID!): AdminAuditPage!
+  adminUserGamification(userId: ID!): AdminUserGamification!
+  adminUsers(pagination: UsersPageInput): AdminUsersPage!
   apiInfo: ApiInfo!
   banAppealFileAccess(appealId: ID!, fileId: ID!): BanAppealFileAccess!
   banAppealState(ticket: String!): BanAppealState!
@@ -2964,6 +3197,7 @@ type Query {
   levelDefinitions: [LevelDefinition!]!
   levelHistory(pagination: LevelHistoryPageInput, userId: ID!): LevelTransitionHistory!
   levelProgress(userId: ID!): LevelProgress!
+  managedNewsCategories: [ManagedNewsCategory!]!
   mediaAccessUrl(mediaId: ID!, variantName: String!): MediaAccess!
   mediaLibrary(input: MediaLibraryInput): MediaLibraryConnection!
   mediaLibraryMetrics: MediaLibraryMetrics!
@@ -2991,8 +3225,12 @@ type Query {
   myUnreadResearchReviewCount: Int!
   myUnreadResearchSubscriptionCount: Int!
   news(input: NewsBrowseInput): NumberedNewsPage!
+  newsAuthorCandidates(page: Int! = 1, pageSize: Int! = 10, term: String): NewsAuthorCandidatePage!
+  newsAuthorsByIds(ids: [ID!]!): [NewsAuthorCandidate!]!
   newsCalendar(from: DateTime!, to: DateTime!): [NewsEditorialArticle!]!
   newsCategories: [NewsCategoryOption!]!
+  newsCategoryAudienceOptions: NewsAudienceOptions!
+  newsCategoryMeta(slug: String!): NewsCategoryPublicMeta
   newsComments(articleId: ID!, page: Int! = 1, pageSize: Int): NewsCommentsPage!
   newsDiscussionTopic(articleId: ID!): ForumTopic
   newsEditorialAccess: NewsEditorialAccess!
@@ -3052,6 +3290,11 @@ type Query {
   viewerBookmarks(pagination: BookmarksPageInput): BookmarkPage!
   viewerCommentDrafts(limit: Int! = 20): [CommentDraft!]!
   viewerForumSignature: ForumOwnSignature!
+
+  """
+  Public standing of the signed-in viewer: forum posts, reputation and level.
+  """
+  viewerForumStats: ForumMemberStats!
 
   """
   Signed-in viewer: own (AUTHORED) or followed (SUBSCRIBED) topics, or live topics of followed sections (FOLLOWED_SECTIONS, newest first), across visible forums.
@@ -3807,6 +4050,10 @@ type SearchPage {
   total: Int!
 }
 
+input SetAdminUserPasswordInput {
+  password: String!
+}
+
 input SetNewsPinInput {
   articleId: ID!
   categoryId: ID
@@ -3936,6 +4183,17 @@ type TwoFactorSetupModel {
 type TwoFactorStatusModel {
   enabled: Boolean!
   recoveryCodesRemaining: Int!
+}
+
+input UpdateAdminUserInput {
+  bio: String
+  displayName: String
+  interests: [String!]
+  location: String
+  status: String
+  technologies: [String!]
+  username: String
+  website: String
 }
 
 input UpdateCommunityPointRuleInput {

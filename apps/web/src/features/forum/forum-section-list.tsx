@@ -80,7 +80,7 @@ export function ForumModeratorLine({
   if (!members.length) return null;
   return (
     <p
-      className={`flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-slate-500 ${className}`}
+      className={`flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-muted-foreground ${className}`}
     >
       <ShieldCheck className="size-3.5" aria-hidden="true" />
       <span>{label}:</span>
@@ -88,7 +88,7 @@ export function ForumModeratorLine({
         <span key={member.id}>
           <Link
             href={`/profile/${member.username}`}
-            className="relative z-10 text-slate-300 hover:text-violet-200 hover:underline"
+            className="relative z-10 text-foreground hover:text-link hover:underline"
           >
             {member.displayName || member.username}
           </Link>
@@ -103,7 +103,7 @@ function SubforumLink({ id, title }: { id: string; title: string }) {
   return (
     <Link
       href={`/community/forum/${id}`}
-      className="inline-flex max-w-full truncate rounded-md border border-white/10 px-2 py-0.5 text-xs text-slate-200 hover:border-violet-400/50 hover:text-violet-200"
+      className="inline-flex max-w-full truncate rounded-md border border-border px-2 py-0.5 text-xs text-foreground hover:border-border hover:text-link"
     >
       {title}
     </Link>
@@ -126,7 +126,7 @@ function Subforums({
           aria-label="Підфоруми"
           className="flex flex-wrap items-center gap-1.5"
         >
-          <li aria-hidden="true" className="text-[11px] text-slate-500">
+          <li aria-hidden="true" className="text-[11px] text-muted-foreground">
             Підфоруми:
           </li>
           {first.map((item) => (
@@ -137,7 +137,7 @@ function Subforums({
         </ul>
         {rest.length ? (
           <details className="group/more mt-1.5">
-            <summary className="cursor-pointer list-none text-xs text-violet-300 hover:underline">
+            <summary className="cursor-pointer list-none text-xs text-link hover:underline">
               <span className="group-open/more:hidden">ще {rest.length}</span>
               <span className="hidden group-open/more:inline">згорнути</span>
             </summary>
@@ -153,7 +153,7 @@ function Subforums({
       </div>
       {/* Phones: all subforums stay folded under one button. */}
       <details className="relative z-10 mt-2 sm:hidden">
-        <summary className="inline-flex min-h-9 cursor-pointer list-none items-center rounded-md border border-white/10 px-3 text-xs text-violet-200">
+        <summary className="inline-flex min-h-9 cursor-pointer list-none items-center rounded-md border border-border px-3 text-xs text-link">
           Підфоруми ({items.length})
         </summary>
         <ul className="mt-2 flex flex-wrap gap-1.5">
@@ -179,7 +179,7 @@ function SectionRow({
   const { counts, latest } = sectionTotals(section, subforums);
   return (
     <li
-      className={`grid gap-y-2 border-b border-white/[0.06] px-4 py-3 last:border-b-0 hover:bg-white/[0.02] @3xl:items-center ${COLUMNS}`}
+      className={`grid gap-y-2 border-b border-border px-4 py-3 last:border-b-0 hover:bg-secondary @3xl:items-center ${COLUMNS}`}
     >
       <div className="flex min-w-0 gap-3">
         <ForumSectionIcon slug={section.slug} className="size-11 shrink-0" />
@@ -187,7 +187,7 @@ function SectionRow({
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <Link
               href={`/community/forum/${section.id}`}
-              className="font-semibold break-words text-white hover:text-violet-200"
+              className="font-semibold break-words text-foreground hover:text-link"
             >
               {section.title}
             </Link>
@@ -195,14 +195,14 @@ function SectionRow({
             {controls ? <span className="ml-auto">{controls}</span> : null}
           </div>
           {section.description ? (
-            <p className="line-clamp-2 text-xs text-slate-400">
+            <p className="line-clamp-2 text-xs text-muted-foreground">
               {section.description}
             </p>
           ) : null}
           <Subforums items={subforums} />
           <ForumModeratorLine members={section.moderators} className="mt-1.5" />
           {counts ? (
-            <p className="mt-1.5 text-xs text-slate-400 @3xl:hidden">
+            <p className="mt-1.5 text-xs text-muted-foreground @3xl:hidden">
               {forumCount(counts.topics)} {forumPlural(counts.topics, TOPICS)} ·{" "}
               {forumCount(counts.replies)}{" "}
               {forumPlural(counts.replies, REPLIES)}
@@ -213,7 +213,7 @@ function SectionRow({
       {(["topics", "replies"] as const).map((key) => (
         <span
           key={key}
-          className="hidden text-right text-sm text-slate-200 @3xl:block"
+          className="hidden text-right text-sm text-foreground @3xl:block"
         >
           <span className="sr-only">
             {key === "topics" ? "Тем: " : "Відповідей: "}
@@ -231,10 +231,10 @@ function SectionRow({
             className="size-8 text-[11px]"
           />
           <span className="min-w-0">
-            <span className="block truncate text-xs text-slate-200 hover:text-violet-200">
+            <span className="block truncate text-xs text-foreground hover:text-link">
               {latest.title}
             </span>
-            <span className="block truncate text-[11px] text-slate-500">
+            <span className="block truncate text-[11px] text-muted-foreground">
               {latest.author
                 ? `${latest.author.displayName || latest.author.username} · `
                 : null}
@@ -243,7 +243,7 @@ function SectionRow({
           </span>
         </Link>
       ) : (
-        <span className="pl-14 text-xs text-slate-500 @3xl:pl-0">
+        <span className="pl-14 text-xs text-muted-foreground @3xl:pl-0">
           Ще немає тем
         </span>
       )}
@@ -264,7 +264,7 @@ export function ForumSectionList<S extends ForumListSection>({
     <div className="@container">
       <div
         aria-hidden="true"
-        className={`hidden border-b border-white/[0.06] px-4 py-1.5 text-[11px] text-slate-500 @3xl:grid ${COLUMNS}`}
+        className={`hidden border-b border-border px-4 py-1.5 text-[11px] text-muted-foreground @3xl:grid ${COLUMNS}`}
       >
         <span>Розділ</span>
         <span className="text-right">Тем</span>

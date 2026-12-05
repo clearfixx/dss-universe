@@ -124,7 +124,7 @@ export function Toggle({
         onClick={() => onChange(!checked)}
         className={cn(
           "relative h-5 w-9 shrink-0 rounded-full transition disabled:opacity-40",
-          checked ? "bg-violet-600" : "bg-white/15",
+          checked ? "bg-primary" : "bg-secondary",
         )}
       >
         <span
@@ -135,9 +135,9 @@ export function Toggle({
         />
       </button>
       <span className="min-w-0 flex-1">
-        <span className="block text-slate-100">{label}</span>
+        <span className="block text-foreground">{label}</span>
         {hint ? (
-          <span className="block text-xs text-slate-500">{hint}</span>
+          <span className="block text-xs text-muted-foreground">{hint}</span>
         ) : null}
       </span>
     </label>
@@ -160,11 +160,11 @@ export function Card({
   return (
     <section
       className={cn(
-        "min-w-0 rounded-xl border border-white/[0.07] bg-card",
+        "min-w-0 rounded-card border border-border bg-card",
         className,
       )}
     >
-      <header className="flex items-center gap-2.5 border-b border-white/[0.06] px-4 py-3">
+      <header className="flex items-center gap-2.5 border-b border-border px-4 py-3">
         {icon}
         <h2 className="font-semibold">{title}</h2>
         {action ? <div className="ml-auto">{action}</div> : null}
@@ -186,7 +186,7 @@ export function Tabs<T extends string>({
   return (
     <div
       role="tablist"
-      className="flex overflow-x-auto border-b border-white/[0.07]"
+      className="flex overflow-x-auto border-b border-border"
     >
       {tabs.map((tab) => (
         <button
@@ -200,10 +200,10 @@ export function Tabs<T extends string>({
           className={cn(
             "relative h-11 shrink-0 px-4 text-sm transition",
             tab.soon
-              ? "cursor-default text-slate-500"
+              ? "cursor-default text-muted-foreground"
               : active === tab.id
-                ? "font-semibold text-white after:absolute after:inset-x-3 after:bottom-0 after:h-0.5 after:rounded-full after:bg-violet-500"
-                : "text-slate-300 hover:text-white",
+                ? "font-semibold text-white after:absolute after:inset-x-3 after:bottom-0 after:h-0.5 after:rounded-full after:bg-primary"
+                : "text-foreground hover:text-foreground",
           )}
         >
           {tab.label}
@@ -231,7 +231,7 @@ export function MatrixEditor({
         )}
       >
         <thead>
-          <tr className="text-xs text-slate-400">
+          <tr className="text-xs text-muted-foreground">
             <th className="py-2 pr-3 text-left font-medium">Роль</th>
             {actions.map((action) => (
               <th key={action.id} className="px-1 py-2 text-center font-medium">
@@ -244,11 +244,11 @@ export function MatrixEditor({
           {ROLES.map(({ id, label, icon: Icon }) => {
             const row = rows.find((item) => item.role === id)!;
             return (
-              <tr key={id} className="border-t border-white/[0.05]">
+              <tr key={id} className="border-t border-border">
                 <th className="py-2 pr-3 text-left font-normal">
                   <span className="flex items-center gap-2.5">
                     <Icon
-                      className="size-4 text-slate-400"
+                      className="size-4 text-muted-foreground"
                       aria-hidden="true"
                     />
                     {label}
@@ -273,7 +273,7 @@ export function MatrixEditor({
                             ),
                           )
                         }
-                        className="mx-auto flex size-8 items-center justify-center rounded-md hover:bg-white/[0.06] disabled:cursor-not-allowed disabled:hover:bg-transparent"
+                        className="mx-auto flex size-8 items-center justify-center rounded-md hover:bg-secondary disabled:cursor-not-allowed disabled:hover:bg-transparent"
                       >
                         {on ? (
                           <Check
@@ -282,7 +282,7 @@ export function MatrixEditor({
                           />
                         ) : (
                           <Minus
-                            className="size-4 text-slate-500"
+                            className="size-4 text-muted-foreground"
                             aria-hidden="true"
                           />
                         )}
@@ -317,4 +317,4 @@ export const ROLE_FLOORS: ReadonlyArray<{
 ];
 
 export const field =
-  "h-10 w-full rounded-lg border border-white/[0.09] bg-background px-3 text-sm text-white outline-none placeholder:text-slate-500 focus:border-violet-400";
+  "h-10 w-full rounded-md border border-input bg-field px-3 text-sm text-foreground outline-none placeholder:text-muted-foreground focus:border-primary";

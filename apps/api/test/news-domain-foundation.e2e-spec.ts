@@ -108,6 +108,16 @@ describe('News domain foundation (e2e)', () => {
       allowComments: true,
       allowRating: true,
       allowIndexing: true,
+      bannerMediaId: null,
+      accessMode: 'PUBLIC',
+      audienceKeys: [],
+      searchable: true,
+      seoTitle: null,
+      seoDescription: null,
+      seoKeywords: null,
+      ogTitle: null,
+      ogDescription: null,
+      ogImageMediaId: null,
     });
     const tag = await taxonomy.createTag({
       actorId: author.id,

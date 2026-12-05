@@ -46,7 +46,8 @@ import {
   UseGuards,
 } from '@nestjs/common';
 
-import { JwtAuthGuard } from '@api/core/auth';
+import { AuthUser, JwtAuthGuard, type AuthenticatedUser } from '@api/core/auth';
+import { PrismaUserRoleAuditWriter } from '../infrastructure/repositories/prisma-user-role-audit.writer';
 import {
   Permission,
   PermissionsGuard,
@@ -60,7 +61,10 @@ import { UserAccessService } from './user-access.service';
 @UseGuards(JwtAuthGuard, PermissionsGuard)
 @Controller('iam/user-access')
 export class UserAccessController {
-  constructor(private readonly userAccessService: UserAccessService) {}
+  constructor(
+    private readonly userAccessService: UserAccessService,
+    private readonly roleAudit: PrismaUserRoleAuditWriter,
+  ) {}
 
   @Get(':userId')
   @RequirePermissions(Permission.UsersRead)
@@ -70,14 +74,36 @@ export class UserAccessController {
 
   @Post(':userId/roles')
   @RequirePermissions(Permission.RolesUpdate)
-  grantRole(@Param('userId') userId: string, @Body() dto: GrantUserRoleDto) {
-    return this.userAccessService.grantRole(userId, dto);
+  async grantRole(
+    @AuthUser() actor: AuthenticatedUser,
+    @Param('userId') userId: string,
+    @Body() dto: GrantUserRoleDto,
+  ) {
+    const summary = await this.userAccessService.grantRole(userId, dto);
+    await this.roleAudit.record({
+      action: 'iam.user-role.granted',
+      actorId: actor.id,
+      userId,
+      roleId: dto.roleId,
+    });
+    return summary;
   }
 
   @Delete(':userId/roles/:roleId')
   @RequirePermissions(Permission.RolesUpdate)
-  revokeRole(@Param('userId') userId: string, @Param('roleId') roleId: string) {
-    return this.userAccessService.revokeRole(userId, roleId);
+  async revokeRole(
+    @AuthUser() actor: AuthenticatedUser,
+    @Param('userId') userId: string,
+    @Param('roleId') roleId: string,
+  ) {
+    const summary = await this.userAccessService.revokeRole(userId, roleId);
+    await this.roleAudit.record({
+      action: 'iam.user-role.revoked',
+      actorId: actor.id,
+      userId,
+      roleId,
+    });
+    return summary;
   }
 
   @Post(':userId/permissions')

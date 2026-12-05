@@ -51,4 +51,53 @@ export class PrismaPublicProfileReader {
     });
     return new Map(rows.map((row) => [row.id, row]));
   }
+
+  /**
+   * Bounded search of ACTIVE members by username or display name (case-insensitive,
+   * the term is matched literally). Returns id, username and display name only.
+   */
+  async searchActiveHandles(
+    transaction: Prisma.TransactionClient,
+    input: Readonly<{ term: string; skip: number; take: number }>,
+  ): Promise<{
+    items: { id: string; username: string; displayName: string | null }[];
+    total: number;
+  }> {
+    // Prisma does not escape LIKE wildcards: escape them so the term is literal.
+    const term = input.term.trim().replace(/[\\%_]/g, (char) => '\\' + char);
+    const where: Prisma.UserWhereInput = {
+      status: 'ACTIVE',
+      ...(term
+        ? {
+            OR: [
+              { username: { contains: term, mode: 'insensitive' } },
+              { displayName: { contains: term, mode: 'insensitive' } },
+            ],
+          }
+        : {}),
+    };
+    const [items, total] = await Promise.all([
+      transaction.user.findMany({
+        where,
+        orderBy: [{ username: 'asc' }, { id: 'asc' }],
+        skip: input.skip,
+        take: input.take,
+        select: { id: true, username: true, displayName: true },
+      }),
+      transaction.user.count({ where }),
+    ]);
+    return { items, total };
+  }
+
+  /** Named authors for the given ids, whatever their status (display of the current author). */
+  async handlesByIds(
+    transaction: Prisma.TransactionClient,
+    ids: readonly string[],
+  ): Promise<{ id: string; username: string; displayName: string | null }[]> {
+    if (!ids.length) return [];
+    return transaction.user.findMany({
+      where: { id: { in: [...new Set(ids)] } },
+      select: { id: true, username: true, displayName: true },
+    });
+  }
 }

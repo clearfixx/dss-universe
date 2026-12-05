@@ -34,6 +34,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
 
+import { DesignScope } from "@/components/ui/design-scope";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { logoutAction } from "@/features/auth/auth-actions";
 import type { SessionViewer } from "@/features/auth/session-contract";
@@ -51,7 +52,7 @@ function DeckLogo() {
     <Link
       href="/command-deck"
       aria-label="Command Deck — огляд"
-      className="flex items-center gap-2.5 text-slate-100"
+      className="flex items-center gap-2.5 text-foreground"
     >
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
@@ -65,7 +66,7 @@ function DeckLogo() {
         <span className="text-base font-extrabold tracking-[0.12em]">
           DSS UNIVERSE
         </span>
-        <span className="text-[10px] font-semibold tracking-[0.3em] text-violet-300">
+        <span className="text-[10px] font-semibold tracking-[0.3em] text-link">
           COMMAND DECK
         </span>
       </span>
@@ -80,7 +81,7 @@ function DeckNavigation({ onNavigate }: { onNavigate?: () => void }) {
     <nav aria-label="Command Deck" className="space-y-4">
       {COMMAND_DECK_GROUPS.map((group) => (
         <div key={group.label}>
-          <p className="px-3 pb-1 text-[11px] font-semibold tracking-[0.14em] text-violet-300 uppercase">
+          <p className="px-3 pb-1 text-[11px] font-semibold tracking-[0.14em] text-link uppercase">
             {group.label}
           </p>
           <ul className="space-y-0.5">
@@ -92,9 +93,9 @@ function DeckNavigation({ onNavigate }: { onNavigate?: () => void }) {
                     onClick={onNavigate}
                     aria-current={active === href ? "page" : undefined}
                     className={cn(
-                      "flex min-h-9 items-center gap-3 rounded-lg px-3 text-sm text-slate-300 transition-colors hover:bg-white/5 hover:text-white",
+                      "flex min-h-9 items-center gap-3 rounded-md px-3 text-sm text-muted-foreground transition-colors motion-reduce:transition-none hover:bg-secondary hover:text-foreground",
                       active === href &&
-                        "bg-violet-600/25 text-white shadow-[inset_0_0_0_1px_rgba(139,92,246,.45)]",
+                        "bg-secondary text-foreground",
                     )}
                   >
                     <Icon className="size-[18px] shrink-0" aria-hidden="true" />
@@ -106,7 +107,7 @@ function DeckNavigation({ onNavigate }: { onNavigate?: () => void }) {
                     title="Скоро"
                     aria-disabled="true"
                     onClick={(event) => event.preventDefault()}
-                    className="flex min-h-9 cursor-default items-center gap-3 rounded-lg px-3 text-sm text-slate-500"
+                    className="flex min-h-9 cursor-default items-center gap-3 rounded-md px-3 text-sm text-muted-foreground"
                   >
                     <Icon className="size-[18px] shrink-0" aria-hidden="true" />
                     {label}
@@ -127,7 +128,7 @@ function SoonIcon({ label, children }: { label: string; children: ReactNode }) {
       role="img"
       aria-label={`${label} — скоро`}
       title={`${label} — скоро`}
-      className="flex size-9 items-center justify-center rounded-lg text-slate-500"
+      className="flex size-9 items-center justify-center rounded-md text-muted-foreground"
     >
       {children}
     </span>
@@ -156,8 +157,8 @@ export function CommandDeckShell({
       .toUpperCase() || "?";
 
   return (
-    <div className="min-h-screen bg-background text-slate-100">
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r border-white/[0.06] bg-[var(--shell-surface)] lg:flex">
+    <DesignScope revision="kanagawa" className="min-h-screen bg-background text-foreground">
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r border-border bg-[var(--shell-surface)] lg:flex">
         <div className="px-5 pt-5 pb-4">
           <DeckLogo />
         </div>
@@ -167,28 +168,28 @@ export function CommandDeckShell({
       </aside>
 
       <div className="lg:pl-60">
-        <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-white/[0.06] bg-[var(--shell-surface)]/95 px-4 backdrop-blur sm:px-6">
+        <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-border bg-[var(--shell-surface)] px-4 sm:px-6">
           <button
             type="button"
             aria-label="Відкрити меню Command Deck"
             onClick={() => setOpen(true)}
-            className="flex size-9 items-center justify-center rounded-lg text-slate-300 hover:bg-white/5 lg:hidden"
+            className="flex size-9 items-center justify-center rounded-md text-muted-foreground hover:bg-secondary lg:hidden"
           >
             <Menu className="size-5" aria-hidden="true" />
           </button>
           <label className="relative hidden max-w-xl flex-1 md:block">
             <span className="sr-only">Пошук у Command Deck (скоро)</span>
             <Search
-              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-500"
+              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
               aria-hidden="true"
             />
             <input
               disabled
               title="Скоро"
               placeholder="Пошук користувачів, статей, файлів, налаштувань…"
-              className="h-10 w-full rounded-lg border border-white/[0.08] bg-white/[0.03] pr-16 pl-9 text-sm placeholder:text-slate-500 disabled:cursor-not-allowed"
+              className="h-10 w-full rounded-md border border-input bg-field pr-16 pl-9 text-sm placeholder:text-muted-foreground disabled:cursor-not-allowed"
             />
-            <kbd className="absolute top-1/2 right-2 -translate-y-1/2 rounded border border-white/10 px-1.5 text-[11px] text-slate-500">
+            <kbd className="absolute top-1/2 right-2 -translate-y-1/2 rounded border border-border px-1.5 text-[11px] text-muted-foreground">
               Ctrl K
             </kbd>
           </label>
@@ -205,13 +206,13 @@ export function CommandDeckShell({
             <Link
               href="/settings/profile"
               aria-label="Налаштування профілю"
-              className="flex size-9 items-center justify-center rounded-lg text-slate-300 hover:bg-white/5 hover:text-white"
+              className="flex size-9 items-center justify-center rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground"
             >
               <Settings className="size-5" aria-hidden="true" />
             </Link>
             <Link
               href={`/profile/${viewer.username}`}
-              className="ml-1 flex items-center gap-2.5 rounded-lg px-2 py-1 hover:bg-white/5"
+              className="ml-1 flex items-center gap-2.5 rounded-md px-2 py-1 hover:bg-secondary"
             >
               {viewer.avatarUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
@@ -223,14 +224,14 @@ export function CommandDeckShell({
               ) : (
                 <span
                   aria-hidden="true"
-                  className="flex size-9 items-center justify-center rounded-full bg-primary/25 text-violet-100 text-xs font-bold"
+                  className="flex size-9 items-center justify-center rounded-full bg-primary/25 text-foreground text-xs font-bold"
                 >
                   {initials}
                 </span>
               )}
               <span className="hidden leading-tight sm:block">
                 <span className="block text-sm font-semibold">{name}</span>
-                <span className="block text-xs text-slate-400">
+                <span className="block text-xs text-muted-foreground">
                   {roleLabel}
                 </span>
               </span>
@@ -239,7 +240,7 @@ export function CommandDeckShell({
               <button
                 type="submit"
                 aria-label="Вийти"
-                className="flex size-9 items-center justify-center rounded-lg text-slate-400 hover:bg-white/5 hover:text-white"
+                className="flex size-9 items-center justify-center rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground"
               >
                 <LogOut className="size-4" aria-hidden="true" />
               </button>
@@ -247,17 +248,17 @@ export function CommandDeckShell({
           </div>
         </header>
 
-        <main className="px-4 py-5 sm:px-6">
+        <main className="mx-auto min-w-0 max-w-[1600px] px-4 py-5 sm:px-6">
           <nav
             aria-label="Навігаційний шлях"
-            className="mb-4 text-sm text-slate-400"
+            className="mb-4 text-sm text-muted-foreground"
           >
             <ol className="flex flex-wrap items-center gap-1.5">
               <li>
                 <Link
                   href="/command-deck"
                   aria-label="Command Deck"
-                  className="flex items-center hover:text-white"
+                  className="flex items-center hover:text-foreground"
                 >
                   <Home className="size-4" aria-hidden="true" />
                 </Link>
@@ -269,14 +270,14 @@ export function CommandDeckShell({
                 >
                   <ChevronRight className="size-3.5" aria-hidden="true" />
                   {crumb.href && index < breadcrumbs.length - 1 ? (
-                    <Link href={crumb.href} className="hover:text-white">
+                    <Link href={crumb.href} className="hover:text-foreground">
                       {crumb.label}
                     </Link>
                   ) : (
                     <span
                       className={
                         index === breadcrumbs.length - 1
-                          ? "font-semibold text-white"
+                          ? "font-semibold text-foreground"
                           : undefined
                       }
                       aria-current={
@@ -297,7 +298,7 @@ export function CommandDeckShell({
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetContent
           side="left"
-          className="w-72 border-white/10 bg-[var(--shell-surface)] p-0 text-slate-100"
+          className="w-72 border-border bg-[var(--shell-surface)] p-0 text-foreground"
         >
           <SheetTitle className="sr-only">Меню Command Deck</SheetTitle>
           <div className="px-5 pt-5 pb-4">
@@ -308,6 +309,6 @@ export function CommandDeckShell({
           </div>
         </SheetContent>
       </Sheet>
-    </div>
+    </DesignScope>
   );
 }

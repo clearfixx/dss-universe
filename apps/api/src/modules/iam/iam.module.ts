@@ -44,6 +44,7 @@ import { IamSafetyService } from './safety';
 import { UserAccessController, UserAccessService } from './user-access';
 import { IAM_PERMISSION_REPOSITORY } from './permissions/contracts/permission.repository.interface';
 import { PrismaPermissionRepository } from './infrastructure/repositories/prisma-permission.repository';
+import { PrismaUserRoleAuditWriter } from './infrastructure/repositories/prisma-user-role-audit.writer';
 import { IAM_ROLE_REPOSITORY } from './roles/contracts/role.repository.interface';
 import { PrismaRoleRepository } from './infrastructure/repositories/prisma-role.repository';
 import { IAM_ROLE_REVOCATION_REPOSITORY } from './user-access/contracts/role-revocation.repository.interface';
@@ -82,6 +83,7 @@ import { AccessGroupsService } from './access-groups/application/access-groups.s
       useClass: PrismaPermissionRepository,
     },
     UserAccessService,
+    PrismaUserRoleAuditWriter,
     {
       provide: IAM_SUBJECT_ACCESS_REPOSITORY,
       useClass: PrismaSubjectAccessRepository,

@@ -165,7 +165,7 @@ export function ForumAuthorReputation({
   }
 
   const step =
-    "flex size-5 items-center justify-center rounded text-slate-400 transition hover:bg-white/10 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent";
+    "flex size-5 items-center justify-center rounded text-muted-foreground transition-colors motion-reduce:transition-none hover:bg-secondary hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent";
 
   return (
     <span className="inline-flex items-center gap-0.5">
@@ -184,7 +184,7 @@ export function ForumAuthorReputation({
         onClick={() => showJournal(true)}
         title="Журнал репутації"
         className={`min-w-5 rounded px-1 tabular-nums underline-offset-2 hover:underline ${
-          score < 0 ? "text-rose-300" : "text-slate-200"
+          score < 0 ? "text-rose-300" : "text-foreground"
         }`}
       >
         {numberFormatter.format(score)}
@@ -216,17 +216,17 @@ export function ForumAuthorReputation({
             </DialogDescription>
           </DialogHeader>
           <label className="block space-y-1.5 text-sm">
-            <span className="text-slate-300">Причина</span>
+            <span className="text-foreground">Причина</span>
             <textarea
               value={reason}
               onChange={(event) => setReason(event.target.value)}
               maxLength={REPUTATION_REASON_MAX}
               rows={4}
               autoFocus
-              className="w-full rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2 text-sm text-white outline-none focus:border-violet-400/60"
+              className="w-full rounded-md border border-input bg-field px-3 py-2 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40"
               placeholder="Наприклад: детальна і перевірена відповідь"
             />
-            <span className="block text-right text-xs text-slate-500">
+            <span className="block text-right text-xs text-muted-foreground">
               {reason.trim().length}/{REPUTATION_REASON_MAX}
             </span>
           </label>
@@ -259,19 +259,19 @@ export function ForumAuthorReputation({
             </DialogDescription>
           </DialogHeader>
           {!journal ? (
-            <p className="text-sm text-slate-400">Завантаження…</p>
+            <p className="text-sm text-muted-foreground">Завантаження…</p>
           ) : !journal.ok ? (
-            <p className="text-sm text-slate-400">
+            <p className="text-sm text-muted-foreground">
               {journal.error.code === "NOT_SIGNED_IN"
                 ? "Увійдіть, щоб переглянути журнал репутації."
                 : "Не вдалося завантажити журнал."}
             </p>
           ) : journal.data.items.length === 0 ? (
-            <p className="text-sm text-slate-400">
+            <p className="text-sm text-muted-foreground">
               Репутацію цього учасника ще не змінювали.
             </p>
           ) : (
-            <ul className="max-h-96 divide-y divide-white/[0.06] overflow-y-auto">
+            <ul className="max-h-96 divide-y divide-border overflow-y-auto">
               {journal.data.items.map((item) => {
                 const place = reputationPlace(item.source ?? null);
                 return (
@@ -293,39 +293,39 @@ export function ForumAuthorReputation({
                       </span>
                       <Link
                         href={`/profile/${item.actor.username}`}
-                        className="font-medium text-violet-300 hover:underline"
+                        className="font-medium text-link hover:underline"
                       >
                         {forumMemberName(item.actor)}
                       </Link>
                       <time
                         dateTime={String(item.createdAt)}
-                        className="text-xs text-slate-500"
+                        className="text-xs text-muted-foreground"
                       >
                         {dateFormatter.format(new Date(String(item.createdAt)))}
                       </time>
-                      <span className="text-xs text-slate-500">·</span>
+                      <span className="text-xs text-muted-foreground">·</span>
                       {place.href ? (
                         <Link
                           href={place.href}
-                          className="text-xs text-slate-300 hover:text-white hover:underline"
+                          className="text-xs text-foreground hover:text-white hover:underline"
                         >
                           {place.label}
                         </Link>
                       ) : (
-                        <span className="text-xs text-slate-400">
+                        <span className="text-xs text-muted-foreground">
                           {place.label}
                         </span>
                       )}
                     </div>
                     <p
-                      className={`break-words text-slate-200 ${
+                      className={`break-words text-foreground ${
                         item.reversal ? "line-through" : ""
                       }`}
                     >
                       {item.reason}
                     </p>
                     {item.reversal ? (
-                      <p className="text-xs text-slate-400">
+                      <p className="text-xs text-muted-foreground">
                         Скасовано модератором: {item.reversal.reason}
                       </p>
                     ) : null}
@@ -341,7 +341,7 @@ export function ForumAuthorReputation({
                             autoFocus
                             aria-label="Причина скасування"
                             placeholder="Причина скасування"
-                            className="w-full rounded-lg border border-white/10 bg-white/[0.03] px-3 py-1.5 text-sm text-white outline-none focus:border-violet-400/60"
+                            className="w-full rounded-md border border-input bg-field px-3 py-1.5 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40"
                           />
                           {cancelError ? (
                             <p role="alert" className="text-xs text-rose-300">

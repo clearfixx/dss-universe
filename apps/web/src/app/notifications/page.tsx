@@ -16,6 +16,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
+import { DesignScope } from "@/components/ui/design-scope";
 import { DssApplicationShell } from "@/components/shell/session-application-shell";
 import { loadSessionViewer } from "@/features/auth/session-data";
 import { ForumAvatar } from "@/features/forum/forum-avatar";
@@ -46,13 +47,14 @@ export default async function NotificationsRoute({ searchParams }: Props) {
       pageTitle={{ pathname: PATH, title: "Сповіщення" }}
       breadcrumbs={[{ label: "Сповіщення" }]}
     >
+      <DesignScope revision="kanagawa">
       <div className="mx-auto max-w-3xl space-y-4">
         <header className="flex flex-wrap items-center gap-3">
           <div className="min-w-0 flex-1">
             <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
               Сповіщення
             </h1>
-            <p className="text-sm text-slate-400" role="status">
+            <p className="text-sm text-muted-foreground" role="status">
               {list?.unread
                 ? `Непрочитаних: ${list.unread}`
                 : "Непрочитаних немає."}
@@ -62,7 +64,7 @@ export default async function NotificationsRoute({ searchParams }: Props) {
             <form action={markAllMentionsRead}>
               <button
                 type="submit"
-                className="h-10 rounded-lg border border-white/15 px-4 text-sm font-semibold text-white hover:border-violet-400"
+                className="h-10 rounded-md border border-border px-4 text-sm font-semibold text-foreground hover:bg-secondary focus-visible:outline-2 focus-visible:outline-ring"
               >
                 Позначити все прочитаним
               </button>
@@ -72,7 +74,7 @@ export default async function NotificationsRoute({ searchParams }: Props) {
 
         <section
           aria-label="Згадки"
-          className="overflow-hidden rounded-xl border border-white/[0.07] bg-card"
+          className="overflow-hidden rounded-card border border-border bg-card"
         >
           {items.length === 0 ? (
             <ForumStatePanel icon={<AtSign />} title="Поки що тиша">
@@ -87,14 +89,14 @@ export default async function NotificationsRoute({ searchParams }: Props) {
                 return (
                   <li
                     key={item.id}
-                    className="border-b border-white/[0.06] last:border-b-0"
+                    className="border-b border-border last:border-b-0"
                   >
                     <MentionLink
                       id={item.id}
                       postId={item.postId}
                       unread={unread}
-                      className={`flex gap-3 px-4 py-3 hover:bg-white/[0.04] ${
-                        unread ? "bg-violet-500/10" : ""
+                      className={`flex gap-3 px-4 py-3 transition-colors motion-reduce:transition-none hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-[-2px] ${
+                        unread ? "bg-secondary" : ""
                       }`}
                     >
                       <ForumAvatar
@@ -102,19 +104,19 @@ export default async function NotificationsRoute({ searchParams }: Props) {
                         className="size-10 shrink-0 text-xs"
                       />
                       <span className="min-w-0 flex-1">
-                        <span className="block text-sm break-words text-slate-200">
-                          <span className="font-semibold text-white">
+                        <span className="block text-sm break-words text-foreground">
+                          <span className="font-semibold text-foreground">
                             {name}
                           </span>{" "}
                           — вас згадали у темі «{item.topicTitle}»
                         </span>
-                        <span className="block text-xs text-slate-500">
+                        <span className="block text-xs text-muted-foreground">
                           Повідомлення #{item.postNumber} ·{" "}
                           {forumWhen(item.createdAt)}
                         </span>
                       </span>
                       {unread ? (
-                        <span className="mt-1.5 size-2.5 shrink-0 rounded-full bg-violet-400">
+                        <span className="mt-1.5 size-2.5 shrink-0 rounded-full bg-primary">
                           <span className="sr-only">Непрочитане</span>
                         </span>
                       ) : null}
@@ -135,19 +137,19 @@ export default async function NotificationsRoute({ searchParams }: Props) {
               <Link
                 href={href(list.page - 1)}
                 aria-label="Попередня сторінка"
-                className="flex size-9 items-center justify-center rounded-lg border border-white/10 hover:border-violet-400"
+                className="flex size-9 items-center justify-center rounded-md border border-border hover:bg-secondary focus-visible:outline-2 focus-visible:outline-ring"
               >
                 <ChevronLeft className="size-4" aria-hidden="true" />
               </Link>
             ) : null}
-            <span className="text-sm text-slate-300">
+            <span className="text-sm text-foreground">
               Сторінка {list.page} з {list.totalPages}
             </span>
             {list.page < list.totalPages ? (
               <Link
                 href={href(list.page + 1)}
                 aria-label="Наступна сторінка"
-                className="flex size-9 items-center justify-center rounded-lg border border-white/10 hover:border-violet-400"
+                className="flex size-9 items-center justify-center rounded-md border border-border hover:bg-secondary focus-visible:outline-2 focus-visible:outline-ring"
               >
                 <ChevronRight className="size-4" aria-hidden="true" />
               </Link>
@@ -155,6 +157,7 @@ export default async function NotificationsRoute({ searchParams }: Props) {
           </nav>
         ) : null}
       </div>
+      </DesignScope>
     </DssApplicationShell>
   );
 }

@@ -127,8 +127,11 @@ export class NewsDeliveryService {
     });
   }
 
-  navigation(articleId: string): Promise<NewsChronologicalNavigation> {
-    return this.delivery.chronologicalNavigation(articleId);
+  navigation(
+    articleId: string,
+    viewerId?: string,
+  ): Promise<NewsChronologicalNavigation> {
+    return this.delivery.chronologicalNavigation(articleId, viewerId);
   }
 
   fullBySlug(

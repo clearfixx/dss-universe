@@ -32,15 +32,20 @@ import {
   NEWS_REPOSITORY,
   type NewsRepository,
 } from '../../domain/repositories/news.repository.interface';
+import { NewsCategoryVisibilityService } from './news-category-visibility.service';
 
 @Injectable()
 export class NewsInteractionPolicy implements NewsInteractionDecisions {
-  constructor(@Inject(NEWS_REPOSITORY) private readonly news: NewsRepository) {}
+  constructor(
+    @Inject(NEWS_REPOSITORY) private readonly news: NewsRepository,
+    private readonly visibility: NewsCategoryVisibilityService,
+  ) {}
 
   async authorize({
     articleId,
     interactionTargetId,
     viewer,
+    viewerId,
     capability,
   }: NewsInteractionRequest): Promise<NewsInteractionDecision> {
     if (viewer !== 'GUEST' && viewer !== 'AUTHENTICATED') {
@@ -59,10 +64,26 @@ export class NewsInteractionPolicy implements NewsInteractionDecisions {
     ) {
       return { allowed: false, reason: 'NEWS_AUDIENCE_RESTRICTED' };
     }
-    if (capability === 'COMMENT' && !article.allowComments) {
+    const gates = await this.news.categoryGates(articleId);
+    // A switched-off or restricted category hides its articles from every interaction.
+    if (gates.categoryIds.length > 0) {
+      const hidden = await this.visibility.hiddenCategoryIds(
+        viewer === 'AUTHENTICATED' ? viewerId : undefined,
+      );
+      if (gates.categoryIds.some((id) => hidden.includes(id))) {
+        return { allowed: false, reason: 'NEWS_CATEGORY_UNAVAILABLE' };
+      }
+    }
+    if (
+      capability === 'COMMENT' &&
+      (!article.allowComments || !gates.allowComments)
+    ) {
       return { allowed: false, reason: 'NEWS_COMMENTS_DISABLED' };
     }
-    if (capability === 'REACT' && !article.allowRating) {
+    if (
+      capability === 'REACT' &&
+      (!article.allowRating || !gates.allowRating)
+    ) {
       return { allowed: false, reason: 'NEWS_RATING_DISABLED' };
     }
     if (capability === 'SHARE' && !article.allowSharing) {

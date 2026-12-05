@@ -11,6 +11,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import Link from "next/link";
+import { DesignScope } from "@/components/ui/design-scope";
 
 import { AuthForm } from "./auth-form";
 import { ResetPasswordForm } from "./reset-password-form";
@@ -54,6 +55,7 @@ export function AuthGateway({
 }) {
   const current = copy[mode];
   return (
+    <DesignScope revision="kanagawa">
     <main className={styles.gateway}>
       <header className={styles.header}>
         <Link href="/" className={styles.brand}>
@@ -198,6 +200,7 @@ export function AuthGateway({
         </aside>
       </section>
     </main>
+    </DesignScope>
   );
 }
 

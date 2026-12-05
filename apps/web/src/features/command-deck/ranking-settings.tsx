@@ -86,16 +86,16 @@ export function RankingSettingsPanel({ data }: { data: RankingAdmin }) {
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <Card
           title="Алгоритм «Гарячі»"
-          icon={<Flame className="size-5 text-violet-300" aria-hidden="true" />}
+          icon={<Flame className="size-5 text-link" aria-hidden="true" />}
         >
-          <p className="-mt-1 mb-4 text-xs text-slate-400">
+          <p className="-mt-1 mb-4 text-xs text-muted-foreground">
             Оцінка теми = знак рейтингу × log₁₀(|рейтинг|) + вага відповідей ×
             log₁₀(кількість дописів) + час створення ÷ швидкість старіння.
             Типові значення відтворюють поточне сортування.
           </p>
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="block text-sm">
-              <span className="text-slate-300">Швидкість старіння, годин</span>
+              <span className="text-foreground">Швидкість старіння, годин</span>
               <input
                 type="number"
                 min={GRAVITY_HOURS.min}
@@ -112,12 +112,12 @@ export function RankingSettingsPanel({ data }: { data: RankingAdmin }) {
                   })
                 }
               />
-              <span className="mt-1 block text-xs text-slate-500">
+              <span className="mt-1 block text-xs text-muted-foreground">
                 Менше — нові теми швидше витісняють старі. Типово 12,5 год.
               </span>
             </label>
             <label className="block text-sm">
-              <span className="text-slate-300">Вага відповідей</span>
+              <span className="text-foreground">Вага відповідей</span>
               <input
                 type="number"
                 min={REPLY_WEIGHT.min}
@@ -132,7 +132,7 @@ export function RankingSettingsPanel({ data }: { data: RankingAdmin }) {
                   })
                 }
               />
-              <span className="mt-1 block text-xs text-slate-500">
+              <span className="mt-1 block text-xs text-muted-foreground">
                 0 — враховуються лише голоси. Типово 0.
               </span>
             </label>
@@ -141,7 +141,7 @@ export function RankingSettingsPanel({ data }: { data: RankingAdmin }) {
             <p className="mt-3 text-sm text-amber-200">{problem}</p>
           ) : null}
           {message ? (
-            <p role="status" className="mt-3 text-sm text-slate-200">
+            <p role="status" className="mt-3 text-sm text-foreground">
               {message}
             </p>
           ) : null}
@@ -150,7 +150,7 @@ export function RankingSettingsPanel({ data }: { data: RankingAdmin }) {
               type="button"
               onClick={save}
               disabled={!dirty || pending || problem !== null}
-              className="inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-white hover:bg-violet-500 disabled:opacity-50"
+              className="inline-flex h-10 items-center gap-2 rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
             >
               <Check className="size-4" aria-hidden="true" />
               {pending ? "Зберігаємо…" : "Зберегти зміни"}
@@ -159,7 +159,7 @@ export function RankingSettingsPanel({ data }: { data: RankingAdmin }) {
               type="button"
               onClick={() => setDraft(DEFAULT_RANKING)}
               disabled={isDefault || pending}
-              className="inline-flex h-10 items-center gap-2 rounded-lg border border-white/15 px-4 text-sm text-white hover:border-violet-400 disabled:opacity-50"
+              className="inline-flex h-10 items-center gap-2 rounded-md border border-border px-4 text-sm text-white hover:bg-secondary disabled:opacity-50"
             >
               <RotateCcw className="size-4" aria-hidden="true" />
               Типові значення
@@ -169,14 +169,14 @@ export function RankingSettingsPanel({ data }: { data: RankingAdmin }) {
 
         <Card
           title="Попередній перегляд «Гарячі»"
-          icon={<Flame className="size-5 text-violet-300" aria-hidden="true" />}
+          icon={<Flame className="size-5 text-link" aria-hidden="true" />}
         >
-          <p className="-mt-1 mb-3 text-xs text-slate-400">
+          <p className="-mt-1 mb-3 text-xs text-muted-foreground">
             Останні активні теми, впорядковані з поточними
             {dirty ? " незбереженими" : ""} параметрами.
           </p>
           {preview.length === 0 ? (
-            <p className="text-sm text-slate-400">Тем ще немає.</p>
+            <p className="text-sm text-muted-foreground">Тем ще немає.</p>
           ) : (
             <ol className="space-y-1.5">
               {preview.slice(0, 6).map((topic, index) => {
@@ -185,18 +185,18 @@ export function RankingSettingsPanel({ data }: { data: RankingAdmin }) {
                 return (
                   <li
                     key={topic.id}
-                    className="flex items-center gap-3 rounded-lg bg-white/[0.03] px-3 py-2 text-sm"
+                    className="flex items-center gap-3 rounded-md bg-secondary px-3 py-2 text-sm"
                   >
-                    <span className="w-5 text-center font-semibold text-slate-300">
+                    <span className="w-5 text-center font-semibold text-foreground">
                       {index + 1}
                     </span>
                     <Link
                       href={`/community/forum/topics/${topic.id}`}
-                      className="min-w-0 flex-1 truncate text-white hover:text-violet-200"
+                      className="min-w-0 flex-1 truncate text-white hover:text-link"
                     >
                       {topic.title}
                     </Link>
-                    <span className="shrink-0 text-xs text-slate-500">
+                    <span className="shrink-0 text-xs text-muted-foreground">
                       {topic.ratingUp - topic.ratingDown} · {topic.postCount}{" "}
                       доп.
                     </span>
@@ -223,16 +223,16 @@ export function RankingSettingsPanel({ data }: { data: RankingAdmin }) {
       <div className="grid gap-5 lg:grid-cols-2">
         <Card
           title="Правила голосування"
-          icon={<Lock className="size-5 text-violet-300" aria-hidden="true" />}
+          icon={<Lock className="size-5 text-link" aria-hidden="true" />}
         >
-          <p className="-mt-1 mb-3 text-xs text-slate-400">
+          <p className="-mt-1 mb-3 text-xs text-muted-foreground">
             Незмінні правила P1, не налаштовуються.
           </p>
-          <ul className="space-y-2 text-sm text-slate-200">
+          <ul className="space-y-2 text-sm text-foreground">
             {VOTING_RULES.map((rule) => (
               <li key={rule} className="flex gap-2">
                 <Check
-                  className="mt-0.5 size-4 shrink-0 text-violet-300"
+                  className="mt-0.5 size-4 shrink-0 text-link"
                   aria-hidden="true"
                 />
                 {rule}
@@ -243,10 +243,10 @@ export function RankingSettingsPanel({ data }: { data: RankingAdmin }) {
         <Card
           title="«Найкращі» та XP"
           icon={
-            <Trophy className="size-5 text-violet-300" aria-hidden="true" />
+            <Trophy className="size-5 text-link" aria-hidden="true" />
           }
         >
-          <ul className="space-y-2 text-sm text-slate-200">
+          <ul className="space-y-2 text-sm text-foreground">
             <li>
               «Найкращі» — теми з найбільшим чистим рейтингом (голоси «за» мінус
               «проти») за обраний період: день, тиждень, місяць, рік чи весь
@@ -256,7 +256,7 @@ export function RankingSettingsPanel({ data }: { data: RankingAdmin }) {
               Нарахування досвіду за дії на форумі налаштовується на сторінці{" "}
               <Link
                 href="/command-deck/gamification/xp-rules"
-                className="text-violet-300 underline"
+                className="text-link underline"
               >
                 «Правила XP»
               </Link>

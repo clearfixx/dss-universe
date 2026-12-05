@@ -18,6 +18,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
+import { DesignScope } from "@/components/ui/design-scope";
 import { DssApplicationShell } from "@/components/shell/session-application-shell";
 import { siteConfig } from "@/config/site.config";
 import { loadPublishedStaticPage } from "@/features/static-pages/static-page-data";
@@ -44,8 +45,9 @@ export default async function PublishedStaticPage({ params }: Props) {
 
   return (
     <DssApplicationShell>
+      <DesignScope revision="kanagawa">
       <article lang="uk" className="mx-auto w-full max-w-3xl space-y-5">
-        <h1 className="text-3xl font-bold text-white">{page.title}</h1>
+        <h1 className="text-3xl font-bold text-foreground">{page.title}</h1>
         <StaticPageDocument
           documentJson={page.documentJson}
           fileUrl={(mediaId) =>
@@ -53,6 +55,7 @@ export default async function PublishedStaticPage({ params }: Props) {
           }
         />
       </article>
+      </DesignScope>
     </DssApplicationShell>
   );
 }

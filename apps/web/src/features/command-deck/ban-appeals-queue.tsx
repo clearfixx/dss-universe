@@ -67,37 +67,37 @@ function AppealCard({ appeal }: { appeal: Appeal }) {
   }
 
   return (
-    <article className="space-y-3 rounded-xl border border-white/[0.07] bg-card p-4">
+    <article className="space-y-3 rounded-card border border-border bg-card p-4">
       <header className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <h2 className="font-semibold">
           {appeal.subjectName ?? "Учасник"}
           {appeal.subjectUsername ? (
-            <span className="ml-2 text-sm font-normal text-slate-400">
+            <span className="ml-2 text-sm font-normal text-muted-foreground">
               @{appeal.subjectUsername}
             </span>
           ) : null}
         </h2>
-        <span className="text-xs text-slate-500">{appeal.reference}</span>
-        <span className="ml-auto text-xs text-slate-400">
+        <span className="text-xs text-muted-foreground">{appeal.reference}</span>
+        <span className="ml-auto text-xs text-muted-foreground">
           Подано {formatBanDate(appeal.submittedAt)}
         </span>
       </header>
 
       <dl className="grid gap-x-6 gap-y-1 text-sm sm:grid-cols-[10rem_minmax(0,1fr)]">
-        <dt className="text-slate-400">Забанив</dt>
+        <dt className="text-muted-foreground">Забанив</dt>
         <dd>
           {appeal.issuedByName ?? "—"}, {formatBanDate(appeal.bannedAt)}
         </dd>
-        <dt className="text-slate-400">Правило {appeal.ruleCode}</dt>
+        <dt className="text-muted-foreground">Правило {appeal.ruleCode}</dt>
         <dd className="break-words">{appeal.ruleText}</dd>
-        <dt className="text-slate-400">Коментар</dt>
+        <dt className="text-muted-foreground">Коментар</dt>
         <dd className="whitespace-pre-line break-words">{appeal.banComment}</dd>
-        <dt className="text-slate-400">Де порушення</dt>
+        <dt className="text-muted-foreground">Де порушення</dt>
         <dd className="break-all">
           {appeal.contextPath?.startsWith("/community/") ? (
             <a
               href={appeal.contextPath}
-              className="text-violet-300 hover:underline"
+              className="text-link hover:underline"
             >
               Відкрити допис
             </a>
@@ -107,7 +107,7 @@ function AppealCard({ appeal }: { appeal: Appeal }) {
         </dd>
       </dl>
 
-      <p className="whitespace-pre-line break-words rounded-lg bg-slate-950/60 p-3 text-sm">
+      <p className="whitespace-pre-line break-words rounded-md bg-secondary p-3 text-sm">
         {appeal.text}
       </p>
 
@@ -119,7 +119,7 @@ function AppealCard({ appeal }: { appeal: Appeal }) {
                 type="button"
                 onClick={() => show(file.id)}
                 disabled={file.status !== "READY" || pending}
-                className="rounded-lg border border-white/10 px-3 py-1.5 text-sm hover:border-violet-400/50 disabled:opacity-50"
+                className="rounded-md border border-border px-3 py-1.5 text-sm hover:bg-secondary disabled:opacity-50"
               >
                 {file.filename}
                 {file.status === "CHECKING" ? " (перевіряється)" : ""}
@@ -133,7 +133,7 @@ function AppealCard({ appeal }: { appeal: Appeal }) {
       {open ? (
         <div className="space-y-2">
           <label className="block space-y-1 text-sm">
-            <span className="text-slate-300">
+            <span className="text-foreground">
               Пояснення рішення (під час відмови його побачить заблокований)
             </span>
             <textarea
@@ -166,11 +166,11 @@ function AppealCard({ appeal }: { appeal: Appeal }) {
           </div>
         </div>
       ) : (
-        <p className="text-sm text-slate-300">
+        <p className="text-sm text-foreground">
           {appeal.status === "ACCEPTED" ? "Ухвалено" : "Відхилено"}
           {appeal.decidedByName ? ` · ${appeal.decidedByName}` : ""}
           {appeal.decidedAt ? ` · ${formatBanDate(appeal.decidedAt)}` : ""}
-          <span className="mt-1 block whitespace-pre-line break-words text-slate-400">
+          <span className="mt-1 block whitespace-pre-line break-words text-muted-foreground">
             {appeal.decisionReason}
           </span>
         </p>

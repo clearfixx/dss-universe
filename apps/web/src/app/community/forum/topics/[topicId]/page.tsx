@@ -30,6 +30,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
+import { DesignScope } from "@/components/ui/design-scope";
 import { DssApplicationShell } from "@/components/shell/session-application-shell";
 import { loadSessionViewer } from "@/features/auth/session-data";
 import {
@@ -170,6 +171,7 @@ export default async function ForumTopicRoute({ params, searchParams }: Props) {
         { label: topic.title },
       ]}
     >
+      <DesignScope revision="kanagawa">
       <ForumTopicVisit
         topicId={topic.id}
         readUpTo={lastNumber}
@@ -177,7 +179,7 @@ export default async function ForumTopicRoute({ params, searchParams }: Props) {
       />
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_19rem] 2xl:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="min-w-0 space-y-4">
-          <header className="flex flex-col gap-3 rounded-xl border border-white/[0.07] bg-card p-4 sm:flex-row sm:flex-wrap sm:items-start sm:gap-4 sm:p-5">
+          <header className="flex flex-col gap-3 rounded-card border border-border bg-card p-4 sm:flex-row sm:flex-wrap sm:items-start sm:gap-4 sm:p-5">
             <div className="min-w-0 flex-1 space-y-2.5">
               <h1 className="flex flex-wrap items-center gap-2 text-xl font-bold leading-tight sm:text-2xl">
                 {topic.pinned ? (
@@ -195,7 +197,7 @@ export default async function ForumTopicRoute({ params, searchParams }: Props) {
                 ) : null}
               </h1>
               <div className="flex flex-wrap gap-2 text-xs">
-                <span className="inline-flex items-center gap-1 rounded-md bg-violet-500/20 px-2 py-1 font-medium text-violet-200">
+                <span className="inline-flex items-center gap-1 rounded-md bg-violet-500/20 px-2 py-1 font-medium text-link">
                   {topic.kind === "QUESTION" ? (
                     <HelpCircle className="size-3.5" aria-hidden="true" />
                   ) : (
@@ -204,7 +206,7 @@ export default async function ForumTopicRoute({ params, searchParams }: Props) {
                   {topic.kind === "QUESTION" ? "Питання" : "Обговорення"}
                 </span>
                 {topic.state !== "OPEN" ? (
-                  <span className="inline-flex items-center gap-1 rounded-md bg-white/10 px-2 py-0.5 text-slate-300">
+                  <span className="inline-flex items-center gap-1 rounded-md bg-secondary px-2 py-0.5 text-foreground">
                     <Lock className="size-3" aria-hidden="true" />
                     {topic.state === "ARCHIVED" ? "Архів" : "Закрита"}
                   </span>
@@ -212,14 +214,14 @@ export default async function ForumTopicRoute({ params, searchParams }: Props) {
                 {topic.tags.map((tag) => (
                   <span
                     key={tag.id}
-                    className="rounded-md bg-white/[0.06] px-2 py-1 text-slate-300"
+                    className="rounded-md bg-secondary px-2 py-1 text-foreground"
                   >
                     {tag.label}
                   </span>
                 ))}
               </div>
-              <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-slate-400">
-                <span className="inline-flex items-center gap-2 text-slate-200">
+              <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+                <span className="inline-flex items-center gap-2 text-foreground">
                   {topic.author?.avatarUrl ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
@@ -261,7 +263,7 @@ export default async function ForumTopicRoute({ params, searchParams }: Props) {
               {canWrite ? (
                 <a
                   href="#forum-reply"
-                  className="inline-flex min-h-9 items-center gap-2 rounded-lg bg-violet-600 px-4 text-sm font-semibold text-white hover:bg-violet-500"
+                  className="inline-flex min-h-9 items-center gap-2 rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary/90"
                 >
                   <Reply className="size-4" aria-hidden="true" />
                   Відповісти
@@ -271,7 +273,7 @@ export default async function ForumTopicRoute({ params, searchParams }: Props) {
           </header>
 
           {topic.acceptedAnswerPostId ? (
-            <div className="flex flex-wrap items-center gap-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-2.5 text-sm">
+            <div className="flex flex-wrap items-center gap-3 rounded-card border border-emerald-500/30 bg-emerald-500/10 px-4 py-2.5 text-sm">
               <CheckCircle2
                 className="size-5 text-emerald-400"
                 aria-hidden="true"
@@ -291,7 +293,7 @@ export default async function ForumTopicRoute({ params, searchParams }: Props) {
           {topic.state === "TRASHED" ? (
             <div
               role="status"
-              className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-sm text-rose-100"
+              className="rounded-card border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-sm text-rose-100"
             >
               Тема в кошику: учасники її не бачать. Модератори можуть її
               відновити.{" "}
@@ -327,7 +329,7 @@ export default async function ForumTopicRoute({ params, searchParams }: Props) {
               aria-label="Сортування відповідей"
               className="flex max-w-full items-center gap-1 overflow-x-auto text-sm"
             >
-              <span className="mr-1 shrink-0 text-slate-400">Сортувати:</span>
+              <span className="mr-1 shrink-0 text-muted-foreground">Сортувати:</span>
               {REPLY_SORTS.map((item) => (
                 <Link
                   key={item.id}
@@ -335,8 +337,8 @@ export default async function ForumTopicRoute({ params, searchParams }: Props) {
                   aria-current={item.id === sort ? "true" : undefined}
                   className={`shrink-0 whitespace-nowrap rounded-md px-2.5 py-1 ${
                     item.id === sort
-                      ? "bg-white/[0.08] text-white"
-                      : "text-slate-400 hover:bg-white/[0.05] hover:text-white"
+                      ? "bg-secondary text-white"
+                      : "text-muted-foreground hover:bg-secondary hover:text-white"
                   }`}
                 >
                   {item.label}
@@ -348,7 +350,7 @@ export default async function ForumTopicRoute({ params, searchParams }: Props) {
           {replyPosts.length ? (
             <section
               aria-label="Відповіді"
-              className="divide-y divide-white/[0.07] overflow-hidden rounded-xl border border-white/[0.07] bg-card"
+              className="divide-y divide-border overflow-hidden rounded-card border border-border bg-card"
             >
               <ForumGates signedIn={viewer !== null} byId={gates}>
                 {replyPosts.map((post) => renderPost(post, true))}
@@ -367,10 +369,10 @@ export default async function ForumTopicRoute({ params, searchParams }: Props) {
                     key={target}
                     href={pageHref(target)}
                     aria-current={target === page ? "page" : undefined}
-                    className={`flex size-9 items-center justify-center rounded-lg border text-sm ${
+                    className={`flex size-9 items-center justify-center rounded-md border text-sm ${
                       target === page
                         ? "border-violet-500 bg-violet-600 text-white"
-                        : "border-white/10 text-slate-300 hover:border-violet-400/50"
+                        : "border-border text-foreground hover:border-border"
                     }`}
                   >
                     {target}
@@ -406,7 +408,7 @@ export default async function ForumTopicRoute({ params, searchParams }: Props) {
           ) : readOnlyUntil && topic.state === "OPEN" ? (
             <div
               aria-disabled="true"
-              className="flex items-center gap-3 rounded-xl border border-white/[0.07] bg-card px-4 py-3 text-sm text-slate-500"
+              className="flex items-center gap-3 rounded-card border border-border bg-card px-4 py-3 text-sm text-muted-foreground"
             >
               <span className="flex-1">
                 Написати відповідь… (недоступно в режимі «Лише читання»)
@@ -414,12 +416,12 @@ export default async function ForumTopicRoute({ params, searchParams }: Props) {
               <Lock className="size-4 shrink-0" aria-hidden="true" />
             </div>
           ) : (
-            <p className="rounded-xl bg-card px-4 py-3 text-sm text-slate-400">
+            <p className="rounded-card bg-card px-4 py-3 text-sm text-muted-foreground">
               {viewer === null ? (
                 <>
                   <Link
                     href={`/login?returnTo=${path}`}
-                    className="text-violet-300"
+                    className="text-link"
                   >
                     Увійдіть
                   </Link>
@@ -447,14 +449,14 @@ export default async function ForumTopicRoute({ params, searchParams }: Props) {
             }))}
             path={path}
           />
-          <section className="rounded-xl bg-card p-4">
+          <section className="rounded-card bg-card p-4">
             <h2 className="mb-3 font-semibold">Про тему</h2>
             <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
-              <dt className="text-slate-400">Розділ</dt>
+              <dt className="text-muted-foreground">Розділ</dt>
               <dd>{forum?.title ?? "—"}</dd>
-              <dt className="text-slate-400">Тип</dt>
+              <dt className="text-muted-foreground">Тип</dt>
               <dd>{topic.kind === "QUESTION" ? "Питання" : "Обговорення"}</dd>
-              <dt className="text-slate-400">Статус</dt>
+              <dt className="text-muted-foreground">Статус</dt>
               <dd>
                 {topic.state === "OPEN"
                   ? "Відкрита"
@@ -462,20 +464,20 @@ export default async function ForumTopicRoute({ params, searchParams }: Props) {
                     ? "Архів"
                     : "Закрита"}
               </dd>
-              <dt className="text-slate-400">Автор</dt>
+              <dt className="text-muted-foreground">Автор</dt>
               <dd>{forumMemberName(topic.author)}</dd>
-              <dt className="text-slate-400">Остання активність</dt>
+              <dt className="text-muted-foreground">Остання активність</dt>
               <dd>
                 {dateFormatter.format(new Date(String(topic.lastPostAt)))}
               </dd>
-              <dt className="text-slate-400">Відповіді</dt>
+              <dt className="text-muted-foreground">Відповіді</dt>
               <dd>{Math.max(0, topic.postCount - 1)}</dd>
-              <dt className="text-slate-400">Перегляди</dt>
+              <dt className="text-muted-foreground">Перегляди</dt>
               <dd>{topic.viewCount}</dd>
             </dl>
           </section>
           {similar.length ? (
-            <section className="rounded-xl bg-card p-4">
+            <section className="rounded-card bg-card p-4">
               <h2 className="mb-3 font-semibold">Схожі теми</h2>
               <ul className="space-y-3">
                 {similar.map((item) => (
@@ -484,7 +486,7 @@ export default async function ForumTopicRoute({ params, searchParams }: Props) {
                       href={topicPath(item.id)}
                       className="group flex gap-3"
                     >
-                      <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-violet-500/15 text-violet-300">
+                      <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-violet-500/15 text-link">
                         {item.kind === "QUESTION" ? (
                           <HelpCircle className="size-4" aria-hidden="true" />
                         ) : (
@@ -495,10 +497,10 @@ export default async function ForumTopicRoute({ params, searchParams }: Props) {
                         )}
                       </span>
                       <span className="min-w-0 space-y-1">
-                        <span className="line-clamp-2 text-sm text-slate-100 group-hover:text-violet-200">
+                        <span className="line-clamp-2 text-sm text-foreground group-hover:text-link">
                           {item.title}
                         </span>
-                        <span className="flex gap-3 text-xs text-slate-400">
+                        <span className="flex gap-3 text-xs text-muted-foreground">
                           <span className="inline-flex items-center gap-1">
                             <MessageSquare
                               className="size-3.5"
@@ -520,6 +522,7 @@ export default async function ForumTopicRoute({ params, searchParams }: Props) {
           ) : null}
         </aside>
       </div>
+      </DesignScope>
     </DssApplicationShell>
   );
 }

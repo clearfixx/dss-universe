@@ -28,6 +28,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { DesignScope } from "@/components/ui/design-scope";
 import { DssApplicationShell } from "@/components/shell/session-application-shell";
 import { loadForumModerationOverview } from "@/features/forum/forum-data";
 import {
@@ -106,16 +107,17 @@ export default async function ModerationOverviewRoute() {
         { label: "Модерація" },
       ]}
     >
+      <DesignScope revision="kanagawa">
       <div className="space-y-5">
         <header className="flex items-center gap-4">
-          <span className="hidden size-14 items-center justify-center rounded-2xl bg-primary/25 text-violet-200 sm:flex">
+          <span className="hidden size-14 items-center justify-center rounded-2xl bg-primary/25 text-link sm:flex">
             <ShieldCheck className="size-7" aria-hidden="true" />
           </span>
           <div>
             <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
               Модерація
             </h1>
-            <p className="text-sm text-slate-400">
+            <p className="text-sm text-muted-foreground">
               Огляд розділів, які ви модеруєте: кошик, санкції та останні дії
               модераторів.
             </p>
@@ -129,23 +131,23 @@ export default async function ModerationOverviewRoute() {
           {cards.map(({ href, label, value, hint, Icon }) => {
             const body = (
               <>
-                <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-violet-500/15 text-violet-200">
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-card bg-violet-500/15 text-link">
                   <Icon className="size-5" aria-hidden="true" />
                 </span>
                 <span className="min-w-0">
-                  <span className="block text-sm text-slate-400">{label}</span>
+                  <span className="block text-sm text-muted-foreground">{label}</span>
                   <span className="block text-2xl font-semibold">{value}</span>
-                  <span className="block text-xs text-slate-500">{hint}</span>
+                  <span className="block text-xs text-muted-foreground">{hint}</span>
                 </span>
               </>
             );
             const className =
-              "flex items-center gap-3 rounded-xl border border-white/[0.08] bg-card p-4";
+              "flex items-center gap-3 rounded-card border border-border bg-card p-4";
             return href ? (
               <Link
                 key={label}
                 href={href}
-                className={`${className} transition hover:border-violet-400/40`}
+                className={`${className} transition hover:bg-secondary`}
               >
                 {body}
               </Link>
@@ -158,17 +160,17 @@ export default async function ModerationOverviewRoute() {
         </section>
 
         <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
-          <section className="rounded-xl border border-white/[0.08] bg-card">
-            <h2 className="flex items-center gap-2 border-b border-white/[0.07] px-4 py-3 text-base font-semibold">
-              <History className="size-4 text-violet-300" aria-hidden="true" />
+          <section className="rounded-card border border-border bg-card">
+            <h2 className="flex items-center gap-2 border-b border-border px-4 py-3 text-base font-semibold">
+              <History className="size-4 text-link" aria-hidden="true" />
               Останні дії модераторів
             </h2>
             {overview.recentActions.length === 0 ? (
-              <p className="px-4 py-6 text-sm text-slate-400">
+              <p className="px-4 py-6 text-sm text-muted-foreground">
                 Поки що дій немає.
               </p>
             ) : (
-              <ul className="divide-y divide-white/[0.06]">
+              <ul className="divide-y divide-border">
                 {overview.recentActions.map((action) => (
                   <li
                     key={action.id}
@@ -179,7 +181,7 @@ export default async function ModerationOverviewRoute() {
                         {action.actor ? (
                           <Link
                             href={`/profile/${action.actor.username}`}
-                            className="text-violet-300 hover:underline"
+                            className="text-link hover:underline"
                           >
                             {forumMemberName(action.actor)}
                           </Link>
@@ -187,7 +189,7 @@ export default async function ModerationOverviewRoute() {
                           forumMemberName(null)
                         )}
                       </span>{" "}
-                      <span className="text-slate-300">
+                      <span className="text-foreground">
                         {moderationActionLabel(action.action)}
                       </span>{" "}
                       <Link
@@ -200,7 +202,7 @@ export default async function ModerationOverviewRoute() {
                     </span>
                     <time
                       dateTime={String(action.occurredAt)}
-                      className="shrink-0 text-xs text-slate-500"
+                      className="shrink-0 text-xs text-muted-foreground"
                     >
                       {forumWhen(action.occurredAt)}
                     </time>
@@ -211,10 +213,10 @@ export default async function ModerationOverviewRoute() {
           </section>
 
           <aside className="space-y-5">
-            <section className="rounded-xl border border-white/[0.08] bg-card p-4">
+            <section className="rounded-card border border-border bg-card p-4">
               <h2 className="mb-3 text-base font-semibold">Мої розділи</h2>
               {overview.allSections ? (
-                <p className="text-sm text-slate-400">
+                <p className="text-sm text-muted-foreground">
                   Ви модеруєте всі розділи форуму.
                 </p>
               ) : (
@@ -223,7 +225,7 @@ export default async function ModerationOverviewRoute() {
                     <li key={section.id}>
                       <Link
                         href={`/community/forum/${section.id}`}
-                        className="text-slate-200 hover:text-white hover:underline"
+                        className="text-foreground hover:text-white hover:underline"
                       >
                         {section.title}
                       </Link>
@@ -234,14 +236,14 @@ export default async function ModerationOverviewRoute() {
             </section>
             <nav
               aria-label="Швидкі посилання"
-              className="rounded-xl border border-white/[0.08] bg-card p-4"
+              className="rounded-card border border-border bg-card p-4"
             >
               <h2 className="mb-3 text-base font-semibold">Швидкі посилання</h2>
               <ul className="space-y-1.5 text-sm">
                 <li>
                   <Link
                     href="/community/moderation/trash"
-                    className="text-slate-200 hover:text-white hover:underline"
+                    className="text-foreground hover:text-white hover:underline"
                   >
                     Кошик
                   </Link>
@@ -258,7 +260,7 @@ export default async function ModerationOverviewRoute() {
                   <li>
                     <Link
                       href="/community/moderation/sanctions"
-                      className="text-slate-200 hover:text-white hover:underline"
+                      className="text-foreground hover:text-white hover:underline"
                     >
                       Журнал санкцій
                     </Link>
@@ -269,6 +271,7 @@ export default async function ModerationOverviewRoute() {
           </aside>
         </div>
       </div>
+      </DesignScope>
     </DssApplicationShell>
   );
 }

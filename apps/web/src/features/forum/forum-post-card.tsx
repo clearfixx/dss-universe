@@ -1,11 +1,11 @@
 /**
  * ===============================================================
- * 🚀 DSS Universe
+ * ЁЯЪА DSS Universe
  * ---------------------------------------------------------------
- * 📦 Module: Web Forum
- * 📄 File: apps/web/src/features/forum/forum-post-card.tsx
+ * ЁЯУж Module: Web Forum
+ * ЁЯУД File: apps/web/src/features/forum/forum-post-card.tsx
  *
- * 🎯 Purpose:
+ * ЁЯОп Purpose:
  * One forum post in the owner-approved layout: author column, header with
  * #N and date, body, moderator note, attachments, the action bar, and the
  * rating column on the right (owner decision 2026-11-21).
@@ -14,7 +14,7 @@
  * Hidden, deleted and purged posts arrive without content for ordinary
  * viewers; staff additionally receive the moderation reason.
  *
- * 🚀 Build. Share. Grow.
+ * ЁЯЪА Build. Share. Grow.
  * ===============================================================
  */
 import { CheckCircle2, EyeOff, Trash2 } from "lucide-react";
@@ -167,7 +167,7 @@ export function ForumPostCard({
       id={`post-${post.number}`}
       aria-label={`Допис #${post.number}, ${name}`}
       className={`grid scroll-mt-24 sm:grid-cols-[10rem_minmax(0,1fr)] ${
-        grouped ? "" : "overflow-hidden rounded-xl border border-white/[0.07]"
+        grouped ? "" : "overflow-hidden rounded-card border border-border"
       } ${
         accepted
           ? "bg-emerald-950/30 ring-1 ring-emerald-500/50 ring-inset"
@@ -176,7 +176,7 @@ export function ForumPostCard({
             : "bg-card/70"
       }`}
     >
-      <aside className="flex items-start gap-3 p-3 sm:block sm:space-y-2 sm:border-r sm:border-white/[0.06] sm:p-4">
+      <aside className="flex items-start gap-3 p-3 sm:block sm:space-y-2 sm:border-r sm:border-border sm:p-4">
         <div className="flex items-center gap-2.5 sm:items-start">
           {post.author?.avatarUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
@@ -197,17 +197,17 @@ export function ForumPostCard({
             {post.author ? (
               <Link
                 href={`/profile/${post.author.username}`}
-                className="block truncate text-sm font-semibold text-white hover:text-violet-300"
+                className="block truncate text-sm font-semibold text-foreground hover:text-link"
               >
                 {name}
               </Link>
             ) : (
-              <span className="text-sm font-semibold text-slate-400">
+              <span className="text-sm font-semibold text-muted-foreground">
                 {name}
               </span>
             )}
             {post.author ? (
-              <span className="block truncate text-xs text-slate-500">
+              <span className="block truncate text-xs text-muted-foreground">
                 @{post.author.username}
               </span>
             ) : null}
@@ -224,14 +224,14 @@ export function ForumPostCard({
               </span>
             ) : null}
             {post.author ? (
-              <span className="inline-flex items-center gap-1 text-[11px] text-slate-400 sm:hidden">
+              <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground sm:hidden">
                 Реп.: {reputation}
               </span>
             ) : null}
             {badges.map((badge) => (
               <span
                 key={badge}
-                className="rounded bg-violet-500/20 px-1.5 py-0.5 text-[11px] font-medium text-violet-200"
+                className="rounded bg-violet-500/20 px-1.5 py-0.5 text-[11px] font-medium text-link"
               >
                 {badge}
               </span>
@@ -239,16 +239,16 @@ export function ForumPostCard({
           </div>
         ) : null}
         {post.author ? (
-          <dl className="hidden grid-cols-[auto_1fr] gap-x-2 gap-y-0.5 text-xs text-slate-400 sm:grid">
+          <dl className="hidden grid-cols-[auto_1fr] gap-x-2 gap-y-0.5 text-xs text-muted-foreground sm:grid">
             <dt>Дописи:</dt>
-            <dd className="text-slate-200 tabular-nums">
+            <dd className="text-foreground tabular-nums">
               {numberFormatter.format(post.author.stats.postCount)}
             </dd>
             <dt>Репутація:</dt>
             <dd>{reputation}</dd>
             <dt className="col-span-2 pt-0.5">
               На сайті з{" "}
-              <span className="text-slate-200">
+              <span className="text-foreground">
                 {joinedFormatter
                   .format(new Date(String(post.author.joinedAt)))
                   .replace(/s*р.$/, "")}
@@ -260,10 +260,10 @@ export function ForumPostCard({
 
       <ForumPostEditScope canEdit={canEdit}>
         <div className="min-w-0 space-y-3 px-3 pb-3 sm:px-4 sm:pt-3.5">
-          <header className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-400">
+          <header className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
             <a
               href={`#post-${post.number}`}
-              className="font-medium text-slate-300 hover:text-white"
+              className="font-medium text-foreground hover:text-white"
             >
               #{post.number}
             </a>
@@ -281,7 +281,7 @@ export function ForumPostCard({
             {post.replyToNumber ? (
               <a
                 href={`#post-${post.replyToNumber}`}
-                className="text-violet-300 hover:underline"
+                className="text-link hover:underline"
               >
                 у відповідь на #{post.replyToNumber}
               </a>
@@ -289,7 +289,7 @@ export function ForumPostCard({
           </header>
 
           {post.autoHidden && post.documentJson ? (
-            <p className="rounded-lg bg-amber-400/10 px-3 py-2 text-sm text-amber-200 ring-1 ring-amber-400/30">
+            <p className="rounded-md bg-amber-400/10 px-3 py-2 text-sm text-amber-200 ring-1 ring-amber-400/30">
               Приховано за скаргами до перевірки модератором. Текст бачать лише
               автор і модератори.
             </p>
@@ -298,13 +298,13 @@ export function ForumPostCard({
           {visible && post.documentJson ? (
             <>
               {quotedElsewhere.length ? (
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-muted-foreground">
                   Цитує{" "}
                   {quotedElsewhere.map((number) => (
                     <a
                       key={number}
                       href={`#post-${number}`}
-                      className="mr-1 text-violet-300 hover:underline"
+                      className="mr-1 text-link hover:underline"
                     >
                       #{number}
                     </a>
@@ -334,7 +334,7 @@ export function ForumPostCard({
             </>
           ) : (
             <div
-              className={`flex items-start gap-3 rounded-lg p-3 text-sm ${
+              className={`flex items-start gap-3 rounded-md p-3 text-sm ${
                 post.state === "HIDDEN" || post.autoHidden
                   ? "bg-violet-500/10 text-violet-100 ring-1 ring-violet-500/30"
                   : "bg-rose-500/10 text-rose-100 ring-1 ring-rose-500/30"
@@ -352,17 +352,17 @@ export function ForumPostCard({
                     : (TOMBSTONE[post.state] ?? "Допис недоступний.")}
                 </p>
                 {post.moderation ? (
-                  <p className="text-slate-300">
+                  <p className="text-foreground">
                     Причина: {post.moderation.reason} ·{" "}
                     {dateFormatter.format(new Date(String(post.moderation.at)))}
                   </p>
                 ) : null}
                 {post.documentJson && abilities.moderate ? (
-                  <details className="pt-2 text-slate-200">
-                    <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 rounded-md bg-white/[0.06] px-2.5 py-1 text-xs text-slate-200 hover:bg-white/10">
+                  <details className="pt-2 text-foreground">
+                    <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 rounded-md bg-secondary px-2.5 py-1 text-xs text-foreground hover:bg-secondary">
                       Показати зміст
                     </summary>
-                    <div className="mt-3 rounded-lg border border-white/10 bg-slate-950/60 p-3">
+                    <div className="mt-3 rounded-md border border-border bg-card p-3">
                       <ForumDocument
                         documentJson={post.documentJson}
                         files={post.attachments}

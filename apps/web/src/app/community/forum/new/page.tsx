@@ -21,6 +21,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
 
+import { DesignScope } from "@/components/ui/design-scope";
 import { DssApplicationShell } from "@/components/shell/session-application-shell";
 import { loadSessionViewer } from "@/features/auth/session-data";
 import {
@@ -46,7 +47,7 @@ const RULES = [
 
 function Card({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="rounded-xl border border-white/[0.07] bg-card p-4">
+    <section className="rounded-card border border-border bg-card p-4">
       <h2 className="mb-3 font-semibold">{title}</h2>
       {children}
     </section>
@@ -118,6 +119,7 @@ export default async function NewForumTopicRoute({ searchParams }: Props) {
         { label: "Створити тему" },
       ]}
     >
+      <DesignScope revision="kanagawa">
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_19rem] 2xl:grid-cols-[minmax(0,1fr)_21rem]">
         <div className="min-w-0 space-y-4">
           <header className="flex items-center gap-4">
@@ -128,7 +130,7 @@ export default async function NewForumTopicRoute({ searchParams }: Props) {
               <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
                 Створити нову тему
               </h1>
-              <p className="mt-0.5 text-sm text-slate-400">
+              <p className="mt-0.5 text-sm text-muted-foreground">
                 Поділіться досвідом, поставте запитання або почніть обговорення.
               </p>
             </div>
@@ -139,7 +141,7 @@ export default async function NewForumTopicRoute({ searchParams }: Props) {
               Створювати теми й відповідати поки не можна.
             </ForumReadOnlyNotice>
           ) : sections.length === 0 ? (
-            <p className="rounded-xl border border-white/[0.07] bg-card p-4 text-sm text-slate-400">
+            <p className="rounded-card border border-border bg-card p-4 text-sm text-muted-foreground">
               Немає розділів, у яких ви можете створити тему.
             </p>
           ) : (
@@ -152,7 +154,7 @@ export default async function NewForumTopicRoute({ searchParams }: Props) {
 
         <aside className="min-w-0 space-y-4">
           <Card title="Правила розділу">
-            <ul className="space-y-2 text-sm text-slate-300">
+            <ul className="space-y-2 text-sm text-foreground">
               {RULES.map((rule) => (
                 <li key={rule} className="flex gap-2">
                   <Check
@@ -173,7 +175,7 @@ export default async function NewForumTopicRoute({ searchParams }: Props) {
                 />
                 <span>
                   <span className="block font-medium">Гарний заголовок</span>
-                  <span className="text-xs text-slate-400">
+                  <span className="text-xs text-muted-foreground">
                     «Оптимізація білда Next.js 16: практичні поради»
                   </span>
                 </span>
@@ -185,12 +187,12 @@ export default async function NewForumTopicRoute({ searchParams }: Props) {
                 />
                 <span>
                   <span className="block font-medium">Слабкий заголовок</span>
-                  <span className="text-xs text-slate-400">
+                  <span className="text-xs text-muted-foreground">
                     «Проблема з Next.js!!!»
                   </span>
                 </span>
               </li>
-              <li className="text-xs text-slate-400">
+              <li className="text-xs text-muted-foreground">
                 Для питання додайте версії, код і що вже пробували. Між дописами
                 діє пауза 60 секунд.
               </li>
@@ -202,7 +204,7 @@ export default async function NewForumTopicRoute({ searchParams }: Props) {
                 {tags.map((tag) => (
                   <li
                     key={tag.id}
-                    className="rounded-md bg-white/[0.05] px-2 py-1 text-xs text-slate-200"
+                    className="rounded-md bg-secondary px-2 py-1 text-xs text-foreground"
                   >
                     {tag.label}
                   </li>
@@ -210,7 +212,7 @@ export default async function NewForumTopicRoute({ searchParams }: Props) {
               </ul>
               <Link
                 href={`/community/forum/${chosen.id}`}
-                className="mt-3 inline-block text-xs text-violet-300 hover:text-violet-200"
+                className="mt-3 inline-block text-xs text-link hover:text-link"
               >
                 До розділу «{chosen.title}» →
               </Link>
@@ -218,6 +220,7 @@ export default async function NewForumTopicRoute({ searchParams }: Props) {
           ) : null}
         </aside>
       </div>
+      </DesignScope>
     </DssApplicationShell>
   );
 }
