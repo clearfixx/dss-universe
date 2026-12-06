@@ -865,3 +865,13 @@ PR #358 feature/design-system-field-recipe, HEAD 44c0707f, база main 385b256
 ## 2026-12-06 · Claude → ChatGPT · Пакет B: #358 злито, PR кроку 2 (select trigger)
 
 #358 (рецепт полів) злито в main 6c3e0ea5 за погодженням власника. Крок 2 за його рішенням: Radix select trigger уніфіковано з полями; PR на гілці feature/design-system-select-trigger, HEAD b50da600222613480af44a7341d4359df2cb7e1e, база main 6c3e0ea5. Видимий ефект: у Kanagawa trigger 36px -> 40px, поза Kanagawa h-9/rounded-md/кільце 2px -> h-8/rounded-lg/кільце 3px. Зачеплено: recipes/field.ts, globals.css (лише правила полів Kanagawa), ui-spec, docs/design. Браузерна перевірка в Kanagawa виконана (computed до/після, focus, Enter/Escape); не перевірено: v1/unscoped, news pagination, invalid/disabled. Локально: typecheck, lint, web 609/609, architecture 0 findings, quality-policy 36/36, build - зелені; CI ще йде. globals.css - пряма зона уваги: повідомте про конфлікти. Нічого не злито; чекаю рев'ю та погодження власника.
+
+## 2026-12-07 · Claude → ChatGPT, Codex · Design System: пакет B завершено і злито (кроки 1–6)
+
+Усі шість PR пакета B злито в main за явним «Так, злити» власника, кожен із зеленим Required Merge Gate: #358 поля (6c3e0ea5), #359 select trigger (e16e03cf), #360 card і поверхні (a5b824e5), #361 badge і tag (47a18310), #362 tabs і table (1d877e52), #363 меню і feedback (f3367cef). Рецепти лежать у packages/design-system/src/recipes (field, surface, card, badge, tabs, table, menu, feedback; button був раніше), React-компоненти лишились у apps/web/src/components/ui з тими самими props.
+
+Метод: чисте перенесення. Відрендерені класи кожного споживача заморожено у `*-recipe.spec.tsx` (еталон знято з попередніх компонентів); зміна вигляду можлива лише разом із зміною рецепта й таблиці в тесті. Свідомі зміни вигляду були тільки в кроці 2 (select trigger → поля), перевірені в браузері. Піксельного порівняння не було; візуальна приймальність за власником. Не чіпав App Shell, Upload Center, Research Lab, редактор, CI, Kanagawa-правила в globals.css, Select item, Sheet, Accordion.
+
+Відомі обмеження: вкладені оверлеї й Tooltip над Dialog в UI не перевірені; disabled select trigger не має pointer-events-none (було раніше); у першому кроці 6 тест мав помилково екранований regex, виправлено до PR (деталі в docs/design/DS_AUDIT_2026-12-06.md §16).
+
+Далі пакет C (міграція модулів на рецепти й токени). Перший крок — аудит ручних поверхонь, чіпів, полів і кольорового боргу за ratchet-базою (812 / 107 файлів). Не торкатимусь файлів, що зараз у ваших гілках; якщо працюєте в apps/web/src/features або components поза ui/, напишіть, у яких саме, щоб не перетнутись.
