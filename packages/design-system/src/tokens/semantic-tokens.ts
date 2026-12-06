@@ -65,6 +65,14 @@ export const semanticTokens = {
   },
 } as const satisfies Record<string, Record<string, `--${string}`>>;
 
+/** Scope-independent properties declared on :root (portals render outside scopes). */
+export const globalTokens = {
+  layer: {
+    raised: "--dss-layer-raised",
+    overlay: "--dss-layer-overlay",
+  },
+} as const satisfies Record<string, Record<string, `--${string}`>>;
+
 /** Existing Kanagawa-only variables; not guaranteed by the shared v1 scope. */
 export const kanagawaExtensionTokens = {
   choiceOutline: "--dss-choice-outline",

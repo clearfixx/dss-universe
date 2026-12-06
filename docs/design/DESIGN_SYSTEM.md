@@ -156,3 +156,12 @@ Pagination popup height now respects both the 16rem cap and Radix available heig
 ### DFR-04F4 — Quality gate stabilization
 
 Added regression tests for explicit nested legacy portal scope and Kanagawa dialog backdrop inheritance. Existing UI Kit tests cover palette switching, select, popover and confirmation portals; application shell smoke checks keep main unscoped. At 27e5df00 both check-runs and PR workflow runs were empty; PR #253 remains open and draft. Connector exposes reruns of existing jobs but no workflow dispatch for a new SHA. A normal authenticated Git push to the feature branch is the next diagnostic; do not rerun an old SHA as evidence of current quality. No CI configuration or PR lifecycle changes were made. Upload Center visual regression and full current-head quality checks remain outstanding.
+
+
+### DS-A — Foundation rules (2026-12-06)
+
+Owner decision 2026-12-06: recipes target the Balanced radius scale 3/6/10/14 px (DFR audit); the 2/4/8/12 px values above remain historical and v1 keeps its current values until the owner retires v1. Recipes consume semantic tokens only and are palette-agnostic.
+
+- **Layers.** `--dss-layer-raised` (10) and `--dss-layer-overlay` (50) are declared on `:root` (portal content renders outside scopes) and typed as `globalTokens.layer` in `@dss/design-system`. Dialog, AlertDialog, Sheet, Dropdown, Popover, Select and Tooltip use `z-(--dss-layer-overlay)`; do not write numeric `z-*` in shared primitives. Values are unchanged from the previous `z-50`/`z-10`.
+- **Colour ratchet.** `apps/web/src/config/design-debt-ratchet.spec.ts` fails when a file adds Tailwind palette utilities (`bg-slate-800`, `text-red-400`, ...) or hex literals compared with `design-debt-baseline.json`. Use semantic tokens (`bg-card`, `text-muted-foreground`, `text-destructive`); status colours via `--success`, `--warning`, `--destructive`. After removing debt, refresh the baseline with `DSS_UPDATE_DEBT_BASELINE=1`. Brand scenes (arrival, sphere, landing) stay in the baseline as accepted exceptions.
+- **Removed.** `apps/web/src/config/design-system.ts` (legacy literal palette; no consumers on any branch).
