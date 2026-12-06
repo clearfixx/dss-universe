@@ -1,9 +1,10 @@
 # Phase 15-0 — Contract and migration map
 
 Status: scope and package order approved by the owner on 2026-12-06;
-architecture review and CI remain open. Based on the confirmed product rules
-in [Phase 15 brainstorm](PHASE_15_COMMUNICATIONS_BRAINSTORM.md). No database
-migration or runtime implementation is included in this package.
+runtime architecture review remains package-specific. CI evidence is tracked
+in PR #355. Based on the confirmed product rules in [Phase 15
+brainstorm](PHASE_15_COMMUNICATIONS_BRAINSTORM.md). No database migration or
+runtime implementation is included in this package.
 
 ## Baseline inventory
 
