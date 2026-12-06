@@ -73,7 +73,15 @@ feed exposes only entries whose page and publication fact remain visible to
 the recipient; rollback, archive, tombstone and audience changes therefore
 remove stale entries from both the list and unread count.
 
-## Future Phase 15 boundary
+## Phase 15 unified read boundary
+
+The unified inbox scans the four existing recipient tables with a stable
+cross-source cursor. Root composition applies Forum and Research Lab current
+visibility before listing, counting or marking a row read. Source writers and
+their legacy GraphQL operations remain available during the migration; the
+unified reader does not synthesize missing producer notifications.
+
+## Remaining Phase 15 boundary
 
 This module will later own:
 

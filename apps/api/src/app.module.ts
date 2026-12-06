@@ -92,6 +92,7 @@ import { ContentTargetCompositionModule } from './composition/content-targets/co
 import { InteractionPolicyCompositionModule } from './composition/interaction-policies/interaction-policy-composition.module';
 import { MentionNotificationsModule } from './composition/mention-notifications/mention-notifications.module';
 import { ResearchNotificationsModule } from './composition/research-notifications/research-notifications.module';
+import { UnifiedNotificationsModule } from './composition/unified-notifications/unified-notifications.module';
 import { ContentReadIntegrationModule } from './composition/content-reads/content-read-integration.module';
 import { NewsDeliveryCompositionModule } from './composition/news-delivery/news-delivery-composition.module';
 import { CommentWriteCompositionModule } from './composition/comment-writes/comment-write-composition.module';
@@ -154,6 +155,7 @@ import { UsersModule } from './modules/users/users.module';
     ContentReadIntegrationModule,
     MentionNotificationsModule,
     ResearchNotificationsModule,
+    UnifiedNotificationsModule,
     NewsDeliveryCompositionModule,
     CommentWriteCompositionModule,
     IdentityPresentationModule,

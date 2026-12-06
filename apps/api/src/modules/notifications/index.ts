@@ -15,6 +15,15 @@ export { MentionInboxModule } from './mention-inbox.module';
 export { ResearchSubscriptionInboxModule } from './research-subscription-inbox.module';
 export { ResearchReviewInboxModule } from './research-review-inbox.module';
 export { ResearchMentionInboxModule } from './research-mention-inbox.module';
+export { UnifiedInboxSourceModule } from './unified-inbox-source.module';
+export {
+  UNIFIED_INBOX_SOURCE,
+  NOTIFICATION_KINDS,
+  type InboxCursor,
+  type NotificationKind,
+  type UnifiedInboxRow,
+  type UnifiedInboxSource,
+} from './contracts/unified-inbox-source.contract';
 export {
   RESEARCH_MENTION_INBOX,
   type ResearchMentionInbox,

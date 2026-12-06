@@ -1170,6 +1170,13 @@ describe('DSS API (e2e)', () => {
       'changeViewerPassword(input: ChangePasswordInput!)',
     );
     expect(schema).toContain('viewerSessions: [AuthSession!]!');
+    expect(schema).toContain(
+      'myNotifications(after: String, limit: Int! = 20)',
+    );
+    expect(schema).toContain('myUnreadNotificationCount: Int!');
+    expect(schema).toContain(
+      'markNotificationRead(id: ID!, kind: String!): Int!',
+    );
     expect(schema).toContain('revokeViewerSession(sessionId: ID!)');
     expect(schema).toContain('revokeOtherViewerSessions');
     expect(schema).toContain(
@@ -1210,6 +1217,21 @@ describe('DSS API (e2e)', () => {
     const body = response.body as GraphqlErrorResponse;
 
     expect(body.errors[0]?.extensions.code).toBe('UNAUTHENTICATED');
+  });
+
+  it('keeps the unified notification list, count and read mutation private', async () => {
+    for (const query of [
+      '{ myNotifications(limit: 1) { unread } }',
+      '{ myUnreadNotificationCount }',
+      'mutation { markNotificationRead(id: "unknown", kind: "FORUM_MENTION") }',
+    ]) {
+      const response = await request(app.getHttpServer())
+        .post('/api/graphql')
+        .send({ query })
+        .expect(200);
+      const body = response.body as GraphqlErrorResponse;
+      expect(body.errors[0]?.extensions.code).toBe('UNAUTHENTICATED');
+    }
   });
 
   it('rejects GraphQL operations above the complexity limit', async () => {
