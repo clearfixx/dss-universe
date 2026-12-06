@@ -3,6 +3,8 @@
 import type { ComponentProps } from "react";
 import { Popover as Primitive } from "radix-ui";
 
+import { surfaceVariants } from "@dss/design-system";
+
 import { cn } from "@/lib/utils";
 import { useDesignScope } from "./design-scope";
 
@@ -20,7 +22,7 @@ export function PopoverContent({ className, align = "start", sideOffset = 4, ...
         data-dss-design={scope}
         align={align}
         sideOffset={sideOffset}
-        className={cn("z-(--dss-layer-overlay) w-72 max-w-[calc(100vw-2rem)] rounded-menu bg-popover p-4 text-sm text-popover-foreground shadow-md ring-1 ring-overlay-outline outline-none", className)}
+        className={cn(surfaceVariants({ level: "floating" }), "z-(--dss-layer-overlay) w-72 max-w-[calc(100vw-2rem)] p-4 text-sm outline-none", className)}
         {...props}
       />
     </Primitive.Portal>

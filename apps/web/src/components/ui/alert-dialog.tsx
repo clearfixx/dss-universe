@@ -3,6 +3,8 @@
 import type { ComponentProps } from "react";
 import { AlertDialog as Primitive } from "radix-ui";
 
+import { surfaceVariants } from "@dss/design-system";
+
 import { cn } from "@/lib/utils";
 import { useDesignScope } from "./design-scope";
 
@@ -19,7 +21,7 @@ export function AlertDialogContent({ className, ...props }: ComponentProps<typeo
       <Primitive.Content
         data-slot="alert-dialog-content"
         data-dss-design={scope}
-        className={cn("fixed top-1/2 left-1/2 z-(--dss-layer-overlay) grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-card bg-popover p-4 text-sm text-popover-foreground ring-1 ring-overlay-outline outline-none sm:max-w-sm max-h-[calc(100dvh-2rem)] overflow-y-auto", className)}
+        className={cn(surfaceVariants({ level: "modal" }), "fixed top-1/2 left-1/2 z-(--dss-layer-overlay) grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 p-4 text-sm outline-none sm:max-w-sm max-h-[calc(100dvh-2rem)] overflow-y-auto", className)}
         {...props}
       />
     </Primitive.Portal>
