@@ -18,7 +18,7 @@ database migration or runtime implementation is included in this package.
 | Outbox                     | Source facts dispatched to integration worker                                                                          | Project recipient rows idempotently; do not couple domain writes to SMTP             |
 | Direct messages            | No conversation or message aggregate found                                                                             | New Communications owner module and Media access contract                            |
 
-These are source observations on merged `main` at `3bf0e3d0`. The Phase 13
+These are source observations on merged `main` at `5208f46b`. The Phase 13
 Forum branches can advance independently; recheck event names and contracts on
 the accepted base of each implementation package.
 
