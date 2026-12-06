@@ -49,8 +49,10 @@ being valid at projection time never guarantees continued visibility.
 ## Communications contract
 
 - Persist an unordered unique participant pair and per-participant settings:
-  hidden-from-list timestamp, last-read cursor and mute state. A new message
-  can make a participant's hidden conversation visible again.
+  deletion cursor, last-read cursor and mute state. A new message can make a
+  participant's removed conversation visible again, but messages at or before
+  that participant's deletion cursor never reappear in their view or unread
+  count.
 - A message has immutable content, sender, creation time and optional Media
   references. The sender cannot change or erase the other participant's copy.
 - The send operation checks participant status, current block policy, central
@@ -62,6 +64,10 @@ being valid at projection time never guarantees continued visibility.
   reports do not grant general inbox access.
 - A privacy/moderation purge is separate from per-participant removal, requires
   authority and reason, and coordinates message attachment lifecycle with Media.
+- When both participants have removed every message in the conversation, a
+  retention worker may purge the unreferenced content and attachments. The
+  worker must recheck current cursors and any legal hold before deleting;
+  a new message starts a fresh visible history for both participants.
 
 ## Email contract
 

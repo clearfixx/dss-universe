@@ -58,8 +58,10 @@ state, retraction semantics and source-specific visibility checks. The existing
 - Sent messages cannot be edited. Messages have no automatic age-based
   deletion; they remain until deleted. Each participant may remove a
   conversation from their own list without erasing the other participant's
-  copy. Permanent erasure requires a separately authorized moderation or
-  privacy action.
+  copy. A new message may reopen the conversation without restoring that
+  participant's deleted history. When neither participant retains a copy,
+  unreferenced content may be purged after a legal-hold check. A separately
+  authorized moderation or privacy action may also require erasure.
 - Abuse reports reference a message by stable ID and enter the existing
   reports/moderation boundary. They do not copy private message text into a
   public report or general audit log.
