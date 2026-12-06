@@ -22,6 +22,21 @@ These are source observations on merged `main` at `5208f46b`. The Phase 13
 Forum branches can advance independently; recheck event names and contracts on
 the accepted base of each implementation package.
 
+### Known producer facts and recipient decisions
+
+| Source                                        | Existing fact or write path                                                                                                                     | Recipient/visibility contract                                                                       |
+| --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| Forum post mentions                           | `MENTION_INBOX_WRITER.sync` runs in the producer transaction; no Worker replay is needed for this row                                           | `MENTIONS` preference at write time; Forum's current post visibility at read time                   |
+| Shared Comments mentions                      | `notifications.mention.created.v1` and `notifications.mention.retracted.v1` Outbox facts with mention, comment, target, actor and recipient IDs | Consumer and current target visibility adapter still needed                                         |
+| Research Lab subscriptions                    | `research-lab.publication.qualify.v1`, `.requalify.v1`, `.withdraw.v1`; event carries page sequence and subscription targets                    | Worker cursor prevents replay/out-of-order drift; current page audience at read time                |
+| Research Lab review                           | `research-lab.revision.published.v1`, `.changes_requested.v1`, `.rejected.v1`; event-time revision author ID                                    | `PUBLISHING_REVIEW` preference; current page and revision-author decision at read time              |
+| Research Lab mentions                         | Publication qualify/requalify facts with event-time `mentionedUserIds`                                                                          | Active recipient, `MENTIONS`, block checks at projection; current page/fact visibility at read time |
+| Forum subscriptions and News discussion links | Forum integration owns subscriptions and links, but there is no accepted Phase 15 delivery consumer here                                        | Freeze exact notification-triggering events and category/visibility policy before 15-2              |
+
+No consumer should reconstruct historical recipients from today's membership or
+page content. A withdrawal/retraction must be reflected in the unified count
+even when the source projector has already recorded an unread row.
+
 ## Migration contract for a unified inbox
 
 1. Keep the four existing source tables and their writers intact at first.
