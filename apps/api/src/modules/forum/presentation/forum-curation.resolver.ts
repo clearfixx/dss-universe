@@ -47,7 +47,8 @@ import { OptionalViewerJwtGuard } from '@api/core/auth/guards/optional-viewer-jw
 import type { PollVisibility } from '@api/modules/interactions';
 import { ForumCommandError } from '../domain/errors/forum-command.error';
 import { ForumCurationService } from '../infrastructure/prisma-forum-curation';
-import { ForumTopicModel } from './forum-topics.resolver';
+import { ForumTopicModel, TopicKindEnum } from './forum-topics.resolver';
+import type { ForumTopicKind } from '../domain/types/forum-topic.type';
 
 @ObjectType('ForumTag')
 class ForumTagModel {
@@ -157,6 +158,16 @@ export class ForumCurationResolver {
     @Args('tagIds', { type: () => [ID] }) tagIds: string[],
   ) {
     return this.execute(this.curation.setTopicTags(actor.id, topicId, tagIds));
+  }
+
+  @Mutation(() => ForumTopicModel)
+  @UseGuards(JwtAuthGuard)
+  setForumTopicKind(
+    @AuthUser() actor: AuthenticatedUser,
+    @Args('topicId', { type: () => ID }) topicId: string,
+    @Args('kind', { type: () => TopicKindEnum }) kind: ForumTopicKind,
+  ) {
+    return this.execute(this.curation.setKind(actor.id, topicId, kind));
   }
 
   @Mutation(() => ForumTopicPollReceiptModel)

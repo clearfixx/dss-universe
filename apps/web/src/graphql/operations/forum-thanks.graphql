@@ -1,0 +1,3 @@
+mutation SetForumPostThanks($postId: ID!, $thanked: Boolean!) {
+  setForumPostThanks(postId: $postId, thanked: $thanked)
+}

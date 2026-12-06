@@ -39,9 +39,13 @@ import {
   normalizeTopicTagIds,
 } from '../domain/forum-curation.rules';
 import type { ForumModerationActor } from '../domain/forum-moderation.rules';
-import { canEditPost } from '../domain/forum-topic.rules';
 import type { ForumViewerFacts } from '../domain/types/forum-structure.type';
-import type { ForumTopicSummary } from '../domain/types/forum-topic.type';
+import {
+  FORUM_REPLY_EDIT_WINDOW_MS,
+  FORUM_TOPIC_KINDS,
+  type ForumTopicKind,
+  type ForumTopicSummary,
+} from '../domain/types/forum-topic.type';
 import { ForumTopicsService } from './prisma-forum-topics';
 
 const PRODUCER = 'dss.api.forum';
@@ -212,12 +216,9 @@ export class ForumCurationService {
     topicId: string,
     tagIds: string[],
   ): Promise<ForumTopicSummary> {
-    const { topic, actor } = await this.scope(actorId, topicId);
-    const firstPost = await this.prisma.forumPost.findFirstOrThrow({
-      where: { topicId, number: 1 },
-      select: { number: true, authorId: true, createdAt: true },
-    });
-    if (!canEditPost(topic, firstPost, actor, new Date())) {
+    const { topic, actor, forum } = await this.scope(actorId, topicId);
+    const first = await this.firstPost(topicId);
+    if (!this.topics.mayEditPost(topic, first, actor, forum.grant)) {
       this.denied('You can no longer change the tags of this topic.');
     }
     const ids = normalizeTopicTagIds(tagIds);
@@ -281,6 +282,44 @@ export class ForumCurationService {
     return rows.map(({ id }) => id);
   }
 
+  /** Whoever may edit the first post may change the topic type. */
+  async setKind(
+    actorId: string,
+    topicId: string,
+    kind: ForumTopicKind,
+  ): Promise<ForumTopicSummary> {
+    const { topic, actor, forum } = await this.scope(actorId, topicId);
+    const first = await this.firstPost(topicId);
+    if (!this.topics.mayEditPost(topic, first, actor, forum.grant)) {
+      this.denied('You cannot change the type of this topic.');
+    }
+    if (!FORUM_TOPIC_KINDS.includes(kind)) {
+      throw new ForumCommandError('INVALID_INPUT', 'Unknown topic type.');
+    }
+    if (topic.kind !== kind) {
+      if (topic.acceptedAnswerPostId !== null) {
+        throw new ForumCommandError(
+          'CONFLICT',
+          'Clear the accepted answer before changing the topic type.',
+        );
+      }
+      await this.prisma.$transaction(async (tx) => {
+        const updated = await tx.forumTopic.updateMany({
+          where: { id: topicId, kind: topic.kind, acceptedAnswerPostId: null },
+          data: { kind },
+        });
+        if (updated.count !== 1) {
+          throw new ForumCommandError('CONFLICT', 'The topic changed.');
+        }
+        await this.record(tx, actorId, 'ForumTopic', topicId, 'topic.kind', {
+          from: topic.kind,
+          to: kind,
+        });
+      });
+    }
+    return this.topics.topic(actorId, topicId);
+  }
+
   async attachPoll(
     actorId: string,
     topicId: string,
@@ -292,8 +331,10 @@ export class ForumCurationService {
     },
   ): Promise<{ pollId: string }> {
     const { topic, actor, forum } = await this.scope(actorId, topicId);
-    if (topic.authorId !== actorId && !actor.moderator) {
-      this.denied('Only the topic author or a moderator can add a poll.');
+    if (topic.authorId !== actorId && !actor.moderator && !actor.curator) {
+      this.denied(
+        'Only the topic author, curator or a moderator can add a poll.',
+      );
     }
     if (!forum.allowPolls) {
       this.denied('Polls are turned off in this section.');
@@ -303,6 +344,19 @@ export class ForumCurationService {
         'CONFLICT',
         'Polls can be added only to open topics.',
       );
+    }
+    // A poll is part of the first post. Right after writing it the author may
+    // add one even without the own-post editing right: a topic with a poll
+    // is created in two steps.
+    const first = await this.firstPost(topicId);
+    const fresh =
+      Date.now() - first.createdAt.getTime() <= FORUM_REPLY_EDIT_WINDOW_MS;
+    if (
+      !this.topics.mayEditPost(topic, first, actor, {
+        editOwn: forum.grant.editOwn || fresh,
+      })
+    ) {
+      this.denied('You can no longer add a poll to this topic.');
     }
     try {
       return await this.polls.createPoll({
@@ -322,6 +376,13 @@ export class ForumCurationService {
       }
       throw error;
     }
+  }
+
+  private firstPost(topicId: string) {
+    return this.prisma.forumPost.findFirstOrThrow({
+      where: { topicId, number: 1 },
+      select: { number: true, authorId: true, createdAt: true, state: true },
+    });
   }
 
   private async scope(actorId: string, topicId: string) {

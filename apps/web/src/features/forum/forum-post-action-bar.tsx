@@ -40,6 +40,8 @@ import {
   StickyNote,
   Trash2,
   TriangleAlert,
+  UserCog,
+  UserX,
   XCircle,
 } from "lucide-react";
 import { useState, type ReactNode } from "react";
@@ -64,6 +66,7 @@ import {
   moderateForumPost,
   purgeForumPost,
   restrictForumPostAuthor,
+  setForumTopicCurator,
   warnForumPostAuthor,
 } from "./forum-actions";
 import { banForumAuthor } from "@/features/command-deck/ban-admin-actions";
@@ -87,7 +90,10 @@ type DialogKey =
   | "network"
   | "report"
   | "signatureBan"
-  | "signatureAllow";
+  | "signatureAllow"
+  | "curatorSet"
+  | "curatorUnset"
+  | "curatorRestore";
 
 const plain =
   "inline-flex min-h-8 items-center gap-1.5 rounded-md px-2 text-[13px] text-foreground transition hover:bg-secondary hover:text-white disabled:pointer-events-none disabled:opacity-40";
@@ -117,6 +123,8 @@ export function ForumPostActionBar({
   canReport = false,
   signedIn = false,
   signatureControl = null,
+  curatorId = null,
+  viewerId = null,
 }: {
   topicId: string;
   post: Readonly<{
@@ -125,6 +133,7 @@ export function ForumPostActionBar({
     state: string;
     documentJson?: string | null;
     viewerBookmarked?: boolean;
+    moderation?: { byId: string } | null;
     author?: {
       id: string;
       username: string;
@@ -139,6 +148,8 @@ export function ForumPostActionBar({
     networkDelete?: boolean;
   }>;
   isAccepted: boolean;
+  curatorId?: string | null;
+  viewerId?: string | null;
   path: string;
   canReply: boolean;
   /** A signed-in member looking at somebody else's post. */
@@ -162,9 +173,22 @@ export function ForumPostActionBar({
   const canAccept =
     abilities.acceptAnswer && visible && post.number > 1 && !isAccepted;
   const staffMenu = abilities.moderate && !purged;
+  // The curator keeps order in the replies without moderator rights.
+  const curates =
+    !abilities.moderate && viewerId !== null && curatorId === viewerId;
+  const curatorRemoves = curates && visible && post.number > 1;
+  const curatorRestores =
+    curates && !visible && post.moderation?.byId === viewerId;
+  const assignable =
+    staffMenu && post.author != null && post.author.id !== curatorId;
+  const removable =
+    staffMenu &&
+    curatorId !== null &&
+    (post.number === 1 || post.author?.id === curatorId);
   const reportable = canReport && visible;
   const hasMenu =
     canAccept ||
+    curates ||
     staffMenu ||
     reportable ||
     signatureControl !== null ||
@@ -310,6 +334,42 @@ export function ForumPostActionBar({
                   "accept",
                   <CheckCircle2 aria-hidden="true" />,
                   "Прийняти відповідь",
+                )
+              : null}
+            {curatorRemoves
+              ? menuItem(
+                  "delete",
+                  <Trash2 aria-hidden="true" />,
+                  "Видалити",
+                  true,
+                )
+              : null}
+            {curatorRestores
+              ? menuItem(
+                  "curatorRestore",
+                  <Eye aria-hidden="true" />,
+                  "Відновити",
+                )
+              : null}
+            {curates && !purged
+              ? menuItem(
+                  "note",
+                  <StickyNote aria-hidden="true" />,
+                  "Мітка куратора",
+                )
+              : null}
+            {assignable
+              ? menuItem(
+                  "curatorSet",
+                  <UserCog aria-hidden="true" />,
+                  "Призначити куратором теми",
+                )
+              : null}
+            {removable
+              ? menuItem(
+                  "curatorUnset",
+                  <UserX aria-hidden="true" />,
+                  "Зняти куратора теми",
                 )
               : null}
             {staffMenu && visible ? (
@@ -465,8 +525,29 @@ export function ForumPostActionBar({
         }
       />
       <ForumActionDialog
+        {...dialogProps("curatorRestore")}
+        title={`Відновити допис #${post.number}?`}
+        confirmLabel="Відновити"
+        run={() => moderateForumPost(post.id, "RESTORE", "", path)}
+      />
+      {post.author ? (
+        <ForumActionDialog
+          {...dialogProps("curatorSet")}
+          title={`Призначити куратором: ${forumMemberName(post.author)}?`}
+          description="Куратор у теми один: попередній буде замінений. Він редагує та прибирає дописи цієї теми, обирає відповідь, закриває й відкриває її."
+          confirmLabel="Призначити"
+          run={() => setForumTopicCurator(topicId, post.author!.id, path)}
+        />
+      ) : null}
+      <ForumActionDialog
+        {...dialogProps("curatorUnset")}
+        title="Зняти куратора теми?"
+        confirmLabel="Зняти"
+        run={() => setForumTopicCurator(topicId, null, path)}
+      />
+      <ForumActionDialog
         {...dialogProps("note")}
-        title="Мітка модератора"
+        title={curates ? "Мітка куратора" : "Мітка модератора"}
         description="Публічна примітка під дописом (наприклад, «Тему перевірено»)."
         confirmLabel="Додати мітку"
         fields={[

@@ -55,6 +55,7 @@ import {
   RestrictForumPostAuthorDocument,
   ReverseForumPostVoteDocument,
   SetForumTopicCuratorDocument,
+  SetForumTopicKindDocument,
   SetForumTopicPinnedDocument,
   SetForumTopicTagsDocument,
   SplitForumTopicDocument,
@@ -327,6 +328,19 @@ export async function setForumTopicPinned(
     SetForumTopicPinnedDocument,
     { topicId, pinned },
     (d) => d.setForumTopicPinned,
+    revalidate,
+  );
+}
+
+export async function setForumTopicKind(
+  topicId: string,
+  kind: "QUESTION" | "DISCUSSION",
+  revalidate?: string,
+) {
+  return run(
+    SetForumTopicKindDocument,
+    { topicId, kind },
+    (d) => d.setForumTopicKind,
     revalidate,
   );
 }

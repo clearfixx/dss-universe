@@ -66,6 +66,10 @@ import type {
   UserActivityQuery,
 } from "@/gql/graphql";
 import { presentActivity } from "@/features/activity/activity-presenters";
+import {
+  ForumProfileRoles,
+  type ForumProfileRolesData,
+} from "@/features/forum/forum-profile-roles";
 import { cn } from "@/lib/utils";
 import { useProfileUiStore, type ProfileTab } from "@/stores/profile-ui.store";
 
@@ -82,6 +86,7 @@ type ActivityPage = UserActivityQuery["userActivity"] | undefined;
 type Gamification = ProfileGamificationQuery | undefined;
 
 type ProfileViewProps = {
+  forumRoles?: ForumProfileRolesData;
   viewerId: string;
   profile: Profile;
   wall: Wall;
@@ -139,6 +144,7 @@ export function ProfileView({
   wall,
   activity,
   gamification,
+  forumRoles,
 }: ProfileViewProps) {
   const activeTab = useProfileUiStore((state) => state.activeTab);
   const setActiveTab = useProfileUiStore((state) => state.setActiveTab);
@@ -304,6 +310,7 @@ export function ProfileView({
         <div className={cn("min-w-0 space-y-4", !showAbout && "hidden xl:block")}>
           <AboutCard profile={profile} />
           <SocialLinksCard profile={profile} />
+          <ForumProfileRoles roles={forumRoles} />
         </div>
 
         <div className="min-w-0 space-y-4">

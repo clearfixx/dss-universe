@@ -20,6 +20,7 @@
  */
 import { mentionedMemberIds } from '../domain/forum-mention.rules';
 import { FORUM_MENTIONS, type ForumMentions } from './forum-mentions.port';
+import { normalizeTopicTagIds } from '../domain/forum-curation.rules';
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable, Optional } from '@nestjs/common';
 import { collectEditorMediaIds } from '@dss/editor';
@@ -185,6 +186,8 @@ export class ForumTopicsService implements ForumInteractionDecisions {
       kind: ForumTopicKind;
       title: string;
       documentJson: string;
+      /** Part of writing the topic, so no editing right is needed. */
+      tagIds?: string[] | null;
     },
     client?: ForumClientInfo,
     mode: ForumCreationMode = 'publish',
@@ -202,12 +205,13 @@ export class ForumTopicsService implements ForumInteractionDecisions {
       );
     }
     const title = normalizeTopicTitle(input.title);
+    const tagIds = await this.offeredTags(forum.id, input.tagIds ?? []);
     const content = this.content(
       input.documentJson,
       'topic',
       forum.allowsGatedContent,
     );
-    await this.requireDocumentAccess(actorId, content.document);
+    await this.requireDocumentAccess(actorId, content.document, true);
     this.requireGateRules(viewer, forum, content.document);
     const mediaIds = await this.attachableMedia(actorId, content.document, []);
     this.requireAttachmentsAllowed(forum, mediaIds);
@@ -266,6 +270,14 @@ export class ForumTopicsService implements ForumInteractionDecisions {
         authorId: actorId,
         title,
       });
+      if (tagIds.length) {
+        await tx.forumTopicTag.createMany({
+          data: tagIds.map((tagId) => ({ topicId, tagId })),
+        });
+        await this.record(tx, actorId, 'ForumTopic', topicId, 'tags.set', {
+          tagIds,
+        });
+      }
     });
     return { topic: await this.summary(topicId), firstPostId: postId };
   }
@@ -298,7 +310,7 @@ export class ForumTopicsService implements ForumInteractionDecisions {
       'reply',
       allowsGatedContent,
     );
-    await this.requireDocumentAccess(actorId, content.document);
+    await this.requireDocumentAccess(actorId, content.document, true);
     this.requireGateRules(viewer, forum, content.document);
     const mediaIds = await this.attachableMedia(actorId, content.document, []);
     this.requireAttachmentsAllowed(forum, mediaIds);
@@ -388,11 +400,7 @@ export class ForumTopicsService implements ForumInteractionDecisions {
       id: actorId,
       moderator: await this.isModerator(viewer, categoryId, forum),
     };
-    if (
-      post.state !== 'VISIBLE' ||
-      (!actor.moderator && !forum.grant.editOwn) ||
-      !canEditPost(topic, post, actor, new Date())
-    ) {
+    if (!this.mayEditPost(topic, post, actor, forum.grant)) {
       throw new ForumCommandError(
         'ACCESS_DENIED',
         'You can no longer edit this post.',
@@ -411,8 +419,9 @@ export class ForumTopicsService implements ForumInteractionDecisions {
       allowsGatedContent,
     );
     // Editing must never silently drop hidden blocks the editor cannot read.
-    await this.requireDocumentAccess(actorId, post.document);
-    await this.requireDocumentAccess(actorId, content.document);
+    const unlocked = viewer.seesAllCategories || post.authorId === actorId;
+    await this.requireDocumentAccess(actorId, post.document, unlocked);
+    await this.requireDocumentAccess(actorId, content.document, unlocked);
     this.requireGateRules(viewer, forum, content.document);
     // Files the post already references stay; only new ones need the actor's access.
     const referenced = this.media
@@ -1173,7 +1182,8 @@ export class ForumTopicsService implements ForumInteractionDecisions {
     const notes = await this.staffNotes(rows.map(({ id }) => id));
     const items = await Promise.all(
       rows.map(async (row) =>
-        this.redact(
+        this.redactFor(
+          viewer,
           this.postView(row, staff, notes.get(row.id) ?? [], viewer.subjectId),
           // Below the section's hidden-content floor, hidden blocks stay
           // locked as for a guest (staff always see them).
@@ -1541,6 +1551,23 @@ export class ForumTopicsService implements ForumInteractionDecisions {
     };
   }
 
+  /**
+   * The one rule of who may edit a post now. Moderators and the topic's
+   * curator do not need the section's own-post editing right.
+   */
+  mayEditPost(
+    topic: Parameters<typeof canEditPost>[0],
+    post: Parameters<typeof canEditPost>[1] & { state: string },
+    actor: Parameters<typeof canEditPost>[2],
+    grant: Pick<ForumAccessGrant, 'editOwn'>,
+  ): boolean {
+    return (
+      post.state === 'VISIBLE' &&
+      (actor.moderator || topic.curatorId === actor.id || grant.editOwn) &&
+      canEditPost(topic, post, actor, new Date())
+    );
+  }
+
   /** Category moderator, supermoderator or structure manager. */
   async isModerator(
     viewer: ForumViewerFacts,
@@ -1756,22 +1783,68 @@ export class ForumTopicsService implements ForumInteractionDecisions {
     return this.contains(record.content, match);
   }
 
-  /** Authors and editors must be able to read every hidden block they save. */
+  /**
+   * Every saved hidden block must exist. Authors set any conditions, met or
+   * not, and administrators pass; other editors must be able to read each
+   * block, or saving would drop what they cannot see.
+   */
   private async requireDocumentAccess(
     actorId: string,
     document: unknown,
+    unlocked: boolean,
   ): Promise<void> {
     if (!this.contains(document, isGated)) return;
     const view = await this.gateAccess.project(
       JSON.stringify(document),
       actorId,
     );
-    if (view.gates.some((gate) => !gate.allowed)) {
+    if (!unlocked && view.gates.some((gate) => !gate.allowed)) {
       throw new ForumCommandError(
         'ACCESS_DENIED',
         'Full access to every hidden block is required to save this post.',
       );
     }
+  }
+
+  /** The author and administrators read hidden content without conditions. */
+  private async redactFor(
+    viewer: ForumViewerFacts,
+    view: ForumPostView,
+    gateViewerId: string | null,
+  ): Promise<ForumPostView> {
+    if (
+      viewer.subjectId !== null &&
+      (viewer.seesAllCategories || view.authorId === viewer.subjectId)
+    ) {
+      return view;
+    }
+    return this.redact(view, gateViewerId);
+  }
+
+  /**
+   * One post exactly as the viewer reads it in its topic, for actions on its
+   * content (file downloads). Unknown or hidden → not found.
+   */
+  async readablePost(viewerId: string, postId: string): Promise<ForumPostView> {
+    const row = await this.prisma.forumPost.findUnique({
+      where: { id: postId },
+    });
+    if (!row) this.notFound('Post');
+    const viewer = await this.viewers.read(viewerId, new Date());
+    const { topic, categoryId, forum } = await this.visibleTopic(
+      row.topicId,
+      viewer,
+    );
+    const staff =
+      topic.curatorId === viewerId ||
+      (await this.isModerator(viewer, categoryId, forum));
+    return this.redactFor(
+      viewer,
+      this.postView(row, staff, [], viewerId),
+      staff || atLeastRole(viewerRole(viewer), forum.gateViewRole)
+        ? viewerId
+        : null,
+    );
   }
 
   /** Server-side Content Gate redaction for the current viewer. */
@@ -2050,13 +2123,32 @@ export class ForumTopicsService implements ForumInteractionDecisions {
     return { skip: (safePage - 1) * take, take, safePage };
   }
 
+  /** The chosen tags, all of them from the forum's active curated list. */
+  private async offeredTags(
+    forumId: string,
+    chosen: readonly string[],
+  ): Promise<string[]> {
+    const ids = normalizeTopicTagIds([...chosen]);
+    if (!ids.length) return ids;
+    const offered = await this.prisma.forumTag.count({
+      where: { id: { in: ids }, forumId, active: true },
+    });
+    if (offered !== ids.length) {
+      throw new ForumCommandError(
+        'INVALID_INPUT',
+        "Tags must come from the forum's active curated list.",
+      );
+    }
+    return ids;
+  }
+
   private async record(
     tx: TransactionClient,
     actorId: string,
     targetType: 'ForumTopic' | 'ForumPost',
     targetId: string,
     action: string,
-    metadata: Record<string, string | number | boolean | null>,
+    metadata: Record<string, string | number | boolean | null | string[]>,
   ): Promise<void> {
     await this.audit.append(tx, {
       action: 'forum.' + action.replaceAll('.', '_'),

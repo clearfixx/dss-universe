@@ -19,6 +19,7 @@ import { cookies } from "next/headers";
 
 import {
   MembersDirectoryDocument,
+  ForumMemberRolesDocument,
   ProfileGamificationDocument,
   ProfileSettingsDocument,
   ProfileWallDocument,
@@ -37,6 +38,21 @@ async function authorizationContext() {
   return { headers: { authorization: `Bearer ${token}` } };
 }
 
+/** The profile stays readable when the forum cannot answer. */
+async function loadForumDuties(userId: string, context: object) {
+  try {
+    const result = await getClient().query({
+      query: ForumMemberRolesDocument,
+      variables: { userId },
+      context,
+      fetchPolicy: "no-cache",
+    });
+    return result.data?.forumMemberRoles;
+  } catch {
+    return undefined;
+  }
+}
+
 export async function loadPublicProfile(username: string) {
   // A cookie alone is not proof of identity. Invalid or revoked cookies
   // must not make otherwise public profiles inaccessible to guests.
@@ -51,9 +67,12 @@ export async function loadPublicProfile(username: string) {
   const profile = profileResult.data?.userByUsername;
   if (!profile) throw new Error("PROFILE_NOT_FOUND");
 
+  const forumRoles = await loadForumDuties(profile.id, context);
+
   if (!viewer) {
     return {
       viewerId: "",
+      forumRoles,
       profile,
       wall: undefined,
       activity: undefined,
@@ -93,6 +112,7 @@ export async function loadPublicProfile(username: string) {
 
   return {
     viewerId: viewer.id,
+    forumRoles,
     profile,
     wall:
       wallResult.status === "fulfilled"

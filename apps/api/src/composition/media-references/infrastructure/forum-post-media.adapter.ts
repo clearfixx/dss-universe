@@ -20,8 +20,10 @@ import { Inject, Injectable } from '@nestjs/common';
 import { PrismaService, type TransactionClient } from '@api/core/database';
 import {
   MEDIA_ATTACHMENT_POLICY,
+  MEDIA_PUBLICATION_EVIDENCE,
   MEDIA_REFERENCED_LINKS,
   type MediaAttachmentPolicy,
+  type MediaPublicationEvidenceReader,
   type MediaReferencedLinks,
 } from '@api/modules/media';
 import {
@@ -46,7 +48,25 @@ export class ForumPostMediaAdapter implements ForumPostMedia {
     private readonly policy: MediaAttachmentPolicy,
     @Inject(MEDIA_REFERENCED_LINKS)
     private readonly links: MediaReferencedLinks,
+    @Inject(MEDIA_PUBLICATION_EVIDENCE)
+    private readonly evidence: MediaPublicationEvidenceReader,
   ) {}
+
+  async owners(
+    mediaIds: readonly string[],
+  ): Promise<ReadonlyMap<string, string>> {
+    const rows = await Promise.all(
+      [...new Set(mediaIds)].map(async (mediaId) => ({
+        mediaId,
+        ownerId: (await this.evidence.findById(mediaId))?.ownerId,
+      })),
+    );
+    return new Map(
+      rows.flatMap(({ mediaId, ownerId }) =>
+        ownerId ? [[mediaId, ownerId] as const] : [],
+      ),
+    );
+  }
 
   async activeMediaIds(postId: string): Promise<string[]> {
     const rows = await this.prisma.mediaReference.findMany({

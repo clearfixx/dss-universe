@@ -23,7 +23,6 @@ vi.mock("./forum-premoderation-actions", () => ({
 }));
 vi.mock("./forum-actions", () => ({
   createForumTopic: vi.fn(),
-  setForumTopicTags: vi.fn(),
   attachForumTopicPoll: vi.fn(),
   getForumSectionTags: vi.fn(() =>
     Promise.resolve({
@@ -170,5 +169,26 @@ describe("ForumTopicComposer", () => {
       ),
     );
     expect(attachForumTopicPoll).not.toHaveBeenCalled();
+  });
+
+  it("sends the tags with the topic itself", async () => {
+    cleanup();
+    vi.mocked(createForumTopic).mockResolvedValue({
+      ok: true,
+      data: { firstPostId: "p1", topic: { id: "t1" } },
+    } as never);
+    render(<ForumTopicComposer sections={sections} initialForumId="plain" />);
+    fireEvent.change(screen.getByLabelText(/Заголовок теми/), {
+      target: { value: "Тема з тегом" },
+    });
+    fireEvent.click(
+      (await screen.findAllByRole("button", { name: /^#tag/ }))[0],
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Опублікувати тему/ }));
+    await waitFor(() =>
+      expect(createForumTopic).toHaveBeenLastCalledWith(
+        expect.objectContaining({ tagIds: ["t0"] }),
+      ),
+    );
   });
 });

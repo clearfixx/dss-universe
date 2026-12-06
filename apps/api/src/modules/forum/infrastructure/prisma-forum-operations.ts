@@ -64,11 +64,14 @@ export class ForumOperationsService {
     curatorId: string | null,
   ): Promise<ForumTopicSummary> {
     const viewer = await this.viewer(actorId);
-    const { topic, categoryId } = await this.topics.visibleTopic(
+    const { topic, categoryId, forum } = await this.topics.visibleTopic(
       topicId,
       viewer,
     );
-    await this.requireModerator(viewer, categoryId);
+    // Administrators and the moderators of this section.
+    if (!(await this.topics.isModerator(viewer, categoryId, forum))) {
+      this.denied('Only the section moderators assign a curator.');
+    }
     if (curatorId) {
       const exists = await this.prisma.user.findUnique({
         where: { id: curatorId },

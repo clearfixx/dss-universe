@@ -23,6 +23,7 @@ import type { EditorDocumentNormalizer } from '@api/modules/editor';
 import type { ForumViewerFacts } from '@api/modules/forum';
 import type { ScopedSanctionCommand } from '@api/modules/moderation';
 import { ForumOperationsService } from '@api/modules/forum/infrastructure/prisma-forum-operations';
+import { ForumMemberRolesService } from '@api/modules/forum/infrastructure/prisma-forum-member-roles';
 import { ForumStructureService } from '@api/modules/forum/infrastructure/prisma-forum-structure';
 import { ForumTopicsService } from '@api/modules/forum/infrastructure/prisma-forum-topics';
 import { createIsolatedApiSchemaFixture } from './helpers/migrated-api-schema.fixture';
@@ -194,6 +195,42 @@ describe('Forum operations (e2e)', () => {
     await expect(
       operations.setCurator(s.moderator, topic.id, null),
     ).resolves.toMatchObject({ curatorId: null });
+  });
+
+  it('names the duties of a member only where the viewer may look', async () => {
+    const s = await scene();
+    const topic = await thread(s.forumA.id, s.author, 0);
+    await operations.setCurator(s.moderator, topic.id, s.moderator);
+    const roles = new ForumMemberRolesService(fixture.prisma, structure);
+    const seen = await roles.roles(null, s.moderator);
+    expect(seen.sections).toEqual([
+      expect.objectContaining({ id: s.forumA.categoryId, category: true }),
+    ]);
+    expect(seen.topics.map(({ id }) => id)).toEqual([topic.id]);
+    await fixture.prisma.forumCategory.update({
+      where: { id: s.forumA.categoryId },
+      data: { visibility: 'RESTRICTED' },
+    });
+    await expect(roles.roles(null, s.moderator)).resolves.toEqual({
+      sections: [],
+      topics: [],
+    });
+  });
+
+  it('lets the moderator of one section assign its curator', async () => {
+    const s = await scene();
+    const topic = await thread(s.forumA.id, s.author, 0);
+    const local = await user();
+    await structure.assignModerator(
+      s.admin,
+      s.forumA.categoryId,
+      local,
+      s.forumA.id,
+    );
+    const curator = await user();
+    await expect(
+      operations.setCurator(local, topic.id, curator),
+    ).resolves.toMatchObject({ curatorId: curator });
   });
 
   it('moves a topic with its curator, drops forum tags and needs scope in both categories', async () => {
