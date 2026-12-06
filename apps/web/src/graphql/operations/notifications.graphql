@@ -33,3 +33,34 @@ mutation MarkMentionRead($id: ID!) {
 mutation MarkAllMentionsRead {
   markAllMentionsRead
 }
+
+# Phase 15 unified, visibility-filtered inbox.
+query MyNotifications($after: String, $limit: Int!) {
+  myNotifications(after: $after, limit: $limit) {
+    items {
+      id
+      kind
+      at
+      readAt
+      postId
+      pageId
+      revisionId
+      actorId
+      reviewKind
+    }
+    nextCursor
+    unread
+  }
+}
+
+query MyUnreadNotificationCount {
+  myUnreadNotificationCount
+}
+
+mutation MarkNotificationRead($kind: String!, $id: ID!) {
+  markNotificationRead(kind: $kind, id: $id)
+}
+
+mutation MarkAllNotificationsRead {
+  markAllNotificationsRead
+}

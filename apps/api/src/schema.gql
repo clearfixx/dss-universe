@@ -2433,10 +2433,16 @@ type Mutation {
 
   """Returns the unread count left."""
   markAllMentionsRead: Int!
+
+  """Returns the unread count left."""
+  markAllNotificationsRead: Int!
   markForumTopicRead(topicId: ID!, upToNumber: Int!): Int!
 
   """Returns the unread count left."""
   markMentionRead(id: ID!): Int!
+
+  """Returns the unread count left."""
+  markNotificationRead(id: ID!, kind: String!): Int!
 
   """Returns the unread count left."""
   markResearchMentionNotificationRead(id: ID!): Int!
@@ -3277,10 +3283,12 @@ type Query {
   """The viewer's own waiting and rejected posts."""
   myForumSubmissions(forumId: ID, topicId: ID): [ForumSubmission!]!
   myMentions(page: Int! = 1): MentionNotificationPage!
+  myNotifications(after: String, limit: Int! = 20): UnifiedNotificationPage!
   myResearchMentionNotifications(limit: Int! = 20): ResearchMentionNotificationPage!
   myResearchReviewNotifications(limit: Int! = 20): ResearchReviewNotificationPage!
   myResearchSubscriptionNotifications(limit: Int! = 20): ResearchSubscriptionNotificationPage!
   myUnreadMentionCount: Int!
+  myUnreadNotificationCount: Int!
   myUnreadResearchMentionCount: Int!
   myUnreadResearchReviewCount: Int!
   myUnreadResearchSubscriptionCount: Int!
@@ -4243,6 +4251,24 @@ type TwoFactorSetupModel {
 type TwoFactorStatusModel {
   enabled: Boolean!
   recoveryCodesRemaining: Int!
+}
+
+type UnifiedNotification {
+  actorId: ID
+  at: DateTime!
+  id: ID!
+  kind: String!
+  pageId: ID
+  postId: ID
+  readAt: DateTime
+  reviewKind: String
+  revisionId: ID
+}
+
+type UnifiedNotificationPage {
+  items: [UnifiedNotification!]!
+  nextCursor: String
+  unread: Int!
 }
 
 input UpdateAdminUserInput {
