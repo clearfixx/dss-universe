@@ -4,6 +4,8 @@ export { buttonVariants } from "./recipes/button";
 export { badgeVariants, tagRemoveButton, tagVariants } from "./recipes/badge";
 export { tabsSlots } from "./recipes/tabs";
 export { tableSlots } from "./recipes/table";
+export { menuSlots } from "./recipes/menu";
+export { alertVariants, feedbackSlots, toastSlots } from "./recipes/feedback";
 export { fieldVariants } from "./recipes/field";
 export { surfaceVariants } from "./recipes/surface";
 export { cardSlots, cardVariants } from "./recipes/card";
