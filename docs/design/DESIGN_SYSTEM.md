@@ -170,3 +170,17 @@ Owner decision 2026-12-06: recipes target the Balanced radius scale 3/6/10/14 px
   - *Deliberately not controlled:* `white`/`black` (not palette steps; backdrops use `bg-black/10`), `rgb()`/`hsl()`/`oklch()` literals, named CSS colours, colours assembled from strings at runtime, `style` objects, SVG attributes other than hex, classes written under another prefix, and colours coming from data. Short words that are valid hex are counted as false positives and sit in the baseline.
   - *Rules:* the check is per file, so a class moved from a component into a recipe is a new debt in the recipe file and fails. A fixed file keeps spare room until the baseline is refreshed; refresh it after removing debt. The baseline changes only with `DSS_UPDATE_DEBT_BASELINE=1` (never automatically); a normal run never writes it. Use semantic tokens (`bg-card`, `text-muted-foreground`, `text-destructive`); status colours via `--success`, `--warning`, `--destructive`. Brand scenes (arrival, sphere, landing) stay in the baseline as accepted exceptions.
 - **Removed.** `apps/web/src/config/design-system.ts` (legacy literal palette; no consumer found in any branch or worktree on this computer — see DS_AUDIT_2026-12-06.md §9 for the exact scope).
+
+
+### DS-B — Component recipes (2026-12-06)
+
+Recipes are typed class contracts in `packages/design-system/src/recipes/<family>.ts`, one file per family, exported from the package index. They own variants, sizes and states; React components in `apps/web/src/components/ui` own markup, behaviour, refs and accessibility, and merge caller classes with `cn(recipe(...), className)`.
+
+**Rules for a new or extracted recipe**
+1. Use `cva`; write every class as a complete literal (Tailwind discovers them through the explicit `@source` of the package). No dynamic class building.
+2. Semantic tokens only. The colour ratchet applies to recipe files (`packages/design-system/src` is a scanned root).
+3. An extraction keeps the previous classes exactly. Add a parity spec in `apps/web/src/components/ui` with the frozen pre-extraction class strings; differences between controls stay explicit and are unified only by a reviewed design change.
+4. Keep the public props of the React component. Do not add variants without a real consumer.
+5. Scope-specific sizing stays in `globals.css` until its tokens exist for every scope.
+
+**Fields (step 1).** `fieldVariants({ control })` with `input`, `textarea`, `nativeSelect`, `selectTrigger`. The shared surface (border, field background, outline, invalid border) is one constant; focus ring, invalid ring and dark-mode parts are shared by the text-like fields. Known differences kept on purpose, to be decided by the owner: the Radix select trigger is `h-9`, `rounded-md`, uses a 2 px solid ring and has no invalid ring or dark surface; the native select has no `transition`, placeholder or `md:text-sm` handling.
