@@ -1,9 +1,9 @@
 # Phase 15 — Communications, Notifications and Email
 
-Status: design proposal for owner and architecture review, 2026-12-06. The
-request to move to Phase 15 starts this planning workstream. Four behavior
-rules and the retention/deletion rules below were confirmed by the owner. This
-document does not claim phase acceptance or authorize a production rollout.
+Status: scope and package order approved by the owner on 2026-12-06;
+architecture and runtime acceptance remain package-specific. The behavior,
+retention and deletion rules below were also confirmed by the owner. This
+document does not claim Phase 15 runtime acceptance or a production rollout.
 
 ## Goal and existing baseline
 
