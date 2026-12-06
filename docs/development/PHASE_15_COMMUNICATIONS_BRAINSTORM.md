@@ -1,9 +1,9 @@
 # Phase 15 — Communications, Notifications and Email
 
 Status: design proposal for owner and architecture review, 2026-12-06. The
-request to move to Phase 15 starts this planning workstream. Product choices
-listed under **Decisions to confirm** remain proposals; this document does not
-claim phase acceptance or authorize a production rollout.
+request to move to Phase 15 starts this planning workstream. Four behavior
+rules and the retention/deletion rules below were confirmed by the owner. This
+document does not claim phase acceptance or authorize a production rollout.
 
 ## Goal and existing baseline
 
@@ -52,8 +52,14 @@ state, retraction semantics and source-specific visibility checks. The existing
   of an attachment may not bypass conversation access by sharing a raw ID.
 - Per-participant last-read cursor provides monotonic unread state. Mute
   suppresses ordinary delivery for that conversation without deleting history.
-- A block stops new messages and notifications in both directions; handling of
-  old history is an owner decision below.
+- A block stops new messages and notifications in both directions. Both
+  participants retain access to their prior conversation unless it is deleted
+  under the separately defined deletion policy.
+- Sent messages cannot be edited. Messages have no automatic age-based
+  deletion; they remain until deleted. Each participant may remove a
+  conversation from their own list without erasing the other participant's
+  copy. Permanent erasure requires a separately authorized moderation or
+  privacy action.
 - Abuse reports reference a message by stable ID and enter the existing
   reports/moderation boundary. They do not copy private message text into a
   public report or general audit log.
@@ -67,7 +73,8 @@ state, retraction semantics and source-specific visibility checks. The existing
   and count. Replaying an event never makes it unread again.
 - Grouping is a display/read-model rule with a documented time window and
   stable child identities. Grouping cannot merge recipients or hide a critical
-  security notice.
+  security notice. The owner confirmed a 24-hour window for the same
+  recipient, source and category.
 - Preferences are evaluated at projection/delivery time. Mandatory security
   mail bypasses optional categories. Direct messages, mentions, reputation,
   replies, subscriptions, publication/review and support map to the existing
@@ -88,6 +95,10 @@ state, retraction semantics and source-specific visibility checks. The existing
 - Attempt audit records job identity, outcome, provider response class and
   timestamps without storing secrets or full message bodies. Retry is bounded
   with backoff and a terminal failure state visible to operators.
+- Attempt metadata is retained for 90 days. Terminal failed jobs are retained
+  for 30 days, then purged through an auditable maintenance process.
+- Optional email contains a sender/category and link, without private message
+  text or a restricted document title.
 - Enqueue and SMTP delivery are distinct states. A domain transaction commits
   its Outbox fact independently of SMTP availability.
 
@@ -137,21 +148,23 @@ therefore include only the minimum private content accepted by the owner.
 - Full project quality gates and CI on each package; record inherited failures
   separately from new failures.
 
-## Decisions to confirm
+## Owner decisions
 
-1. **Block history:** recommended: a block prevents new contact and delivery,
-   while both participants keep their previous conversation unless moderation
-   or privacy erasure applies. Alternative: hide the conversation while blocked.
-2. **Message editing/deletion:** recommended for 1.0: immutable sent messages,
-   with moderation redaction and privacy erasure only. Editing would require a
-   revision/audit contract.
-3. **Private content in email:** recommended: sender/category and a link only,
-   no message body or restricted document title. This limits disclosure through
-   forwarded mail and stale audience decisions.
-4. **Grouping window:** recommended: 24 hours for same recipient, source and
-   category; each underlying notification retains its own read/retraction ID.
-5. **Retention:** define how long private messages, email attempt metadata and
-   failed jobs remain, and what account deletion removes or anonymizes.
+Confirmed by the owner after the draft:
+
+1. A block prevents new contact and delivery, while prior history remains.
+2. Sent messages cannot be edited.
+3. Optional email does not include private content.
+4. Grouping uses a 24-hour window; underlying entries retain their own
+   read/retraction IDs.
+5. Private messages remain until deleted, without automatic expiry by age.
+6. Participant deletion removes only their own conversation view; the other
+   participant's copy remains. Permanent erasure is a separately authorized
+   moderation or privacy action.
+7. Email attempt metadata is kept for 90 days; terminal failed jobs for 30.
+
+The implementation contract must still specify account deletion and legal
+purge behavior for message rows, Media references and delivery records.
 
 The [mockup catalog](../design/MOCKUP_CATALOG.md) identifies a canonical
 Communications component inventory and a supporting desktop composition.
