@@ -11,10 +11,10 @@ import { Select, SelectTrigger } from "./select";
 import { Textarea } from "./textarea";
 
 /**
- * Package B step 1 is an extraction: each field keeps exactly the classes it
- * had before the shared recipe existed. These strings are the frozen
- * pre-extraction values. Change a control on purpose by updating the recipe
- * and this table together, in a reviewed design change.
+ * Frozen class strings of every field control. Step 1 extracted them
+ * unchanged; step 2 deliberately unified the select trigger (marked below).
+ * Change a control on purpose by updating the recipe and this table together,
+ * in a reviewed design change.
  */
 const LEGACY = {
   input:
@@ -23,8 +23,9 @@ const LEGACY = {
     "flex field-sizing-content min-h-16 w-full rounded-lg border border-input bg-field px-2.5 py-2 text-base transition-colors outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:bg-input/50 disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 md:text-sm dark:bg-field-dark dark:disabled:bg-input/80 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40",
   nativeSelect:
     "h-8 min-w-0 rounded-lg border border-input bg-field px-2.5 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:bg-field-dark",
+  // Unified with the native select in package B step 2 (owner approved).
   selectTrigger:
-    "flex h-9 min-w-0 items-center justify-between gap-2 rounded-md border border-input bg-field px-3 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 aria-invalid:border-destructive",
+    "flex items-center justify-between gap-2 h-8 min-w-0 rounded-lg border border-input bg-field px-2.5 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:bg-field-dark",
 } as const;
 
 const classSet = (value: string) => [...new Set(value.split(/\s+/).filter(Boolean))].sort();
@@ -59,6 +60,12 @@ describe("field recipe parity", () => {
     expect(classes).toContain("rounded-sm");
     expect(classes).not.toContain("h-8");
     expect(classes).not.toContain("rounded-lg");
+  });
+
+  it("gives the select trigger the same box and states as the native select", () => {
+    const layout = new Set(["flex", "items-center", "justify-between", "gap-2"]);
+    const trigger = classSet(fieldVariants({ control: "selectTrigger" })).filter((name) => !layout.has(name));
+    expect(trigger).toEqual(classSet(fieldVariants({ control: "nativeSelect" })));
   });
 
   it("keeps the shared surface on every control", () => {

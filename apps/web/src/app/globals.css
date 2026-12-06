@@ -259,7 +259,7 @@ body {
     --dss-control-lg: 48px;
   }
 
-  :where([data-dss-design="kanagawa"]) :is([data-slot="button"], [data-slot="input"], [data-slot="textarea"], [data-slot="native-select"]) {
+  :where([data-dss-design="kanagawa"]) :is([data-slot="button"], [data-slot="input"], [data-slot="textarea"], [data-slot="native-select"], [data-slot="select-trigger"]) {
     border-radius: var(--radius);
   }
 }
@@ -290,15 +290,15 @@ body {
     border-color: transparent;
     opacity: 0.65;
   }
-  :where([data-dss-design="kanagawa"]) :is([data-slot="input"], [data-slot="native-select"]) { height: var(--dss-control-md); padding-inline: 12px; background: var(--dss-field); }
+  :where([data-dss-design="kanagawa"]) :is([data-slot="input"], [data-slot="native-select"], [data-slot="select-trigger"]) { height: var(--dss-control-md); padding-inline: 12px; background: var(--dss-field); }
   :where([data-dss-design="kanagawa"]) [data-slot="textarea"] { min-height: 96px; padding: 10px 12px; background: var(--dss-field); }
-  :where([data-dss-design="kanagawa"]) :is([data-slot="input"], [data-slot="textarea"], [data-slot="native-select"]):disabled { background: var(--muted); }
-  :where([data-dss-design="kanagawa"]) :is([data-slot="button"], [data-slot="input"], [data-slot="textarea"], [data-slot="native-select"]):focus-visible {
+  :where([data-dss-design="kanagawa"]) :is([data-slot="input"], [data-slot="textarea"], [data-slot="native-select"], [data-slot="select-trigger"]):disabled { background: var(--muted); }
+  :where([data-dss-design="kanagawa"]) :is([data-slot="button"], [data-slot="input"], [data-slot="textarea"], [data-slot="native-select"], [data-slot="select-trigger"]):focus-visible {
     outline: 2px solid var(--ring);
     outline-offset: 2px;
     box-shadow: none;
   }
-  :where([data-dss-design="kanagawa"]) :is([data-slot="input"], [data-slot="textarea"], [data-slot="native-select"])[aria-invalid="true"] {
+  :where([data-dss-design="kanagawa"]) :is([data-slot="input"], [data-slot="textarea"], [data-slot="native-select"], [data-slot="select-trigger"])[aria-invalid="true"] {
     border-color: var(--destructive);
     box-shadow: none;
   }

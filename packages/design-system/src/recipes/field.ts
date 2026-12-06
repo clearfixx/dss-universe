@@ -6,11 +6,12 @@ import { cva } from "class-variance-authority";
  * disabled states; React rendering, refs and class merging stay in the web
  * components (apps/web/src/components/ui).
  *
- * Package B, step 1: extraction only. Every control keeps exactly the classes
- * it had before (the parity spec in apps/web freezes them), so nothing changes
- * visually. Differences between controls are kept as explicit per-control
- * parts below; unifying them is a design decision, not part of this change.
- * Scope-specific sizing (Kanagawa control heights) still lives in globals.css.
+ * Package B step 1 extracted the existing classes unchanged. Step 2 (owner
+ * approved, 2026-12-06) unified the Radix select trigger with the other fields:
+ * same height, radius, padding, focus ring, invalid ring and dark surface as
+ * the native select and the input. The parity spec in apps/web freezes the
+ * classes of every control. Scope-specific sizing (Kanagawa control heights)
+ * still lives in globals.css.
  *
  * Classes are written as complete literals so Tailwind can discover them.
  */
@@ -26,6 +27,10 @@ const invalidRing = "aria-invalid:ring-3 aria-invalid:ring-destructive/20";
 
 /** Dark-mode surface of the text-like fields. */
 const darkSurface = "dark:bg-field-dark";
+
+/** Native select and select trigger: size, shape, text and disabled state. */
+const selectBox =
+  "h-8 min-w-0 rounded-lg px-2.5 text-sm text-foreground disabled:cursor-not-allowed disabled:opacity-50";
 
 /** Input and textarea only: typography, placeholder and dark-mode states. */
 const textEntry =
@@ -51,17 +56,10 @@ export const fieldVariants = cva(surface, {
         darkSurface,
         textEntry,
       ],
-      nativeSelect: [
-        "h-8 min-w-0 rounded-lg px-2.5 text-sm text-foreground",
-        "disabled:cursor-not-allowed disabled:opacity-50",
-        focusRing,
-        invalidRing,
-        darkSurface,
-      ],
-      selectTrigger: [
-        "flex h-9 min-w-0 items-center justify-between gap-2 rounded-md px-3 text-sm text-foreground",
-        "focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50",
-      ],
+      nativeSelect: [selectBox, focusRing, invalidRing, darkSurface],
+      // Same box and states as the native select; only the layout differs
+      // (a Radix trigger is a flex row with the chevron).
+      selectTrigger: ["flex items-center justify-between gap-2", selectBox, focusRing, invalidRing, darkSurface],
     },
   },
 });
