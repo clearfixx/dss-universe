@@ -18,7 +18,7 @@ export function TooltipContent({ className, sideOffset = 7, children, ...props }
         data-slot="tooltip-content"
         data-dss-design={scope}
         sideOffset={sideOffset}
-        className={cn("z-50 max-w-64 rounded-menu bg-popover px-3 py-2 text-xs text-popover-foreground shadow-md ring-1 ring-overlay-outline", className)}
+        className={cn("z-(--dss-layer-overlay) max-w-64 rounded-menu bg-popover px-3 py-2 text-xs text-popover-foreground shadow-md ring-1 ring-overlay-outline", className)}
         {...props}
       >
         {children}
