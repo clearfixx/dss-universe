@@ -1,6 +1,7 @@
 import type { LucideIcon } from "lucide-react";
 import {
   BellRing,
+  BookOpen,
   Compass,
   LayoutDashboard,
   MessagesSquare,
@@ -24,7 +25,9 @@ export type ShellVariant = (typeof SHELL_VARIANTS)[number];
 export const DEFAULT_SHELL_VARIANT: ShellVariant = "MODULE_LAUNCHER";
 
 export function isShellVariant(value: unknown): value is ShellVariant {
-  return typeof value === "string" && SHELL_VARIANTS.some((item) => item === value);
+  return (
+    typeof value === "string" && SHELL_VARIANTS.some((item) => item === value)
+  );
 }
 
 export type ModuleNavigationItem = {
@@ -71,9 +74,26 @@ export const MODULE_NAVIGATION: readonly ModuleNavigation[] = [
     icon: MessagesSquare,
     featured: true,
     children: [
-      { href: "/community/forum/new", label: "Нова тема", icon: PenSquare, requiresSession: true, quickAdd: true },
-      { href: "/community/following", label: "Мої підписки", icon: BellRing, requiresSession: true },
-      { href: "/community/moderation", label: "Модерація", icon: ShieldCheck, requiresSession: true, requiresModeration: true },
+      {
+        href: "/community/forum/new",
+        label: "Нова тема",
+        icon: PenSquare,
+        requiresSession: true,
+        quickAdd: true,
+      },
+      {
+        href: "/community/following",
+        label: "Мої підписки",
+        icon: BellRing,
+        requiresSession: true,
+      },
+      {
+        href: "/community/moderation",
+        label: "Модерація",
+        icon: ShieldCheck,
+        requiresSession: true,
+        requiresModeration: true,
+      },
     ],
   },
   {
@@ -84,11 +104,26 @@ export const MODULE_NAVIGATION: readonly ModuleNavigation[] = [
     children: [],
   },
   {
+    href: "/research",
+    label: "Research Lab",
+    icon: BookOpen,
+    featured: true,
+    children: [],
+  },
+  {
     href: "/newsroom",
     label: "Newsroom",
     icon: PenLine,
     requiresSession: true,
-    children: [{ href: "/newsroom/new", label: "Нова стаття", icon: PenLine, requiresSession: true, quickAdd: true }],
+    children: [
+      {
+        href: "/newsroom/new",
+        label: "Нова стаття",
+        icon: PenLine,
+        requiresSession: true,
+        quickAdd: true,
+      },
+    ],
   },
   {
     href: "/members",
@@ -128,18 +163,35 @@ export function navigationCurrent(
 }
 
 export function currentModule(pathname: string): ModuleNavigation | null {
-  return MODULE_NAVIGATION
-    .filter((entry) => routeMatches(pathname, entry.href))
-    .sort((a, b) => b.href.length - a.href.length)[0] ?? null;
+  return (
+    MODULE_NAVIGATION.filter((entry) =>
+      routeMatches(pathname, entry.href),
+    ).sort((a, b) => b.href.length - a.href.length)[0] ?? null
+  );
 }
 
-export function moduleSidebarItems(pathname: string, hasSession = true, canAccessAdminDeck = true, canModerate = false): readonly ModuleNavigationItem[] {
+export function moduleSidebarItems(
+  pathname: string,
+  hasSession = true,
+  canAccessAdminDeck = true,
+  canModerate = false,
+): readonly ModuleNavigationItem[] {
   const activeModule = currentModule(pathname);
-  if (!activeModule || !visibleModules(hasSession, canAccessAdminDeck).some((item) => item.href === activeModule.href)) return [];
+  if (
+    !activeModule ||
+    !visibleModules(hasSession, canAccessAdminDeck).some(
+      (item) => item.href === activeModule.href,
+    )
+  )
+    return [];
 
   const overview = activeModule.href;
   // Contextual navigation is stable across sibling routes, not filtered to the current page.
-  const children = activeModule.children.filter((item) => (hasSession || !item.requiresSession) && (!item.requiresModeration || (hasSession && canModerate)));
+  const children = activeModule.children.filter(
+    (item) =>
+      (hasSession || !item.requiresSession) &&
+      (!item.requiresModeration || (hasSession && canModerate)),
+  );
   return [
     { href: overview, label: "Огляд", icon: activeModule.icon },
     ...children,
@@ -147,11 +199,21 @@ export function moduleSidebarItems(pathname: string, hasSession = true, canAcces
 }
 
 /** Only the deepest matching Sidebar destination receives aria-current. */
-export function currentSidebarHref(pathname: string, hasSession = true, canAccessAdminDeck = true, canModerate = false): string | null {
-  const candidates = moduleSidebarItems(pathname, hasSession, canAccessAdminDeck, canModerate).filter((item) =>
-    routeMatches(pathname, item.href),
+export function currentSidebarHref(
+  pathname: string,
+  hasSession = true,
+  canAccessAdminDeck = true,
+  canModerate = false,
+): string | null {
+  const candidates = moduleSidebarItems(
+    pathname,
+    hasSession,
+    canAccessAdminDeck,
+    canModerate,
+  ).filter((item) => routeMatches(pathname, item.href));
+  return (
+    candidates.sort((a, b) => b.href.length - a.href.length)[0]?.href ?? null
   );
-  return candidates.sort((a, b) => b.href.length - a.href.length)[0]?.href ?? null;
 }
 
 /**
@@ -185,7 +247,11 @@ export function contextualBreadcrumbs(
       { href: pathname, label: "Оформлення платформи" },
     ];
   }
-  if (pathname.split("/").length === 3 && pathname.startsWith("/profile/") && pathname !== "/profile/") {
+  if (
+    pathname.split("/").length === 3 &&
+    pathname.startsWith("/profile/") &&
+    pathname !== "/profile/"
+  ) {
     // The actual display name is supplied by the profile route owner,
     // never parsed or decoded from user-controlled URL segments.
     return [{ href: pathname, label: "Поточна сторінка" }];
@@ -240,14 +306,15 @@ export function visibleModules(
  * "скоро" placeholders until their pages ship. They never become routes.
  */
 export const COMING_SOON_MODULES: readonly string[] = [
-  "Research Lab",
   "Академія",
   "Завантаження",
-  "База знань",
 ];
 
 /** Global creation shortcuts are opt-in and never exposed to guests. */
-export function quickAddItems(hasSession: boolean, canAccessAdminDeck = false): readonly ModuleNavigationItem[] {
+export function quickAddItems(
+  hasSession: boolean,
+  canAccessAdminDeck = false,
+): readonly ModuleNavigationItem[] {
   if (!hasSession) return [];
   return visibleModules(hasSession, canAccessAdminDeck)
     .flatMap((module) => module.children)
