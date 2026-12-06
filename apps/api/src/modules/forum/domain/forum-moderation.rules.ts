@@ -104,12 +104,22 @@ export function normalizeRemovalReason(
 }
 
 export function canModeratePost(
-  post: { number: number; state: ForumPostState },
+  post: {
+    number: number;
+    state: ForumPostState;
+    moderatedById?: string | null;
+  },
   actor: ForumModerationActor,
   target: 'HIDDEN' | 'DELETED' | 'VISIBLE',
 ): boolean {
   if (post.number === 1 || post.state === 'PURGED') return false;
-  if (!actor.moderator && !actor.curator) return false;
+  if (!actor.moderator) {
+    if (!actor.curator) return false;
+    // A curator removes visible posts and takes back only own removals.
+    if (post.state !== 'VISIBLE') {
+      return target === 'VISIBLE' && post.moderatedById === actor.id;
+    }
+  }
   return target === 'VISIBLE'
     ? post.state === 'HIDDEN' || post.state === 'DELETED'
     : post.state === 'VISIBLE' ||

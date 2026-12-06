@@ -10,8 +10,8 @@
  * 🚀 Build. Share. Grow.
  * ===============================================================
  */
-import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
 
 import { ForumDocument } from "./forum-document";
 import { ForumPostFiles } from "./forum-post-files";
@@ -26,23 +26,61 @@ const file = {
   checksumMd5: "b".repeat(32),
   attached: true,
   previewUrl: null,
-  downloadUrl: "/api/media/signed/token",
+  canDownload: true,
+  downloadCount: 3,
+  canSeeDownloaders: false,
+  ownedByViewer: false,
 };
+
+vi.mock("./forum-file-actions", () => ({
+  downloadForumFile: vi.fn(),
+  readForumFileDownloaders: vi.fn(async () => ({
+    ok: true,
+    data: {
+      total: 1,
+      items: [
+        {
+          userId: "u1",
+          count: 2,
+          lastAt: "2026-12-04T10:00:00.000Z",
+          member: { username: "reader", displayName: null },
+        },
+      ],
+    },
+  })),
+}));
 
 describe("ForumPostFiles", () => {
   it("lists a file with its type, size, checksums and download", () => {
-    render(<ForumPostFiles files={[file]} />);
+    render(<ForumPostFiles postId="p1" files={[file]} />);
     expect(screen.getByText("README.md")).toBeTruthy();
     expect(screen.getByText("Markdown · 4 КБ")).toBeTruthy();
     expect(screen.getByText("a".repeat(64))).toBeTruthy();
     expect(screen.getByText("b".repeat(32))).toBeTruthy();
     expect(
-      screen.getByRole("link", { name: /Завантажити/ }).getAttribute("href"),
-    ).toMatch(/^https?:\/\/[^/]+\/api\/media\/signed\/token$/);
+      screen.getByRole("button", { name: "Завантажити README.md" }),
+    ).toBeTruthy();
+    expect(screen.getByText("Завантажень: 3")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Хто скачав/ })).toBeNull();
+  });
+
+  it("shows the owner who downloaded, with profile links", async () => {
+    render(
+      <ForumPostFiles
+        postId="p1"
+        files={[{ ...file, canSeeDownloaders: true }]}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Хто скачав/ }));
+    const link = await screen.findByRole("link", { name: "reader" });
+    expect(link.getAttribute("href")).toBe("/profile/reader");
+    expect(screen.getByText(/разів: 2/)).toBeTruthy();
   });
 
   it("asks guests to sign in instead of giving a download", () => {
-    render(<ForumPostFiles files={[{ ...file, downloadUrl: null }]} />);
+    render(
+      <ForumPostFiles postId="p1" files={[{ ...file, canDownload: false }]} />,
+    );
     expect(
       screen
         .getByRole("link", { name: "Увійдіть, щоб завантажити" })
@@ -52,7 +90,7 @@ describe("ForumPostFiles", () => {
 
   it("leaves pictures placed in the text out of the block", () => {
     const { container } = render(
-      <ForumPostFiles files={[{ ...file, attached: false }]} />,
+      <ForumPostFiles postId="p1" files={[{ ...file, attached: false }]} />,
     );
     expect(container.innerHTML).toBe("");
   });
@@ -66,6 +104,7 @@ describe("ForumPostFiles", () => {
   it("shows a lock card without a name for a file the viewer may not open", () => {
     render(
       <ForumPostFiles
+        postId="p1"
         files={[]}
         documentJson={documentOf({ gateId, unmet: ["REPUTATION"] })}
       />,
@@ -80,6 +119,7 @@ describe("ForumPostFiles", () => {
   it("marks a hidden file the viewer has opened", () => {
     render(
       <ForumPostFiles
+        postId="p1"
         files={[file]}
         documentJson={documentOf({ gateId, mediaId: "m1", label: "README.md" })}
       />,

@@ -47,6 +47,12 @@ import { ForumJournalService } from './infrastructure/prisma-forum-journal';
 import { ForumJournalResolver } from './presentation/forum-journal.resolver';
 import { ForumBookmarksService } from './infrastructure/prisma-forum-bookmarks';
 import { ForumBookmarksResolver } from './presentation/forum-bookmarks.resolver';
+import { ForumFileDownloadsService } from './infrastructure/prisma-forum-file-downloads';
+import { ForumFilesResolver } from './presentation/forum-files.resolver';
+import { ForumThanksService } from './infrastructure/prisma-forum-thanks';
+import { ForumThanksResolver } from './presentation/forum-thanks.resolver';
+import { ForumMemberRolesService } from './infrastructure/prisma-forum-member-roles';
+import { ForumMemberRolesResolver } from './presentation/forum-member-roles.resolver';
 import { ForumPostNetworkService } from './infrastructure/prisma-forum-post-network';
 import { ForumPostNetworkResolver } from './presentation/forum-post-network.resolver';
 import { ForumRatingsService } from './infrastructure/prisma-forum-ratings';
@@ -88,6 +94,12 @@ import {
     ForumTopicsService,
     ForumTopicsResolver,
     ForumPostMediaResolver,
+    ForumFileDownloadsService,
+    ForumFilesResolver,
+    ForumThanksService,
+    ForumThanksResolver,
+    ForumMemberRolesService,
+    ForumMemberRolesResolver,
     ForumModerationService,
     ForumModerationResolver,
     ForumReportsService,

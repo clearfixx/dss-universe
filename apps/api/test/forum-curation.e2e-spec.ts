@@ -186,6 +186,126 @@ describe('Forum curation (e2e)', () => {
     ).resolves.toBe(1);
   });
 
+  it('changes the topic type for whoever edits its first post', async () => {
+    const s = await scene('DISCUSSION');
+    await expect(
+      curation.setKind(s.helper, s.topic.id, 'QUESTION'),
+    ).rejects.toMatchObject({ code: 'ACCESS_DENIED' });
+    await expect(
+      curation.setKind(s.author, s.topic.id, 'QUESTION'),
+    ).resolves.toMatchObject({ kind: 'QUESTION' });
+    await curation.acceptAnswer(s.author, s.topic.id, s.reply.id);
+    await expect(
+      curation.setKind(s.moderator, s.topic.id, 'DISCUSSION'),
+    ).rejects.toMatchObject({ code: 'CONFLICT' });
+    await curation.clearAcceptedAnswer(s.moderator, s.topic.id);
+    await fixture.prisma.forumTopic.update({
+      where: { id: s.topic.id },
+      data: { curatorId: s.helper },
+    });
+    await expect(
+      curation.setKind(s.helper, s.topic.id, 'DISCUSSION'),
+    ).resolves.toMatchObject({ kind: 'DISCUSSION' });
+  });
+
+  async function withoutOwnEditing(forumId: string, updatedById: string) {
+    await fixture.prisma.forumAccessRule.createMany({
+      data: (
+        ['GUEST', 'MEMBER', 'CONTRIBUTOR', 'MODERATOR', 'ADMIN'] as const
+      ).map((role) => ({
+        forumId,
+        role,
+        canView: true,
+        canRead: true,
+        canCreateTopics: role !== 'GUEST',
+        canReply: role !== 'GUEST',
+        canEditOwn: role === 'ADMIN',
+        canDeleteOwn: role === 'ADMIN',
+        canModerate: role === 'ADMIN',
+        updatedById,
+      })),
+    });
+  }
+
+  const poll = {
+    question: 'Which version?',
+    options: ['6', '7'],
+    visibility: 'OPEN' as const,
+    maxChoices: 1,
+  };
+
+  const age = (topicId: string) =>
+    fixture.prisma.forumPost.updateMany({
+      where: { topicId, number: 1 },
+      data: { createdAt: new Date(Date.now() - 60 * 60_000) },
+    });
+
+  it('applies the own-post editing right to the type and a later poll', async () => {
+    const s = await scene('DISCUSSION');
+    await withoutOwnEditing(s.forumId, s.moderator);
+    const first = await fixture.prisma.forumPost.findFirstOrThrow({
+      where: { topicId: s.topic.id, number: 1 },
+    });
+    await expect(
+      topics.editPost(s.author, {
+        postId: first.id,
+        expectedRevision: 1,
+        documentJson: 'new',
+      }),
+    ).rejects.toMatchObject({ code: 'ACCESS_DENIED' });
+    await expect(
+      curation.setKind(s.author, s.topic.id, 'QUESTION'),
+    ).rejects.toMatchObject({ code: 'ACCESS_DENIED' });
+    await age(s.topic.id);
+    await expect(
+      curation.attachPoll(s.author, s.topic.id, poll),
+    ).rejects.toMatchObject({ code: 'ACCESS_DENIED' });
+    await expect(
+      curation.setKind(s.moderator, s.topic.id, 'QUESTION'),
+    ).resolves.toMatchObject({ kind: 'QUESTION' });
+  });
+
+  it('lets the author add the poll of a topic just written', async () => {
+    const s = await scene('DISCUSSION');
+    await withoutOwnEditing(s.forumId, s.moderator);
+    await expect(
+      curation.attachPoll(s.author, s.topic.id, poll),
+    ).resolves.toHaveProperty('pollId');
+  });
+
+  it('follows the curator and moderator rights as they are now', async () => {
+    const s = await scene('DISCUSSION');
+    const assign = (curatorId: string | null) =>
+      fixture.prisma.forumTopic.update({
+        where: { id: s.topic.id },
+        data: { curatorId },
+      });
+    await assign(s.helper);
+    // With a curator the first post is no longer the author's to change.
+    await expect(
+      curation.setKind(s.author, s.topic.id, 'QUESTION'),
+    ).rejects.toMatchObject({ code: 'ACCESS_DENIED' });
+    await expect(
+      curation.attachPoll(s.author, s.topic.id, poll),
+    ).rejects.toMatchObject({ code: 'ACCESS_DENIED' });
+    await assign(null);
+    await expect(
+      curation.setKind(s.helper, s.topic.id, 'QUESTION'),
+    ).rejects.toMatchObject({ code: 'ACCESS_DENIED' });
+    await expect(
+      curation.attachPoll(s.helper, s.topic.id, poll),
+    ).rejects.toMatchObject({ code: 'ACCESS_DENIED' });
+    await fixture.prisma.forumModeratorAssignment.deleteMany({
+      where: { moderatorId: s.moderator },
+    });
+    await expect(
+      curation.setKind(s.moderator, s.topic.id, 'QUESTION'),
+    ).rejects.toMatchObject({ code: 'ACCESS_DENIED' });
+    await expect(
+      curation.attachPoll(s.moderator, s.topic.id, poll),
+    ).rejects.toMatchObject({ code: 'ACCESS_DENIED' });
+  });
+
   it('rejects answers in discussions and self-accepted replies', async () => {
     const discussion = await scene('DISCUSSION');
     await expect(

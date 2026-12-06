@@ -119,6 +119,13 @@ const clientInfo = (ctx: ClientContext) => ({
 
 const MAX_QUEUE = 50;
 
+/**
+ * A wrapper type on purpose: the global pipe would turn an absent poll into an
+ * empty one and refuse every held topic without it. The schema checks the
+ * shape and `checkPoll` the rules.
+ */
+type OptionalPoll = Readonly<ForumTopicPollInput> | null;
+
 @Resolver()
 @UseGuards(JwtAuthGuard)
 export class ForumPremoderationResolver {
@@ -155,12 +162,16 @@ export class ForumPremoderationResolver {
     @Context() ctx: ClientContext,
     @Args('tagIds', { type: () => [ID], nullable: true }) tagIds?: string[],
     @Args('poll', { type: () => ForumTopicPollInput, nullable: true })
-    poll?: ForumTopicPollInput,
+    poll?: OptionalPoll,
   ) {
     return this.execute(
       this.premoderation.submit(
         actor.id,
-        { ...input, tagIds: tagIds ?? [], poll: poll ? { ...poll } : null },
+        {
+          ...input,
+          tagIds: tagIds ?? input.tagIds ?? [],
+          poll: poll ? { ...poll } : null,
+        },
         clientInfo(ctx),
       ),
     );

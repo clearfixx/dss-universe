@@ -733,6 +733,7 @@ input CreateForumTopicInput {
   documentJson: String!
   forumId: ID!
   kind: ForumTopicKind! = DISCUSSION
+  tagIds: [ID!]
   title: String!
 }
 
@@ -1006,6 +1007,11 @@ input ForumChangeInput {
   resetAccess: Boolean! = false
 }
 
+type ForumCuratedTopic {
+  id: ID!
+  title: String!
+}
+
 type ForumDeviceInfo {
   browser: String
   kind: ForumDeviceKind!
@@ -1032,6 +1038,18 @@ enum ForumDiscoverFilter {
 enum ForumDiscoverSort {
   LAST_ACTIVITY
   NEW
+}
+
+type ForumFileDownloader {
+  count: Int!
+  lastAt: DateTime!
+  member: ForumMember
+  userId: ID!
+}
+
+type ForumFileDownloaderList {
+  items: [ForumFileDownloader!]!
+  total: Int!
 }
 
 """Content kinds allowed inside hidden blocks."""
@@ -1158,6 +1176,11 @@ type ForumMember {
   username: String!
 }
 
+type ForumMemberRoles {
+  sections: [ForumModeratorSection!]!
+  topics: [ForumCuratedTopic!]!
+}
+
 """Public standing shown next to forum posts."""
 type ForumMemberStats {
   level: Int!
@@ -1202,6 +1225,12 @@ type ForumModeratorAssignment {
   moderator: ForumMember
   moderatorId: ID!
   revokedAt: DateTime
+}
+
+type ForumModeratorSection {
+  category: Boolean!
+  id: ID!
+  title: String!
 }
 
 type ForumOwnSignature {
@@ -1254,6 +1283,7 @@ type ForumPost {
   signatureControl: ForumSignatureControl
   staffNotes: [ForumStaffNote!]!
   state: ForumPostState!
+  thanks: ForumPostThanks!
   topicId: ID!
 
   """The signed-in viewer saved this post."""
@@ -1267,15 +1297,27 @@ type ForumPost {
 
 type ForumPostAttachment {
   attached: Boolean!
+
+  """False for guests: downloading needs an account."""
+  canDownload: Boolean!
+
+  """The file owner and administrators."""
+  canSeeDownloaders: Boolean!
   checksumMd5: String
   checksumSha256: String!
 
-  """Null for guests: downloading needs an account."""
+  """Downloads by others than the owner."""
+  downloadCount: Int!
+
+  """Pictures in the text only; attached files use downloadForumFile."""
   downloadUrl: String
   extension: String!
   filename: String!
   mediaId: ID!
   mimeType: String!
+
+  """The viewer owns the file; own downloads not counted."""
+  ownedByViewer: Boolean!
   previewUrl: String
   size: Int!
 }
@@ -1347,6 +1389,12 @@ enum ForumPostState {
   HIDDEN
   PURGED
   VISIBLE
+}
+
+type ForumPostThanks {
+  members: [ForumMember!]!
+  total: Int!
+  viewerThanked: Boolean!
 }
 
 type ForumPostVote {
@@ -1605,6 +1653,7 @@ type ForumTopic {
   author: ForumMember
   authorId: ID!
   createdAt: DateTime!
+  curator: ForumMember
   curatorId: ID
   forumId: ID!
   id: ID!
@@ -2359,6 +2408,9 @@ type Mutation {
 
   """Closes the open reports of a post as unfounded."""
   dismissForumPostReports(postId: ID!): Int!
+
+  """Counts the download and returns a short-lived file link."""
+  downloadForumFile(mediaId: ID!, postId: ID!): String!
   editComment(input: EditCommentInput!): Comment!
   editForumPost(input: EditForumPostInput!): ForumPost!
 
@@ -2475,9 +2527,13 @@ type Mutation {
 
   """Returns whether the post is saved afterwards."""
   setForumPostBookmark(postId: ID!, saved: Boolean!): Boolean!
+
+  """Returns whether the viewer thanks the post afterwards."""
+  setForumPostThanks(postId: ID!, thanked: Boolean!): Boolean!
   setForumPremoderation(forumId: ID!, mode: ForumPremoderationMode!, threshold: Int!): ForumPremoderationSetting!
   setForumSignaturesEnabled(enabled: Boolean!): Boolean!
   setForumTopicCurator(curatorId: ID, topicId: ID!): ForumTopic!
+  setForumTopicKind(kind: ForumTopicKind!, topicId: ID!): ForumTopic!
   setForumTopicPinned(pinned: Boolean!, topicId: ID!): ForumTopic!
   setForumTopicTags(tagIds: [ID!]!, topicId: ID!): ForumTopic!
   setForumTrashRetention(days: Int!): ForumTrashRetention!
@@ -3121,8 +3177,12 @@ type Query {
   Open and closed topics across every forum the viewer can see (guests included).
   """
   forumDiscoverTopics(filter: ForumDiscoverFilter! = ALL, limit: Int! = 10, page: Int! = 1, sort: ForumDiscoverSort! = NEW): ForumTopicPage!
+
+  """For the file owner and administrators."""
+  forumFileDownloaders(mediaId: ID!, postId: ID!): ForumFileDownloaderList!
   forumFollowed(forumId: ID!): Boolean!
   forumHubStats: ForumHubStats!
+  forumMemberRoles(userId: ID!): ForumMemberRoles!
 
   """
   Forum moderation events of the sections the viewer moderates, newest first.

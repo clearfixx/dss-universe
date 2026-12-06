@@ -1,0 +1,13 @@
+query ForumMemberRoles($userId: ID!) {
+  forumMemberRoles(userId: $userId) {
+    sections {
+      id
+      title
+      category
+    }
+    topics {
+      id
+      title
+    }
+  }
+}

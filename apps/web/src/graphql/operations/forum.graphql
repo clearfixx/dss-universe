@@ -48,6 +48,12 @@ fragment ForumTopicSummary on ForumTopic {
   acceptedAnswerPostId
   mergedIntoTopicId
   curatorId
+  curator {
+    id
+    username
+    displayName
+    avatarUrl
+  }
   viewerLastReadNumber
   viewerAbilities {
     moderate
@@ -83,6 +89,16 @@ fragment ForumPostFields on ForumPost {
   documentJson
   autoHidden
   viewerBookmarked
+  thanks {
+    total
+    viewerThanked
+    members {
+      id
+      username
+      displayName
+      avatarUrl
+    }
+  }
   replyToNumber
   quotedNumbers
   revision
@@ -107,7 +123,10 @@ fragment ForumPostFields on ForumPost {
     checksumMd5
     attached
     previewUrl
-    downloadUrl
+    canDownload
+    downloadCount
+    canSeeDownloaders
+    ownedByViewer
   }
   moderation {
     at
@@ -161,6 +180,7 @@ query ForumCategories {
       active
       allowsGatedContent
       allowAttachments
+      allowPolls
       allowTopics
       allowReplies
       teamOnly
@@ -181,6 +201,7 @@ query ForumCategories {
         active
         allowsGatedContent
         allowAttachments
+        allowPolls
         allowTopics
         allowReplies
         teamOnly

@@ -1,0 +1,18 @@
+mutation DownloadForumFile($postId: ID!, $mediaId: ID!) {
+  downloadForumFile(postId: $postId, mediaId: $mediaId)
+}
+
+query ForumFileDownloaders($postId: ID!, $mediaId: ID!) {
+  forumFileDownloaders(postId: $postId, mediaId: $mediaId) {
+    total
+    items {
+      userId
+      count
+      lastAt
+      member {
+        username
+        displayName
+      }
+    }
+  }
+}

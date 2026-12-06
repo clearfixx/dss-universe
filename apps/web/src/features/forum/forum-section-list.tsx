@@ -72,12 +72,24 @@ export function ForumModeratorLine({
   members,
   label = "Модератори",
   className = "",
+  emptyText,
 }: {
   members: readonly Member[];
+  /** Said instead of the list when nobody is assigned. */
+  emptyText?: string;
   label?: string;
   className?: string;
 }) {
-  if (!members.length) return null;
+  if (!members.length) {
+    return emptyText ? (
+      <p
+        className={`flex items-center gap-1.5 text-xs text-muted-foreground ${className}`}
+      >
+        <ShieldCheck className="size-3.5" aria-hidden="true" />
+        {emptyText}
+      </p>
+    ) : null;
+  }
   return (
     <p
       className={`flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-muted-foreground ${className}`}

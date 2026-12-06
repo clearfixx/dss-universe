@@ -136,6 +136,22 @@ export default async function ForumTopicRoute({ params, searchParams }: Props) {
       grouped={grouped}
       topicAuthorId={topic.author?.id ?? ""}
       curatorId={topic.curatorId ?? null}
+      curator={topic.curator ?? null}
+      topicType={
+        post.number === 1
+          ? {
+              id: topic.id,
+              kind: topic.kind,
+              canAddPoll:
+                !poll &&
+                topic.state === "OPEN" &&
+                (forum?.allowPolls ?? false) &&
+                (abilities.moderate ||
+                  viewer?.id === topic.author?.id ||
+                  viewer?.id === topic.curatorId),
+            }
+          : null
+      }
       topicId={topic.id}
       abilities={abilities}
       topicState={topic.state}

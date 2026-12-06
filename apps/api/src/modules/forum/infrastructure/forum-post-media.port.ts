@@ -63,6 +63,8 @@ export interface ForumPostMedia {
     actorId: string,
     mediaIds: readonly string[],
   ): Promise<void>;
+  /** Who owns each file, by Media's own record; unknown files are absent. */
+  owners(mediaIds: readonly string[]): Promise<ReadonlyMap<string, string>>;
   /**
    * READY files the post still references, for the IDs of the viewer-safe
    * document only. Library visibility does not matter: whoever reads the

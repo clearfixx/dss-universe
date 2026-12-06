@@ -298,6 +298,7 @@ export class ForumPremoderationService {
     let postId: string;
     let topicId: string | null = null;
     const draft = draftOf(row);
+    let retiredTags = false;
     try {
       const client = {
         ipAddress: row.ipAddress,
@@ -308,9 +309,13 @@ export class ForumPremoderationService {
           await this.topics.reply(row.authorId, draft, client, 'approve')
         ).id;
       } else {
+        // A tag retired while the post waited is left out.
+        const chosen = draft.tagIds ?? [];
+        const tagIds = await this.curation.activeTagIds(row.forumId, chosen);
+        retiredTags = tagIds.length !== chosen.length;
         const created = await this.topics.createTopic(
           row.authorId,
-          draft,
+          { ...draft, tagIds },
           client,
           'approve',
         );
@@ -347,7 +352,7 @@ export class ForumPremoderationService {
       );
     });
     if (topicId && !('topicId' in draft)) {
-      await this.addExtras(actorId, id, row, topicId, draft);
+      await this.addExtras(actorId, id, row, topicId, draft, retiredTags);
     }
     return { postId };
   }
@@ -356,24 +361,12 @@ export class ForumPremoderationService {
   private async addExtras(
     actorId: string,
     submissionId: string,
-    row: Pick<Row, 'authorId' | 'forumId'>,
+    row: Pick<Row, 'authorId'>,
     topicId: string,
-    draft: { tagIds?: string[]; poll?: PollDraft | null },
+    draft: { poll?: PollDraft | null },
+    retiredTags: boolean,
   ) {
-    const failed: string[] = [];
-    const chosen = draft.tagIds ?? [];
-    if (chosen.length) {
-      try {
-        // A tag retired while the post waited is left out.
-        const tagIds = await this.curation.activeTagIds(row.forumId, chosen);
-        if (tagIds.length !== chosen.length) failed.push('retired-tags');
-        if (tagIds.length) {
-          await this.curation.setTopicTags(row.authorId, topicId, tagIds);
-        }
-      } catch {
-        failed.push('tags');
-      }
-    }
+    const failed: string[] = retiredTags ? ['retired-tags'] : [];
     if (draft.poll) {
       try {
         await this.curation.attachPoll(row.authorId, topicId, draft.poll);
