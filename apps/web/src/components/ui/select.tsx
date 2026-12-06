@@ -5,6 +5,8 @@ import { CheckIcon, ChevronDownIcon } from "lucide-react";
 import { fieldVariants } from "@dss/design-system";
 import { Select as Primitive } from "radix-ui";
 
+import { surfaceVariants } from "@dss/design-system";
+
 import { cn } from "@/lib/utils";
 import { useDesignScope } from "./design-scope";
 
@@ -24,7 +26,7 @@ export function SelectContent({ className, children, position = "popper", sideOf
   const scope = useDesignScope();
   return (
     <Primitive.Portal>
-      <Primitive.Content data-slot="select-content" data-dss-design={scope} position={position} sideOffset={sideOffset} className={cn("z-(--dss-layer-overlay) max-h-(--radix-select-content-available-height) min-w-(--radix-select-trigger-width) overflow-hidden rounded-menu bg-popover text-popover-foreground shadow-md ring-1 ring-overlay-outline", className)} {...props}>
+      <Primitive.Content data-slot="select-content" data-dss-design={scope} position={position} sideOffset={sideOffset} className={cn(surfaceVariants({ level: "floating" }), "z-(--dss-layer-overlay) max-h-(--radix-select-content-available-height) min-w-(--radix-select-trigger-width) overflow-hidden", className)} {...props}>
         <Primitive.Viewport className="max-h-[inherit] overflow-y-auto p-2">{children}</Primitive.Viewport>
       </Primitive.Content>
     </Primitive.Portal>
