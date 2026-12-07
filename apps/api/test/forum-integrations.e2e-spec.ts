@@ -189,17 +189,21 @@ describe('Forum integrations (e2e)', () => {
     const visibility = new PrismaForumNewsLinkVisibility(
       fixture.prisma,
       {
-        visibleSubjects: async (_viewerId, subjects) =>
-          new Set(
-            subjects.map(
-              ({ subjectType, subjectId }) => `${subjectType}:${subjectId}`,
+        visibleSubjects: (_viewerId, subjects) =>
+          Promise.resolve(
+            new Set(
+              subjects.map(
+                ({ subjectType, subjectId }) => `${subjectType}:${subjectId}`,
+              ),
             ),
           ),
       },
       {
-        find: async (id) => {
+        find: (id) => {
           const article = articles.get(id);
-          return article ? { articleId: id, ...article } : null;
+          return Promise.resolve(
+            article ? { articleId: id, ...article } : null,
+          );
         },
       },
     );
