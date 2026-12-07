@@ -258,3 +258,23 @@ Neither is a substitute for the visual acceptance of package D.
 | IconButton | Button `icon-*` sizes | no separate component |
 
 **Boundaries.** B is closed by this PR. C migrates modules (palette utilities, hand-made cards/chips) and starts after acceptance; D is the full UI Kit visual acceptance. Not created: ContextMenu, Pagination API, layout primitives, Theme Engine, provider, `@dss/ui`.
+
+## Semantic colour contract and AvatarGroup (Package C-01)
+
+**Status tokens.** `--destructive-soft`, `--success-soft`, `--warning-soft`, `--info-soft` are the colours for status *text and icons* (also on 5–20 % tinted surfaces). They are never used for fills or borders. Utilities: `text-destructive-soft`, `text-success-soft`, `text-warning-soft`, `text-info-soft`. Used by Badge, Toast, destructive menu item, helper/error text. Values per scope (legacy / v1 / Kanagawa): destructive `#FFA1AD / #FCA5A5 / #F2A6AE`, success `#5EE9B5 / #86EFAC / #B3D08C`, warning `#FFD230 / #FCD34D / #EED3A1`, info `#74D4FF / #7DD3FC / #A1C9D9`. Measured contrast on surfaces and tints is 6.4–13.7:1.
+
+**`--destructive-foreground`** (`#0B0F1A / #0B0F14 / #121219`) is the text colour on solid `--destructive`. `Button variant="destructive-solid"` uses it: dark text, hover/active lighten the fill with `color-mix(in oklab, var(--destructive), var(--foreground) 10 % / 16 %)` (no `/90` alpha, which would break dark text). The tinted `destructive` variant is unchanged and no existing destructive button changed. Open item: the tinted variant's `text-destructive` on its tint fails AA (3.85 / 4.20 / 4.42) — owner decision pending.
+
+**Legacy primary** is `#8457EA` with white text (4.63:1); `--ring` stays `#8B5CF6`; v1 and Kanagawa primaries are unchanged.
+
+**Field border (`--input`) — study only.** Current worst-case contrast across surfaces: 1.39 (legacy), 2.30 (v1), 1.04 (Kanagawa). Options B (~2:1) and A (3:1) are shown with real components in UI Kit → Colour proposal → Field boundary study. Nothing is integrated until the owner chooses.
+
+**AvatarGroup** (`apps/web/src/components/ui/avatar-group.tsx`, recipe `recipes/avatar.ts`). Data-driven, non-interactive stack built on the existing Avatar:
+
+```tsx
+<AvatarGroup members={[{ id, name, imageUrl? }]} max={3} surface="card" size="default" label="Authors" />
+```
+
+32 px, 6 px overlap, 2 px ring in the parent surface colour (`surface`: canvas | card | muted | overlay), `+N` badge of the same size (`99+` above 99), initials fallback (Unicode-aware, `?` if empty), `role="img"` with an aria-label listing the names, children `aria-hidden`, renders nothing for an empty list. No shadows, gradients or hover motion. The legacy composition exports `AvatarGroup`/`AvatarGroupCount` in `ui/avatar.tsx` still serve forum-post-thanks and are deprecated for new code; production groups are not replaced in this package.
+
+**Local exceptions.** Indigo, XP categories and staff roles stay local colours (no `--indigo`, `--category-*`, `--role-*` tokens) and remain counted in the design-debt statistics.
