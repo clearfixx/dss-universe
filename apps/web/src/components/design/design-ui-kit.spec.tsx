@@ -7,7 +7,7 @@ describe("DSS UI Kit", () => {
   it("renders the real scoped reference sections", () => {
     const { container } = render(<DesignUiKit />);
     expect(container.querySelector('[data-dss-design="kanagawa"]')).toBeInTheDocument();
-    for (const title of ["Foundations", "Controls", "Data display", "Overlays", "Navigation", "Feedback", "Patterns"]) {
+    for (const title of ["Foundations", "Controls", "Data display", "Overlays", "Navigation", "Feedback", "Patterns", "Colour proposal"]) {
       expect(screen.getByRole("heading", { name: title })).toBeInTheDocument();
     }
     expect(screen.getByRole("table", { name: "Illustrative service states — not live telemetry." })).toBeInTheDocument();
