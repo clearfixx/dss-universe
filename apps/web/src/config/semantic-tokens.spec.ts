@@ -72,6 +72,25 @@ describe("semantic CSS token contract", () => {
     }
   });
 
+  it("declares the C-01 colour tokens in all three scopes (root, shared baseline, Kanagawa)", () => {
+    const names = [
+      semanticTokens.color.destructiveForeground,
+      semanticTokens.color.destructiveSoft,
+      semanticTokens.color.successSoft,
+      semanticTokens.color.warningSoft,
+      semanticTokens.color.infoSoft,
+    ];
+    expect(names.filter((name) => !root.get(name))).toEqual([]);
+    expect(names.filter((name) => !base.get(name))).toEqual([]);
+    expect(names.filter((name) => !kanagawa.get(name))).toEqual([]);
+  });
+
+  it("exposes the C-01 colours as Tailwind utilities in @theme inline", () => {
+    for (const name of ["destructive-foreground", "destructive-soft", "success-soft", "warning-soft", "info-soft"]) {
+      expect(css).toContain(`--color-${name}: var(--${name});`);
+    }
+  });
+
   it("declares scope-independent tokens on :root and uses them in overlays", () => {
     const names = Object.values(globalTokens).flatMap((group) => Object.values(group));
     expect(names.filter((name) => !root.get(name))).toEqual([]);

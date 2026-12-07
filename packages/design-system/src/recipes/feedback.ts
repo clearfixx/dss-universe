@@ -41,9 +41,9 @@ export const toastSlots = {
   message: "min-w-0 flex-1",
   tone: {
     default: "",
-    success: "text-success",
-    warning: "text-warning",
-    destructive: "text-destructive",
+    success: "text-success-soft",
+    warning: "text-warning-soft",
+    destructive: "text-destructive-soft",
   },
   dismiss: "shrink-0 rounded-md p-1 text-muted-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring",
 } as const;

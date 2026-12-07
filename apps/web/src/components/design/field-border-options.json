@@ -1,0 +1,8 @@
+{
+  "note": "Input-border study for C-01. Owner decision 2026-12-07: Current approved, A and B rejected; kept as reference only. Only --input is overridden, on the preview wrapper; --border and field fills are untouched. 'worst' is the lowest contrast of the border against canvas, card, muted and overlay (and the field fill where there is one), measured by tools/agent-helpers/design-system/contrast-report.mjs.",
+  "options": [
+    { "id": "current", "label": "Current — Approved", "status": "approved", "values": {} },
+    { "id": "mid", "label": "B · about 2:1 — Rejected", "status": "rejected", "values": { "legacy": "rgba(139, 132, 196, 0.44)", "v1": "#536177", "kanagawa": "#615e67" } },
+    { "id": "aa", "label": "A · 3:1 on every surface — Rejected", "status": "rejected", "values": { "legacy": "rgba(139, 132, 196, 0.68)", "v1": "#667387", "kanagawa": "#7e7b81" } }
+  ]
+}

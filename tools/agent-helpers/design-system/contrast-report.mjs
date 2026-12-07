@@ -1,15 +1,11 @@
-// Package C audit helper (read-only): WCAG contrast of the proposed semantic colour contract.
-// Single source of proposed values: apps/web/src/components/design/color-proposal.json (the same
-// data the UI Kit "Colour proposal" renders). Surface/base values come from globals.css through
-// lib/css-scopes.mjs. Exits 1 if a proposed pair misses its threshold, a legacy copy in the JSON
-// differs from globals.css, or any colour cannot be parsed (no silent skips, no NaN).
+// Package C audit helper (read-only): WCAG contrast of the production semantic colour contract.
+// Every value is read from apps/web/src/app/globals.css through lib/css-scopes.mjs (no copy of
+// production values lives here). Exits 1 if a required pair misses its threshold or a colour cannot
+// be parsed (no silent skips, no NaN). Informational rows (✗ info) never fail the run.
 // Usage: node tools/agent-helpers/design-system/contrast-report.mjs
-import { readFileSync } from "node:fs";
+import { blend, contrast, hex, mixOklab, readScopes } from "./lib/css-scopes.mjs";
 
-import { blend, contrast, hex, mixOklab, parseColor, readScopes } from "./lib/css-scopes.mjs";
-
-const proposal = JSON.parse(readFileSync("apps/web/src/components/design/color-proposal.json", "utf8"));
-const { resolve } = readScopes();
+const { resolve, resolveOptional } = readScopes();
 const failures = [];
 const out = [];
 const check = (label, ratio, min, required = true) => {
@@ -18,70 +14,60 @@ const check = (label, ratio, min, required = true) => {
   return `${ratio.toFixed(2)}${ok ? "" : required ? " ✗" : " ✗ (info)"}`;
 };
 const row = (...cells) => out.push("| " + cells.join(" | ") + " |");
+const sep = (n) => row(...Array(n).fill("---"));
+const TEXT = 4.5, NONTEXT = 3;
 
 for (const scope of ["legacy", "v1", "kanagawa"]) {
   const g = (n) => resolve(scope, `--${n}`);
-  const p = proposal.scopes[scope].proposed;
-  // 1. The legacy copy in the JSON must equal the real CSS.
-  for (const [k, v] of Object.entries(proposal.scopes[scope].vars)) {
-    const css = resolve(scope, k);
-    const same = v === css || hex(parseColor(v)) === hex(parseColor(css));
-    if (!same) failures.push(`${scope} ${k}: JSON ${v} != CSS ${css}`);
-  }
-  let field;
-  try { field = resolve(scope, "--dss-field"); } catch { field = g("background"); }
-  if (field === "transparent") field = g("background");
-  const surfaces = { canvas: g("background"), card: g("card"), field, overlay: g("popover"), muted: g("muted") };
+  const field = resolveOptional(scope, "--dss-field");
+  const surfaces = { canvas: g("background"), card: g("card"), field: !field || field === "transparent" ? g("background") : resolve(scope, "--dss-field"), overlay: g("popover"), muted: g("muted") };
   out.push(`\n### ${scope}\n`, `Surfaces: ${Object.entries(surfaces).map(([k, v]) => `${k} ${v}`).join(", ")}\n`);
 
-  // 2. Soft-status text (≥ 4.5 on every surface and on a 15 % tint of its own status colour over card).
-  row("Soft token", "value", ...Object.keys(surfaces), "on tint/15");
-  row("---", "---", ...Object.keys(surfaces).map(() => "---"), "---");
+  // 1. Soft-status text: every surface and 5/10/15/20 % tints of its own status colour over card and overlay.
+  row("Soft token", "value", ...Object.keys(surfaces), "tint 5", "tint 10", "tint 15", "tint 20", "tint 30"); sep(6 + Object.keys(surfaces).length);
   for (const [soft, base] of [["destructive", "destructive"], ["success", "success"], ["warning", "warning"], ["info", "brand-cyan"]]) {
-    const v = p[`--${soft}-soft`];
-    const cells = Object.entries(surfaces).map(([k, s]) => check(`${scope} ${soft}-soft on ${k}`, contrast(v, s), 4.5));
-    cells.push(check(`${scope} ${soft}-soft on ${base}/15`, contrast(v, blend(g(base), surfaces.card, 0.15)), 4.5));
-    row(`${soft}-soft`, v, ...cells);
+    const v = g(`${soft}-soft`);
+    const tints = [0.05, 0.1, 0.15, 0.2, 0.3].map((a) => {
+      const worst = Math.min(...Object.keys(surfaces).map((s) => contrast(v, blend(g(base), surfaces[s], a))));
+      // /30 only exists in the unreachable `dark:` hover of the tinted destructive Button (no .dark ancestor is ever rendered): informational.
+      return check(`${scope} ${soft}-soft on ${base}/${a * 100}`, worst, TEXT, a < 0.3);
+    });
+    row(`${soft}-soft`, v, ...Object.entries(surfaces).map(([k, s]) => check(`${scope} ${soft}-soft on ${k}`, contrast(v, s), TEXT)), ...tints);
   }
-  // 3. Foreground on solid fills. Hover is measured the way the recipe would apply it: lighten
-  //    (color-mix 10 % foreground) and, for comparison, the existing alpha hover over card.
+
+  // 2. Text on solid fills. Hover/active LIGHTEN with color-mix toward --foreground (dark text) or darken with
+  //    alpha over the surface (light text). The direction that does not suit the polarity is informational.
   out.push("");
-  out.push("Hover columns: ✗ in the direction that does not suit the text polarity is informational (dark text needs a lighter fill, light text a darker one).", "");
-  row("Pair (text on fill)", "rest", "hover lighten 10%", "hover /90 over card", "hover /80 over card");
-  row("---", "---", "---", "---", "---");
-  // Hover must keep AA in the direction that suits the text: dark text needs a lighter fill, light text a darker one.
   const isDark = (c) => contrast(c, "#000000") < contrast(c, "#ffffff");
-  const pair = (label, fgv, fill, required) => {
-    const dark = isDark(fgv), mark = (needed) => needed && required;
-    row(label, check(`${scope} ${label} rest`, contrast(fgv, fill), 4.5, required), check(`${scope} ${label} hover-lighten`, contrast(fgv, mixOklab(fill, g("foreground"), 10)), 4.5, mark(dark)), check(`${scope} ${label} hover/90`, contrast(fgv, blend(fill, surfaces.card, 0.9)), 4.5, mark(!dark)), check(`${scope} ${label} hover/80`, contrast(fgv, blend(fill, surfaces.card, 0.8)), 4.5, false));
+  row("Text on fill", "rest", "hover lighten 10%", "active lighten 16%", "hover /90 over card"); sep(5);
+  const pair = (label, fg, fill, required = true) => {
+    const dark = isDark(fg), light = (p) => contrast(fg, mixOklab(fill, g("foreground"), p));
+    row(label, check(`${scope} ${label} rest`, contrast(fg, fill), TEXT, required), check(`${scope} ${label} hover`, light(10), TEXT, required && dark), check(`${scope} ${label} active`, light(16), TEXT, required && dark), check(`${scope} ${label} hover/90`, contrast(fg, blend(fill, surfaces.card, 0.9)), TEXT, required && !dark));
   };
-  pair(`destructive-foreground ${p["--destructive-foreground"]} on destructive`, p["--destructive-foreground"], g("destructive"), true);
-  pair(`white on destructive (today)`, "#ffffff", g("destructive"), false);
-  pair(`primary-foreground ${g("primary-foreground")} on primary (today)`, g("primary-foreground"), g("primary"), false);
-  if (scope === "legacy") {
-    const a = proposal.legacyPrimaryOptions.A["--primary-foreground"], b = proposal.legacyPrimaryOptions.B["--primary"];
-    pair(`option A: ${a} on primary`, a, g("primary"), true);
-    pair(`option B: ${g("primary-foreground")} on primary ${b}`, g("primary-foreground"), b, true);
-  }
-  // 4. Non-text indicators need 3:1 against adjacent surfaces (WCAG 1.4.11). Informational for `primary`.
+  pair(`destructive-foreground ${g("destructive-foreground")} on destructive`, g("destructive-foreground"), g("destructive"));
+  pair(`primary-foreground ${g("primary-foreground")} on primary ${g("primary")}`, g("primary-foreground"), g("primary"));
+  pair("white on destructive (previous hand-made)", "#ffffff", g("destructive"), false);
+
+  // 3. Text-role colours (4.5) and indicators (3) against every surface.
   out.push("");
-  row("Indicator", "value", ...Object.keys(surfaces));
-  row("---", "---", ...Object.keys(surfaces).map(() => "---"));
-  for (const t of ["ring", "accent", "primary", "brand-cyan"]) row(`${t} (border/ring)`, g(t), ...Object.entries(surfaces).map(([k, s]) => check(`${scope} ${t} on ${k}`, contrast(g(t), s), 3, t === "ring" || t === "accent")));
+  row("Role", "value", ...Object.keys(surfaces)); sep(2 + Object.keys(surfaces).length);
+  for (const t of ["accent", "brand-cyan", "muted-foreground"]) row(`${t} as text`, g(t), ...Object.entries(surfaces).map(([k, s]) => check(`${scope} ${t} text on ${k}`, contrast(g(t), s), TEXT)));
+  for (const t of ["ring", "accent"]) row(`${t} as border/focus`, g(t), ...Object.entries(surfaces).map(([k, s]) => check(`${scope} ${t} indicator on ${k}`, contrast(g(t), s), NONTEXT)));
+  row("primary as border (info)", g("primary"), ...Object.entries(surfaces).map(([k, s]) => check(`${scope} primary border on ${k}`, contrast(g("primary"), s), NONTEXT, false)));
 }
 
-// 5. Indigo uses (Tailwind indigo values, composed over the card of each scope).
-out.push("\n### Indigo uses (palette values; composited on card)\n");
-const indigo = { 100: "#e0e7ff", 200: "#c6d2ff", 500: "#615fff", 600: "#4f39f6" };
-row("Use", "legacy", "v1", "kanagawa"); row("---", "---", "---", "---");
-for (const [label, fg, fill, a] of [["XP “content”: indigo-100 on indigo-500/25", indigo[100], indigo[500], 0.25], ["Level chip: indigo-200 on indigo-500/20", indigo[200], indigo[500], 0.2], ["Staff tag: white on indigo-600", "#ffffff", indigo[600], 1]])
-  row(label, ...["legacy", "v1", "kanagawa"].map((s) => check(`indigo ${label} ${s}`, contrast(fg, blend(fill, resolve(s, "--card"), a)), 4.5, false)));
-
-// 6. Informational: form-field border (non-text 3:1) in each scope.
-out.push("\n### Field border (`--input`) against the field/card surface, informational\n");
+// 4. Input-border study (informational): the field boundary is identified by border and fill together.
+out.push("\n### Field boundaries (informational; WCAG 1.4.11 asks 3:1 for the visual information needed to identify a control)\n");
+row("Scope", "surface", "field fill", "--input border", "border on surface", "fill on surface", "border on fill"); sep(7);
 for (const scope of ["legacy", "v1", "kanagawa"]) {
-  const card = resolve(scope, "--card");
-  out.push(`- ${scope}: ${resolve(scope, "--input")} on card ${contrast(blend(resolve(scope, "--input"), card), card).toFixed(2)}`);
+  const g = (n) => resolve(scope, `--${n}`);
+  const f = resolveOptional(scope, "--dss-field");
+  for (const surface of ["background", "card", "muted", "popover"]) {
+    const s = g(surface);
+    const fillRaw = !f || f === "transparent" ? s : resolve(scope, "--dss-field");
+    const border = blend(g("input"), fillRaw);
+    row(scope, surface, hex(blend(fillRaw, s)), g("input"), contrast(blend(g("input"), s), s).toFixed(2), contrast(fillRaw, s).toFixed(2), contrast(border, fillRaw).toFixed(2));
+  }
 }
 console.log(out.join("\n"));
 if (failures.length) { console.error("\nFAILURES:\n" + failures.map((f) => " - " + f).join("\n")); process.exit(1); }

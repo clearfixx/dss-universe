@@ -7,7 +7,9 @@ import { DesignScope, type DesignRevision } from "@/components/ui/design-scope";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 
+import { AvatarGroupSamples } from "./avatar-group-samples";
 import { ColorProposalSamples } from "./color-proposal-samples";
+import { FieldBorderSamples } from "./field-border-samples";
 import { FoundationSamples } from "./foundation-samples";
 import { ControlSamples } from "./control-samples";
 import { DataSamples, FeedbackSamples } from "./data-samples";
@@ -64,7 +66,7 @@ export function DesignUiKit() {
         <div key={revision} className="space-y-10">
           <Section id="foundations" title="Foundations"><FoundationSamples /></Section>
           <Section id="controls" title="Controls"><ControlSamples /></Section>
-          <Section id="data" title="Data display"><DataSamples /></Section>
+          <Section id="data" title="Data display"><div className="space-y-6"><DataSamples /><AvatarGroupSamples /></div></Section>
           <Section id="overlays" title="Overlays"><OverlaySamples /></Section>
           <Section id="navigation" title="Navigation"><NavigationSamples /></Section>
           <Section id="feedback" title="Feedback"><FeedbackSamples /></Section>
@@ -74,7 +76,7 @@ export function DesignUiKit() {
               <CardContent><Separator /><p className="mt-4 text-sm text-muted-foreground">Use the examples above as implementation references, not as templates for domain logic.</p></CardContent>
             </Card>
           </Section>
-          <Section id="colour" title="Colour proposal"><ColorProposalSamples /></Section>
+          <Section id="colour" title="Colour proposal"><div className="space-y-6"><ColorProposalSamples /><FieldBorderSamples /></div></Section>
         </div>
       </div>
     </DesignScope>

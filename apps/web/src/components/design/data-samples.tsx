@@ -5,7 +5,7 @@ import { Toast } from "@/components/ui/toast";
 import { Button } from "@/components/ui/button";
 import { Tag } from "@/components/ui/tag";
 import { Progress } from "@/components/ui/progress";
-import { Avatar, AvatarFallback, AvatarGroup, AvatarGroupCount } from "@/components/ui/avatar";
+import { AvatarGroup } from "@/components/ui/avatar-group";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert, AlertDescription, AlertTitle, EmptyState, EmptyStateDescription, EmptyStateTitle, ErrorState, LoadingState, Skeleton, Spinner } from "@/components/ui/feedback";
@@ -26,7 +26,7 @@ export function DataSamples() {
           <Separator />
           <div className="flex flex-wrap gap-2">{tags.map((tag) => <Tag key={tag} removeLabel={`Remove ${tag}`} onRemove={() => setTags((previous) => previous.filter((item) => item !== tag))}>{tag}</Tag>)}<Tag>Read only</Tag></div>
           <Separator />
-          <AvatarGroup><Avatar size="sm"><AvatarFallback>DS</AvatarFallback></Avatar><Avatar><AvatarFallback>UI</AvatarFallback></Avatar><Avatar size="lg"><AvatarFallback>UX</AvatarFallback></Avatar><AvatarGroupCount>+2</AvatarGroupCount></AvatarGroup>
+          <AvatarGroup surface="card" members={[{ id: "ds", name: "Design System" }, { id: "ui", name: "UI Kit" }, { id: "ux", name: "UX Research" }, { id: "qa", name: "Quality" }, { id: "ops", name: "Operations" }]} />
         </CardContent>
         <CardFooter className="text-xs text-muted-foreground">Card footer surface</CardFooter>
       </Card>
@@ -68,7 +68,7 @@ export function FeedbackSamples() {
           </CardContent>
         </Card>
         <ErrorState>
-          <p className="font-medium text-destructive">Example request failed</p>
+          <p className="font-medium text-destructive-soft">Example request failed</p>
           <p className="text-muted-foreground">This is a local error preview, not a service outage.</p>
           <Button type="button" variant="outline" onClick={() => setRetried(true)}>Retry example</Button>
           {retried && <p role="status">Example retry completed</p>}

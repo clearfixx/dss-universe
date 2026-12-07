@@ -12,3 +12,4 @@ export { backdropVariants, surfaceVariants } from "./recipes/surface";
 export { accordionSlots } from "./recipes/accordion";
 export { sheetSlots } from "./recipes/sheet";
 export { cardSlots, cardVariants } from "./recipes/card";
+export { avatarGroupSlots, avatarGroupVariants } from "./recipes/avatar";

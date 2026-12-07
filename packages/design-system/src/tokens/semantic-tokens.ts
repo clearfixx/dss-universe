@@ -35,6 +35,11 @@ export const semanticTokens = {
     success: "--success",
     warning: "--warning",
     destructive: "--destructive",
+    destructiveForeground: "--destructive-foreground",
+    destructiveSoft: "--destructive-soft",
+    successSoft: "--success-soft",
+    warningSoft: "--warning-soft",
+    infoSoft: "--info-soft",
     brandCyan: "--brand-cyan",
   },
   typography: {
