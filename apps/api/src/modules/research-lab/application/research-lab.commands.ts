@@ -16,6 +16,7 @@ export type ResearchDraftContent = Readonly<{
   documentJson: string;
   metadata?: Readonly<Record<string, unknown>>;
   coverMediaId?: string | null;
+  tagNames?: readonly string[];
 }>;
 
 export type CreateResearchDraft = ResearchDraftContent &

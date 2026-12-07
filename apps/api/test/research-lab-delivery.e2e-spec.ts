@@ -261,11 +261,8 @@ describe('Research Lab public delivery (GraphQL)', () => {
     const wiki = createEmptyEditorDocument('WIKI');
     wiki.content.content = [
       {
-        type: 'contentGate',
-        attrs: { gateId: gate.id },
-        content: [
-          { type: 'mediaReference', attrs: { mediaId: gatedMedia.id } },
-        ],
+        type: 'attachment',
+        attrs: { mediaId: gatedMedia.id, label: 'gated.png', gateId: gate.id },
       },
     ];
     const revision = await fixture.prisma.researchRevision.create({
