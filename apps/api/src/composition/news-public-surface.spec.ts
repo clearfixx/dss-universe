@@ -34,6 +34,7 @@ import {
   NewsModule,
   NEWS_SEARCH_INDEX_MAINTENANCE,
   NEWS_INTERACTION_DECISIONS,
+  NEWS_EDITORIAL_VISIBILITY,
 } from '../modules/news';
 import { NewsService } from '../modules/news/application/services/news.service';
 import { NewsDeliveryService } from '../modules/news/application/services/news-delivery.service';
@@ -69,10 +70,11 @@ describe('News public surface', () => {
       );
     }
   });
-  it('exports exactly its two current Nest integration tokens', () => {
+  it('exports exactly its three current Nest integration tokens', () => {
     expect(Reflect.getMetadata(MODULE_METADATA.EXPORTS, NewsModule)).toEqual([
       NEWS_SEARCH_INDEX_MAINTENANCE,
       NEWS_INTERACTION_DECISIONS,
+      NEWS_EDITORIAL_VISIBILITY,
     ]);
   });
   it('retains all nine private service providers', () => {

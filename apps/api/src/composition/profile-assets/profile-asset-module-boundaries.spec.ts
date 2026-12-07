@@ -26,6 +26,7 @@ import {
 import {
   ReputationModule,
   REPUTATION_TOTAL_READER,
+  REPUTATION_CHANGE_VISIBILITY,
 } from '@api/modules/reputation';
 import { MediaModule, MEDIA_PROFILE_ASSET_COMMANDS } from '@api/modules/media';
 describe('D4.2 provider visibility', () => {
@@ -41,7 +42,7 @@ describe('D4.2 provider visibility', () => {
     ]);
     expect(
       Reflect.getMetadata(MODULE_METADATA.EXPORTS, ReputationModule),
-    ).toEqual([REPUTATION_TOTAL_READER]);
+    ).toEqual([REPUTATION_TOTAL_READER, REPUTATION_CHANGE_VISIBILITY]);
     const media = Reflect.getMetadata(
       MODULE_METADATA.EXPORTS,
       MediaModule,

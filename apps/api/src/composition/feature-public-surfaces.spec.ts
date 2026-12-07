@@ -36,6 +36,7 @@ import { LeaderboardsModule } from '@api/modules/leaderboards';
 import {
   InteractionsModule,
   COMMENT_COUNT_READER,
+  COMMENT_MENTION_VISIBILITY,
   INTERACTION_POLICY_REGISTRATIONS,
   POLL_COMMANDS,
 } from '@api/modules/interactions';
@@ -68,6 +69,7 @@ describe.each([
     module: InteractionsModule,
     exports: [
       COMMENT_COUNT_READER,
+      COMMENT_MENTION_VISIBILITY,
       INTERACTION_POLICY_REGISTRATIONS,
       POLL_COMMANDS,
     ],
