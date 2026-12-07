@@ -591,6 +591,8 @@ for (const [moduleName, expected] of [
       "NEWS_DISCUSSION_FACTS",
       "NewsDiscussionFacts",
       "NewsDiscussionFactsReader",
+      "NEWS_EDITORIAL_VISIBILITY",
+      "NewsEditorialVisibility",
     ],
   ],
   [
@@ -704,6 +706,8 @@ for (const [moduleName, expected] of [
       "ReputationQualificationEvent",
       "ReputationProducerFact",
       "ReputationQualificationView",
+      "REPUTATION_CHANGE_VISIBILITY",
+      "ReputationChangeVisibility",
     ],
   ],
   [
