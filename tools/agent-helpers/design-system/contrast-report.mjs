@@ -24,12 +24,13 @@ for (const scope of ["legacy", "v1", "kanagawa"]) {
   out.push(`\n### ${scope}\n`, `Surfaces: ${Object.entries(surfaces).map(([k, v]) => `${k} ${v}`).join(", ")}\n`);
 
   // 1. Soft-status text: every surface and 5/10/15/20 % tints of its own status colour over card and overlay.
-  row("Soft token", "value", ...Object.keys(surfaces), "tint 5", "tint 10", "tint 15", "tint 20"); sep(5 + Object.keys(surfaces).length);
+  row("Soft token", "value", ...Object.keys(surfaces), "tint 5", "tint 10", "tint 15", "tint 20", "tint 30"); sep(6 + Object.keys(surfaces).length);
   for (const [soft, base] of [["destructive", "destructive"], ["success", "success"], ["warning", "warning"], ["info", "brand-cyan"]]) {
     const v = g(`${soft}-soft`);
-    const tints = [0.05, 0.1, 0.15, 0.2].map((a) => {
-      const worst = Math.min(...["card", "overlay"].map((s) => contrast(v, blend(g(base), surfaces[s], a))));
-      return check(`${scope} ${soft}-soft on ${base}/${a * 100}`, worst, TEXT);
+    const tints = [0.05, 0.1, 0.15, 0.2, 0.3].map((a) => {
+      const worst = Math.min(...Object.keys(surfaces).map((s) => contrast(v, blend(g(base), surfaces[s], a))));
+      // /30 only exists in the unreachable `dark:` hover of the tinted destructive Button (no .dark ancestor is ever rendered): informational.
+      return check(`${scope} ${soft}-soft on ${base}/${a * 100}`, worst, TEXT, a < 0.3);
     });
     row(`${soft}-soft`, v, ...Object.entries(surfaces).map(([k, s]) => check(`${scope} ${soft}-soft on ${k}`, contrast(v, s), TEXT)), ...tints);
   }

@@ -48,13 +48,13 @@ function Option({ scope, option }: { scope: ScopeId; option: (typeof study.optio
   return scope === "legacy" ? body : <DesignScope revision={scope as DesignRevision}>{body}</DesignScope>;
 }
 
-/** Input-border study (C-01). Reference only; the options are proposals, not production values. */
+/** Input-border study (C-01). Reference only. Owner decision (2026-12-07): the current value is approved; A and B are rejected and kept as reference material, not proposals. */
 export function FieldBorderSamples() {
   return (
     <Card>
       <CardHeader>
         <CardTitle>Field boundary study (C-01)</CardTitle>
-        <CardDescription>Real controls with only the field border colour (<code>--input</code>) overridden. Current boundaries are 1.3–2.5:1 against their surfaces. A reaches 3:1 on every surface but is a visible change; B is a restrained step that does not meet AA; neither touches <code>--border</code> or field fills. Pending owner decision.</CardDescription>
+        <CardDescription>Current — Approved; B and A — Rejected (reference only). Real controls with only the field border colour (<code>--input</code>) overridden. Measured worst-case boundary contrast of the approved value: 1.39:1 (legacy), 2.30:1 (v1), 1.04:1 (Kanagawa). This is a visual-style decision, not WCAG 2.2 AA conformance: where a field boundary is the only cue that identifies a field, treat it as an open accessibility risk and solve it with surface hierarchy or another cue during module migration.</CardDescription>
       </CardHeader>
       <CardContent className="grid gap-6">
         {scopes.map(([scope, label]) => (

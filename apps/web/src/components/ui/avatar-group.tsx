@@ -56,9 +56,15 @@ export function overflowText(hidden: number): string {
   return hidden > 99 ? "99+" : `+${hidden}`;
 }
 
-function AvatarGroup({ members, max = 3, surface = "canvas", size = "default", label, className, ...props }: AvatarGroupProps) {
+/** Visible-avatar limit: default 3, non-finite values fall back to 3, otherwise floor with a minimum of 1. */
+export function normalizeMax(max?: number): number {
+  if (typeof max !== "number" || !Number.isFinite(max)) return 3;
+  return Math.max(1, Math.floor(max));
+}
+
+function AvatarGroup({ members, max, surface = "canvas", size = "default", label, className, ...props }: AvatarGroupProps) {
   if (members.length === 0) return null;
-  const visibleCount = Math.max(1, Math.floor(max));
+  const visibleCount = normalizeMax(max);
   const visible = members.slice(0, visibleCount);
   const hidden = members.length - visible.length;
   const accessibleName = label ?? [...visible.map((member) => member.name), ...(hidden > 0 ? [`+${hidden}`] : [])].join(", ");

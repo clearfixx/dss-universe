@@ -116,6 +116,20 @@ describe("semantic colour contract (C-01)", () => {
     }
   });
 
+  it.each(scopes)("%s: tinted destructive Button text (soft) is AA on every surface at rest /10 and hover /20", (scope) => {
+    const fg = P(token(scope, "--destructive-soft")), fill = token(scope, "--destructive");
+    for (const [surface, bg] of Object.entries(surfaces(scope))) for (const tint of [0.1, 0.2]) {
+      expect(ratio(fg, over(fill, P(bg), tint)), `${scope} destructive-soft on destructive/${tint * 100} over ${surface}`).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it("soft tokens never appear in fills or borders of the demo cases or the recipes", () => {
+    const text = JSON.stringify(preview.cases);
+    expect(text).not.toMatch(/(?:bg|border|ring|from|to|via)-(--w+-soft)/);
+    const recipes = readFileSync(fileURLToPath(new URL("../../../../../packages/design-system/src/recipes/button.ts", import.meta.url)), "utf8");
+    expect(recipes).not.toMatch(/(?:bg|border|ring)-w+-soft/);
+  });
+
   it.each(scopes)("%s: destructive-foreground is AA on the solid fill at rest, hover and active (lightened)", (scope) => {
     const fg = P(token(scope, "--destructive-foreground")), fill = P(token(scope, "--destructive")), light = P(token(scope, "--foreground"));
     expect(ratio(fg, fill)).toBeGreaterThanOrEqual(4.5);

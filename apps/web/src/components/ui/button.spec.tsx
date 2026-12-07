@@ -66,7 +66,7 @@ describe("shared Button recipe", () => {
     outline: "border-border",
     secondary: "bg-secondary",
     ghost: "hover:bg-muted",
-    destructive: "text-destructive",
+    destructive: "text-destructive-soft",
     "destructive-solid": "bg-destructive",
     link: "text-link",
   } as const;
@@ -90,11 +90,14 @@ describe("shared Button recipe", () => {
     expect(classes).not.toMatch(/hover:bg-destructive\/\d+/);
   });
 
-  it("keeps the tinted destructive variant unchanged", () => {
+  it("tinted destructive keeps its fills but uses the soft status text role (AA)", () => {
     render(<Button variant="destructive">Tinted</Button>);
     const classes = screen.getByRole("button", { name: "Tinted" }).className;
     expect(classes).toContain("bg-destructive/10");
-    expect(classes).toContain("text-destructive");
+    expect(classes).toContain("text-destructive-soft");
+    expect(classes).toContain("hover:bg-destructive/20");
+    expect(classes).toContain("dark:hover:bg-destructive/30");
+    expect(classes).not.toMatch(/(^| )text-destructive( |$)/);
     expect(classes).not.toContain("text-destructive-foreground");
   });
 

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { avatarGroupSlots, avatarGroupVariants } from "@dss/design-system";
 
-import { AvatarGroup, initialsOf, overflowText, type AvatarGroupMember } from "./avatar-group";
+import { AvatarGroup, initialsOf, normalizeMax, overflowText, type AvatarGroupMember } from "./avatar-group";
 
 const people = (count: number): AvatarGroupMember[] =>
   Array.from({ length: count }, (_, index) => ({ id: `u${index}`, name: `User Number${index}` }));
@@ -31,6 +31,27 @@ describe("AvatarGroup", () => {
     expect(container.querySelectorAll('[data-slot="avatar"]')).toHaveLength(4);
     rerender(<AvatarGroup members={people(6)} max={0} />);
     expect(container.querySelectorAll('[data-slot="avatar"]')).toHaveLength(1);
+  });
+
+  it.each([
+    [undefined, 3], [Number.NaN, 3], [Number.POSITIVE_INFINITY, 3], [Number.NEGATIVE_INFINITY, 3],
+    [-5, 1], [0, 1], [2.9, 2], [0.5, 1], [10, 10],
+  ])("normalizes max %s to %s", (input, expected) => {
+    expect(normalizeMax(input)).toBe(expected);
+  });
+
+  it.each([Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY])("falls back to three avatars and a consistent label for max=%s", (max) => {
+    const { container } = render(<AvatarGroup members={people(5)} max={max} />);
+    expect(container.querySelectorAll('[data-slot="avatar"]')).toHaveLength(3);
+    expect(container.querySelector('[data-slot="avatar-group-count"]')).toHaveTextContent("+2");
+    expect(screen.getByRole("img")).toHaveAttribute("aria-label", "User Number0, User Number1, User Number2, +2");
+  });
+
+  it("shows everyone without overflow when max exceeds the member count", () => {
+    const { container } = render(<AvatarGroup members={people(2)} max={10} />);
+    expect(container.querySelectorAll('[data-slot="avatar"]')).toHaveLength(2);
+    expect(container.querySelector('[data-slot="avatar-group-count"]')).toBeNull();
+    expect(screen.getByRole("img")).toHaveAttribute("aria-label", "User Number0, User Number1");
   });
 
   it("keeps a very large overflow inside the circle and the exact number in the label", () => {
@@ -80,6 +101,8 @@ describe("AvatarGroup", () => {
     for (const avatar of container.querySelectorAll('[data-slot="avatar"]')) expect(avatar).toHaveAttribute("data-size", "default");
     expect(container.querySelector('[data-slot="avatar-group-count"]')!.className).toContain(avatarGroupSlots.size.default);
     for (const surface of ["canvas", "card", "muted", "overlay"] as const) expect(avatarGroupVariants({ surface })).toContain("--dss-avatar-ring");
+    expect(avatarGroupVariants({ surface: "muted" })).toContain("[--dss-avatar-fill:var(--card)]");
+    expect(avatarGroupVariants({ surface: "card" })).toContain("[--dss-avatar-fill:var(--muted)]");
   });
 
   it("scales the count with the avatar size", () => {

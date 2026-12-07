@@ -110,7 +110,7 @@
       "label": "Info alert",
       "kind": "alert",
       "before": "border-brand-cyan/30 bg-brand-cyan/5 text-brand-cyan",
-      "after": "border-(--info-soft)/40 bg-(--info-soft)/5 text-(--info-soft)"
+      "after": "border-brand-cyan/30 bg-brand-cyan/5 text-info-soft"
     },
     {
       "group": "Status surfaces",

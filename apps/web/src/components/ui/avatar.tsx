@@ -73,6 +73,10 @@ function AvatarBadge({ className, ...props }: React.ComponentProps<"span">) {
   );
 }
 
+/**
+ * @deprecated Legacy children-based composition kept only for existing consumers (forum-post-thanks).
+ * New code imports the data-driven `AvatarGroup` from `@/components/ui/avatar-group`.
+ */
 function AvatarGroup({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
@@ -86,6 +90,7 @@ function AvatarGroup({ className, ...props }: React.ComponentProps<"div">) {
   );
 }
 
+/** @deprecated See {@link AvatarGroup}; the data-driven group renders its own `+N` indicator. */
 function AvatarGroupCount({
   className,
   ...props
