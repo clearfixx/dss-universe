@@ -1,5 +1,5 @@
 {
-  "note": "Package C proposal (not production). Before = palette classes used in modules today; After = semantic tokens. Values of the four soft-status tokens are proposed per scope; every other value is read from the real scope CSS.",
+  "note": "Package C proposal (not production). Before = what modules use today; After = proposed semantic tokens. Legacy carries a copy of its real colour variables because the UI Kit itself is scoped (a spec compares them with globals.css). v1/Kanagawa inherit real scope CSS and only add the proposed tokens.",
   "scopes": {
     "legacy": {
       "label": "Legacy (current default)",
@@ -7,18 +7,34 @@
         "--background": "#0b0f1a", "--card": "#121726", "--foreground": "#f9fafb", "--muted": "#1a1b34", "--muted-foreground": "#94a3b8",
         "--primary": "#8b5cf6", "--primary-foreground": "#ffffff", "--accent": "#a78bfa", "--destructive": "#ef4444", "--success": "#22c55e",
         "--warning": "#f59e0b", "--brand-cyan": "#06b6d4", "--border": "rgba(139, 132, 196, 0.2)", "--input": "rgba(139, 132, 196, 0.24)",
-        "--ring": "#8b5cf6", "--dss-field": "#0b0f1a",
-        "--destructive-soft": "#ffa1ad", "--success-soft": "#5ee9b5", "--warning-soft": "#ffd230", "--info-soft": "#74d4ff"
+        "--ring": "#8b5cf6"
+      },
+      "proposed": {
+        "--destructive-soft": "#ffa1ad", "--success-soft": "#5ee9b5", "--warning-soft": "#ffd230", "--info-soft": "#74d4ff",
+        "--destructive-foreground": "#0b0f1a"
       }
     },
     "v1": {
       "label": "Previous v1",
-      "vars": { "--destructive-soft": "#fca5a5", "--success-soft": "#86efac", "--warning-soft": "#fcd34d", "--info-soft": "#7dd3fc" }
+      "vars": {},
+      "proposed": {
+        "--destructive-soft": "#fca5a5", "--success-soft": "#86efac", "--warning-soft": "#fcd34d", "--info-soft": "#7dd3fc",
+        "--destructive-foreground": "#0b0f14"
+      }
     },
     "kanagawa": {
       "label": "Kanagawa Hybrid",
-      "vars": { "--destructive-soft": "#f2a6ae", "--success-soft": "#b3d08c", "--warning-soft": "#eed3a1", "--info-soft": "#a1c9d9" }
+      "vars": {},
+      "proposed": {
+        "--destructive-soft": "#f2a6ae", "--success-soft": "#b3d08c", "--warning-soft": "#eed3a1", "--info-soft": "#a1c9d9",
+        "--destructive-foreground": "#121219"
+      }
     }
+  },
+  "legacyPrimaryOptions": {
+    "note": "Legacy white on #8b5cf6 is 4.23:1 (AA needs 4.5). A: dark foreground, B: minimal fill change (about -4 %), brand hue kept.",
+    "A": { "--primary-foreground": "#05070d" },
+    "B": { "--primary": "#8457ea" }
   },
   "cases": [
     { "group": "Status text", "label": "Error", "kind": "text", "before": "text-rose-300", "after": "text-(--destructive-soft)" },
@@ -28,16 +44,30 @@
     { "group": "Neutral text", "label": "Meta / hint", "kind": "text", "before": "text-slate-400", "after": "text-muted-foreground" },
     { "group": "Neutral text", "label": "Dim hint (fails AA today)", "kind": "text", "before": "text-slate-500", "after": "text-muted-foreground" },
     { "group": "Neutral text", "label": "Body emphasis", "kind": "text", "before": "text-slate-200", "after": "text-foreground" },
-    { "group": "Badge / Tag", "label": "Error chip", "kind": "chip", "before": "border-rose-500/40 bg-rose-500/15 text-rose-200", "after": "border-destructive/40 bg-destructive/15 text-(--destructive-soft)" },
-    { "group": "Badge / Tag", "label": "Success chip", "kind": "chip", "before": "border-emerald-500/40 bg-emerald-500/15 text-emerald-300", "after": "border-success/40 bg-success/15 text-(--success-soft)" },
-    { "group": "Badge / Tag", "label": "Warning chip", "kind": "chip", "before": "border-amber-400/40 bg-amber-400/15 text-amber-200", "after": "border-warning/40 bg-warning/15 text-(--warning-soft)" },
+    { "group": "Status Badge / Tag", "label": "Error badge", "kind": "chip", "before": "border-rose-500/40 bg-rose-500/15 text-rose-200", "after": "border-destructive/40 bg-destructive/15 text-(--destructive-soft)" },
+    { "group": "Status Badge / Tag", "label": "Error badge (recipe, base text)", "kind": "chip", "before": "border-transparent bg-destructive/20 text-destructive", "after": "border-transparent bg-destructive/20 text-(--destructive-soft)" },
+    { "group": "Status Badge / Tag", "label": "Success badge", "kind": "chip", "before": "border-emerald-500/40 bg-emerald-500/15 text-emerald-300", "after": "border-success/40 bg-success/15 text-(--success-soft)" },
+    { "group": "Status Badge / Tag", "label": "Warning badge", "kind": "chip", "before": "border-amber-400/40 bg-amber-400/15 text-amber-200", "after": "border-warning/40 bg-warning/15 text-(--warning-soft)" },
+    { "group": "Status Alert", "label": "Error alert", "kind": "alert", "before": "border-destructive/30 bg-destructive/5 text-destructive", "after": "border-destructive/30 bg-destructive/5 text-(--destructive-soft)" },
+    { "group": "Status Alert", "label": "Success alert", "kind": "alert", "before": "border-success/30 bg-success/5 text-success", "after": "border-success/30 bg-success/5 text-(--success-soft)" },
+    { "group": "Status Alert", "label": "Warning alert", "kind": "alert", "before": "border-warning/30 bg-warning/5 text-warning", "after": "border-warning/30 bg-warning/5 text-(--warning-soft)" },
+    { "group": "Status Alert", "label": "Info alert", "kind": "alert", "before": "border-brand-cyan/30 bg-brand-cyan/5 text-brand-cyan", "after": "border-(--info-soft)/40 bg-(--info-soft)/5 text-(--info-soft)" },
     { "group": "Status surfaces", "label": "Error panel", "kind": "surface", "before": "border-rose-500/40 bg-rose-500/10 text-rose-200", "after": "border-destructive/40 bg-destructive/10 text-(--destructive-soft)" },
     { "group": "Status surfaces", "label": "Success panel", "kind": "surface", "before": "border-emerald-500/40 bg-emerald-500/10 text-emerald-300", "after": "border-success/40 bg-success/10 text-(--success-soft)" },
-    { "group": "Borders", "label": "Neutral / selected", "kind": "surface", "before": "border-white/10 text-slate-300", "after": "border-border text-foreground" },
-    { "group": "Borders", "label": "Selected item", "kind": "surface", "before": "border-violet-500 text-slate-200", "after": "border-primary text-foreground" },
-    { "group": "Interactive", "label": "Primary action", "kind": "button", "before": "bg-violet-600 text-white", "after": "bg-primary text-primary-foreground" },
-    { "group": "Interactive", "label": "Active tab", "kind": "button", "before": "border-violet-500 bg-violet-600 text-white", "after": "border-primary bg-primary text-primary-foreground" },
-    { "group": "Interactive", "label": "Link", "kind": "text", "before": "text-violet-300", "after": "text-accent" },
-    { "group": "Interactive", "label": "Focus ring", "kind": "ring", "before": "ring-2 ring-violet-500", "after": "ring-2 ring-ring" }
+    { "group": "Borders", "label": "Neutral", "kind": "surface", "before": "border-white/10 text-slate-300", "after": "border-border text-foreground" },
+    { "group": "Selected item", "label": "Selected card (border)", "kind": "surface", "before": "border-violet-500 text-slate-200", "after": "border-ring text-foreground" },
+    { "group": "Solid primary", "label": "Primary action (as is)", "kind": "button", "before": "bg-violet-600 text-white", "after": "bg-primary text-primary-foreground" },
+    { "group": "Solid primary", "label": "Primary — legacy option A (dark text)", "kind": "button", "before": "bg-violet-600 text-white", "after": "bg-primary text-primary-foreground", "legacyOption": "A" },
+    { "group": "Solid primary", "label": "Primary — legacy option B (fill −4 %)", "kind": "button", "before": "bg-violet-600 text-white", "after": "bg-primary text-primary-foreground", "legacyOption": "B" },
+    { "group": "Solid primary", "label": "Primary hover (static; light text darkens, dark text lightens)", "kind": "button", "before": "bg-violet-500 text-white", "after": "bg-primary/90 text-primary-foreground", "afterScope": { "kanagawa": "bg-[color-mix(in_oklab,var(--primary),var(--foreground)_10%)] text-primary-foreground" } },
+    { "group": "Solid primary", "label": "Active tab (as is)", "kind": "button", "before": "border-violet-500 bg-violet-600 text-white", "after": "border-primary bg-primary text-primary-foreground" },
+    { "group": "Solid destructive", "label": "Destructive action", "kind": "button", "before": "bg-rose-500 text-white", "after": "bg-destructive text-(--destructive-foreground)" },
+    { "group": "Solid destructive", "label": "Destructive hover (static)", "kind": "button", "before": "bg-rose-600 text-white", "after": "bg-[color-mix(in_oklab,var(--destructive),var(--foreground)_10%)] text-(--destructive-foreground)" },
+    { "group": "Brand and accent", "label": "Brand link", "kind": "text", "before": "text-cyan-300", "after": "text-brand-cyan" },
+    { "group": "Brand and accent", "label": "Accent link", "kind": "text", "before": "text-violet-300", "after": "text-accent" },
+    { "group": "Brand and accent", "label": "Level chip (forum)", "kind": "chip", "before": "border-transparent bg-indigo-500/20 text-indigo-200", "after": "border-transparent bg-primary/20 text-accent" },
+    { "group": "Indigo (categorical, decision pending)", "label": "XP category “content”", "kind": "chip", "before": "border-transparent bg-indigo-500/25 text-indigo-100", "after": "border-transparent bg-indigo-500/25 text-indigo-100" },
+    { "group": "Indigo (categorical, decision pending)", "label": "Staff tag: moderator", "kind": "chip", "before": "border-transparent bg-indigo-600 text-white", "after": "border-transparent bg-indigo-600 text-white" },
+    { "group": "Focus", "label": "Focus indicator", "kind": "ring", "before": "ring-2 ring-violet-500", "after": "ring-2 ring-ring" }
   ]
 }

@@ -9,6 +9,8 @@ import { execSync } from "node:child_process";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 
+import { hex, parseColor, readScopes } from "./lib/css-scopes.mjs";
+
 const root = process.cwd();
 const src = join(root, "apps/web/src");
 
@@ -24,33 +26,13 @@ function oklchToRgb([L, C, h]) {
 }
 const toHex = (rgb) => "#" + rgb.map((c) => c.toString(16).padStart(2, "0")).join("");
 
-// ---- scope tokens read from globals.css -----------------------------------------------------
-const css = readFileSync(join(src, "app/globals.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
-function declarations(selectorTest) {
-  const out = {};
-  for (const m of css.matchAll(/(^|\n)\s*([^{}\n][^{}]*)\{([^{}]*)\}/g)) {
-    const selectors = m[2].split(",").map((s) => s.trim());
-    if (!selectors.some(selectorTest)) continue;
-    for (const d of m[3].matchAll(/(--[a-z0-9-]+)\s*:\s*([^;]+);/g)) out[d[1]] = d[2].trim();
-  }
-  return out;
-}
-const scopes = {
-  legacy: declarations((s) => s === ":root"),
-  v1: declarations((s) => s === '[data-dss-design="v1"]'),
-  kanagawa: declarations((s) => s === '[data-dss-design="kanagawa"]'),
-};
-function resolve(scope, name, depth = 0) {
-  const v = scopes[scope][name] ?? (scope !== "legacy" ? scopes.v1[name] : undefined) ?? scopes.legacy[name];
-  if (!v || depth > 5) return v;
-  const ref = v.match(/^var\((--[a-z0-9-]+)\)$/);
-  return ref ? resolve(scope, ref[1], depth + 1) : v;
-}
+// ---- scope tokens read from globals.css (shared helper, strict: throws on unknown tokens/colours) ----
+const { resolve } = readScopes(root);
 const semantic = ["background", "card", "popover", "muted", "secondary", "foreground", "muted-foreground", "primary", "accent", "destructive", "success", "warning", "brand-cyan"];
-const tokenTable = Object.fromEntries(Object.keys(scopes).map((s) => [s, Object.fromEntries(semantic.map((t) => [t, resolve(s, `--${t}`)]))]));
-const hexToRgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+const tokenTable = Object.fromEntries(["legacy", "v1", "kanagawa"].map((scope) => [scope, Object.fromEntries(semantic.map((t) => [t, hex(parseColor(resolve(scope, `--${t}`)))]))]));
 const dist = (x, y) => Math.hypot(...x.map((v, i) => v - y[i]));
-const legacyHex = Object.fromEntries(Object.entries(tokenTable.legacy).filter(([, v]) => /^#[0-9a-f]{6}$/i.test(v ?? "")));
+const legacyHex = tokenTable.legacy;
+const hexToRgb = (h) => { const c = parseColor(h); return [c.r, c.g, c.b]; };
 
 // ---- scan ------------------------------------------------------------------------------------
 const skip = new Set(["node_modules", ".next", "dist", "coverage"]);
