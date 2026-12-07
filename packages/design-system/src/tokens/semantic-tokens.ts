@@ -63,6 +63,22 @@ export const semanticTokens = {
   spacing: {
     unit: "--dss-space-unit",
   },
+  /** Shared control size contract: heights, inline padding and choice dimensions per scope. */
+  control: {
+    xs: "--dss-control-xs",
+    sm: "--dss-control-sm",
+    md: "--dss-control-md",
+    lg: "--dss-control-lg",
+    paddingXs: "--dss-control-px-xs",
+    paddingSm: "--dss-control-px-sm",
+    paddingMd: "--dss-control-px-md",
+    paddingLg: "--dss-control-px-lg",
+    fieldPadding: "--dss-field-px",
+    choiceSize: "--dss-choice-size",
+    switchWidth: "--dss-switch-width",
+    switchHeight: "--dss-switch-height",
+    switchThumb: "--dss-switch-thumb",
+  },
 } as const satisfies Record<string, Record<string, `--${string}`>>;
 
 /** Scope-independent properties declared on :root (portals render outside scopes). */
@@ -76,10 +92,6 @@ export const globalTokens = {
 /** Existing Kanagawa-only variables; not guaranteed by the shared v1 scope. */
 export const kanagawaExtensionTokens = {
   choiceOutline: "--dss-choice-outline",
-  controlExtraSmall: "--dss-control-xs",
-  controlSmall: "--dss-control-sm",
-  controlMedium: "--dss-control-md",
-  controlLarge: "--dss-control-lg",
 } as const satisfies Record<string, `--${string}`>;
 
 type TokenValues<T> = {

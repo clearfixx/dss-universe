@@ -10,8 +10,9 @@ import { cva } from "class-variance-authority";
  * approved, 2026-12-06) unified the Radix select trigger with the other fields:
  * same height, radius, padding, focus ring, invalid ring and dark surface as
  * the native select and the input. The parity spec in apps/web freezes the
- * classes of every control. Scope-specific sizing (Kanagawa control heights)
- * still lives in globals.css.
+ * classes of every control. Height and inline padding come from the shared
+ * control contract (--dss-control-md, --dss-field-px), declared per scope in
+ * globals.css; Kanagawa keeps its own textarea box and state treatments there.
  *
  * Classes are written as complete literals so Tailwind can discover them.
  */
@@ -30,7 +31,7 @@ const darkSurface = "dark:bg-field-dark";
 
 /** Native select and select trigger: size, shape, text and disabled state. */
 const selectBox =
-  "h-8 min-w-0 rounded-lg px-2.5 text-sm text-foreground disabled:cursor-not-allowed disabled:opacity-50";
+  "h-(--dss-control-md) min-w-0 rounded-lg px-(--dss-field-px) text-sm text-foreground disabled:cursor-not-allowed disabled:opacity-50";
 
 /** Input and textarea only: typography, placeholder and dark-mode states. */
 const textEntry =
@@ -40,7 +41,7 @@ export const fieldVariants = cva(surface, {
   variants: {
     control: {
       input: [
-        "h-8 w-full min-w-0 rounded-lg px-2.5 py-1",
+        "h-(--dss-control-md) w-full min-w-0 rounded-lg px-(--dss-field-px) py-1",
         "file:inline-flex file:h-6 file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground",
         "disabled:pointer-events-none disabled:cursor-not-allowed disabled:bg-input/50 disabled:opacity-50",
         focusRing,
@@ -49,7 +50,7 @@ export const fieldVariants = cva(surface, {
         textEntry,
       ],
       textarea: [
-        "flex field-sizing-content min-h-16 w-full rounded-lg px-2.5 py-2",
+        "flex field-sizing-content min-h-16 w-full rounded-lg px-(--dss-field-px) py-2",
         "disabled:cursor-not-allowed disabled:bg-input/50 disabled:opacity-50",
         focusRing,
         invalidRing,

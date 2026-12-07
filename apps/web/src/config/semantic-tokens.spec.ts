@@ -55,6 +55,23 @@ describe("semantic CSS token contract", () => {
     expect(extensionNames.filter((name) => base.has(name))).toEqual([]);
   });
 
+  it("declares the control size contract on :root and in the baseline with equal legacy and v1 values", () => {
+    const names = Object.values(semanticTokens.control);
+    expect(names.filter((name) => !root.get(name))).toEqual([]);
+    expect(names.filter((name) => root.get(name) !== base.get(name))).toEqual([]);
+  });
+
+  it("overrides every control token in Kanagawa and keeps the heights ascending in each scope", () => {
+    const names = Object.values(semanticTokens.control);
+    expect(names.filter((name) => !kanagawa.get(name))).toEqual([]);
+    const heights = [semanticTokens.control.xs, semanticTokens.control.sm, semanticTokens.control.md, semanticTokens.control.lg];
+    for (const scope of [base, kanagawa]) {
+      const values = heights.map((name) => Number.parseInt(scope.get(name) ?? "", 10));
+      expect(values).toEqual([...values].sort((a, b) => a - b));
+      expect(new Set(values).size).toBe(4);
+    }
+  });
+
   it("declares scope-independent tokens on :root and uses them in overlays", () => {
     const names = Object.values(globalTokens).flatMap((group) => Object.values(group));
     expect(names.filter((name) => !root.get(name))).toEqual([]);

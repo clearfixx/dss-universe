@@ -4,8 +4,8 @@ import { surfaceVariants } from "./surface";
  * Menu: classes of the dropdown menu parts. Content and sub-content are the
  * floating surface plus the layout and animation contract; the item parts
  * share the menu-active tokens. Radix wiring, `data-slot` and class merging
- * stay in apps/web/src/components/ui/dropdown-menu.tsx. The Select item has
- * its own (taller) row and is not part of this recipe.
+ * stay in apps/web/src/components/ui/dropdown-menu.tsx. The Select item is its own slot
+ * (selectItem): same menu-active tokens, own row geometry.
  */
 const floating = surfaceVariants({ level: "floating" });
 
@@ -22,6 +22,10 @@ export const menuSlots = {
   separator: "-mx-1 my-1 h-px bg-border",
   shortcut:
     "ml-auto text-xs tracking-widest text-muted-foreground group-focus/dropdown-menu-item:text-menu-active-foreground",
+  // Select list row: taller and wider than a dropdown row, with its own check position.
+  selectItem:
+    "relative flex min-h-9 cursor-default items-center gap-2 rounded-md py-2 pr-9 pl-3 text-sm outline-none select-none data-highlighted:bg-menu-active data-highlighted:text-menu-active-foreground data-disabled:opacity-50",
+  selectIndicator: "absolute right-3",
   subTrigger:
     "flex cursor-default items-center gap-1.5 rounded-md px-1.5 py-1 text-sm outline-hidden select-none focus:bg-menu-active focus:text-menu-active-foreground not-data-[variant=destructive]:focus:**:text-menu-active-foreground data-inset:pl-7 data-open:bg-menu-active data-open:text-menu-active-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
 } as const;
