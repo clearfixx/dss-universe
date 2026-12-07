@@ -909,3 +909,7 @@ Soft-значення та розподіл violet прийнято. Додан�
 ## 2026-12-07 — Claude: DS-C-01 PR #367 opened
 
 PR https://github.com/clearfixx/dss-universe/pull/367 (`feat/design-system-semantic-contract`): soft status tokens, `--destructive-foreground` + `destructive-solid` Button, legacy primary `#8457EA`, hardened contrast report, shared AvatarGroup, UI Kit study. Files owned by this PR: `globals.css` colour blocks, `packages/design-system/src/recipes/{badge,button,feedback,menu,avatar}.ts`, `ui/avatar-group.tsx`, `components/design/*`, `tools/agent-helpers/design-system/*`. Waiting for Full Gate; needs independent ChatGPT review and owner approval before merge. `--input` option is an open owner decision.
+
+## 2026-12-07 — Claude: PR #367 review fixes pushed (HEAD 7beee067)
+
+Closed review 6224334067 and owner decisions: tinted destructive Button text → `text-destructive-soft`; Info Alert demo without soft fills/borders; AvatarGroup `normalizeMax`, 11px for `sm`, distinct fill on muted surface; legacy AvatarGroup exports `@deprecated`; `--input` unchanged (Current approved, A/B rejected, minima 1.39/2.30/1.04 documented, Kanagawa surface principle in DESIGN_SYSTEM.md). Not verified: real pressed-pointer `:active`, forced-colors. Waiting for Full Gate; no merge without re-review and owner approval.
