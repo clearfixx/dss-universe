@@ -89,6 +89,19 @@ describe("DSS Editor uploads", () => {
     expect(busy).toHaveBeenLastCalledWith(false);
   });
 
+  it("reports a lost status connection without waiting for the full processing timeout", async () => {
+    vi.mocked(uploadEditorMedia).mockResolvedValue({
+      ok: true,
+      mediaId: "media-1",
+    });
+    vi.mocked(editorMediaStatus).mockResolvedValue(null);
+    const { surface, busy } = await editor(["MEDIA_UPLOAD"]);
+    drop(surface, [new File(["file"], "notes.txt")]);
+    await tick(UPLOAD_POLL_MS * 3);
+    expect(screen.getByText(/Не вдалося перевірити стан файлу/)).toBeTruthy();
+    expect(busy).toHaveBeenLastCalledWith(false);
+  });
+
   it("leaves no blank lines between several files", async () => {
     vi.mocked(uploadEditorMedia)
       .mockResolvedValueOnce({ ok: true, mediaId: "media-1" })

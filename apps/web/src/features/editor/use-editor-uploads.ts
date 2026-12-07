@@ -51,7 +51,10 @@ const pause = () =>
 export function useEditorUploads(
   onReady: (uploaded: EditorUploaded) => void,
   onBusyChange?: (busy: boolean) => void,
-  attachmentPolicy: "attachment" | "news-attachment" = "attachment",
+  attachmentPolicy:
+    | "attachment"
+    | "news-attachment"
+    | "content-image" = "attachment",
 ) {
   const [uploads, setUploads] = useState<EditorUpload[]>([]);
   const nextKey = useRef(0);
@@ -94,17 +97,26 @@ export function useEditorUploads(
       const fail = (error: string) => patch(key, { state: "failed", error });
       const body = new FormData();
       body.set("file", file);
-      const sent = await uploadEditorMedia(mode, body, attachmentPolicy).catch(() => ({
-        ok: false as const,
-        error: "Не вдалося надіслати файл. Перевірте з'єднання.",
-      }));
+      const sent = await uploadEditorMedia(mode, body, attachmentPolicy).catch(
+        () => ({
+          ok: false as const,
+          error: "Не вдалося надіслати файл. Перевірте з'єднання.",
+        }),
+      );
       if (!sent.ok) return fail(sent.error);
       patch(key, { state: "processing" });
+      let unavailableChecks = 0;
       for (let attempt = 0; attempt < POLL_LIMIT; attempt += 1) {
         await pause();
         if (!alive.current) return;
         const status = await editorMediaStatus(sent.mediaId).catch(() => null);
         if (!alive.current) return;
+        unavailableChecks = status === null ? unavailableChecks + 1 : 0;
+        if (unavailableChecks >= 3) {
+          return fail(
+            "Не вдалося перевірити стан файлу. Перевірте з'єднання та відкрийте «Мої файли».",
+          );
+        }
         if (status === "READY") {
           callbacks.current.onReady({
             mode,
@@ -119,7 +131,7 @@ export function useEditorUploads(
         if (status === "FAILED") return fail("Не вдалося обробити файл.");
       }
       fail(
-        "Обробка триває довше, ніж зазвичай. Пізніше файл буде в «Мої файли».",
+        "Файл залишився в черзі обробки. Перевірте «Мої файли» пізніше або повідомте підтримку.",
       );
     },
     [attachmentPolicy, patch, remove],
