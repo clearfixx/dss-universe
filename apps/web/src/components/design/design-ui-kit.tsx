@@ -7,6 +7,7 @@ import { DesignScope, type DesignRevision } from "@/components/ui/design-scope";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 
+import { ColorProposalSamples } from "./color-proposal-samples";
 import { FoundationSamples } from "./foundation-samples";
 import { ControlSamples } from "./control-samples";
 import { DataSamples, FeedbackSamples } from "./data-samples";
@@ -20,6 +21,7 @@ const sections = [
   ["navigation", "Navigation"],
   ["feedback", "Feedback"],
   ["patterns", "Patterns"],
+  ["colour", "Colour proposal"],
 ] as const;
 
 function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
@@ -72,6 +74,7 @@ export function DesignUiKit() {
               <CardContent><Separator /><p className="mt-4 text-sm text-muted-foreground">Use the examples above as implementation references, not as templates for domain logic.</p></CardContent>
             </Card>
           </Section>
+          <Section id="colour" title="Colour proposal"><ColorProposalSamples /></Section>
         </div>
       </div>
     </DesignScope>
