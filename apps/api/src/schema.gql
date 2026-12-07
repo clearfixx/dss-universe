@@ -4256,11 +4256,14 @@ type TwoFactorStatusModel {
 type UnifiedNotification {
   actorId: ID
   at: DateTime!
+  commentId: ID
   id: ID!
+  interactionTargetId: ID
   kind: String!
   pageId: ID
   postId: ID
   readAt: DateTime
+  reputationEntryId: ID
   reviewKind: String
   revisionId: ID
 }
