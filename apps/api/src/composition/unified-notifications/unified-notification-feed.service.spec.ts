@@ -13,6 +13,8 @@
  * ===============================================================
  */
 import type { ForumSubjectVisibility } from '@api/modules/forum';
+import type { CommentMentionVisibility } from '@api/modules/interactions';
+import type { ReputationChangeVisibility } from '@api/modules/reputation';
 import type {
   InboxCursor,
   UnifiedInboxRow,
@@ -36,12 +38,16 @@ function row(
     kind,
     at: at(index),
     readAt: null,
-    postId: kind === 'FORUM_MENTION' ? id : null,
-    pageId: kind === 'FORUM_MENTION' ? null : id,
+    postId:
+      kind === 'FORUM_MENTION' || kind === 'FORUM_SUBSCRIPTION' ? id : null,
+    pageId:
+      kind === 'FORUM_MENTION' || kind === 'FORUM_SUBSCRIPTION' ? null : id,
     factId:
       kind === 'RESEARCH_MENTION' || kind === 'RESEARCH_SUBSCRIPTION'
         ? `fact-${id}`
-        : null,
+        : kind === 'COMMENT_MENTION'
+          ? id
+          : null,
     revisionId: kind === 'RESEARCH_REVIEW' ? `revision-${id}` : null,
     actorId: null,
     reviewKind: null,
@@ -111,18 +117,59 @@ function setup(initial: UnifiedInboxRow[]) {
       ),
     ),
   };
+  const commentVisibility: CommentMentionVisibility = {
+    visibleMentions: jest.fn((_viewerId, mentionIds) =>
+      Promise.resolve(
+        new Set(mentionIds.filter((id) => id.startsWith('visible'))),
+      ),
+    ),
+  };
+  const reputationVisibility: ReputationChangeVisibility = {
+    visibleEntries: jest.fn((_viewerId, entryIds) =>
+      Promise.resolve(
+        new Set(entryIds.filter((id) => id.startsWith('visible'))),
+      ),
+    ),
+  };
   return {
     service: new UnifiedNotificationFeedService(
       source,
       forumVisibility,
       researchVisibility,
       reviewVisibility,
+      commentVisibility,
+      reputationVisibility,
     ),
     markRead,
   };
 }
 
 describe('UnifiedNotificationFeedService', () => {
+  it('hides reversed reputation entries from list and unread count', async () => {
+    const visible = {
+      ...row('visible-change', 2, 'REPUTATION_CHANGE'),
+      reputationEntryId: 'visible-entry',
+    };
+    const reversed = {
+      ...row('hidden-change', 1, 'REPUTATION_CHANGE'),
+      reputationEntryId: 'hidden-entry',
+    };
+    const { service } = setup([visible, reversed]);
+    expect(
+      (await service.page('recipient', null, 20)).items.map((item) => item.id),
+    ).toEqual(['visible-change']);
+    expect(await service.unreadCount('recipient')).toBe(1);
+  });
+  it('counts only comment mentions that remain visible at read time', async () => {
+    const { service } = setup([
+      row('visible-comment', 2, 'COMMENT_MENTION'),
+      row('hidden-comment', 1, 'COMMENT_MENTION'),
+    ]);
+    expect(
+      (await service.page('recipient', null, 20)).items.map((item) => item.id),
+    ).toEqual(['visible-comment']);
+    expect(await service.unreadCount('recipient')).toBe(1);
+  });
   it('finds older visible entries after more than 200 hidden rows and counts only visible unread', async () => {
     const hidden = Array.from({ length: 210 }, (_, index) =>
       row(`hidden-${index}`, index + 10, 'FORUM_MENTION'),

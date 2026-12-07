@@ -13,6 +13,10 @@
  */
 
 export { ReputationModule } from './reputation.module';
+export {
+  REPUTATION_CHANGE_VISIBILITY,
+  type ReputationChangeVisibility,
+} from './contracts/reputation-change-visibility.contract';
 export type {
   ReputationQualificationEvent,
   ReputationProducerFact,

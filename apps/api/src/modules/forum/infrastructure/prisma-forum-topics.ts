@@ -372,6 +372,12 @@ export class ForumTopicsService implements ForumInteractionDecisions {
         replyToNumber: references.replyToNumber,
         authorId: actorId,
       });
+      await this.recordSubscriptionNotifications(
+        tx,
+        postId,
+        input.topicId,
+        actorId,
+      );
     });
     return this.postView(
       await this.prisma.forumPost.findUniqueOrThrow({ where: { id: postId } }),
@@ -2170,6 +2176,43 @@ export class ForumTopicsService implements ForumInteractionDecisions {
         payload: { targetId, ...metadata },
       }),
     );
+  }
+
+  private async recordSubscriptionNotifications(
+    tx: TransactionClient,
+    postId: string,
+    topicId: string,
+    authorId: string,
+  ): Promise<void> {
+    let after = '';
+    for (;;) {
+      const subscribers = await tx.forumTopicSubscription.findMany({
+        where: { topicId, userId: { gt: after, not: authorId } },
+        select: { userId: true },
+        orderBy: { userId: 'asc' },
+        take: 500,
+      });
+      if (!subscribers.length) return;
+      await this.outbox.append(
+        tx,
+        createEventEnvelope({
+          name: 'notifications.forum.post.v1',
+          version: 1,
+          category: 'integration',
+          producer: PRODUCER,
+          actorId: authorId,
+          aggregate: { type: 'ForumPost', id: postId },
+          payload: {
+            postId,
+            topicId,
+            authorId,
+            recipientIds: subscribers.map(({ userId }) => userId),
+          },
+        }),
+      );
+      if (subscribers.length < 500) return;
+      after = subscribers[subscribers.length - 1].userId;
+    }
   }
 
   private notFound(target: string): never {

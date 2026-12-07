@@ -14,6 +14,14 @@
  */
 import { BadRequestException, Inject, Injectable } from '@nestjs/common';
 import {
+  COMMENT_MENTION_VISIBILITY,
+  type CommentMentionVisibility,
+} from '@api/modules/interactions';
+import {
+  REPUTATION_CHANGE_VISIBILITY,
+  type ReputationChangeVisibility,
+} from '@api/modules/reputation';
+import {
   NOTIFICATION_KINDS,
   UNIFIED_INBOX_SOURCE,
   type InboxCursor,
@@ -82,6 +90,10 @@ export class UnifiedNotificationFeedService {
     private readonly researchVisibility: ResearchActivityVisibility,
     @Inject(RESEARCH_REVIEW_VISIBILITY)
     private readonly reviewVisibility: ResearchReviewVisibility,
+    @Inject(COMMENT_MENTION_VISIBILITY)
+    private readonly commentVisibility: CommentMentionVisibility,
+    @Inject(REPUTATION_CHANGE_VISIBILITY)
+    private readonly reputationVisibility: ReputationChangeVisibility,
   ) {}
 
   async page(viewerId: string, after: string | null, requestedSize: number) {
@@ -165,52 +177,78 @@ export class UnifiedNotificationFeedService {
     viewerId: string,
     rows: readonly UnifiedInboxRow[],
   ): Promise<UnifiedInboxRow[]> {
-    const forum = rows.filter((row) => row.kind === 'FORUM_MENTION');
+    const forum = rows.filter(
+      (row) =>
+        row.kind === 'FORUM_MENTION' || row.kind === 'FORUM_SUBSCRIPTION',
+    );
     const publication = rows.filter(
       (row) =>
         row.kind === 'RESEARCH_MENTION' || row.kind === 'RESEARCH_SUBSCRIPTION',
     );
     const review = rows.filter((row) => row.kind === 'RESEARCH_REVIEW');
-    const [forumAllowed, publicationAllowed, reviewAllowed] = await Promise.all(
-      [
-        forum.length
-          ? this.forumVisibility.visibleSubjects(
-              viewerId,
-              forum.map((row) => ({
-                subjectType: 'ForumPost' as const,
-                subjectId: row.postId!,
-              })),
-            )
-          : Promise.resolve(new Set<string>()),
-        publication.length
-          ? this.researchVisibility.visiblePublications(
-              viewerId,
-              publication.map((row) => ({
-                pageId: row.pageId!,
-                factId: row.factId!,
-              })),
-            )
-          : Promise.resolve(new Set<string>()),
-        review.length
-          ? this.reviewVisibility.visibleDecisions(
-              viewerId,
-              review.map((row) => ({
-                pageId: row.pageId!,
-                revisionId: row.revisionId!,
-              })),
-            )
-          : Promise.resolve(new Set<string>()),
-      ],
-    );
+    const comments = rows.filter((row) => row.kind === 'COMMENT_MENTION');
+    const reputation = rows.filter((row) => row.kind === 'REPUTATION_CHANGE');
+    const [
+      forumAllowed,
+      publicationAllowed,
+      reviewAllowed,
+      commentAllowed,
+      reputationAllowed,
+    ] = await Promise.all([
+      forum.length
+        ? this.forumVisibility.visibleSubjects(
+            viewerId,
+            forum.map((row) => ({
+              subjectType: 'ForumPost' as const,
+              subjectId: row.postId!,
+            })),
+          )
+        : Promise.resolve(new Set<string>()),
+      publication.length
+        ? this.researchVisibility.visiblePublications(
+            viewerId,
+            publication.map((row) => ({
+              pageId: row.pageId!,
+              factId: row.factId!,
+            })),
+          )
+        : Promise.resolve(new Set<string>()),
+      review.length
+        ? this.reviewVisibility.visibleDecisions(
+            viewerId,
+            review.map((row) => ({
+              pageId: row.pageId!,
+              revisionId: row.revisionId!,
+            })),
+          )
+        : Promise.resolve(new Set<string>()),
+      comments.length
+        ? this.commentVisibility.visibleMentions(
+            viewerId,
+            comments.map((row) => row.factId!),
+          )
+        : Promise.resolve(new Set<string>()),
+      reputation.length
+        ? this.reputationVisibility.visibleEntries(
+            viewerId,
+            reputation.map((row) => row.reputationEntryId!),
+          )
+        : Promise.resolve(new Set<string>()),
+    ]);
     return rows.filter((row) => {
       switch (row.kind) {
         case 'FORUM_MENTION':
+        case 'FORUM_SUBSCRIPTION':
           return forumAllowed.has(`ForumPost:${row.postId}`);
         case 'RESEARCH_MENTION':
         case 'RESEARCH_SUBSCRIPTION':
           return publicationAllowed.has(`${row.pageId}:${row.factId}`);
         case 'RESEARCH_REVIEW':
           return reviewAllowed.has(`${row.pageId}:${row.revisionId}`);
+        case 'COMMENT_MENTION':
+          return commentAllowed.has(row.factId!);
+        case 'REPUTATION_CHANGE':
+          return reputationAllowed.has(row.reputationEntryId!);
       }
     });
   }

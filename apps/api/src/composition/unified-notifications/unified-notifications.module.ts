@@ -15,11 +15,19 @@ import { Module } from '@nestjs/common';
 import { ForumFactsModule } from '@api/modules/forum';
 import { UnifiedInboxSourceModule } from '@api/modules/notifications';
 import { ResearchLabModule } from '@api/modules/research-lab';
+import { InteractionsModule } from '@api/modules/interactions';
+import { ReputationModule } from '@api/modules/reputation';
 import { UnifiedNotificationFeedResolver } from './unified-notification-feed.resolver';
 import { UnifiedNotificationFeedService } from './unified-notification-feed.service';
 
 @Module({
-  imports: [ForumFactsModule, ResearchLabModule, UnifiedInboxSourceModule],
+  imports: [
+    ForumFactsModule,
+    ResearchLabModule,
+    InteractionsModule,
+    ReputationModule,
+    UnifiedInboxSourceModule,
+  ],
   providers: [UnifiedNotificationFeedService, UnifiedNotificationFeedResolver],
 })
 export class UnifiedNotificationsModule {}
