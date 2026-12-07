@@ -87,7 +87,7 @@ describe("shared Button recipe", () => {
     expect(classes).toContain("text-destructive-foreground");
     expect(classes).toContain("hover:bg-[color-mix(in_oklab,var(--destructive),var(--foreground)_10%)]");
     expect(classes).toContain("active:bg-[color-mix(in_oklab,var(--destructive),var(--foreground)_16%)]");
-    expect(classes).not.toMatch(/hover:bg-destructive/d+/);
+    expect(classes).not.toMatch(/hover:bg-destructive\/\d+/);
   });
 
   it("keeps the tinted destructive variant unchanged", () => {

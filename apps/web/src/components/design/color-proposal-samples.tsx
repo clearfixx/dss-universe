@@ -1,13 +1,13 @@
 "use client";
 
-import { semanticTokens } from "@dss/design-system";
-import { useEffect, useState, type CSSProperties } from "react";
+import type { CSSProperties } from "react";
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { DesignScope, type DesignRevision } from "@/components/ui/design-scope";
 import { cn } from "@/lib/utils";
 
 import preview from "./color-proposal.json";
+import { useLegacyVariables } from "./legacy-variables";
 
 type Kind = "text" | "chip" | "alert" | "surface" | "button" | "ring";
 type PreviewCase = { group: string; label: string; kind: Kind; before: string; after: string; historicalLegacy?: boolean; afterScope?: Partial<Record<string, string>> };
@@ -16,7 +16,6 @@ type ScopeId = "legacy" | "v1" | "kanagawa";
 const cases = preview.cases as PreviewCase[];
 const groups = [...new Set(cases.map((item) => item.group))];
 const scopes: [ScopeId, string][] = [["legacy", "Legacy (current default)"], ["v1", "Previous v1"], ["kanagawa", "Kanagawa Hybrid"]];
-const colourTokens = Object.values(semanticTokens.color);
 
 const shape: Record<Kind, string> = {
   text: "text-sm",
@@ -26,21 +25,6 @@ const shape: Record<Kind, string> = {
   button: "inline-flex h-8 items-center rounded-lg border border-transparent px-3 text-sm font-medium",
   ring: "inline-flex h-8 items-center rounded-lg border border-border bg-card px-3 text-sm text-foreground",
 };
-
-/** The UI Kit is itself scoped, so the legacy column re-applies the unscoped :root values it reads at runtime. */
-function useLegacyVariables(): CSSProperties {
-  const [vars, setVars] = useState<Record<string, string>>({});
-  useEffect(() => {
-    const computed = getComputedStyle(document.documentElement);
-    const next: Record<string, string> = {};
-    for (const name of colourTokens) {
-      const value = computed.getPropertyValue(name).trim();
-      if (value) next[name] = value;
-    }
-    setVars(next);
-  }, []);
-  return vars as CSSProperties;
-}
 
 function Sample({ item, side, scope }: { item: PreviewCase; side: "before" | "after"; scope: ScopeId }) {
   const historical = side === "after" && scope === "legacy" && item.historicalLegacy ? (preview.historical.legacy as CSSProperties) : undefined;
