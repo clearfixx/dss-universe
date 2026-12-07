@@ -10,7 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 
-const variants = ["default", "secondary", "outline", "ghost", "destructive", "link"] as const;
+const variants = ["default", "secondary", "outline", "ghost", "destructive", "destructive-solid", "link"] as const;
 const sizes = ["xs", "sm", "default", "lg"] as const;
 
 export function ControlSamples() {

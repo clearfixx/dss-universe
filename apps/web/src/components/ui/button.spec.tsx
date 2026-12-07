@@ -67,6 +67,7 @@ describe("shared Button recipe", () => {
     secondary: "bg-secondary",
     ghost: "hover:bg-muted",
     destructive: "text-destructive",
+    "destructive-solid": "bg-destructive",
     link: "text-link",
   } as const;
   const sizes = {
@@ -79,6 +80,23 @@ describe("shared Button recipe", () => {
     "icon-sm": "size-(--dss-control-sm)",
     "icon-lg": "size-(--dss-control-lg)",
   } as const;
+
+  it("solid destructive uses the destructive foreground and lightens (not alpha-darkens) on hover and active", () => {
+    render(<Button variant="destructive-solid">Delete</Button>);
+    const classes = screen.getByRole("button", { name: "Delete" }).className;
+    expect(classes).toContain("text-destructive-foreground");
+    expect(classes).toContain("hover:bg-[color-mix(in_oklab,var(--destructive),var(--foreground)_10%)]");
+    expect(classes).toContain("active:bg-[color-mix(in_oklab,var(--destructive),var(--foreground)_16%)]");
+    expect(classes).not.toMatch(/hover:bg-destructive/d+/);
+  });
+
+  it("keeps the tinted destructive variant unchanged", () => {
+    render(<Button variant="destructive">Tinted</Button>);
+    const classes = screen.getByRole("button", { name: "Tinted" }).className;
+    expect(classes).toContain("bg-destructive/10");
+    expect(classes).toContain("text-destructive");
+    expect(classes).not.toContain("text-destructive-foreground");
+  });
 
   it("lets a caller height and width win over the size token classes", () => {
     render(<Button size="lg" className="h-12 px-6">Wide</Button>);

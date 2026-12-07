@@ -68,7 +68,7 @@ export function FeedbackSamples() {
           </CardContent>
         </Card>
         <ErrorState>
-          <p className="font-medium text-destructive">Example request failed</p>
+          <p className="font-medium text-destructive-soft">Example request failed</p>
           <p className="text-muted-foreground">This is a local error preview, not a service outage.</p>
           <Button type="button" variant="outline" onClick={() => setRetried(true)}>Retry example</Button>
           {retried && <p role="status">Example retry completed</p>}

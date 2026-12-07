@@ -20,6 +20,11 @@ export const buttonVariants = cva(
           "hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:hover:bg-muted/50",
         destructive:
           "bg-destructive/10 text-destructive hover:bg-destructive/20 focus-visible:border-destructive/40 focus-visible:ring-destructive/20 dark:bg-destructive/20 dark:hover:bg-destructive/30 dark:focus-visible:ring-destructive/40",
+        // Solid destructive: dark foreground (AA on the fill in every scope). Hover and active LIGHTEN
+        // the fill with color-mix; an alpha hover would darken it towards the surface and break the
+        // dark text. The mix target is --foreground, which is light in all current scopes.
+        "destructive-solid":
+          "bg-destructive text-destructive-foreground hover:bg-[color-mix(in_oklab,var(--destructive),var(--foreground)_10%)] active:bg-[color-mix(in_oklab,var(--destructive),var(--foreground)_16%)] focus-visible:ring-destructive/40",
         link: "text-link underline-offset-4 hover:underline",
       },
       size: {

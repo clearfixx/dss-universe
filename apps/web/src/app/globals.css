@@ -42,6 +42,11 @@
   --color-accent-foreground: var(--accent-foreground);
 
   --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-destructive-soft: var(--destructive-soft);
+  --color-success-soft: var(--success-soft);
+  --color-warning-soft: var(--warning-soft);
+  --color-info-soft: var(--info-soft);
   --color-brand-cyan: var(--brand-cyan);
   --color-success: var(--success);
   --color-warning: var(--warning);
@@ -90,7 +95,7 @@
   --popover: #121726;
   --popover-foreground: #f9fafb;
 
-  --primary: #8b5cf6;
+  --primary: #8457ea;
   --primary-foreground: #ffffff;
 
   --secondary: #1c1d3a;
@@ -103,6 +108,7 @@
   --accent-foreground: #020617;
 
   --destructive: #ef4444;
+  --destructive-foreground: #0b0f1a;
 
   --border: rgba(139, 132, 196, 0.2);
   --input: rgba(139, 132, 196, 0.24);
@@ -112,6 +118,11 @@
   --brand-cyan: #06b6d4;
   --success: #22c55e;
   --warning: #f59e0b;
+  /* Soft status tones: text and icons only (AA on canvas, card, field, overlay and muted). */
+  --destructive-soft: #ffa1ad;
+  --success-soft: #5ee9b5;
+  --warning-soft: #ffd230;
+  --info-soft: #74d4ff;
 
   /* Shell surfaces stay slightly lighter than the page; dividers are deliberately quiet. */
   --shell-surface: #0e1320;
@@ -212,12 +223,17 @@ body {
   --accent: #a78bfa;
   --accent-foreground: #0b0f14;
   --destructive: #f87171;
+  --destructive-foreground: #0b0f14;
   --border: #354154;
   --input: #536177;
   --ring: #a78bfa;
   --brand-cyan: #22d3ee;
   --success: #4ade80;
   --warning: #fbbf24;
+  --destructive-soft: #fca5a5;
+  --success-soft: #86efac;
+  --warning-soft: #fcd34d;
+  --info-soft: #7dd3fc;
   --shell-surface: #111827;
   --shell-divider: #263040;
 
@@ -265,12 +281,17 @@ body {
   --accent: #b5a2d4;
   --accent-foreground: #121219;
   --destructive: #ed8490;
+  --destructive-foreground: #121219;
   --border: #2d2c36;
   --input: #36343f;
   --ring: #b5a2d4;
   --brand-cyan: #7fb4ca;
   --success: #98bb6c;
   --warning: #e6c384;
+  --destructive-soft: #f2a6ae;
+  --success-soft: #b3d08c;
+  --warning-soft: #eed3a1;
+  --info-soft: #a1c9d9;
   --shell-surface: #17161d;
   --shell-divider: var(--border);
   --dss-field: #292832;
@@ -376,9 +397,9 @@ body {
   background: var(--card);
   border-color: var(--border);
 }
-:where([data-dss-design="kanagawa"]) [data-slot="alert"][data-variant="success"] [data-slot="alert-title"] { color: var(--success); }
-:where([data-dss-design="kanagawa"]) [data-slot="alert"][data-variant="warning"] [data-slot="alert-title"] { color: var(--warning); }
-:where([data-dss-design="kanagawa"]) [data-slot="alert"][data-variant="destructive"] [data-slot="alert-title"] { color: var(--destructive); }
+:where([data-dss-design="kanagawa"]) [data-slot="alert"][data-variant="success"] [data-slot="alert-title"] { color: var(--success-soft); }
+:where([data-dss-design="kanagawa"]) [data-slot="alert"][data-variant="warning"] [data-slot="alert-title"] { color: var(--warning-soft); }
+:where([data-dss-design="kanagawa"]) [data-slot="alert"][data-variant="destructive"] [data-slot="alert-title"] { color: var(--destructive-soft); }
 :where([data-dss-design="kanagawa"]) [data-slot="empty-state"] {
   background: var(--card);
   border-style: solid;
