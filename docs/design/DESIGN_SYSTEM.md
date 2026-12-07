@@ -156,3 +156,105 @@ Pagination popup height now respects both the 16rem cap and Radix available heig
 ### DFR-04F4 — Quality gate stabilization
 
 Added regression tests for explicit nested legacy portal scope and Kanagawa dialog backdrop inheritance. Existing UI Kit tests cover palette switching, select, popover and confirmation portals; application shell smoke checks keep main unscoped. At 27e5df00 both check-runs and PR workflow runs were empty; PR #253 remains open and draft. Connector exposes reruns of existing jobs but no workflow dispatch for a new SHA. A normal authenticated Git push to the feature branch is the next diagnostic; do not rerun an old SHA as evidence of current quality. No CI configuration or PR lifecycle changes were made. Upload Center visual regression and full current-head quality checks remain outstanding.
+
+
+### DS-A — Foundation rules (2026-12-06)
+
+Owner decision 2026-12-06: recipes target the Balanced radius scale 3/6/10/14 px (DFR audit); the 2/4/8/12 px values above remain historical and v1 keeps its current values until the owner retires v1. Recipes consume semantic tokens only and are palette-agnostic.
+
+- **Layers.** `--dss-layer-raised` (10) and `--dss-layer-overlay` (50) are declared on `:root` (portal content renders outside scopes) and typed as `globalTokens.layer` in `@dss/design-system`. Dialog, AlertDialog, Sheet, Dropdown, Popover, Select and Tooltip use `z-(--dss-layer-overlay)`; do not write numeric `z-*` in shared primitives. Values are unchanged from the previous `z-50`/`z-10`.
+- **Colour ratchet.** `apps/web/src/config/design-debt-ratchet.spec.ts` stops design debt from growing. It is a way to reduce debt step by step, not a static CSS analyser, and it does not claim to catch every way of writing a colour.
+  - *Roots:* `apps/web/src` and `packages/design-system/src` (so future recipes in `packages/design-system/src/recipes` are covered). *Types:* `.ts`, `.tsx`, `.css`. Baseline keys are repository-relative paths with `/` on every platform (`design-debt-baseline.json`).
+  - *Excluded, each on purpose:* test files (`*.spec.ts(x)`, `*.test.ts(x)`), declaration files (`*.d.ts`), and the runtime token stylesheet `apps/web/src/app/globals.css`, where literal colours are the legitimate definitions. No directory is excluded except `node_modules`, `dist`, `.next`, `coverage`. Any other `globals.css` is scanned. A missing root fails the test.
+  - *Controlled forms (Tailwind v4.3 theme):* prefixes `bg text text-shadow border border-{x,y,t,r,b,l,s,e} divide ring ring-offset inset-ring outline fill stroke shadow inset-shadow drop-shadow decoration accent caret from via to` followed by a colour family (`red orange amber yellow lime green emerald teal cyan sky blue indigo violet purple fuchsia pink rose slate gray zinc neutral stone mauve olive mist taupe`) and a shade `50–950`, with any variant (`hover:`, `dark:`, `md:`, `[&>svg]:`), `!` prefix and opacity modifier; plus hex colours with 3, 4, 6 or 8 digits, including arbitrary values such as `bg-[#…]`.
+  - *Deliberately not controlled:* `white`/`black` (not palette steps; backdrops use `bg-black/10`), `rgb()`/`hsl()`/`oklch()` literals, named CSS colours, colours assembled from strings at runtime, `style` objects, SVG attributes other than hex, classes written under another prefix, and colours coming from data. Short words that are valid hex are counted as false positives and sit in the baseline.
+  - *Rules:* the check is per file, so a class moved from a component into a recipe is a new debt in the recipe file and fails. A fixed file keeps spare room until the baseline is refreshed; refresh it after removing debt. The baseline changes only with `DSS_UPDATE_DEBT_BASELINE=1` (never automatically); a normal run never writes it. Use semantic tokens (`bg-card`, `text-muted-foreground`, `text-destructive`); status colours via `--success`, `--warning`, `--destructive`. Brand scenes (arrival, sphere, landing) stay in the baseline as accepted exceptions.
+- **Removed.** `apps/web/src/config/design-system.ts` (legacy literal palette; no consumer found in any branch or worktree on this computer — see DS_AUDIT_2026-12-06.md §9 for the exact scope).
+
+
+### DS-B — Component recipes (2026-12-06)
+
+Recipes are typed class contracts in `packages/design-system/src/recipes/<family>.ts`, one file per family, exported from the package index. They own variants, sizes and states; React components in `apps/web/src/components/ui` own markup, behaviour, refs and accessibility, and merge caller classes with `cn(recipe(...), className)`.
+
+**Rules for a new or extracted recipe**
+1. Use `cva`; write every class as a complete literal (Tailwind discovers them through the explicit `@source` of the package). No dynamic class building.
+2. Semantic tokens only. The colour ratchet applies to recipe files (`packages/design-system/src` is a scanned root).
+3. An extraction keeps the previous classes exactly. Add a parity spec in `apps/web/src/components/ui` with the frozen pre-extraction class strings; differences between controls stay explicit and are unified only by a reviewed design change.
+4. Keep the public props of the React component. Do not add variants without a real consumer.
+5. Scope-specific sizing stays in `globals.css` until its tokens exist for every scope.
+
+**Fields (step 1).** `fieldVariants({ control })` with `input`, `textarea`, `nativeSelect`, `selectTrigger`. The shared surface (border, field background, outline, invalid border) is one constant; focus ring, invalid ring and dark-mode parts are shared by the text-like fields. Step 2 (owner approved 2026-12-06): the Radix select trigger now shares the native select's box and states — `h-8`, `rounded-lg`, `px-2.5`, 3 px ring at 50 %, invalid ring, dark surface; only its flex layout differs. In the Kanagawa scope `select-trigger` joins the field rules in `globals.css` (control height 40 px, radius, field background, disabled background, 2 px focus outline, invalid border), so trigger and input are the same height (before: 36 px vs 40 px). The native select still has no `transition`, placeholder or `md:text-sm` handling; that stays as is.
+
+**Surfaces and Card (step 3).** `surfaceVariants({ level })` in `packages/design-system/src/recipes/surface.ts` owns the filled, rounded, outlined planes: `card` (in-page content), `floating` (Popover, Tooltip, Dropdown content and sub-content, Select list; popover tokens, overlay outline, menu radius, `shadow-md`) and `modal` (Dialog, AlertDialog; same overlay tokens, card radius, no shadow). `cardVariants()` and `cardSlots` (`recipes/card.ts`) hold the Card root and the header, title, description, action, content and footer classes. Components compose them as `cn(surfaceVariants({ level }), "<layout and animation>", className)`; spacing, sizing, animation and the Dropdown sub-content `shadow-lg` stay with the component. Extraction only: `surface-recipe.spec.tsx` freezes the rendered classes of all 15 consumers (Card root default/sm and six slots, Popover, Tooltip, Dropdown content and sub-content, Select, Dialog, AlertDialog). Sheet keeps its own surface (no ring, no radius) and the hand-made card surfaces in modules (about 100 uses of `rounded-… bg-card`) are package C work.
+
+**Badge and Tag (step 4).** `recipes/badge.ts` holds `badgeVariants` (the nine variants, moved unchanged from `ui/badge.tsx`), `tagVariants()` and `tagRemoveButton`. `Badge` and `Tag` keep their props and `data-slot`/`data-variant`; `badge.tsx` still exports `badgeVariants` (re-sourced from the package). `badge-recipe.spec.tsx` freezes the class sets of all nine Badge variants, Tag and the Tag remove button (compared after `cn`, as the components render). Ad hoc chips in modules (`rounded-full … px-2 … text-[10px]`) are package C work.
+
+**Tabs and Table (step 5).** `recipes/tabs.ts` exports `tabsSlots` (list, trigger, content) and `recipes/table.ts` exports `tableSlots` (container, table, header, body, footer, row, head, cell, caption); strings moved unchanged from `ui/tabs.tsx` and `ui/table.tsx`. The components keep Radix wiring, `data-slot`, the `scope="col"` default on `TableHead` and `cn(slot, className)` merging. `tabs-table-recipe.spec.tsx` freezes the rendered classes of all 12 parts. Sorting, selection and pagination stay with callers; hand-made tabs and tables in modules are package C work.
+
+**Menu and feedback (step 6).** `recipes/menu.ts` exports `menuSlots` (content, subContent, item, selectableItem, indicator, label, separator, shortcut, subTrigger); content and sub-content include the floating surface. `recipes/feedback.ts` exports `alertVariants`, `feedbackSlots` (Alert title/description, EmptyState parts, Skeleton, LoadingState, Spinner, ErrorState, Progress) and `toastSlots` (the Toast shell is the modal surface, tone colours, dismiss button). Strings moved unchanged; components keep Radix wiring, roles, `data-slot` and `cn(slot, className)`. `menu-feedback-recipe.spec.tsx` freezes the rendered classes of every menu part, Alert variant, feedback part, Progress and Toast tone. The Select item keeps its own taller row and is not part of the menu recipe; Sheet and Accordion are untouched.
+
+### DS-B Final — recipe architecture completion (2026-12-07)
+
+Closes package B. Package C (module migration) starts only after this is accepted.
+
+**Recipes (`packages/design-system/src/recipes`, one file per family; public exports in `src/index.ts`).**
+
+| File | Exports | Used by |
+| --- | --- | --- |
+| `button.ts` | `buttonVariants` | Button |
+| `field.ts` | `fieldVariants({ control })` | Input, Textarea, NativeSelect, SelectTrigger |
+| `choice.ts` | `choiceVariants({ control })`, `labelVariants` | Checkbox, Radio, Switch, Label |
+| `surface.ts` | `surfaceVariants({ level })` (card, floating, modal, sheet), `backdropVariants({ motion })` | Card, Popover, Tooltip, Dropdown, Select list, Dialog, AlertDialog, Sheet, Toast |
+| `card.ts` | `cardVariants`, `cardSlots` | Card |
+| `sheet.ts` | `sheetSlots` | Sheet (geometry, four sides, slide animations) |
+| `accordion.ts` | `accordionSlots` | Accordion |
+| `badge.ts` | `badgeVariants`, `tagVariants`, `tagRemoveButton` | Badge, Tag |
+| `tabs.ts`, `table.ts` | `tabsSlots`, `tableSlots` | Tabs, Table |
+| `menu.ts` | `menuSlots` (dropdown parts, `selectItem`, `selectIndicator`) | DropdownMenu, SelectItem |
+| `feedback.ts` | `alertVariants`, `feedbackSlots`, `toastSlots` | Alert, EmptyState, ErrorState, Skeleton, LoadingState, Spinner, Progress, Toast |
+
+**Shared control contract.** Design scope → CSS tokens (values stay in `globals.css`) → recipes (names only) → components. Declared on `:root` (legacy), in the shared `v1`/`kanagawa` baseline block (so a nested v1 preview inside Kanagawa resets correctly) and overridden in the Kanagawa block; `semantic-tokens.spec.ts` enforces that all three exist, that `:root` equals the baseline and that heights ascend.
+
+| Token | legacy / v1 | Kanagawa | Used for |
+| --- | --- | --- | --- |
+| `--dss-control-xs/sm/md/lg` | 24 / 28 / 32 / 36 px | 28 / 32 / 40 / 48 px | button heights, icon button sizes; `md` is also the field height |
+| `--dss-control-px-xs/sm/md/lg` | 8 / 10 / 10 / 10 px | 8 / 12 / 16 / 20 px | button inline padding |
+| `--dss-field-px` | 10 px | 12 px | input, native select, select trigger, textarea inline padding |
+| `--dss-choice-size` | 16 px | 20 px | checkbox and radio box |
+| `--dss-switch-width/height/thumb` | 36 / 20 / 14 px | 40 / 24 / 18 px | switch track and thumb |
+
+Radius is not part of this table: it already follows `--radius` and the `--dss-radius-*` tokens per scope. `kanagawaExtensionTokens` now holds only `--dss-choice-outline`; the control sizes moved into the shared contract.
+
+**Scoped CSS removed, with proof.** Kanagawa slot rules for button height/padding/size/weight, icon sizes, field height/padding/background, input/select radius and checkbox/radio/switch dimensions were deleted. A computed-style snapshot of 35 controls × 3 scopes × 4 states × 24 properties (10 080 values) is identical before and after.
+
+**Scoped CSS kept on purpose (documented exceptions).** Button gap and the xs/sm button radius in Kanagawa (the recipe radius is `min(--radius-md, 10|12px)` and `--radius-md` is resolved on `:root`, so it cannot see the Kanagawa radius — removing it changed Kanagawa xs/sm radius from 6 to 10/12 px, caught by the snapshot); Kanagawa focus (outline instead of ring), invalid and disabled treatments, the textarea box (`min-height` 96, padding 10/12), checkbox/radio/switch skins and colours, outline/ghost/secondary button states, menu paddings and overlay animations. These are scope-specific treatments, not shared geometry, and are not forced into tokens.
+
+**Caller overrides.** Callers win: a `className` like `h-12` or `px-6` replaces the token class (tailwind-merge). New in B-Final: that is also true in Kanagawa, where the old scoped height/padding rules used to beat caller classes. No production consumer passes both a size and a Kanagawa-only height today; Kanagawa is only used in the UI Kit and DFR previews.
+
+**Switch geometry.** The thumb offset derives from the existing tokens: `top = (switch-height − switch-thumb − 2px border) / 2`, `translate-x = switch-width − switch-thumb − 6px` (2 px border in total plus a 2 px inset on both sides, with the thumb positioned in the padding box). Measured 2 px / 16 px in legacy, v1 and Kanagawa, identical to the former fixed `top-0.5` / `translate-x-4`. `left` stays `left-0.5`. No new tokens. Checked, unchecked, disabled, keyboard focus and `motion-reduce` were checked in a browser; `forced-colors` could not be emulated with the available tools, so only the generated rule (`forced-colors:appearance-auto`) is verified, not a rendered result.
+
+**Two kinds of acceptance (do not mix them).**
+
+1. *Computed-style parity* (`tools/agent-helpers/design-system/control-snapshot.js`): clones control nodes into scope wrappers and compares 24 computed properties × 4 states × 3 scopes; for Switch also the `::before` styles (`top`, `left`, size, `translate`, background, radius) unchecked and checked. It proves that styles did not change. Disabled/invalid rows are style snapshots, not behaviour checks. A focus sample counts only where `:focus-visible` really matched (the tool reports `focusNotApplied`; the final run had 0). Latest result: 432 samples, 0 differences before/after the Switch change.
+2. *Interactive behaviour* (browser, by hand or the overlay harness): opening/closing, keyboard, focus return, Escape order, pointer events. Done for Select/Dropdown/Tooltip inside Dialog and Sheet in v1 and Kanagawa, for a Select with no design scope (opens, lists options, selects, closes, no scope attribute on the list), and for a disabled Select trigger (native disabled button).
+
+Neither is a substitute for the visual acceptance of package D.
+
+**Overlay stacking (known limitation).** Dialog, Sheet, Select list, Dropdown and Tooltip content all use `z-50`. Nested overlays work because later portals are appended later in the DOM; there is no overlay manager. A change that reorders portals or adds a layer above `z-50` must be tested again. Not changed in B.
+
+**Owner decisions recorded (B-Final review).** Three Dialog/AlertDialog/Sheet title styles stay (revisit in D). The Kanagawa exceptions listed above are approved and are not removed for their own sake. Upload Center stays protected; its visual acceptance is an item of the package D checklist (no route exists yet).
+
+**Component matrix (`apps/web/src/components/ui`).**
+
+| Component | Source of design classes | Note |
+| --- | --- | --- |
+| Button, Input, Textarea, NativeSelect, Select (trigger), Checkbox, Radio, Switch, Label | recipe + control tokens | |
+| Card, Popover, Tooltip, Dropdown, Select list, Dialog, AlertDialog, Sheet, Toast | recipe (`surfaceVariants`, `backdropVariants`, `sheetSlots`) | AlertDialog backdrop has no motion (unchanged) |
+| Badge, Tag, Tabs, Table, Accordion, Alert/Empty/Error/Skeleton/Loading/Spinner, Progress | recipe | |
+| SelectItem | `menuSlots.selectItem` | own taller row, menu-active tokens |
+| Avatar, Separator | tokens in the component | exception: no duplication to remove |
+| DesignScope | — | provider, no classes |
+| Dialog/AlertDialog/Sheet title and description | local strings | exception: three different title styles (`leading-none` only in Dialog); unifying them is a visual change for the owner |
+| IconButton | Button `icon-*` sizes | no separate component |
+
+**Boundaries.** B is closed by this PR. C migrates modules (palette utilities, hand-made cards/chips) and starts after acceptance; D is the full UI Kit visual acceptance. Not created: ContextMenu, Pagination API, layout primitives, Theme Engine, provider, `@dss/ui`.

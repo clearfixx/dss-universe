@@ -3619,6 +3619,7 @@ input ResearchDraftInput {
   documentJson: String!
   proposedSlug: String!
   summary: String!
+  tagNames: [String!]
   title: String!
 }
 
@@ -3759,11 +3760,13 @@ type ResearchNavigationReceipt {
 
 type ResearchOwnDraft {
   basePublishedRevisionId: ID
+  coverMediaId: ID
   documentJson: String!
   id: ID!
   pageId: ID!
   proposedSlug: String!
   summary: String!
+  tagNames: [String!]!
   title: String!
   updatedAt: DateTime!
   version: Int!
@@ -3893,6 +3896,7 @@ input ResearchSaveDraftInput {
   pageId: ID!
   proposedSlug: String!
   summary: String!
+  tagNames: [String!]
   title: String!
 }
 

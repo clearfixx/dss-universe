@@ -1,5 +1,19 @@
 # Research Lab backend operations
 
+## Media processing stalls
+
+An upload that remains `PROCESSING` has passed API intake but has not completed
+the `media-processing` BullMQ job. Check that the API and `@dss/worker` use the
+same `DATABASE_URL`, `REDIS_HOST`, `REDIS_PORT`, and, for local storage,
+`DSS_UPLOADS_DIR`. The worker must reach ClamAV at `CLAMAV_HOST:CLAMAV_PORT`.
+The Compose file starts Redis and ClamAV but does not run the application worker.
+Start `pnpm --filter @dss/worker dev` with the matching environment when running
+the API and Web separately. Confirm the worker's Media completion log and the
+`media.status` transition to `READY` before retesting the editor. A queued job
+must not be marked `READY` manually: only the scanner and transformer can grant
+that state. If the job failed, inspect its failure reason and use the authorized
+Media retry operation after repairing the cause.
+
 Research Lab owns publication, revision and audience state. Activity,
 subscription notifications, review notifications and gamification are derived
 consumers. A derived row never grants access: GraphQL rechecks current Research

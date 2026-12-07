@@ -8,6 +8,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { DssEditor } from "@/features/editor/dss-editor";
+import { EditorUploadQueue } from "@/features/editor/editor-upload-queue";
+import { useEditorUploads } from "@/features/editor/use-editor-uploads";
 import type { ResearchOwnDraftQuery } from "@/gql/graphql";
 
 import {
@@ -37,6 +39,8 @@ export function ResearchEditor({
   const router = useRouter();
   const [title, setTitle] = useState(draft?.title ?? "");
   const [summary, setSummary] = useState(draft?.summary ?? "");
+  const [tagNames, setTagNames] = useState((draft?.tagNames ?? []).join(", "));
+  const [coverMediaId, setCoverMediaId] = useState(draft?.coverMediaId ?? null);
   const [slug, setSlug] = useState(draft?.proposedSlug ?? "");
   const [document, setDocument] = useState(() =>
     parseDocument(draft?.documentJson),
@@ -45,6 +49,15 @@ export function ResearchEditor({
   const [editSummary, setEditSummary] = useState("");
   const [dirty, setDirty] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [coverUploading, setCoverUploading] = useState(false);
+  const coverUploads = useEditorUploads(
+    ({ mediaId }) => {
+      setCoverMediaId(mediaId);
+      setDirty(true);
+    },
+    setCoverUploading,
+    "content-image",
+  );
   const [message, setMessage] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const pageId = draft?.pageId;
@@ -55,12 +68,17 @@ export function ResearchEditor({
         const common = {
           title: title.trim(),
           summary: summary.trim(),
+          tagNames: tagNames
+            .split(",")
+            .map((name) => name.trim())
+            .filter(Boolean),
+          coverMediaId,
           proposedSlug: slug.trim(),
           documentJson: JSON.stringify(document),
         };
         if (!common.title || !common.proposedSlug)
           throw new Error("Вкажіть заголовок і адресу статті.");
-        if (uploading)
+        if (uploading || coverUploading)
           throw new Error("Дочекайтеся завершення завантаження файлів.");
         if (pageId) {
           const receipt = await saveResearchDraft({
@@ -92,7 +110,7 @@ export function ResearchEditor({
       try {
         if (!pageId) throw new Error("Спочатку створіть чернетку.");
         if (dirty) throw new Error("Спочатку збережіть останні зміни.");
-        if (uploading)
+        if (uploading || coverUploading)
           throw new Error("Дочекайтеся завершення завантаження файлів.");
         if (!editSummary.trim()) throw new Error("Опишіть зроблені зміни.");
         const receipt = await submitResearchDraft(
@@ -166,9 +184,54 @@ export function ResearchEditor({
             rows={3}
           />
         </label>
+        <label className="block space-y-2 text-sm">
+          Теги (через кому)
+          <Input
+            value={tagNames}
+            onChange={(event) => {
+              setTagNames(event.target.value);
+              changed();
+            }}
+            placeholder="Наприклад: штучний інтелект, дані"
+          />
+        </label>
+        <div className="space-y-2 text-sm">
+          <label htmlFor="research-cover">Обкладинка</label>
+          <Input
+            id="research-cover"
+            type="file"
+            accept=".jpg,.jpeg,.png,.webp"
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              if (file) coverUploads.add([file], "image");
+              event.target.value = "";
+            }}
+          />
+          {coverMediaId ? (
+            <div className="flex items-center gap-3">
+              <span>Обкладинку вибрано.</span>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  setCoverMediaId(null);
+                  changed();
+                }}
+              >
+                Прибрати обкладинку
+              </Button>
+            </div>
+          ) : null}
+          <EditorUploadQueue
+            uploads={coverUploads.uploads}
+            onConfirmImages={coverUploads.confirmImages}
+            onCancelImages={coverUploads.cancelImages}
+            onDismiss={coverUploads.remove}
+          />
+        </div>
         <DssEditor
           profile="WIKI"
-          permissions={["MEDIA_UPLOAD"]}
+          permissions={["MEDIA_UPLOAD", "CONTENT_GATE_CONFIGURE"]}
           initialDocument={document}
           onDocumentChange={(next) => {
             setDocument(next);
@@ -190,13 +253,16 @@ export function ResearchEditor({
           </label>
         ) : null}
         <div className="flex flex-wrap gap-3">
-          <Button onClick={save} disabled={pending || uploading}>
+          <Button
+            onClick={save}
+            disabled={pending || uploading || coverUploading}
+          >
             {pending ? "Зачекайте…" : "Зберегти чернетку"}
           </Button>
           {draft ? (
             <Button
               onClick={() => submit(false)}
-              disabled={pending || uploading || dirty}
+              disabled={pending || uploading || coverUploading || dirty}
               variant="outline"
             >
               Надіслати на перевірку
@@ -205,7 +271,7 @@ export function ResearchEditor({
           {draft && canSelfPublish ? (
             <Button
               onClick={() => submit(true)}
-              disabled={pending || uploading || dirty}
+              disabled={pending || uploading || coverUploading || dirty}
               variant="outline"
             >
               Опублікувати власну правку

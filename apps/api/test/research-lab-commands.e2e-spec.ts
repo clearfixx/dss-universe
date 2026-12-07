@@ -119,6 +119,64 @@ describe('Research Lab commands (e2e)', () => {
     };
   }
 
+  it('publishes draft tags and restores them with the source revision', async () => {
+    const guardian = await user(true);
+    const created = await service.createDraft({
+      actorId: guardian,
+      ...content('tags-' + randomUUID()),
+      tagNames: ['Дані', 'Штучний інтелект'],
+    });
+    expect(
+      service.tagNames(
+        (await service.ownDraft(guardian, created.pageId))?.metadata,
+      ),
+    ).toEqual(['Дані', 'Штучний інтелект']);
+    const first = await service.selfPublishDraft({
+      actorId: guardian,
+      pageId: created.pageId,
+      expectedVersion: created.version,
+      editSummary: 'Initial tags',
+      correlationId: randomUUID(),
+    });
+    const linked = async () =>
+      fixture.prisma.researchPageTag.findMany({
+        where: { pageId: created.pageId },
+        include: { tag: true },
+        orderBy: { tagId: 'asc' },
+      });
+    expect((await linked()).map(({ tag }) => tag.name).sort()).toEqual([
+      'Дані',
+      'Штучний інтелект',
+    ]);
+    const draft = await service.startDraft(guardian, created.pageId);
+    const saved = await service.saveDraft({
+      actorId: guardian,
+      pageId: created.pageId,
+      expectedVersion: draft.version,
+      ...content('tags-' + randomUUID()),
+      tagNames: ['Інженерія'],
+    });
+    await service.selfPublishDraft({
+      actorId: guardian,
+      pageId: created.pageId,
+      expectedVersion: saved.version,
+      editSummary: 'Change tags',
+      correlationId: randomUUID(),
+    });
+    expect((await linked()).map(({ tag }) => tag.name)).toEqual(['Інженерія']);
+    await service.rollback({
+      actorId: guardian,
+      pageId: created.pageId,
+      revisionId: first.revisionId,
+      expectedPublicationGeneration: 2,
+      correlationId: randomUUID(),
+    });
+    expect((await linked()).map(({ tag }) => tag.name).sort()).toEqual([
+      'Дані',
+      'Штучний інтелект',
+    ]);
+  });
+
   it('projects every accepted contributor without losing historical attribution', async () => {
     const guardian = await user(true);
     const author = await user();

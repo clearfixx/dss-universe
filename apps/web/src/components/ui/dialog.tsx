@@ -3,6 +3,8 @@
 import * as React from "react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 
+import { backdropVariants, surfaceVariants } from "@dss/design-system";
+
 import { cn } from "@/lib/utils";
 import { useDesignScope } from "./design-scope";
 import { Button } from "@/components/ui/button";
@@ -42,7 +44,7 @@ function DialogOverlay({
       data-slot="dialog-overlay"
       data-dss-design={scope}
       className={cn(
-        "fixed inset-0 isolate z-50 bg-black/10 duration-100 supports-backdrop-filter:backdrop-blur-xs data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0",
+        backdropVariants({ motion: "fade" }), "isolate",
         className,
       )}
       {...props}
@@ -66,7 +68,8 @@ function DialogContent({
         data-slot="dialog-content"
         data-dss-design={designScope}
         className={cn(
-          "fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-card bg-popover p-4 text-sm text-popover-foreground ring-1 ring-overlay-outline duration-100 outline-none sm:max-w-sm data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
+          surfaceVariants({ level: "modal" }),
+          "fixed top-1/2 left-1/2 z-(--dss-layer-overlay) grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 max-h-[calc(100dvh-2rem)] overflow-y-auto p-4 text-sm duration-100 outline-none sm:max-w-sm data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
           className,
         )}
         {...props}

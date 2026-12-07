@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
-import { kanagawaExtensionTokens, semanticTokens } from "@dss/design-system";
+import { globalTokens, kanagawaExtensionTokens, semanticTokens } from "@dss/design-system";
 
 const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
 const sharedNames = Object.values(semanticTokens).flatMap((group) =>
@@ -29,6 +29,7 @@ function declarations(selector: string): Map<string, string> {
 
 const base = declarations('[data-dss-design="v1"], [data-dss-design="kanagawa"]');
 const kanagawa = declarations('[data-dss-design="kanagawa"]');
+const root = declarations(":root");
 const kanagawaControls = declarations(':where([data-dss-design="kanagawa"])');
 
 describe("semantic CSS token contract", () => {
@@ -52,5 +53,30 @@ describe("semantic CSS token contract", () => {
     const effective = new Map([...kanagawa, ...kanagawaControls]);
     expect(extensionNames.filter((name) => !effective.get(name))).toEqual([]);
     expect(extensionNames.filter((name) => base.has(name))).toEqual([]);
+  });
+
+  it("declares the control size contract on :root and in the baseline with equal legacy and v1 values", () => {
+    const names = Object.values(semanticTokens.control);
+    expect(names.filter((name) => !root.get(name))).toEqual([]);
+    expect(names.filter((name) => root.get(name) !== base.get(name))).toEqual([]);
+  });
+
+  it("overrides every control token in Kanagawa and keeps the heights ascending in each scope", () => {
+    const names = Object.values(semanticTokens.control);
+    expect(names.filter((name) => !kanagawa.get(name))).toEqual([]);
+    const heights = [semanticTokens.control.xs, semanticTokens.control.sm, semanticTokens.control.md, semanticTokens.control.lg];
+    for (const scope of [base, kanagawa]) {
+      const values = heights.map((name) => Number.parseInt(scope.get(name) ?? "", 10));
+      expect(values).toEqual([...values].sort((a, b) => a - b));
+      expect(new Set(values).size).toBe(4);
+    }
+  });
+
+  it("declares scope-independent tokens on :root and uses them in overlays", () => {
+    const names = Object.values(globalTokens).flatMap((group) => Object.values(group));
+    expect(names.filter((name) => !root.get(name))).toEqual([]);
+    expect(Number(root.get(globalTokens.layer.overlay))).toBeGreaterThan(
+      Number(root.get(globalTokens.layer.raised)),
+    );
   });
 });

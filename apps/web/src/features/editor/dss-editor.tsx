@@ -75,11 +75,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { createEditorExtensions } from "./editor-extensions";
 import { EditorLinkDialog } from "./editor-link-dialog";
 import { sanitizePastedHtml } from "./editor-paste";
-import {
-  LINK_REL,
-  linkHrefFromInput,
-  sanitizeNewsLinks,
-} from "./editor-links";
+import { LINK_REL, linkHrefFromInput, sanitizeNewsLinks } from "./editor-links";
 import { isolateSelectedLines, wrapSelectionInCodeBlock } from "./editor-lines";
 import { EditorAiDialog, type EditorAiSelection } from "./editor-ai-dialog";
 import { EditorContentGateDialog } from "./editor-content-gate-dialog";
@@ -276,22 +272,26 @@ export function DssEditor({
   });
   const [dragging, setDragging] = useState(false);
   const [emojiOpen, setEmojiOpen] = useState(false);
-  const uploads = useEditorUploads((uploaded) => {
-    if (!editor || editor.isDestroyed) return;
-    // Appended at the end without moving the cursor: the author keeps typing.
-    // Before a trailing empty line, so several files leave no gaps between them.
-    const { doc } = editor.state;
-    const last = doc.lastChild;
-    const trailing =
-      last?.type.name === "paragraph" && last.content.size === 0
-        ? last.nodeSize
-        : 0;
-    editor.commands.insertContentAt(
-      doc.content.size - trailing,
-      mediaNode(uploaded.mode, uploaded.mediaId, uploaded.label),
-      { updateSelection: false },
-    );
-  }, onUploadingChange, profile === "NEWS" ? "news-attachment" : "attachment");
+  const uploads = useEditorUploads(
+    (uploaded) => {
+      if (!editor || editor.isDestroyed) return;
+      // Appended at the end without moving the cursor: the author keeps typing.
+      // Before a trailing empty line, so several files leave no gaps between them.
+      const { doc } = editor.state;
+      const last = doc.lastChild;
+      const trailing =
+        last?.type.name === "paragraph" && last.content.size === 0
+          ? last.nodeSize
+          : 0;
+      editor.commands.insertContentAt(
+        doc.content.size - trailing,
+        mediaNode(uploaded.mode, uploaded.mediaId, uploaded.label),
+        { updateSelection: false },
+      );
+    },
+    onUploadingChange,
+    profile === "NEWS" ? "news-attachment" : "attachment",
+  );
   const takesFiles =
     editable &&
     !onRequestAction &&
@@ -425,7 +425,8 @@ export function DssEditor({
   const applyLink = (input: string): string | null => {
     if (!editor) return "Редактор недоступний.";
     const href = linkHrefFromInput(input);
-    if (!href) return "Вкажіть повну адресу з https:// або внутрішній шлях, що починається з /.";
+    if (!href)
+      return "Вкажіть повну адресу з https:// або внутрішній шлях, що починається з /.";
     const rel = LINK_REL;
     const { empty } = editor.state.selection;
     if (empty) {
@@ -439,7 +440,12 @@ export function DssEditor({
         })
         .run();
     } else {
-      editor.chain().focus().extendMarkRange("link").setLink({ href, rel }).run();
+      editor
+        .chain()
+        .focus()
+        .extendMarkRange("link")
+        .setLink({ href, rel })
+        .run();
     }
     setActiveDialog(null);
     return null;
@@ -505,7 +511,8 @@ export function DssEditor({
     let target: { from: number; to: number } | null = null;
     doc.descendants((node, position) => {
       if (node.type.name !== "attachment") return;
-      if (seen++ === index) target = { from: position, to: position + node.nodeSize };
+      if (seen++ === index)
+        target = { from: position, to: position + node.nodeSize };
     });
     if (!target) return;
     const { from, to } = target as { from: number; to: number };
@@ -878,7 +885,8 @@ export function DssEditor({
         <EditorFileGates
           files={editorAttachedFiles(canonical.content)}
           canHide={
-            (profile === "FORUM_TOPIC" ||
+            (profile === "WIKI" ||
+              profile === "FORUM_TOPIC" ||
               profile === "FORUM_REPLY" ||
               profile === "NEWS") &&
             permissions.includes("CONTENT_GATE_CONFIGURE")

@@ -311,8 +311,9 @@ const DOCUMENT_GRADE_PARENTS: Record<string, readonly string[]> = {
   spoiler: ["doc", "contentGate"],
 };
 
-/** Only forum delivery redacts per-file gates, so only forum posts take them. */
+/** Profiles whose delivery redacts each attached file independently. */
 const FILE_GATE_PROFILES: readonly string[] = [
+  "WIKI",
   "FORUM_TOPIC",
   "FORUM_REPLY",
   "NEWS",
@@ -576,7 +577,11 @@ function validateTextStyle(
     !(typeof color === "string" && /^#[0-9a-f]{6}$/i.test(color))
   ) {
     errors.push(
-      error(`${path}.attrs.color`, "TEXT_COLOR", "Text color must be a hex color."),
+      error(
+        `${path}.attrs.color`,
+        "TEXT_COLOR",
+        "Text color must be a hex color.",
+      ),
     );
   }
   const fontSize = mark.attrs?.fontSize;

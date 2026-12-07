@@ -120,6 +120,8 @@ query ResearchOwnDraft($pageId: ID!) {
     summary
     proposedSlug
     documentJson
+    coverMediaId
+    tagNames
     basePublishedRevisionId
     updatedAt
   }

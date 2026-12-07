@@ -70,15 +70,24 @@ describe("shared Button recipe", () => {
     link: "text-link",
   } as const;
   const sizes = {
-    default: "h-8",
-    xs: "h-6",
-    sm: "h-7",
-    lg: "h-9",
-    icon: "size-8",
-    "icon-xs": "size-6",
-    "icon-sm": "size-7",
-    "icon-lg": "size-9",
+    default: "h-(--dss-control-md)",
+    xs: "h-(--dss-control-xs)",
+    sm: "h-(--dss-control-sm)",
+    lg: "h-(--dss-control-lg)",
+    icon: "size-(--dss-control-md)",
+    "icon-xs": "size-(--dss-control-xs)",
+    "icon-sm": "size-(--dss-control-sm)",
+    "icon-lg": "size-(--dss-control-lg)",
   } as const;
+
+  it("lets a caller height and width win over the size token classes", () => {
+    render(<Button size="lg" className="h-12 px-6">Wide</Button>);
+    const classes = screen.getByRole("button", { name: "Wide" }).className.split(" ");
+    expect(classes).toContain("h-12");
+    expect(classes).toContain("px-6");
+    expect(classes).not.toContain("h-(--dss-control-lg)");
+    expect(classes).not.toContain("px-(--dss-control-px-lg)");
+  });
 
   it("preserves the public recipe export and defaults", () => {
     expect(buttonVariants).toBe(sharedButtonVariants);

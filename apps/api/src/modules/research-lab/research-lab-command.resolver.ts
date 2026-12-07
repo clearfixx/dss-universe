@@ -18,7 +18,7 @@ import {
   ObjectType,
   Resolver,
 } from '@nestjs/graphql';
-import { IsInt, IsOptional, IsString, Min } from 'class-validator';
+import { IsArray, IsInt, IsOptional, IsString, Min } from 'class-validator';
 import { AuthUser, JwtAuthGuard, type AuthenticatedUser } from '@api/core/auth';
 import { ResearchLabService } from './infrastructure/prisma-research-lab-workflow';
 import { ResearchLabCommandError } from './domain/errors/research-lab-command.error';
@@ -74,6 +74,11 @@ class ResearchDraftInput {
   @IsOptional()
   @IsString()
   coverMediaId?: string | null;
+  @Field(() => [String], { nullable: true })
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  tagNames?: string[];
 }
 @InputType()
 class ResearchSaveDraftInput extends ResearchDraftInput {
@@ -147,6 +152,8 @@ class ResearchOwnDraft extends ResearchOwnDraftItem {
   @Field() summary!: string;
   @Field() proposedSlug!: string;
   @Field() documentJson!: string;
+  @Field(() => ID, { nullable: true }) coverMediaId!: string | null;
+  @Field(() => [String]) tagNames!: string[];
   @Field(() => ID, { nullable: true }) basePublishedRevisionId!: string | null;
 }
 @ObjectType()
@@ -230,6 +237,8 @@ export class ResearchLabCommandResolver {
       proposedSlug: draft.proposedSlug,
       basePublishedRevisionId: draft.basePublishedRevisionId,
       documentJson: JSON.stringify(draft.document),
+      coverMediaId: draft.coverMediaId,
+      tagNames: this.workflow.tagNames(draft.metadata),
     };
   }
 
