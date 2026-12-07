@@ -1,5 +1,5 @@
 {
-  "note": "Package C proposal (not production). Before = what modules use today; After = proposed semantic tokens. Legacy carries a copy of its real colour variables because the UI Kit itself is scoped (a spec compares them with globals.css). v1/Kanagawa inherit real scope CSS and only add the proposed tokens.",
+  "note": "Package C proposal, owner decisions 2026-12-07: soft tokens, destructive-foreground and legacy primary option B approved; option A rejected; indigo uses are local exceptions. Not production. Before = what modules use today; After = proposed semantic tokens. Legacy carries a copy of its real colour variables because the UI Kit itself is scoped (a spec compares them with globals.css). v1/Kanagawa inherit real scope CSS and only add the proposed tokens.",
   "scopes": {
     "legacy": {
       "label": "Legacy (current default)",
@@ -32,7 +32,7 @@
     }
   },
   "legacyPrimaryOptions": {
-    "note": "Legacy white on #8b5cf6 is 4.23:1 (AA needs 4.5). A: dark foreground, B: minimal fill change (about -4 %), brand hue kept.",
+    "note": "Legacy white on #8b5cf6 is 4.23:1 (AA needs 4.5). A: dark foreground (rejected), B: minimal fill change (about -4 %), brand hue kept (approved).",
     "A": { "--primary-foreground": "#05070d" },
     "B": { "--primary": "#8457ea" }
   },
@@ -57,8 +57,8 @@
     { "group": "Borders", "label": "Neutral", "kind": "surface", "before": "border-white/10 text-slate-300", "after": "border-border text-foreground" },
     { "group": "Selected item", "label": "Selected card (border)", "kind": "surface", "before": "border-violet-500 text-slate-200", "after": "border-ring text-foreground" },
     { "group": "Solid primary", "label": "Primary action (as is)", "kind": "button", "before": "bg-violet-600 text-white", "after": "bg-primary text-primary-foreground" },
-    { "group": "Solid primary", "label": "Primary — legacy option A (dark text)", "kind": "button", "before": "bg-violet-600 text-white", "after": "bg-primary text-primary-foreground", "legacyOption": "A" },
-    { "group": "Solid primary", "label": "Primary — legacy option B (fill −4 %)", "kind": "button", "before": "bg-violet-600 text-white", "after": "bg-primary text-primary-foreground", "legacyOption": "B" },
+    { "group": "Solid primary", "label": "Primary — legacy option A (rejected)", "kind": "button", "before": "bg-violet-600 text-white", "after": "bg-primary text-primary-foreground", "legacyOption": "A" },
+    { "group": "Solid primary", "label": "Primary — legacy option B (approved, fill −4 %)", "kind": "button", "before": "bg-violet-600 text-white", "after": "bg-primary text-primary-foreground", "legacyOption": "B" },
     { "group": "Solid primary", "label": "Primary hover (static; light text darkens, dark text lightens)", "kind": "button", "before": "bg-violet-500 text-white", "after": "bg-primary/90 text-primary-foreground", "afterScope": { "kanagawa": "bg-[color-mix(in_oklab,var(--primary),var(--foreground)_10%)] text-primary-foreground" } },
     { "group": "Solid primary", "label": "Active tab (as is)", "kind": "button", "before": "border-violet-500 bg-violet-600 text-white", "after": "border-primary bg-primary text-primary-foreground" },
     { "group": "Solid destructive", "label": "Destructive action", "kind": "button", "before": "bg-rose-500 text-white", "after": "bg-destructive text-(--destructive-foreground)" },
@@ -66,8 +66,8 @@
     { "group": "Brand and accent", "label": "Brand link", "kind": "text", "before": "text-cyan-300", "after": "text-brand-cyan" },
     { "group": "Brand and accent", "label": "Accent link", "kind": "text", "before": "text-violet-300", "after": "text-accent" },
     { "group": "Brand and accent", "label": "Level chip (forum)", "kind": "chip", "before": "border-transparent bg-indigo-500/20 text-indigo-200", "after": "border-transparent bg-primary/20 text-accent" },
-    { "group": "Indigo (categorical, decision pending)", "label": "XP category “content”", "kind": "chip", "before": "border-transparent bg-indigo-500/25 text-indigo-100", "after": "border-transparent bg-indigo-500/25 text-indigo-100" },
-    { "group": "Indigo (categorical, decision pending)", "label": "Staff tag: moderator", "kind": "chip", "before": "border-transparent bg-indigo-600 text-white", "after": "border-transparent bg-indigo-600 text-white" },
+    { "group": "Indigo (local categorical exception, approved)", "label": "XP category “content”", "kind": "chip", "before": "border-transparent bg-indigo-500/25 text-indigo-100", "after": "border-transparent bg-indigo-500/25 text-indigo-100" },
+    { "group": "Indigo (local categorical exception, approved)", "label": "Staff tag: moderator", "kind": "chip", "before": "border-transparent bg-indigo-600 text-white", "after": "border-transparent bg-indigo-600 text-white" },
     { "group": "Focus", "label": "Focus indicator", "kind": "ring", "before": "ring-2 ring-violet-500", "after": "ring-2 ring-ring" }
   ]
 }

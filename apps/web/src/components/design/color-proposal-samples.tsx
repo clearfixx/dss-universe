@@ -64,7 +64,7 @@ export function ColorProposalSamples() {
     <Card>
       <CardHeader>
         <CardTitle>Semantic colour proposal (Package C)</CardTitle>
-        <CardDescription>Left: what modules use today. Right: proposed semantic tokens, including soft-status text and a destructive foreground. Hover states are shown as static colours. Awaiting owner approval; production modules are unchanged.</CardDescription>
+        <CardDescription>Left: what modules use today. Right: proposed semantic tokens, including soft-status text and a destructive foreground. Hover states are shown as static colours. Soft tokens, destructive foreground and legacy primary option B are approved for C-01; the indigo rows are approved local exceptions. Production modules are unchanged.</CardDescription>
       </CardHeader>
       <CardContent className="grid gap-4 xl:grid-cols-3">
         {(Object.keys(proposal.scopes) as ScopeId[]).map((id) => (
