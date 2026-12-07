@@ -65,7 +65,7 @@ databaseDescribe("Forum subscription notifications (PostgreSQL)", () => {
       options: `-c search_path=${schema},public`,
     });
     await pool.query(
-      `CREATE TYPE "NotificationCategory" AS ENUM ('SUBSCRIPTIONS', 'MENTIONS', 'REPUTATION', 'PUBLISHING_REVIEW')`,
+      `CREATE TYPE "NotificationCategory" AS ENUM ('SUBSCRIPTIONS', 'MENTIONS', 'REPUTATION', 'PUBLISHING_REVIEW', 'DIRECT_MESSAGES')`,
     );
     await pool.query(
       `CREATE TABLE "users" ("id" TEXT PRIMARY KEY, "status" TEXT NOT NULL)`,
@@ -107,6 +107,15 @@ databaseDescribe("Forum subscription notifications (PostgreSQL)", () => {
     await pool.query(`CREATE TABLE "forum_news_discussions" (
       "newsArticleId" TEXT PRIMARY KEY, "topicId" TEXT NOT NULL,
       "linkedAt" TIMESTAMP(3) NOT NULL
+    )`);
+    await pool.query(`CREATE TABLE "private_messages" (
+      "id" UUID PRIMARY KEY, "conversationId" UUID NOT NULL, "senderId" TEXT NOT NULL,
+      "sequence" INTEGER NOT NULL, "purgedAt" TIMESTAMP(3)
+    )`);
+    await pool.query(`CREATE TABLE "private_conversation_states" (
+      "conversationId" UUID NOT NULL, "userId" TEXT NOT NULL,
+      "deletedThroughSequence" INTEGER NOT NULL, "muted" BOOLEAN NOT NULL,
+      PRIMARY KEY ("conversationId", "userId")
     )`);
     for (const id of [author, recipient, muted, blocked, inactive]) {
       await pool.query(`INSERT INTO "users" VALUES ($1, $2)`, [
@@ -161,6 +170,61 @@ databaseDescribe("Forum subscription notifications (PostgreSQL)", () => {
     }
   });
 
+  it("projects private messages only for the current eligible recipient and replays once", async () => {
+    const conversationId = randomUUID();
+    const messageId = randomUUID();
+    await pool.query(
+      `INSERT INTO "private_messages" VALUES ($1, $2, $3, 1, NULL)`,
+      [messageId, conversationId, author],
+    );
+    await pool.query(
+      `INSERT INTO "private_conversation_states" VALUES ($1, $2, 0, false)`,
+      [conversationId, recipient],
+    );
+    const fact: IntegrationEventJob = {
+      eventId: randomUUID(),
+      eventName: "notifications.private-message.sent.v1",
+      eventVersion: 1,
+      category: "integration",
+      producer: "dss.api.communications",
+      actorId: author,
+      aggregateType: "PrivateMessage",
+      aggregateId: messageId,
+      payload: {
+        messageId,
+        conversationId,
+        senderId: author,
+        recipientId: recipient,
+        sequence: 1,
+      },
+      occurredAt: "2026-12-07T09:00:00.000Z",
+    };
+    await projector.project(fact);
+    await projector.project(fact);
+    const rows = await pool.query(
+      `SELECT "recipientId", "sourceId", "interactionTargetId" FROM "domain_notifications" WHERE "kind" = 'DIRECT_MESSAGE'`,
+    );
+    expect(rows.rows).toEqual([
+      {
+        recipientId: recipient,
+        sourceId: messageId,
+        interactionTargetId: conversationId,
+      },
+    ]);
+    await pool.query(
+      `UPDATE "private_conversation_states" SET "deletedThroughSequence" = 1 WHERE "conversationId" = $1`,
+      [conversationId],
+    );
+    await projector.project({ ...fact, eventId: randomUUID() });
+    expect(
+      (
+        await pool.query(
+          `SELECT count(*)::int AS count FROM "domain_notifications" WHERE "kind" = 'DIRECT_MESSAGE'`,
+        )
+      ).rows[0].count,
+    ).toBe(1);
+  });
+
   it("stores only eligible event-time subscribers and preserves reads on replay", async () => {
     const fact = event(randomUUID(), [
       recipient,
@@ -178,7 +242,7 @@ databaseDescribe("Forum subscription notifications (PostgreSQL)", () => {
       sourceId: string;
       readAt: Date;
     }>(
-      `SELECT "recipientId", "sourceId", "readAt" FROM "domain_notifications"`,
+      `SELECT "recipientId", "sourceId", "readAt" FROM "domain_notifications" WHERE "kind" = 'FORUM_SUBSCRIPTION'`,
     );
     expect(rows.rows).toHaveLength(1);
     expect(rows.rows[0].recipientId).toBe(recipient);

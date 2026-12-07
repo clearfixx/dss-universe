@@ -120,6 +120,7 @@ import { ForumModule } from './modules/forum';
 import { MissionsModule } from './modules/missions';
 import { CommunityEventsModule } from './modules/events';
 import { UsersModule } from './modules/users/users.module';
+import { CommunicationsModule } from './modules/communications/communications.module';
 
 @Module({
   imports: [
@@ -133,6 +134,7 @@ import { UsersModule } from './modules/users/users.module';
     HealthModule,
     ActivityModule,
     UsersModule,
+    CommunicationsModule,
     IdentityCompositionModule,
     ModerationBansIntegrationModule,
     StaticPagesIntegrationModule,

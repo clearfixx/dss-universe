@@ -17,6 +17,7 @@ import type { ForumNewsLinkVisibility } from '@api/modules/forum';
 import type { CommentMentionVisibility } from '@api/modules/interactions';
 import type { ReputationChangeVisibility } from '@api/modules/reputation';
 import type { NewsEditorialVisibility } from '@api/modules/news';
+import type { PrivateMessageVisibility } from '@api/modules/communications';
 import type {
   InboxCursor,
   UnifiedInboxRow,
@@ -53,6 +54,8 @@ function row(
     revisionId: kind === 'RESEARCH_REVIEW' ? `revision-${id}` : null,
     actorId: null,
     reviewKind: null,
+    privateMessageId: kind === 'DIRECT_MESSAGE' ? id : null,
+    privateConversationId: null,
   };
 }
 
@@ -154,6 +157,13 @@ function setup(initial: UnifiedInboxRow[]) {
       ),
     ),
   };
+  const privateMessageVisibility: PrivateMessageVisibility = {
+    visibleMessages: jest.fn((_viewerId, messageIds) =>
+      Promise.resolve(
+        new Set(messageIds.filter((id) => id.startsWith('visible'))),
+      ),
+    ),
+  };
   return {
     service: new UnifiedNotificationFeedService(
       source,
@@ -164,6 +174,7 @@ function setup(initial: UnifiedInboxRow[]) {
       reputationVisibility,
       newsVisibility,
       forumNewsVisibility,
+      privateMessageVisibility,
     ),
     markRead,
   };
@@ -228,6 +239,18 @@ describe('UnifiedNotificationFeedService', () => {
       (await service.page('recipient', null, 20)).items.map((item) => item.id),
     ).toEqual(['visible-comment']);
     expect(await service.unreadCount('recipient')).toBe(1);
+  });
+  it('filters private message notifications after participant history is hidden', async () => {
+    const { service, markRead } = setup([
+      row('visible-message', 2, 'DIRECT_MESSAGE'),
+      row('hidden-message', 1, 'DIRECT_MESSAGE'),
+    ]);
+    expect(
+      (await service.page('recipient', null, 20)).items.map((item) => item.id),
+    ).toEqual(['visible-message']);
+    expect(await service.unreadCount('recipient')).toBe(1);
+    await service.markRead('recipient', 'DIRECT_MESSAGE', 'hidden-message');
+    expect(markRead).not.toHaveBeenCalled();
   });
   it('finds older visible entries after more than 200 hidden rows and counts only visible unread', async () => {
     const hidden = Array.from({ length: 210 }, (_, index) =>
