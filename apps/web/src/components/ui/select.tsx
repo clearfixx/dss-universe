@@ -2,7 +2,7 @@
 
 import type { ComponentProps } from "react";
 import { CheckIcon, ChevronDownIcon } from "lucide-react";
-import { fieldVariants } from "@dss/design-system";
+import { fieldVariants, menuSlots } from "@dss/design-system";
 import { Select as Primitive } from "radix-ui";
 
 import { surfaceVariants } from "@dss/design-system";
@@ -35,9 +35,9 @@ export function SelectContent({ className, children, position = "popper", sideOf
 
 export function SelectItem({ className, children, ...props }: ComponentProps<typeof Primitive.Item>) {
   return (
-    <Primitive.Item data-slot="select-item" className={cn("relative flex min-h-9 cursor-default items-center gap-2 rounded-md py-2 pr-9 pl-3 text-sm outline-none select-none data-highlighted:bg-menu-active data-highlighted:text-menu-active-foreground data-disabled:opacity-50", className)} {...props}>
+    <Primitive.Item data-slot="select-item" className={cn(menuSlots.selectItem, className)} {...props}>
       <Primitive.ItemText>{children}</Primitive.ItemText>
-      <Primitive.ItemIndicator className="absolute right-3"><CheckIcon aria-hidden="true" className="size-4" /></Primitive.ItemIndicator>
+      <Primitive.ItemIndicator className={menuSlots.selectIndicator}><CheckIcon aria-hidden="true" className="size-4" /></Primitive.ItemIndicator>
     </Primitive.Item>
   );
 }

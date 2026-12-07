@@ -3,7 +3,7 @@
 import type { ComponentProps } from "react";
 import { AlertDialog as Primitive } from "radix-ui";
 
-import { surfaceVariants } from "@dss/design-system";
+import { backdropVariants, surfaceVariants } from "@dss/design-system";
 
 import { cn } from "@/lib/utils";
 import { useDesignScope } from "./design-scope";
@@ -17,7 +17,7 @@ export function AlertDialogContent({ className, ...props }: ComponentProps<typeo
   const scope = useDesignScope();
   return (
     <Primitive.Portal>
-      <Primitive.Overlay data-slot="alert-dialog-overlay" data-dss-design={scope} className="fixed inset-0 z-(--dss-layer-overlay) bg-black/10 supports-backdrop-filter:backdrop-blur-xs" />
+      <Primitive.Overlay data-slot="alert-dialog-overlay" data-dss-design={scope} className={backdropVariants()} />
       <Primitive.Content
         data-slot="alert-dialog-content"
         data-dss-design={scope}

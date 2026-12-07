@@ -3,7 +3,7 @@
 import * as React from "react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 
-import { surfaceVariants } from "@dss/design-system";
+import { backdropVariants, surfaceVariants } from "@dss/design-system";
 
 import { cn } from "@/lib/utils";
 import { useDesignScope } from "./design-scope";
@@ -44,7 +44,7 @@ function DialogOverlay({
       data-slot="dialog-overlay"
       data-dss-design={scope}
       className={cn(
-        "fixed inset-0 isolate z-(--dss-layer-overlay) bg-black/10 duration-100 supports-backdrop-filter:backdrop-blur-xs data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0",
+        backdropVariants({ motion: "fade" }), "isolate",
         className,
       )}
       {...props}

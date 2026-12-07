@@ -12,20 +12,23 @@ import { Textarea } from "./textarea";
 
 /**
  * Frozen class strings of every field control. Step 1 extracted them
- * unchanged; step 2 deliberately unified the select trigger (marked below).
+ * unchanged; step 2 deliberately unified the select trigger (marked below);
+ * B-Final replaced the literal height and inline padding with the shared
+ * control tokens (h-8 → h-(--dss-control-md), px-2.5 → px-(--dss-field-px)),
+ * which resolve to the same computed values in the legacy and v1 scopes.
  * Change a control on purpose by updating the recipe and this table together,
  * in a reviewed design change.
  */
 const LEGACY = {
   input:
-    "h-8 w-full min-w-0 rounded-lg border border-input bg-field px-2.5 py-1 text-base transition-colors outline-none file:inline-flex file:h-6 file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:cursor-not-allowed disabled:bg-input/50 disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 md:text-sm dark:bg-field-dark dark:disabled:bg-input/80 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40",
+    "h-(--dss-control-md) w-full min-w-0 rounded-lg border border-input bg-field px-(--dss-field-px) py-1 text-base transition-colors outline-none file:inline-flex file:h-6 file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:cursor-not-allowed disabled:bg-input/50 disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 md:text-sm dark:bg-field-dark dark:disabled:bg-input/80 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40",
   textarea:
-    "flex field-sizing-content min-h-16 w-full rounded-lg border border-input bg-field px-2.5 py-2 text-base transition-colors outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:bg-input/50 disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 md:text-sm dark:bg-field-dark dark:disabled:bg-input/80 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40",
+    "flex field-sizing-content min-h-16 w-full rounded-lg border border-input bg-field px-(--dss-field-px) py-2 text-base transition-colors outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:bg-input/50 disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 md:text-sm dark:bg-field-dark dark:disabled:bg-input/80 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40",
   nativeSelect:
-    "h-8 min-w-0 rounded-lg border border-input bg-field px-2.5 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:bg-field-dark",
+    "h-(--dss-control-md) min-w-0 rounded-lg border border-input bg-field px-(--dss-field-px) text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:bg-field-dark",
   // Unified with the native select in package B step 2 (owner approved).
   selectTrigger:
-    "flex items-center justify-between gap-2 h-8 min-w-0 rounded-lg border border-input bg-field px-2.5 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:bg-field-dark",
+    "flex items-center justify-between gap-2 h-(--dss-control-md) min-w-0 rounded-lg border border-input bg-field px-(--dss-field-px) text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:bg-field-dark",
 } as const;
 
 const classSet = (value: string) => [...new Set(value.split(/\s+/).filter(Boolean))].sort();
@@ -58,7 +61,7 @@ describe("field recipe parity", () => {
     const classes = classSet(container.querySelector("input")?.getAttribute("class") ?? "");
     expect(classes).toContain("h-10");
     expect(classes).toContain("rounded-sm");
-    expect(classes).not.toContain("h-8");
+    expect(classes).not.toContain("h-(--dss-control-md)");
     expect(classes).not.toContain("rounded-lg");
   });
 
