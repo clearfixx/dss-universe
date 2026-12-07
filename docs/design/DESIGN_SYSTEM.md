@@ -231,6 +231,19 @@ Radius is not part of this table: it already follows `--radius` and the `--dss-r
 
 **Caller overrides.** Callers win: a `className` like `h-12` or `px-6` replaces the token class (tailwind-merge). New in B-Final: that is also true in Kanagawa, where the old scoped height/padding rules used to beat caller classes. No production consumer passes both a size and a Kanagawa-only height today; Kanagawa is only used in the UI Kit and DFR previews.
 
+**Switch geometry.** The thumb offset derives from the existing tokens: `top = (switch-height − switch-thumb − 2px border) / 2`, `translate-x = switch-width − switch-thumb − 6px` (2 px border in total plus a 2 px inset on both sides, with the thumb positioned in the padding box). Measured 2 px / 16 px in legacy, v1 and Kanagawa, identical to the former fixed `top-0.5` / `translate-x-4`. `left` stays `left-0.5`. No new tokens. Checked, unchecked, disabled, keyboard focus and `motion-reduce` were checked in a browser; `forced-colors` could not be emulated with the available tools, so only the generated rule (`forced-colors:appearance-auto`) is verified, not a rendered result.
+
+**Two kinds of acceptance (do not mix them).**
+
+1. *Computed-style parity* (`tools/agent-helpers/design-system/control-snapshot.js`): clones control nodes into scope wrappers and compares 24 computed properties × 4 states × 3 scopes; for Switch also the `::before` styles (`top`, `left`, size, `translate`, background, radius) unchecked and checked. It proves that styles did not change. Disabled/invalid rows are style snapshots, not behaviour checks. A focus sample counts only where `:focus-visible` really matched (the tool reports `focusNotApplied`; the final run had 0). Latest result: 432 samples, 0 differences before/after the Switch change.
+2. *Interactive behaviour* (browser, by hand or the overlay harness): opening/closing, keyboard, focus return, Escape order, pointer events. Done for Select/Dropdown/Tooltip inside Dialog and Sheet in v1 and Kanagawa, for a Select with no design scope (opens, lists options, selects, closes, no scope attribute on the list), and for a disabled Select trigger (native disabled button).
+
+Neither is a substitute for the visual acceptance of package D.
+
+**Overlay stacking (known limitation).** Dialog, Sheet, Select list, Dropdown and Tooltip content all use `z-50`. Nested overlays work because later portals are appended later in the DOM; there is no overlay manager. A change that reorders portals or adds a layer above `z-50` must be tested again. Not changed in B.
+
+**Owner decisions recorded (B-Final review).** Three Dialog/AlertDialog/Sheet title styles stay (revisit in D). The Kanagawa exceptions listed above are approved and are not removed for their own sake. Upload Center stays protected; its visual acceptance is an item of the package D checklist (no route exists yet).
+
 **Component matrix (`apps/web/src/components/ui`).**
 
 | Component | Source of design classes | Note |

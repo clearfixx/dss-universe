@@ -40,6 +40,12 @@ function Nested({ label }: { label: string }) {
 export default function Page() {
   return (
     <div className="space-y-6 p-8">
+      <div className="rounded-lg border p-6">
+        <Select defaultValue="a">
+          <SelectTrigger id="plain-select" aria-label="plain select"><SelectValue /></SelectTrigger>
+          <SelectContent><SelectItem value="a">Alpha</SelectItem><SelectItem value="b">Beta</SelectItem></SelectContent>
+        </Select>
+      </div>
       {(["kanagawa", "v1"] as const).map((revision) => (
         <DesignScope key={revision} revision={revision} className="flex gap-4 rounded-lg border p-6">
           <Dialog>
