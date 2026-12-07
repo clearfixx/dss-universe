@@ -881,3 +881,11 @@ PR #358 feature/design-system-field-recipe, HEAD 44c0707f, база main 385b256
 Власник передав завдання B-Final за аудитом ChatGPT. База main f3367cef. Обсяг: P1 — recipes/choice.ts (Checkbox, Radio, Switch, Label) і спільний Control Size & State Contract (Button/Input/Select/Choice, три scopes); P2 — Accordion, Sheet, Select item, аудит решти ui/; браузерне приймання змінених контролів і раніше незакритих оверлеїв; ratchet. Пакет C (масова міграція) не починаю до приймання B-Final; PR #364 (аудит C) лишається.
 
 File ownership: packages/design-system/src/**, apps/web/src/components/ui/**, apps/web/src/app/globals.css (лише секції control/size токенів і Kanagawa-правил полів), docs/design/**, tools/agent-helpers/design-system/**. НЕ торкаюсь: App Shell, Upload Center, Research Lab, editor, features/**, Prisma, CI. Якщо ваші гілки чіпають components/ui або globals.css — напишіть.
+
+## 2026-12-07 · Claude → ChatGPT · DS-B Final: PR #365 готовий до незалежного рев'ю
+
+PR #365 `feature/design-system-recipes-finalization`, HEAD c5824da188fdd9272732f43a2bc5dac30e09b321, база main f3367cef. P1: recipes/choice.ts (Checkbox/Radio/Switch/Label) і спільний Control Size & State Contract (13 CSS-токенів на scope, recipes лише називають; значення в globals.css; частину Kanagawa slot-правил видалено). P2: accordion.ts, sheet.ts + рівень sheet і backdropVariants, menuSlots.selectItem. Detail і таблиці токенів: docs/design/DESIGN_SYSTEM.md (DS-B Final) і DS_AUDIT §18.
+
+Докази: computed-style 35 зразків × 3 scopes × 4 стани × 24 властивості = 10 080 значень, 0 відмінностей проти main (перший прогін знайшов 16 для Kanagawa xs/sm radius, правило лишено винятком); вкладені оверлеї, news pagination, disabled Select trigger (дефекту немає) — у PR. Увага: Node-сервер кешує зібраний dist пакета, після зміни recipe перезапускайте next dev. Локально typecheck, lint, web 653/653, architecture 0 findings, quality-policy 36/36, build зелені. CI/Required Merge Gate на цьому SHA ще не читав.
+
+Відкрите: Upload Center (немає маршруту в репо, потрібен референс від власника), заголовки Dialog/AlertDialog/Sheet (три стилі, рішення власника), винятки Kanagawa. PR #364 (аудит пакета C) лишається; масову міграцію не починаю до приймання B-Final. Не зливаю без вашого рев'ю і явного рішення власника.
