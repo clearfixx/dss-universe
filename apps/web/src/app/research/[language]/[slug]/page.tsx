@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import Image from "next/image";
 import { notFound, redirect } from "next/navigation";
 
 import { DssApplicationShell } from "@/components/shell/session-application-shell";
@@ -82,6 +83,16 @@ export default async function ResearchArticlePage({ params }: Props) {
         </nav>
         <article className="space-y-6">
           <header className="space-y-3 border-b border-white/10 pb-6">
+            {page.coverMediaId ? (
+              <Image
+                src={`/research/files/${encodeURIComponent(page.id)}/${encodeURIComponent(page.coverMediaId)}`}
+                alt={`Обкладинка: ${page.title}`}
+                width={1200}
+                height={630}
+                unoptimized
+                className="aspect-[12/6.3] w-full rounded-2xl object-cover"
+              />
+            ) : null}
             {page.primaryCategory ? (
               <p className="text-sm text-cyan-300">
                 {page.primaryCategory.name}

@@ -398,7 +398,7 @@ export class ResearchLabService {
     };
     const stored = await this.prisma.researchDraft.findFirst({
       where,
-      select: { id: true, document: true, coverMediaId: true },
+      select: { id: true, document: true, coverMediaId: true, metadata: true },
     });
     if (!stored)
       throw new ResearchLabCommandError(
@@ -417,7 +417,14 @@ export class ResearchLabService {
       const updated = await tx.researchDraft.updateManyAndReturn({
         where: { ...where, id: stored.id },
         data: {
-          ...this.draftData(command, content),
+          ...this.draftData(
+            {
+              ...command,
+              metadata: this.metadataObject(stored.metadata),
+              tagNames: command.tagNames ?? this.tagNames(stored.metadata),
+            },
+            content,
+          ),
           version: { increment: 1 },
         },
         select: { id: true, version: true },
@@ -536,7 +543,7 @@ export class ResearchLabService {
           state: 'ACTIVE',
           ...researchAudience(facts.groups, true),
         },
-        include: { publishedRevision: true },
+        include: { publishedRevision: true, tags: { include: { tag: true } } },
       });
       if (!page || !page.publishedRevision) this.notFound('Published page');
       this.assertPublishable(page);
@@ -575,7 +582,10 @@ export class ResearchLabService {
           document: revision.document as Prisma.InputJsonValue,
           plainText: projection.plainText,
           searchText: projection.searchText,
-          metadata: revision.metadata as Prisma.InputJsonValue,
+          metadata: {
+            ...this.metadataObject(revision.metadata),
+            tagNames: page.tags.map(({ tag }) => tag.name),
+          },
           coverMediaId: revision.coverMediaId,
         },
         select: { id: true, version: true },
@@ -768,6 +778,7 @@ export class ResearchLabService {
           lastPublishedAt: now,
         },
       });
+      await this.syncPublishedTags(tx, page.id, revision.metadata);
       await this.appendDecision(tx, command, 'PUBLISHED');
       await this.recordContributor(tx, published);
       if (page.publishedRevisionId)
@@ -898,6 +909,7 @@ export class ResearchLabService {
           lastPublishedAt: now,
         },
       });
+      await this.syncPublishedTags(tx, page.id, revision.metadata);
       await this.consumeDraft(tx, draft.id, command.expectedVersion);
       await this.media.syncDraft(tx, draft.id, command.actorId, []);
       await this.recordContributor(tx, revision);
@@ -1096,6 +1108,7 @@ export class ResearchLabService {
           tombstoneReason: null,
         },
       });
+      await this.syncPublishedTags(tx, page.id, source.metadata);
       await tx.interactionTarget.update({
         where: { id: page.interactionTargetId },
         data: { status: 'ACTIVE' },
@@ -1604,6 +1617,7 @@ export class ResearchLabService {
       proposedSlug: string;
       metadata?: Readonly<Record<string, unknown>>;
       coverMediaId?: string | null;
+      tagNames?: readonly string[];
     },
     content: ValidatedEditorDocument,
   ) {
@@ -1614,11 +1628,77 @@ export class ResearchLabService {
       document: content.document as Prisma.InputJsonValue,
       plainText: content.plainText,
       searchText: content.searchText,
-      metadata: JSON.parse(
-        JSON.stringify(input.metadata ?? {}),
-      ) as Prisma.InputJsonValue,
+      metadata: {
+        ...this.metadataObject(input.metadata),
+        tagNames: this.normalizeTagNames(input.tagNames ?? []),
+      },
       coverMediaId: input.coverMediaId ?? null,
     };
+  }
+
+  tagNames(metadata: unknown): string[] {
+    const value = this.metadataObject(metadata).tagNames;
+    return Array.isArray(value)
+      ? value.filter((name): name is string => typeof name === 'string')
+      : [];
+  }
+
+  private metadataObject(metadata: unknown): Record<string, unknown> {
+    return metadata && typeof metadata === 'object' && !Array.isArray(metadata)
+      ? (metadata as Record<string, unknown>)
+      : {};
+  }
+
+  private normalizeTagNames(names: readonly string[]): string[] {
+    if (names.length > 10 || names.some((name) => typeof name !== 'string')) {
+      throw new ResearchLabCommandError(
+        'INVALID_STATE',
+        'Invalid Research Lab tags.',
+      );
+    }
+    const normalized = [
+      ...new Set(
+        names.map((name) => name.normalize('NFKC').trim().replace(/\s+/g, ' ')),
+      ),
+    ];
+    if (
+      normalized.some(
+        (name) => !name || name.length > 40 || !/[\p{L}\p{N}]/u.test(name),
+      )
+    ) {
+      throw new ResearchLabCommandError(
+        'INVALID_STATE',
+        'Invalid Research Lab tags.',
+      );
+    }
+    return normalized;
+  }
+
+  private async syncPublishedTags(
+    tx: TransactionClient,
+    pageId: string,
+    metadata: unknown,
+  ): Promise<void> {
+    if (!Object.hasOwn(this.metadataObject(metadata), 'tagNames')) return;
+    const names = this.normalizeTagNames(this.tagNames(metadata));
+    const unique = new Map<string, string>();
+    for (const name of names) {
+      const slug = name
+        .toLocaleLowerCase('uk-UA')
+        .replace(/[^\p{L}\p{N}]+/gu, '-')
+        .replace(/^-|-$/g, '');
+      unique.set(slug, name);
+    }
+    await tx.researchPageTag.deleteMany({ where: { pageId } });
+    for (const [slug, name] of unique) {
+      const tag = await tx.researchTag.upsert({
+        where: { slug },
+        create: { slug, name },
+        update: {},
+        select: { id: true },
+      });
+      await tx.researchPageTag.create({ data: { pageId, tagId: tag.id } });
+    }
   }
 
   private revisionResult(revision: {
