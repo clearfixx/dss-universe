@@ -13,8 +13,10 @@
  * ===============================================================
  */
 import type { ForumSubjectVisibility } from '@api/modules/forum';
+import type { ForumNewsLinkVisibility } from '@api/modules/forum';
 import type { CommentMentionVisibility } from '@api/modules/interactions';
 import type { ReputationChangeVisibility } from '@api/modules/reputation';
+import type { NewsEditorialVisibility } from '@api/modules/news';
 import type {
   InboxCursor,
   UnifiedInboxRow,
@@ -131,6 +133,27 @@ function setup(initial: UnifiedInboxRow[]) {
       ),
     ),
   };
+  const newsVisibility: NewsEditorialVisibility = {
+    visibleDecisions: jest.fn((_viewerId, decisionIds) =>
+      Promise.resolve(
+        new Set(decisionIds.filter((id) => id.startsWith('visible'))),
+      ),
+    ),
+  };
+  const forumNewsVisibility: ForumNewsLinkVisibility = {
+    visibleLinks: jest.fn((_viewerId, refs) =>
+      Promise.resolve(
+        new Set(
+          refs
+            .filter((ref) => ref.topicId.startsWith('visible'))
+            .map(
+              (ref) =>
+                `${ref.articleId}:${ref.topicId}:${ref.linkedAt.toISOString()}`,
+            ),
+        ),
+      ),
+    ),
+  };
   return {
     service: new UnifiedNotificationFeedService(
       source,
@@ -139,12 +162,48 @@ function setup(initial: UnifiedInboxRow[]) {
       reviewVisibility,
       commentVisibility,
       reputationVisibility,
+      newsVisibility,
+      forumNewsVisibility,
     ),
     markRead,
   };
 }
 
 describe('UnifiedNotificationFeedService', () => {
+  it('hides a removed Forum News discussion link', async () => {
+    const allowed = {
+      ...row('visible-link', 2, 'FORUM_NEWS_LINK'),
+      forumTopicId: 'visible-topic',
+      newsArticleId: 'article',
+      sourceActivatedAt: at(2),
+    };
+    const removed = {
+      ...row('hidden-link', 1, 'FORUM_NEWS_LINK'),
+      forumTopicId: 'hidden-topic',
+      newsArticleId: 'article',
+      sourceActivatedAt: at(1),
+    };
+    const { service } = setup([allowed, removed]);
+    expect(
+      (await service.page('recipient', null, 20)).items.map((item) => item.id),
+    ).toEqual(['visible-link']);
+    expect(await service.unreadCount('recipient')).toBe(1);
+  });
+  it('shows only currently authorized News decisions', async () => {
+    const allowed = {
+      ...row('visible-news', 2, 'NEWS_EDITORIAL'),
+      newsDecisionId: 'visible-decision',
+    };
+    const denied = {
+      ...row('hidden-news', 1, 'NEWS_EDITORIAL'),
+      newsDecisionId: 'hidden-decision',
+    };
+    const { service } = setup([allowed, denied]);
+    expect(
+      (await service.page('recipient', null, 20)).items.map((item) => item.id),
+    ).toEqual(['visible-news']);
+    expect(await service.unreadCount('recipient')).toBe(1);
+  });
   it('hides reversed reputation entries from list and unread count', async () => {
     const visible = {
       ...row('visible-change', 2, 'REPUTATION_CHANGE'),

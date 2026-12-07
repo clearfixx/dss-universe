@@ -22,6 +22,7 @@ import { OutboxWriterService } from '@api/core/events';
 import type { EditorDocumentNormalizer } from '@api/modules/editor';
 import type { ForumViewerFacts } from '@api/modules/forum';
 import { ForumIntegrationsService } from '@api/modules/forum/infrastructure/prisma-forum-integrations';
+import { PrismaForumNewsLinkVisibility } from '@api/modules/forum/infrastructure/prisma-forum-news-link-visibility';
 import { PrismaForumTopicCounts } from '@api/modules/forum/infrastructure/prisma-forum-topic-counts';
 import { ForumStructureService } from '@api/modules/forum/infrastructure/prisma-forum-structure';
 import { ForumTopicsService } from '@api/modules/forum/infrastructure/prisma-forum-topics';
@@ -185,6 +186,37 @@ describe('Forum integrations (e2e)', () => {
       articleId,
       discussion.id,
     );
+    const visibility = new PrismaForumNewsLinkVisibility(
+      fixture.prisma,
+      {
+        visibleSubjects: async (_viewerId, subjects) =>
+          new Set(
+            subjects.map(
+              ({ subjectType, subjectId }) => `${subjectType}:${subjectId}`,
+            ),
+          ),
+      },
+      {
+        find: async (id) => {
+          const article = articles.get(id);
+          return article ? { articleId: id, ...article } : null;
+        },
+      },
+    );
+    const firstLink =
+      await fixture.prisma.forumNewsDiscussion.findUniqueOrThrow({
+        where: { newsArticleId: articleId },
+      });
+    const firstRef = {
+      articleId,
+      topicId: discussion.id,
+      linkedAt: firstLink.linkedAt,
+    };
+    expect(await visibility.visibleLinks(articleAuthor, [firstRef])).toEqual(
+      new Set([
+        `${articleId}:${discussion.id}:${firstLink.linkedAt.toISOString()}`,
+      ]),
+    );
     await expect(
       integrations.newsDiscussion(null, articleId),
     ).resolves.toMatchObject({ id: discussion.id });
@@ -193,6 +225,21 @@ describe('Forum integrations (e2e)', () => {
     await structure.assignModerator(admin, categoryId, moderator);
     const replacement = await topic(forumId, await user());
     await integrations.linkNewsDiscussion(moderator, articleId, replacement.id);
+    expect(await visibility.visibleLinks(articleAuthor, [firstRef])).toEqual(
+      new Set(),
+    );
+    const linkNotification = await fixture.prisma.outboxEvent.findFirstOrThrow({
+      where: {
+        eventName: 'notifications.forum.news-discussion-linked.v1',
+        aggregateId: replacement.id,
+      },
+      select: { payload: true },
+    });
+    expect(linkNotification.payload).toMatchObject({
+      articleId,
+      topicId: replacement.id,
+      recipientIds: [articleAuthor],
+    });
     await expect(
       integrations.newsDiscussion(null, articleId),
     ).resolves.toMatchObject({ id: replacement.id });

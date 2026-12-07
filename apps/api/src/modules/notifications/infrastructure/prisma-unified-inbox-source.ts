@@ -60,6 +60,8 @@ export class PrismaUnifiedInboxSource implements UnifiedInboxSource {
       forumSubscriptions,
       commentMentions,
       reputationChanges,
+      newsEditorial,
+      forumNewsLinks,
     ] = await Promise.all([
       this.prisma.mentionNotification.findMany({
         where: {
@@ -183,6 +185,45 @@ export class PrismaUnifiedInboxSource implements UnifiedInboxSource {
           readAt: true,
         },
       }),
+      this.prisma.domainNotification.findMany({
+        where: {
+          recipientId,
+          kind: 'NEWS_EDITORIAL',
+          sourceType: 'NewsEditorialDecision',
+          retractedAt: null,
+          ...boundary('occurredAt', 'NEWS_EDITORIAL', before),
+        },
+        orderBy: [{ occurredAt: 'desc' }, { id: 'desc' }],
+        take,
+        select: {
+          id: true,
+          sourceId: true,
+          newsArticleId: true,
+          actorId: true,
+          occurredAt: true,
+          readAt: true,
+        },
+      }),
+      this.prisma.domainNotification.findMany({
+        where: {
+          recipientId,
+          kind: 'FORUM_NEWS_LINK',
+          sourceType: 'ForumTopic',
+          retractedAt: null,
+          ...boundary('occurredAt', 'FORUM_NEWS_LINK', before),
+        },
+        orderBy: [{ occurredAt: 'desc' }, { id: 'desc' }],
+        take,
+        select: {
+          id: true,
+          sourceId: true,
+          newsArticleId: true,
+          sourceActivatedAt: true,
+          actorId: true,
+          occurredAt: true,
+          readAt: true,
+        },
+      }),
     ]);
     const rows: UnifiedInboxRow[] = [
       ...mentions.map((row) => ({
@@ -272,6 +313,35 @@ export class PrismaUnifiedInboxSource implements UnifiedInboxSource {
         reviewKind: null,
         reputationEntryId: row.sourceId,
       })),
+      ...newsEditorial.map((row) => ({
+        id: row.id,
+        kind: 'NEWS_EDITORIAL' as const,
+        at: row.occurredAt,
+        readAt: row.readAt,
+        postId: null,
+        pageId: null,
+        factId: null,
+        revisionId: null,
+        actorId: row.actorId,
+        reviewKind: null,
+        newsArticleId: row.newsArticleId,
+        newsDecisionId: row.sourceId,
+      })),
+      ...forumNewsLinks.map((row) => ({
+        id: row.id,
+        kind: 'FORUM_NEWS_LINK' as const,
+        at: row.occurredAt,
+        readAt: row.readAt,
+        postId: null,
+        pageId: null,
+        factId: null,
+        revisionId: null,
+        actorId: row.actorId,
+        reviewKind: null,
+        newsArticleId: row.newsArticleId,
+        forumTopicId: row.sourceId,
+        sourceActivatedAt: row.sourceActivatedAt,
+      })),
     ];
     return rows.sort(newestFirst).slice(0, take);
   }
@@ -306,6 +376,18 @@ export class PrismaUnifiedInboxSource implements UnifiedInboxSource {
       case 'REPUTATION_CHANGE':
         await this.prisma.domainNotification.updateMany({
           where: { ...where, retractedAt: null, kind: 'REPUTATION_CHANGE' },
+          data,
+        });
+        return;
+      case 'NEWS_EDITORIAL':
+        await this.prisma.domainNotification.updateMany({
+          where: { ...where, retractedAt: null, kind: 'NEWS_EDITORIAL' },
+          data,
+        });
+        return;
+      case 'FORUM_NEWS_LINK':
+        await this.prisma.domainNotification.updateMany({
+          where: { ...where, retractedAt: null, kind: 'FORUM_NEWS_LINK' },
           data,
         });
         return;

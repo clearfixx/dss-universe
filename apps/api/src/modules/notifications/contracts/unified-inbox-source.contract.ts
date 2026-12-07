@@ -20,6 +20,8 @@ export const NOTIFICATION_KINDS = [
   'FORUM_SUBSCRIPTION',
   'COMMENT_MENTION',
   'REPUTATION_CHANGE',
+  'NEWS_EDITORIAL',
+  'FORUM_NEWS_LINK',
 ] as const;
 
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
@@ -39,6 +41,10 @@ export type UnifiedInboxRow = Readonly<{
   commentId?: string | null;
   interactionTargetId?: string | null;
   reputationEntryId?: string | null;
+  newsArticleId?: string | null;
+  newsDecisionId?: string | null;
+  forumTopicId?: string | null;
+  sourceActivatedAt?: Date | null;
   pageId: string | null;
   factId: string | null;
   revisionId: string | null;

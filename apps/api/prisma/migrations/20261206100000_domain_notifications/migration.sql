@@ -8,6 +8,7 @@ CREATE TABLE "domain_notifications" (
     "actorId" TEXT,
     "commentId" TEXT,
     "interactionTargetId" TEXT,
+    "newsArticleId" TEXT,
     "sourceActivatedAt" TIMESTAMP(3),
     "occurredAt" TIMESTAMP(3) NOT NULL,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,

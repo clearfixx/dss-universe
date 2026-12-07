@@ -21,6 +21,10 @@ export {
   type ForumSubjectVisibility,
 } from './contracts/forum-subject-visibility.contract';
 export {
+  FORUM_NEWS_LINK_VISIBILITY,
+  type ForumNewsLinkVisibility,
+} from './contracts/forum-news-link-visibility.contract';
+export {
   FORUM_NEWS_FACTS,
   type ForumNewsFacts,
   type ForumNewsFactsReader,

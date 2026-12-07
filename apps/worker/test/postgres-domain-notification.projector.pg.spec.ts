@@ -1,3 +1,11 @@
+/**
+ * ===============================================================
+ * DSS Universe
+ * Module: Worker notification projection tests
+ * Purpose: Verifies recipient, replay and retraction behavior in PostgreSQL.
+ * Boundary: Uses only the disposable loopback test database.
+ * ===============================================================
+ */
 import { randomUUID } from "node:crypto";
 import type { IntegrationEventJob } from "@dss/jobs";
 import { Pool } from "pg";
@@ -20,6 +28,8 @@ databaseDescribe("Forum subscription notifications (PostgreSQL)", () => {
   const commentId = randomUUID();
   const interactionTargetId = randomUUID();
   const reputationEntryId = randomUUID();
+  const articleId = randomUUID();
+  const newsDecisionId = randomUUID();
   let admin: Pool;
   let pool: Pool;
   let projector: PostgresDomainNotificationProjector;
@@ -55,7 +65,7 @@ databaseDescribe("Forum subscription notifications (PostgreSQL)", () => {
       options: `-c search_path=${schema},public`,
     });
     await pool.query(
-      `CREATE TYPE "NotificationCategory" AS ENUM ('SUBSCRIPTIONS', 'MENTIONS', 'REPUTATION')`,
+      `CREATE TYPE "NotificationCategory" AS ENUM ('SUBSCRIPTIONS', 'MENTIONS', 'REPUTATION', 'PUBLISHING_REVIEW')`,
     );
     await pool.query(
       `CREATE TABLE "users" ("id" TEXT PRIMARY KEY, "status" TEXT NOT NULL)`,
@@ -70,7 +80,7 @@ databaseDescribe("Forum subscription notifications (PostgreSQL)", () => {
       "id" UUID PRIMARY KEY, "recipientId" TEXT NOT NULL,
       "eventId" UUID NOT NULL, "kind" TEXT NOT NULL,
       "sourceType" TEXT NOT NULL, "sourceId" TEXT NOT NULL,
-      "actorId" TEXT, "commentId" TEXT, "interactionTargetId" TEXT,
+      "actorId" TEXT, "commentId" TEXT, "interactionTargetId" TEXT, "newsArticleId" TEXT,
       "sourceActivatedAt" TIMESTAMP(3), "occurredAt" TIMESTAMP(3) NOT NULL,
       "readAt" TIMESTAMP(3), "retractedAt" TIMESTAMP(3),
       UNIQUE ("recipientId", "eventId", "kind")
@@ -86,6 +96,17 @@ databaseDescribe("Forum subscription notifications (PostgreSQL)", () => {
     await pool.query(`CREATE TABLE "reputation_entries" (
       "id" TEXT PRIMARY KEY, "recipientId" TEXT NOT NULL, "actorId" TEXT NOT NULL,
       "value" INTEGER NOT NULL, "reversesEntryId" TEXT
+    )`);
+    await pool.query(
+      `CREATE TABLE "news_articles" ("id" TEXT PRIMARY KEY, "authorId" TEXT NOT NULL)`,
+    );
+    await pool.query(`CREATE TABLE "news_editorial_decisions" (
+      "id" TEXT PRIMARY KEY, "articleId" TEXT NOT NULL, "actorId" TEXT NOT NULL,
+      "action" TEXT NOT NULL
+    )`);
+    await pool.query(`CREATE TABLE "forum_news_discussions" (
+      "newsArticleId" TEXT PRIMARY KEY, "topicId" TEXT NOT NULL,
+      "linkedAt" TIMESTAMP(3) NOT NULL
     )`);
     for (const id of [author, recipient, muted, blocked, inactive]) {
       await pool.query(`INSERT INTO "users" VALUES ($1, $2)`, [
@@ -117,6 +138,18 @@ databaseDescribe("Forum subscription notifications (PostgreSQL)", () => {
     await pool.query(
       `INSERT INTO "reputation_entries" VALUES ($1, $2, $3, 1, NULL)`,
       [reputationEntryId, recipient, author],
+    );
+    await pool.query(`INSERT INTO "news_articles" VALUES ($1, $2)`, [
+      articleId,
+      recipient,
+    ]);
+    await pool.query(
+      `INSERT INTO "news_editorial_decisions" VALUES ($1, $2, $3, 'APPROVED')`,
+      [newsDecisionId, articleId, author],
+    );
+    await pool.query(
+      `INSERT INTO "forum_news_discussions" VALUES ($1, $2, $3::timestamptz AT TIME ZONE 'UTC')`,
+      [articleId, topicId, "2026-12-07T16:00:00.000Z"],
     );
   });
 
@@ -254,5 +287,115 @@ databaseDescribe("Forum subscription notifications (PostgreSQL)", () => {
     );
     expect(reversed.rows).toHaveLength(1);
     expect(reversed.rows[0].retractedAt).toBeInstanceOf(Date);
+  });
+
+  it("delivers a News editorial decision only to its author and keeps replay idempotent", async () => {
+    const decision: IntegrationEventJob = {
+      ...event(randomUUID(), [recipient]),
+      eventName: "notifications.news.editorial-status.v1",
+      producer: "dss.api.news",
+      aggregateType: "NewsArticle",
+      aggregateId: articleId,
+      payload: {
+        articleId,
+        authorId: recipient,
+        decisionId: newsDecisionId,
+        recipientIds: [recipient, muted, blocked],
+        audience: "AUTHOR",
+        action: "APPROVED",
+        status: "APPROVED",
+      },
+      occurredAt: "2026-12-07T15:00:00.000Z",
+    };
+    await projector.project(decision);
+    await projector.project(decision);
+    const rows = await pool.query(
+      `SELECT "recipientId", "sourceId", "newsArticleId" FROM "domain_notifications" WHERE "kind" = 'NEWS_EDITORIAL'`,
+    );
+    expect(rows.rows).toEqual([
+      {
+        recipientId: recipient,
+        sourceId: newsDecisionId,
+        newsArticleId: articleId,
+      },
+    ]);
+    await expect(
+      projector.project({
+        ...decision,
+        eventId: randomUUID(),
+        payload: {
+          articleId,
+          authorId: recipient,
+          recipientId: recipient,
+          audience: "AUTHOR",
+          action: "APPROVED",
+        },
+      }),
+    ).resolves.toBeUndefined();
+  });
+
+  it("retracts a Forum News link and rejects a stale replay", async () => {
+    const linked: IntegrationEventJob = {
+      ...event(randomUUID(), [recipient]),
+      eventName: "notifications.forum.news-discussion-linked.v1",
+      aggregateType: "ForumTopic",
+      aggregateId: topicId,
+      payload: {
+        topicId,
+        articleId,
+        authorId: recipient,
+        linkedAt: "2026-12-07T16:00:00.000Z",
+        recipientIds: [recipient, muted, blocked],
+      },
+      occurredAt: "2026-12-07T16:00:00.000Z",
+    };
+    await projector.project(linked);
+    await projector.project(linked);
+    const active = await pool.query(
+      `SELECT "recipientId" FROM "domain_notifications" WHERE "kind" = 'FORUM_NEWS_LINK' AND "retractedAt" IS NULL`,
+    );
+    expect(active.rows).toEqual([{ recipientId: recipient }]);
+    await pool.query(
+      `DELETE FROM "forum_news_discussions" WHERE "newsArticleId" = $1`,
+      [articleId],
+    );
+    const unlinked: IntegrationEventJob = {
+      ...linked,
+      eventId: randomUUID(),
+      eventName: "forum.news_discussion.unlinked.v1",
+      payload: {
+        topicId,
+        articleId,
+        previousTopicId: topicId,
+        linkedAt: "2026-12-07T16:00:00.000Z",
+      },
+      occurredAt: "2026-12-07T17:00:00.000Z",
+    };
+    await projector.project(unlinked);
+    await projector.project(linked);
+    const retired = await pool.query(
+      `SELECT "retractedAt" FROM "domain_notifications" WHERE "kind" = 'FORUM_NEWS_LINK'`,
+    );
+    expect(retired.rows).toHaveLength(1);
+    expect(retired.rows[0].retractedAt).toBeInstanceOf(Date);
+    await pool.query(
+      `INSERT INTO "forum_news_discussions" VALUES ($1, $2, $3::timestamptz AT TIME ZONE 'UTC')`,
+      [articleId, topicId, "2026-12-07T18:00:00.000Z"],
+    );
+    await projector.project({
+      ...linked,
+      eventId: randomUUID(),
+      payload: {
+        ...(linked.payload as object),
+        linkedAt: "2026-12-07T18:00:00.000Z",
+      },
+      occurredAt: "2026-12-07T18:00:00.000Z",
+    });
+    await projector.project(unlinked);
+    const generations = await pool.query(
+      `SELECT "retractedAt" FROM "domain_notifications" WHERE "kind" = 'FORUM_NEWS_LINK' ORDER BY "sourceActivatedAt"`,
+    );
+    expect(generations.rows).toHaveLength(2);
+    expect(generations.rows[1].retractedAt).toBeNull();
   });
 });

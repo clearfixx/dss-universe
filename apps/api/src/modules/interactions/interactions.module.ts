@@ -37,7 +37,7 @@ import { InteractionPolicyRegistrationsService } from './application/services/in
 import { INTERACTION_POLICY_REGISTRATIONS } from './contracts/interaction-policy-registrations.contract';
 import { COMMENT_COUNT_READER } from './contracts/comment-count-reader.contract';
 import { COMMENT_MENTION_VISIBILITY } from './contracts/comment-mention-visibility.contract';
-import { CommentMentionVisibilityService } from './application/services/comment-mention-visibility.service';
+import { CommentMentionVisibilityService } from './infrastructure/repositories/prisma-comment-mention-visibility';
 import { PrismaCommentCountReader } from './infrastructure/repositories/prisma-comment-count.reader';
 import { PrismaInteractionTargetWriter } from './infrastructure/repositories/prisma-interaction-target.writer';
 import { InteractionTargetsService } from './application/services/interaction-targets.service';

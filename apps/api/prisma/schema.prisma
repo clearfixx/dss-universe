@@ -1286,6 +1286,7 @@ model DomainNotification {
   actorId     String?
   commentId   String?
   interactionTargetId String?
+  newsArticleId String?
   sourceActivatedAt DateTime?
   occurredAt  DateTime
   createdAt   DateTime  @default(now())

@@ -4261,9 +4261,12 @@ type UnifiedNotification {
   actorId: ID
   at: DateTime!
   commentId: ID
+  forumTopicId: ID
   id: ID!
   interactionTargetId: ID
   kind: String!
+  newsArticleId: ID
+  newsDecisionId: ID
   pageId: ID
   postId: ID
   readAt: DateTime

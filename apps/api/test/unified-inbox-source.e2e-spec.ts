@@ -41,6 +41,8 @@ describe('Unified inbox source (e2e)', () => {
       const forumSubscriptionId = '44444444-4444-4444-8444-444444444444';
       const commentMentionId = '55555555-5555-4555-8555-555555555555';
       const reputationChangeId = '66666666-6666-4666-8666-666666666666';
+      const newsEditorialId = '77777777-7777-4777-8777-777777777777';
+      const forumNewsLinkId = '88888888-8888-4888-8888-888888888888';
       await fixture.prisma.mentionNotification.createMany({
         data: [
           {
@@ -163,6 +165,29 @@ describe('Unified inbox source (e2e)', () => {
             actorId,
             occurredAt: at,
           },
+          {
+            id: newsEditorialId,
+            recipientId,
+            eventId: randomUUID(),
+            kind: 'NEWS_EDITORIAL',
+            sourceType: 'NewsEditorialDecision',
+            sourceId: 'decision-source',
+            newsArticleId: 'article-source',
+            actorId,
+            occurredAt: at,
+          },
+          {
+            id: forumNewsLinkId,
+            recipientId,
+            eventId: randomUUID(),
+            kind: 'FORUM_NEWS_LINK',
+            sourceType: 'ForumTopic',
+            sourceId: 'topic-source',
+            newsArticleId: 'article-source',
+            sourceActivatedAt: at,
+            actorId,
+            occurredAt: at,
+          },
         ],
       });
 
@@ -182,7 +207,9 @@ describe('Unified inbox source (e2e)', () => {
         researchMentionId2,
         researchMentionId,
         reputationChangeId,
+        newsEditorialId,
         forumSubscriptionId,
+        forumNewsLinkId,
         mentionId,
         commentMentionId,
         'forum-mention-old',
@@ -219,6 +246,16 @@ describe('Unified inbox source (e2e)', () => {
       expect(reputation).toMatchObject({
         id: reputationChangeId,
         reputationEntryId: 'entry-source',
+      });
+      const [news] = await source
+        .scan(recipientId, null, 20)
+        .then((items) =>
+          items.filter((item) => item.kind === 'NEWS_EDITORIAL'),
+        );
+      expect(news).toMatchObject({
+        id: newsEditorialId,
+        newsArticleId: 'article-source',
+        newsDecisionId: 'decision-source',
       });
       await source.markRead(recipientId, 'REPUTATION_CHANGE', [
         reputationChangeId,

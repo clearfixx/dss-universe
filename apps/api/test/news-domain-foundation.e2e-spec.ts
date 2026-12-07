@@ -289,6 +289,20 @@ describe('News domain foundation (e2e)', () => {
     await expect(workflow.submit(author.id, article.id)).resolves.toMatchObject(
       { article: { status: 'IN_REVIEW', currentVersion: 2 } },
     );
+    const submissionFacts = await prisma.outboxEvent.findMany({
+      where: {
+        eventName: 'notifications.news.editorial-status.v1',
+        aggregateId: article.id,
+      },
+      select: { payload: true },
+    });
+    expect(
+      submissionFacts
+        .flatMap(
+          ({ payload }) => (payload as { recipientIds: string[] }).recipientIds,
+        )
+        .sort(),
+    ).toEqual([publisher.id, reviewer.id].sort());
     await expect(
       workflow.approve(author.id, article.id),
     ).rejects.toBeInstanceOf(ForbiddenException);
@@ -299,6 +313,19 @@ describe('News domain foundation (e2e)', () => {
         'Please add one operational detail.',
       ),
     ).resolves.toMatchObject({ article: { status: 'CHANGES_REQUESTED' } });
+    const authorDecision = await prisma.outboxEvent.findFirstOrThrow({
+      where: {
+        eventName: 'notifications.news.editorial-status.v1',
+        aggregateId: article.id,
+        actorId: reviewer.id,
+      },
+      select: { payload: true },
+    });
+    expect(authorDecision.payload).toMatchObject({
+      recipientIds: [author.id],
+      audience: 'AUTHOR',
+      action: 'CHANGES_REQUESTED',
+    });
 
     const revised = await news.saveDraft(author.id, {
       articleId: article.id,

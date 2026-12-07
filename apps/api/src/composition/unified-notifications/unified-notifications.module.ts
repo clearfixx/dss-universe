@@ -17,6 +17,7 @@ import { UnifiedInboxSourceModule } from '@api/modules/notifications';
 import { ResearchLabModule } from '@api/modules/research-lab';
 import { InteractionsModule } from '@api/modules/interactions';
 import { ReputationModule } from '@api/modules/reputation';
+import { NewsModule } from '@api/modules/news';
 import { UnifiedNotificationFeedResolver } from './unified-notification-feed.resolver';
 import { UnifiedNotificationFeedService } from './unified-notification-feed.service';
 
@@ -26,6 +27,7 @@ import { UnifiedNotificationFeedService } from './unified-notification-feed.serv
     ResearchLabModule,
     InteractionsModule,
     ReputationModule,
+    NewsModule,
     UnifiedInboxSourceModule,
   ],
   providers: [UnifiedNotificationFeedService, UnifiedNotificationFeedResolver],

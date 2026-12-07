@@ -19,10 +19,13 @@
 import { Module } from '@nestjs/common';
 import { PrismaModule } from '@api/core/database';
 import { AuthorizationModule } from '@api/core/authorization';
+import { NewsDiscussionFactsModule } from '@api/modules/news';
 import { FORUM_SUBJECT_VISIBILITY } from './contracts/forum-subject-visibility.contract';
 import { FORUM_VIEWER_FACTS } from './contracts/forum-viewer-facts.contract';
 import { ForumViewerFactsAdapter } from './infrastructure/forum-viewer-facts.adapter';
 import { PrismaForumSubjectVisibility } from './infrastructure/prisma-forum-subject-visibility';
+import { FORUM_NEWS_LINK_VISIBILITY } from './contracts/forum-news-link-visibility.contract';
+import { PrismaForumNewsLinkVisibility } from './infrastructure/prisma-forum-news-link-visibility';
 import { FORUM_TOPIC_COUNTS } from './contracts/forum-topic-counts.contract';
 import { PrismaForumTopicCounts } from './infrastructure/prisma-forum-topic-counts';
 import { FORUM_CONTRIBUTION_TOTALS } from './contracts/forum-contribution-totals.contract';
@@ -34,7 +37,7 @@ import { FORUM_POST_LINKS } from './contracts/forum-post-links.contract';
 import { PrismaForumPostLinks } from './infrastructure/prisma-forum-post-links';
 
 @Module({
-  imports: [PrismaModule, AuthorizationModule],
+  imports: [PrismaModule, AuthorizationModule, NewsDiscussionFactsModule],
   providers: [
     { provide: FORUM_TOPIC_COUNTS, useClass: PrismaForumTopicCounts },
     {
@@ -49,12 +52,17 @@ import { PrismaForumPostLinks } from './infrastructure/prisma-forum-post-links';
     },
     { provide: FORUM_POST_FACTS, useClass: PrismaForumPostFacts },
     { provide: FORUM_POST_LINKS, useClass: PrismaForumPostLinks },
+    {
+      provide: FORUM_NEWS_LINK_VISIBILITY,
+      useClass: PrismaForumNewsLinkVisibility,
+    },
   ],
   exports: [
     FORUM_TOPIC_COUNTS,
     FORUM_POST_FACTS,
     FORUM_POST_LINKS,
     FORUM_SUBJECT_VISIBILITY,
+    FORUM_NEWS_LINK_VISIBILITY,
     FORUM_CONTRIBUTION_TOTALS,
   ],
 })

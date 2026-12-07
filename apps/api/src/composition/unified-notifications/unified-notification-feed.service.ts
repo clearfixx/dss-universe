@@ -22,6 +22,10 @@ import {
   type ReputationChangeVisibility,
 } from '@api/modules/reputation';
 import {
+  NEWS_EDITORIAL_VISIBILITY,
+  type NewsEditorialVisibility,
+} from '@api/modules/news';
+import {
   NOTIFICATION_KINDS,
   UNIFIED_INBOX_SOURCE,
   type InboxCursor,
@@ -29,7 +33,9 @@ import {
   type UnifiedInboxSource,
 } from '@api/modules/notifications';
 import {
+  FORUM_NEWS_LINK_VISIBILITY,
   FORUM_SUBJECT_VISIBILITY,
+  type ForumNewsLinkVisibility,
   type ForumSubjectVisibility,
 } from '@api/modules/forum';
 import {
@@ -94,6 +100,10 @@ export class UnifiedNotificationFeedService {
     private readonly commentVisibility: CommentMentionVisibility,
     @Inject(REPUTATION_CHANGE_VISIBILITY)
     private readonly reputationVisibility: ReputationChangeVisibility,
+    @Inject(NEWS_EDITORIAL_VISIBILITY)
+    private readonly newsVisibility: NewsEditorialVisibility,
+    @Inject(FORUM_NEWS_LINK_VISIBILITY)
+    private readonly forumNewsVisibility: ForumNewsLinkVisibility,
   ) {}
 
   async page(viewerId: string, after: string | null, requestedSize: number) {
@@ -188,12 +198,16 @@ export class UnifiedNotificationFeedService {
     const review = rows.filter((row) => row.kind === 'RESEARCH_REVIEW');
     const comments = rows.filter((row) => row.kind === 'COMMENT_MENTION');
     const reputation = rows.filter((row) => row.kind === 'REPUTATION_CHANGE');
+    const news = rows.filter((row) => row.kind === 'NEWS_EDITORIAL');
+    const forumNews = rows.filter((row) => row.kind === 'FORUM_NEWS_LINK');
     const [
       forumAllowed,
       publicationAllowed,
       reviewAllowed,
       commentAllowed,
       reputationAllowed,
+      newsAllowed,
+      forumNewsAllowed,
     ] = await Promise.all([
       forum.length
         ? this.forumVisibility.visibleSubjects(
@@ -234,6 +248,22 @@ export class UnifiedNotificationFeedService {
             reputation.map((row) => row.reputationEntryId!),
           )
         : Promise.resolve(new Set<string>()),
+      news.length
+        ? this.newsVisibility.visibleDecisions(
+            viewerId,
+            news.map((row) => row.newsDecisionId!),
+          )
+        : Promise.resolve(new Set<string>()),
+      forumNews.length
+        ? this.forumNewsVisibility.visibleLinks(
+            viewerId,
+            forumNews.map((row) => ({
+              topicId: row.forumTopicId!,
+              articleId: row.newsArticleId!,
+              linkedAt: row.sourceActivatedAt!,
+            })),
+          )
+        : Promise.resolve(new Set<string>()),
     ]);
     return rows.filter((row) => {
       switch (row.kind) {
@@ -249,6 +279,12 @@ export class UnifiedNotificationFeedService {
           return commentAllowed.has(row.factId!);
         case 'REPUTATION_CHANGE':
           return reputationAllowed.has(row.reputationEntryId!);
+        case 'NEWS_EDITORIAL':
+          return newsAllowed.has(row.newsDecisionId!);
+        case 'FORUM_NEWS_LINK':
+          return forumNewsAllowed.has(
+            `${row.newsArticleId}:${row.forumTopicId}:${row.sourceActivatedAt?.toISOString()}`,
+          );
       }
     });
   }

@@ -1,3 +1,12 @@
+/**
+ * ===============================================================
+ * DSS Universe
+ * Module: Worker notification projection
+ * Purpose: Materializes event-time recipient facts with replay-safe retraction.
+ * Responsibility: Validates integration envelopes and writes minimal inbox rows.
+ * Boundary: Source owners retain current visibility and content decisions.
+ * ===============================================================
+ */
 import type { IntegrationEventJob } from "@dss/jobs";
 import type { Pool } from "pg";
 
@@ -20,7 +29,200 @@ export class PostgresDomainNotificationProjector {
       event.eventName === "reputation.direct.reversed.v1"
     ) {
       await this.reputationChange(event);
+    } else if (event.eventName === "notifications.news.editorial-status.v1") {
+      await this.newsEditorial(event);
+    } else if (
+      event.eventName === "notifications.forum.news-discussion-linked.v1" ||
+      event.eventName === "forum.news_discussion.linked.v1" ||
+      event.eventName === "forum.news_discussion.unlinked.v1"
+    ) {
+      await this.forumNewsLink(event);
     }
+  }
+
+  private async forumNewsLink(event: IntegrationEventJob): Promise<void> {
+    const payload = event.payload as Record<string, unknown> | null;
+    const unlinked = event.eventName === "forum.news_discussion.unlinked.v1";
+    const relinked = event.eventName === "forum.news_discussion.linked.v1";
+    if (
+      payload &&
+      (unlinked || relinked) &&
+      !Object.hasOwn(payload, "linkedAt")
+    )
+      return;
+    if (
+      event.producer !== "dss.api.forum" ||
+      event.category !== "integration" ||
+      event.eventVersion !== 1 ||
+      event.aggregateType !== "ForumTopic" ||
+      !UUID.test(event.eventId) ||
+      !UUID.test(String(event.aggregateId)) ||
+      !payload ||
+      payload.topicId !== event.aggregateId ||
+      !UUID.test(String(payload.articleId)) ||
+      !UUID.test(String(event.actorId)) ||
+      typeof payload.linkedAt !== "string" ||
+      !Number.isFinite(new Date(payload.linkedAt).getTime()) ||
+      !Number.isFinite(new Date(event.occurredAt).getTime())
+    )
+      throw new Error("Invalid Forum News discussion notification fact");
+    if (unlinked) {
+      await this.pool.query(
+        `UPDATE "domain_notifications" SET "retractedAt" = $4::timestamptz AT TIME ZONE 'UTC'
+         WHERE "kind" = 'FORUM_NEWS_LINK' AND "sourceType" = 'ForumTopic'
+           AND "sourceId" = $1 AND "newsArticleId" = $2
+           AND "sourceActivatedAt" = $3::timestamptz AT TIME ZONE 'UTC'
+           AND "retractedAt" IS NULL`,
+        [
+          event.aggregateId,
+          payload.articleId,
+          payload.linkedAt,
+          event.occurredAt,
+        ],
+      );
+      return;
+    }
+    if (relinked) {
+      if (payload.previousTopicId === null) return;
+      if (
+        !UUID.test(String(payload.previousTopicId)) ||
+        typeof payload.previousLinkedAt !== "string" ||
+        !Number.isFinite(new Date(payload.previousLinkedAt).getTime())
+      )
+        throw new Error("Invalid previous Forum News discussion topic");
+      await this.pool.query(
+        `UPDATE "domain_notifications" SET "retractedAt" = $4::timestamptz AT TIME ZONE 'UTC'
+         WHERE "kind" = 'FORUM_NEWS_LINK' AND "sourceType" = 'ForumTopic'
+           AND "sourceId" = $1 AND "newsArticleId" = $2
+           AND "sourceActivatedAt" = $3::timestamptz AT TIME ZONE 'UTC'
+           AND "retractedAt" IS NULL`,
+        [
+          payload.previousTopicId,
+          payload.articleId,
+          payload.previousLinkedAt,
+          event.occurredAt,
+        ],
+      );
+      return;
+    }
+    const ids = payload.recipientIds;
+    if (
+      !UUID.test(String(payload.authorId)) ||
+      !Array.isArray(ids) ||
+      ids.length === 0 ||
+      ids.length > 500 ||
+      !ids.every((id) => typeof id === "string" && UUID.test(id))
+    )
+      throw new Error("Invalid Forum News discussion recipients");
+    await this.pool.query(
+      `INSERT INTO "domain_notifications"
+         ("id", "recipientId", "eventId", "kind", "sourceType", "sourceId",
+          "actorId", "newsArticleId", "sourceActivatedAt", "occurredAt")
+       SELECT gen_random_uuid(), recipient."id", $1::uuid, 'FORUM_NEWS_LINK',
+              'ForumTopic', link."topicId", $2, link."newsArticleId", link."linkedAt",
+              $3::timestamptz AT TIME ZONE 'UTC'
+       FROM "forum_news_discussions" link
+       JOIN "users" recipient ON recipient."id" = ANY($4::text[])
+       WHERE link."topicId" = $5 AND link."newsArticleId" = $6
+         AND link."linkedAt" = $7::timestamptz AT TIME ZONE 'UTC'
+         AND recipient."status" = 'ACTIVE' AND recipient."id" <> $2
+         AND NOT EXISTS (
+           SELECT 1 FROM "user_notification_preferences" preferences
+           WHERE preferences."userId" = recipient."id"
+             AND NOT ('PUBLISHING_REVIEW'::"NotificationCategory" = ANY(preferences."inAppCategories"))
+         )
+         AND NOT EXISTS (
+           SELECT 1 FROM "user_blocks" block
+           WHERE block."deletedAt" IS NULL
+             AND ((block."blockerId" = recipient."id" AND block."blockedId" = $2)
+               OR (block."blockerId" = $2 AND block."blockedId" = recipient."id"))
+         )
+       ON CONFLICT ("recipientId", "eventId", "kind") DO NOTHING`,
+      [
+        event.eventId,
+        event.actorId,
+        event.occurredAt,
+        [...new Set(ids)],
+        event.aggregateId,
+        payload.articleId,
+        payload.linkedAt,
+      ],
+    );
+  }
+
+  private async newsEditorial(event: IntegrationEventJob): Promise<void> {
+    const payload = event.payload as Record<string, unknown> | null;
+    // Pre-15-2 facts have no immutable decision/recipient snapshot.
+    if (
+      payload &&
+      !Object.hasOwn(payload, "decisionId") &&
+      !Object.hasOwn(payload, "recipientIds")
+    )
+      return;
+    const ids = payload?.recipientIds;
+    if (
+      event.producer !== "dss.api.news" ||
+      event.category !== "integration" ||
+      event.eventVersion !== 1 ||
+      event.aggregateType !== "NewsArticle" ||
+      !UUID.test(event.eventId) ||
+      !UUID.test(String(event.aggregateId)) ||
+      !payload ||
+      payload.articleId !== event.aggregateId ||
+      !UUID.test(String(payload.authorId)) ||
+      !UUID.test(String(payload.decisionId)) ||
+      !["NEWS_REVIEWERS", "AUTHOR"].includes(String(payload.audience)) ||
+      typeof payload.action !== "string" ||
+      typeof payload.status !== "string" ||
+      (payload.action === "SUBMITTED") !==
+        (payload.audience === "NEWS_REVIEWERS") ||
+      !Array.isArray(ids) ||
+      ids.length > 500 ||
+      !ids.every((id) => typeof id === "string" && UUID.test(id)) ||
+      !UUID.test(String(event.actorId)) ||
+      !Number.isFinite(new Date(event.occurredAt).getTime())
+    )
+      throw new Error("Invalid News editorial notification fact");
+    if (ids.length === 0) return;
+    await this.pool.query(
+      `INSERT INTO "domain_notifications"
+         ("id", "recipientId", "eventId", "kind", "sourceType", "sourceId",
+          "actorId", "newsArticleId", "occurredAt")
+       SELECT gen_random_uuid(), recipient."id", $1::uuid, 'NEWS_EDITORIAL',
+              'NewsEditorialDecision', decision."id", decision."actorId",
+              article."id", $2::timestamptz AT TIME ZONE 'UTC'
+       FROM "news_editorial_decisions" decision
+       JOIN "news_articles" article ON article."id" = decision."articleId"
+       JOIN "users" recipient ON recipient."id" = ANY($3::text[])
+       WHERE decision."id" = $4 AND decision."articleId" = $5
+         AND decision."actorId" = $6 AND decision."action"::text = $7
+         AND article."authorId" = $8
+         AND recipient."status" = 'ACTIVE' AND recipient."id" <> decision."actorId"
+         AND ($9 = 'NEWS_REVIEWERS' OR recipient."id" = article."authorId")
+         AND NOT EXISTS (
+           SELECT 1 FROM "user_notification_preferences" preferences
+           WHERE preferences."userId" = recipient."id"
+             AND NOT ('PUBLISHING_REVIEW'::"NotificationCategory" = ANY(preferences."inAppCategories"))
+         )
+         AND NOT EXISTS (
+           SELECT 1 FROM "user_blocks" block
+           WHERE block."deletedAt" IS NULL
+             AND ((block."blockerId" = recipient."id" AND block."blockedId" = decision."actorId")
+               OR (block."blockerId" = decision."actorId" AND block."blockedId" = recipient."id"))
+         )
+       ON CONFLICT ("recipientId", "eventId", "kind") DO NOTHING`,
+      [
+        event.eventId,
+        event.occurredAt,
+        [...new Set(ids)],
+        payload.decisionId,
+        event.aggregateId,
+        event.actorId,
+        payload.action,
+        payload.authorId,
+        payload.audience,
+      ],
+    );
   }
 
   private async reputationChange(event: IntegrationEventJob): Promise<void> {
@@ -93,6 +295,8 @@ export class PostgresDomainNotificationProjector {
 
   private async commentMention(event: IntegrationEventJob): Promise<void> {
     const payload = event.payload as Record<string, unknown> | null;
+    // Earlier mention facts did not carry the activation generation.
+    if (payload && !Object.hasOwn(payload, "activatedAt")) return;
     const activatedAt = payload?.activatedAt;
     const retractedAt = payload?.retractedAt;
     if (

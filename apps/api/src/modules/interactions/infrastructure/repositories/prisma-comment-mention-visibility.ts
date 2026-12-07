@@ -1,7 +1,15 @@
+/**
+ * ===============================================================
+ * DSS Universe
+ * Module: Shared Comments persistence
+ * Purpose: Rechecks mention, comment and target access for inbox recipients.
+ * Boundary: InteractionTargets remains the owner of content authorization.
+ * ===============================================================
+ */
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '@api/core/database';
 import type { CommentMentionVisibility } from '../../contracts/comment-mention-visibility.contract';
-import { InteractionTargetsService } from './interaction-targets.service';
+import { InteractionTargetsService } from '../../application/services/interaction-targets.service';
 
 @Injectable()
 export class CommentMentionVisibilityService implements CommentMentionVisibility {
