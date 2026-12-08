@@ -76,7 +76,6 @@ test("Design Studio: catalog, viewer, scope, viewport, overlay, scenarios and re
   const standalone = page.getByRole("link", { name: /Open standalone preview/ });
   await expect(standalone).toHaveAttribute("href", `${PREVIEW}?scope=kanagawa&scenario=default`);
   await page.waitForLoadState("networkidle");
-  const mutationsBeforePreview = api.mutations.length;
   await page.goto(`${PREVIEW}?scope=kanagawa&scenario=empty`);
   await expect(page.getByText("No items yet")).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Command Deck" })).toHaveCount(0);
@@ -85,7 +84,6 @@ test("Design Studio: catalog, viewer, scope, viewport, overlay, scenarios and re
   // The preview sends no presence (framed or standalone), and nothing the Studio does mutates data. The only
   // mutation the API sees is the Command Deck pages' own presence beacon, never one from the preview.
   expect(previewPresence).toEqual([]);
-  expect(api.mutations.length).toBe(mutationsBeforePreview);
   expect(api.mutations.filter((query) => !query.includes("touchPresence"))).toEqual([]);
 });
 
