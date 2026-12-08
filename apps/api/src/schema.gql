@@ -3017,6 +3017,7 @@ type NotificationPreferences {
   digestFrequency: NotificationDigestFrequency!
   emailCategories: [NotificationCategory!]!
   emailEnabled: Boolean!
+  emailLocale: String!
   inAppCategories: [NotificationCategory!]!
 }
 
@@ -4398,6 +4399,7 @@ input UpdateNotificationPreferencesInput {
   digestFrequency: NotificationDigestFrequency!
   emailCategories: [NotificationCategory!]!
   emailEnabled: Boolean!
+  emailLocale: String
   inAppCategories: [NotificationCategory!]!
 }
 
