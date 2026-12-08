@@ -36,6 +36,12 @@ class UnifiedNotificationModel {
   @Field(() => Date) at!: Date;
   @Field(() => Date, { nullable: true }) readAt!: Date | null;
   @Field(() => ID, { nullable: true }) postId!: string | null;
+  @Field(() => ID, { nullable: true }) commentId!: string | null;
+  @Field(() => ID, { nullable: true }) interactionTargetId!: string | null;
+  @Field(() => ID, { nullable: true }) reputationEntryId!: string | null;
+  @Field(() => ID, { nullable: true }) newsArticleId!: string | null;
+  @Field(() => ID, { nullable: true }) newsDecisionId!: string | null;
+  @Field(() => ID, { nullable: true }) forumTopicId!: string | null;
   @Field(() => ID, { nullable: true }) pageId!: string | null;
   @Field(() => ID, { nullable: true }) revisionId!: string | null;
   @Field(() => ID, { nullable: true }) actorId!: string | null;

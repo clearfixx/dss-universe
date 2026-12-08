@@ -13,6 +13,10 @@
  */
 
 export { InteractionsModule } from './interactions.module';
+export {
+  COMMENT_MENTION_VISIBILITY,
+  type CommentMentionVisibility,
+} from './contracts/comment-mention-visibility.contract';
 export type { InteractionViewer } from './domain/types/interaction-viewer.type';
 export {
   COMMENT_WRITE_TRANSACTION,

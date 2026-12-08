@@ -56,6 +56,10 @@ export type {
   SaveNewsDraft,
 } from './domain/types/news-article.type';
 export { NewsModule } from './news.module';
+export {
+  NEWS_EDITORIAL_VISIBILITY,
+  type NewsEditorialVisibility,
+} from './contracts/news-editorial-visibility.contract';
 export { NewsPublicationCountModule } from './news-publication-count.module';
 export {
   NEWS_PUBLICATION_COUNT,

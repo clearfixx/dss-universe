@@ -6,7 +6,7 @@
  * 📄 File: apps/api/src/modules/notifications/infrastructure/prisma-unified-inbox-source.ts
  *
  * 🎯 Purpose:
- * Keyset scan of the four existing notification tables. Their writes and
+ * Keyset scan of existing inbox tables and the Phase 15 recipient projection. Their writes and
  * source-specific read APIs remain intact during the Phase 15 migration.
  *
  * 🚀 Build. Share. Grow.
@@ -52,76 +52,179 @@ export class PrismaUnifiedInboxSource implements UnifiedInboxSource {
     limit: number,
   ): Promise<UnifiedInboxRow[]> {
     const take = Math.min(100, Math.max(1, Math.trunc(limit)));
-    const [mentions, researchMentions, reviews, subscriptions] =
-      await Promise.all([
-        this.prisma.mentionNotification.findMany({
-          where: {
-            recipientId,
-            sourceType: 'ForumPost',
-            retractedAt: null,
-            ...boundary('createdAt', 'FORUM_MENTION', before),
-          },
-          orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-          take,
-          select: {
-            id: true,
-            sourceId: true,
-            actorId: true,
-            createdAt: true,
-            readAt: true,
-          },
-        }),
-        this.prisma.researchMentionNotification.findMany({
-          where: {
-            recipientId,
-            ...boundary('occurredAt', 'RESEARCH_MENTION', before),
-          },
-          orderBy: [{ occurredAt: 'desc' }, { id: 'desc' }],
-          take,
-          select: {
-            id: true,
-            pageId: true,
-            factId: true,
-            sourceRevisionId: true,
-            actorId: true,
-            occurredAt: true,
-            readAt: true,
-          },
-        }),
-        this.prisma.researchReviewNotification.findMany({
-          where: {
-            recipientId,
-            ...boundary('occurredAt', 'RESEARCH_REVIEW', before),
-          },
-          orderBy: [{ occurredAt: 'desc' }, { id: 'desc' }],
-          take,
-          select: {
-            id: true,
-            pageId: true,
-            revisionId: true,
-            actorId: true,
-            kind: true,
-            occurredAt: true,
-            readAt: true,
-          },
-        }),
-        this.prisma.researchSubscriptionNotification.findMany({
-          where: {
-            recipientId,
-            retractedAt: null,
-            ...boundary('occurredAt', 'RESEARCH_SUBSCRIPTION', before),
-          },
-          orderBy: [{ occurredAt: 'desc' }, { id: 'desc' }],
-          take,
-          select: {
-            id: true,
-            pageId: true,
-            factId: true,
-            occurredAt: true,
-            readAt: true,
-          },
-        }),
-      ]);
+    const [
+      mentions,
+      researchMentions,
+      reviews,
+      subscriptions,
+      forumSubscriptions,
+      commentMentions,
+      reputationChanges,
+      newsEditorial,
+      forumNewsLinks,
+    ] = await Promise.all([
+      this.prisma.mentionNotification.findMany({
+        where: {
+          recipientId,
+          sourceType: 'ForumPost',
+          retractedAt: null,
+          ...boundary('createdAt', 'FORUM_MENTION', before),
+        },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        take,
+        select: {
+          id: true,
+          sourceId: true,
+          actorId: true,
+          createdAt: true,
+          readAt: true,
+        },
+      }),
+      this.prisma.researchMentionNotification.findMany({
+        where: {
+          recipientId,
+          ...boundary('occurredAt', 'RESEARCH_MENTION', before),
+        },
+        orderBy: [{ occurredAt: 'desc' }, { id: 'desc' }],
+        take,
+        select: {
+          id: true,
+          pageId: true,
+          factId: true,
+          sourceRevisionId: true,
+          actorId: true,
+          occurredAt: true,
+          readAt: true,
+        },
+      }),
+      this.prisma.researchReviewNotification.findMany({
+        where: {
+          recipientId,
+          ...boundary('occurredAt', 'RESEARCH_REVIEW', before),
+        },
+        orderBy: [{ occurredAt: 'desc' }, { id: 'desc' }],
+        take,
+        select: {
+          id: true,
+          pageId: true,
+          revisionId: true,
+          actorId: true,
+          kind: true,
+          occurredAt: true,
+          readAt: true,
+        },
+      }),
+      this.prisma.researchSubscriptionNotification.findMany({
+        where: {
+          recipientId,
+          retractedAt: null,
+          ...boundary('occurredAt', 'RESEARCH_SUBSCRIPTION', before),
+        },
+        orderBy: [{ occurredAt: 'desc' }, { id: 'desc' }],
+        take,
+        select: {
+          id: true,
+          pageId: true,
+          factId: true,
+          occurredAt: true,
+          readAt: true,
+        },
+      }),
+      this.prisma.domainNotification.findMany({
+        where: {
+          recipientId,
+          kind: 'FORUM_SUBSCRIPTION',
+          retractedAt: null,
+          ...boundary('occurredAt', 'FORUM_SUBSCRIPTION', before),
+        },
+        orderBy: [{ occurredAt: 'desc' }, { id: 'desc' }],
+        take,
+        select: {
+          id: true,
+          sourceId: true,
+          actorId: true,
+          occurredAt: true,
+          readAt: true,
+        },
+      }),
+      this.prisma.domainNotification.findMany({
+        where: {
+          recipientId,
+          kind: 'COMMENT_MENTION',
+          sourceType: 'Mention',
+          retractedAt: null,
+          ...boundary('occurredAt', 'COMMENT_MENTION', before),
+        },
+        orderBy: [{ occurredAt: 'desc' }, { id: 'desc' }],
+        take,
+        select: {
+          id: true,
+          sourceId: true,
+          actorId: true,
+          commentId: true,
+          interactionTargetId: true,
+          occurredAt: true,
+          readAt: true,
+        },
+      }),
+      this.prisma.domainNotification.findMany({
+        where: {
+          recipientId,
+          kind: 'REPUTATION_CHANGE',
+          sourceType: 'ReputationEntry',
+          retractedAt: null,
+          ...boundary('occurredAt', 'REPUTATION_CHANGE', before),
+        },
+        orderBy: [{ occurredAt: 'desc' }, { id: 'desc' }],
+        take,
+        select: {
+          id: true,
+          sourceId: true,
+          actorId: true,
+          occurredAt: true,
+          readAt: true,
+        },
+      }),
+      this.prisma.domainNotification.findMany({
+        where: {
+          recipientId,
+          kind: 'NEWS_EDITORIAL',
+          sourceType: 'NewsEditorialDecision',
+          retractedAt: null,
+          ...boundary('occurredAt', 'NEWS_EDITORIAL', before),
+        },
+        orderBy: [{ occurredAt: 'desc' }, { id: 'desc' }],
+        take,
+        select: {
+          id: true,
+          sourceId: true,
+          newsArticleId: true,
+          actorId: true,
+          occurredAt: true,
+          readAt: true,
+        },
+      }),
+      this.prisma.domainNotification.findMany({
+        where: {
+          recipientId,
+          kind: 'FORUM_NEWS_LINK',
+          sourceType: 'ForumTopic',
+          retractedAt: null,
+          ...boundary('occurredAt', 'FORUM_NEWS_LINK', before),
+        },
+        orderBy: [{ occurredAt: 'desc' }, { id: 'desc' }],
+        take,
+        select: {
+          id: true,
+          sourceId: true,
+          newsArticleId: true,
+          sourceActivatedAt: true,
+          actorId: true,
+          occurredAt: true,
+          readAt: true,
+        },
+      }),
+    ]);
     const rows: UnifiedInboxRow[] = [
       ...mentions.map((row) => ({
         id: row.id,
@@ -171,6 +274,74 @@ export class PrismaUnifiedInboxSource implements UnifiedInboxSource {
         actorId: null,
         reviewKind: null,
       })),
+      ...forumSubscriptions.map((row) => ({
+        id: row.id,
+        kind: 'FORUM_SUBSCRIPTION' as const,
+        at: row.occurredAt,
+        readAt: row.readAt,
+        postId: row.sourceId,
+        pageId: null,
+        factId: null,
+        revisionId: null,
+        actorId: row.actorId,
+        reviewKind: null,
+      })),
+      ...commentMentions.map((row) => ({
+        id: row.id,
+        kind: 'COMMENT_MENTION' as const,
+        at: row.occurredAt,
+        readAt: row.readAt,
+        postId: null,
+        pageId: null,
+        factId: row.sourceId,
+        revisionId: null,
+        actorId: row.actorId,
+        reviewKind: null,
+        commentId: row.commentId,
+        interactionTargetId: row.interactionTargetId,
+      })),
+      ...reputationChanges.map((row) => ({
+        id: row.id,
+        kind: 'REPUTATION_CHANGE' as const,
+        at: row.occurredAt,
+        readAt: row.readAt,
+        postId: null,
+        pageId: null,
+        factId: null,
+        revisionId: null,
+        actorId: row.actorId,
+        reviewKind: null,
+        reputationEntryId: row.sourceId,
+      })),
+      ...newsEditorial.map((row) => ({
+        id: row.id,
+        kind: 'NEWS_EDITORIAL' as const,
+        at: row.occurredAt,
+        readAt: row.readAt,
+        postId: null,
+        pageId: null,
+        factId: null,
+        revisionId: null,
+        actorId: row.actorId,
+        reviewKind: null,
+        newsArticleId: row.newsArticleId,
+        newsDecisionId: row.sourceId,
+      })),
+      ...forumNewsLinks.map((row) => ({
+        id: row.id,
+        kind: 'FORUM_NEWS_LINK' as const,
+        at: row.occurredAt,
+        readAt: row.readAt,
+        postId: null,
+        pageId: null,
+        factId: null,
+        revisionId: null,
+        actorId: row.actorId,
+        reviewKind: null,
+        newsArticleId: row.newsArticleId,
+        forumTopicId: row.sourceId,
+        sourceActivatedAt: row.sourceActivatedAt,
+      })),
     ];
     return rows.sort(newestFirst).slice(0, take);
   }
@@ -187,6 +358,36 @@ export class PrismaUnifiedInboxSource implements UnifiedInboxSource {
       case 'FORUM_MENTION':
         await this.prisma.mentionNotification.updateMany({
           where: { ...where, retractedAt: null, sourceType: 'ForumPost' },
+          data,
+        });
+        return;
+      case 'FORUM_SUBSCRIPTION':
+        await this.prisma.domainNotification.updateMany({
+          where: { ...where, retractedAt: null, kind: 'FORUM_SUBSCRIPTION' },
+          data,
+        });
+        return;
+      case 'COMMENT_MENTION':
+        await this.prisma.domainNotification.updateMany({
+          where: { ...where, retractedAt: null, kind: 'COMMENT_MENTION' },
+          data,
+        });
+        return;
+      case 'REPUTATION_CHANGE':
+        await this.prisma.domainNotification.updateMany({
+          where: { ...where, retractedAt: null, kind: 'REPUTATION_CHANGE' },
+          data,
+        });
+        return;
+      case 'NEWS_EDITORIAL':
+        await this.prisma.domainNotification.updateMany({
+          where: { ...where, retractedAt: null, kind: 'NEWS_EDITORIAL' },
+          data,
+        });
+        return;
+      case 'FORUM_NEWS_LINK':
+        await this.prisma.domainNotification.updateMany({
+          where: { ...where, retractedAt: null, kind: 'FORUM_NEWS_LINK' },
           data,
         });
         return;

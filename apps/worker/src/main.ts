@@ -52,6 +52,7 @@ import { PostgresActivityProjector } from "./postgres-activity.projector.js";
 import { PostgresResearchSubscriptionProjector } from "./postgres-research-subscription.projector.js";
 import { PostgresResearchReviewProjector } from "./postgres-research-review.projector.js";
 import { PostgresResearchMentionProjector } from "./postgres-research-mention.projector.js";
+import { PostgresDomainNotificationProjector } from "./postgres-domain-notification.projector.js";
 
 validateWorkerEnvironment(process.env);
 
@@ -158,6 +159,7 @@ const researchSubscriptionProjector = new PostgresResearchSubscriptionProjector(
 );
 const researchReviewProjector = new PostgresResearchReviewProjector(pool);
 const researchMentionProjector = new PostgresResearchMentionProjector(pool);
+const domainNotificationProjector = new PostgresDomainNotificationProjector(pool);
 const worker = new Worker<IntegrationEventJob>(
   DSS_QUEUE_NAMES.INTEGRATION_EVENTS,
   createIntegrationEventProcessor(
@@ -167,6 +169,7 @@ const worker = new Worker<IntegrationEventJob>(
       await researchSubscriptionProjector.project(event);
       await researchReviewProjector.project(event);
       await researchMentionProjector.project(event);
+      await domainNotificationProjector.project(event);
     },
     INTEGRATION_EVENT_CONSUMER_NAME,
   ),

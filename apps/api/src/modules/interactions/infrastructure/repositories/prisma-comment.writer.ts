@@ -291,6 +291,8 @@ export class PrismaCommentWriter {
       commentId: string;
       actorId: string;
       recipientId: string;
+      activatedAt: Date;
+      retractedAt: Date | null;
     },
     transitionActorId: string,
     action: 'created' | 'retracted',
@@ -322,6 +324,8 @@ export class PrismaCommentWriter {
           interactionTargetId: mention.interactionTargetId,
           actorId: mention.actorId,
           recipientId: mention.recipientId,
+          activatedAt: mention.activatedAt.toISOString(),
+          retractedAt: mention.retractedAt?.toISOString() ?? null,
         },
       }),
     );

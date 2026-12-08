@@ -445,6 +445,7 @@ model User {
   wallPosts               UserWallPost[]               @relation("ProfileWallOwner")
   authoredWallPosts       UserWallPost[]               @relation("ProfileWallAuthor")
   notificationPreferences UserNotificationPreferences?
+  domainNotifications     DomainNotification[]
   reputationGiven         ReputationEntry[]            @relation("ReputationActor")
   reputationReceived      ReputationEntry[]            @relation("ReputationRecipient")
   communityPointEntries   CommunityPointEntry[]        @relation("CommunityPointRecipient")
@@ -1272,6 +1273,32 @@ model ResearchMentionNotification {
   @@unique([recipientId, factId])
   @@index([recipientId, occurredAt, id], map: "research_mention_notifications_recipient_window_idx")
   @@map("research_mention_notifications")
+}
+
+/// Phase 15 recipient projection for new integration-event notification kinds.
+model DomainNotification {
+  id          String    @id @default(uuid()) @db.Uuid
+  recipientId String
+  eventId     String    @db.Uuid
+  kind        String
+  sourceType  String
+  sourceId    String
+  actorId     String?
+  commentId   String?
+  interactionTargetId String?
+  newsArticleId String?
+  sourceActivatedAt DateTime?
+  occurredAt  DateTime
+  createdAt   DateTime  @default(now())
+  readAt      DateTime?
+  retractedAt DateTime?
+
+  recipient User @relation(fields: [recipientId], references: [id], onDelete: Cascade)
+
+  @@unique([recipientId, eventId, kind], map: "domain_notifications_recipient_event_kind_key")
+  @@index([recipientId, retractedAt, occurredAt, id], map: "domain_notifications_recipient_window_idx")
+  @@index([kind, sourceType, sourceId, retractedAt], map: "domain_notifications_source_idx")
+  @@map("domain_notifications")
 }
 
 model ResearchPageAudienceGroup {

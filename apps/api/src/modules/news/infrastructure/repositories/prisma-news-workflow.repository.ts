@@ -144,30 +144,79 @@ export class PrismaNewsWorkflowRepository implements NewsWorkflowRepository {
           payload,
         }),
       );
-      await this.outbox.append(
-        transaction,
-        createEventEnvelope({
-          name: 'notifications.news.editorial-status.v1',
-          version: 1,
-          category: 'integration',
-          producer: PRODUCER,
-          actorId: input.actorId,
-          aggregate: { type: OWNER_TYPE, id: input.articleId },
-          payload: {
-            articleId: input.articleId,
-            authorId: integration.authorId,
-            recipientId:
-              input.action === 'SUBMITTED' ? null : integration.authorId,
-            audience:
-              input.action === 'SUBMITTED' ? 'NEWS_REVIEWERS' : 'AUTHOR',
-            status: input.nextStatus,
-            action: input.action,
-            language: integration.language,
-            slug: integration.slug,
-            title: integration.title,
-          },
-        }),
-      );
+      const audience =
+        input.action === 'SUBMITTED' ? 'NEWS_REVIEWERS' : 'AUTHOR';
+      const emitNotification = async (recipientIds: string[]) =>
+        this.outbox.append(
+          transaction,
+          createEventEnvelope({
+            name: 'notifications.news.editorial-status.v1',
+            version: 1,
+            category: 'integration',
+            producer: PRODUCER,
+            actorId: input.actorId,
+            aggregate: { type: OWNER_TYPE, id: input.articleId },
+            payload: {
+              articleId: input.articleId,
+              authorId: integration.authorId,
+              decisionId: decision.id,
+              recipientIds,
+              audience,
+              status: input.nextStatus,
+              action: input.action,
+              language: integration.language,
+              slug: integration.slug,
+              title: integration.title,
+            },
+          }),
+        );
+      if (audience === 'AUTHOR') {
+        await emitNotification(
+          integration.authorId === input.actorId ? [] : [integration.authorId],
+        );
+      } else {
+        let after = '';
+        for (;;) {
+          const reviewers = await transaction.user.findMany({
+            where: {
+              id: { gt: after, not: input.actorId },
+              status: 'ACTIVE',
+              OR: [
+                {
+                  directPermissions: {
+                    some: {
+                      permission: {
+                        key: { in: ['news.review', 'news.publish'] },
+                      },
+                    },
+                  },
+                },
+                {
+                  roles: {
+                    some: {
+                      role: {
+                        permissions: {
+                          some: {
+                            permission: {
+                              key: { in: ['news.review', 'news.publish'] },
+                            },
+                          },
+                        },
+                      },
+                    },
+                  },
+                },
+              ],
+            },
+            orderBy: { id: 'asc' },
+            select: { id: true },
+            take: 500,
+          });
+          await emitNotification(reviewers.map(({ id }) => id));
+          if (reviewers.length < 500) break;
+          after = reviewers[reviewers.length - 1].id;
+        }
+      }
       return { article: this.toDomain(article), decision };
     });
   }

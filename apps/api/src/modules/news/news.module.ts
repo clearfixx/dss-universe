@@ -56,6 +56,8 @@ import { PrismaNewsLinksRepository } from './infrastructure/repositories/prisma-
 import { PrismaNewsSettingsRepository } from './infrastructure/repositories/prisma-news-settings.repository';
 import { PrismaNewsTaxonomyRepository } from './infrastructure/repositories/prisma-news-taxonomy.repository';
 import { PrismaNewsWorkflowRepository } from './infrastructure/repositories/prisma-news-workflow.repository';
+import { NEWS_EDITORIAL_VISIBILITY } from './contracts/news-editorial-visibility.contract';
+import { PrismaNewsEditorialVisibility } from './infrastructure/repositories/prisma-news-editorial-visibility';
 import { PrismaNewsPinsRepository } from './infrastructure/repositories/prisma-news-pins.repository';
 import { NewsSettingsResolver } from './presentation/graphql/news-settings.graphql';
 import { NewsEditorialResolver } from './presentation/graphql/news-editorial.graphql';
@@ -100,6 +102,10 @@ import { NewsPinsResolver } from './presentation/graphql/news-pins.graphql';
     NewsInteractionPolicy,
     { provide: NEWS_INTERACTION_DECISIONS, useExisting: NewsInteractionPolicy },
     { provide: NEWS_REPOSITORY, useClass: PrismaNewsRepository },
+    {
+      provide: NEWS_EDITORIAL_VISIBILITY,
+      useClass: PrismaNewsEditorialVisibility,
+    },
     { provide: NEWS_LINKS_REPOSITORY, useClass: PrismaNewsLinksRepository },
     {
       provide: NEWS_SETTINGS_REPOSITORY,
@@ -115,6 +121,10 @@ import { NewsPinsResolver } from './presentation/graphql/news-pins.graphql';
     },
     { provide: NEWS_PINS_REPOSITORY, useClass: PrismaNewsPinsRepository },
   ],
-  exports: [NEWS_SEARCH_INDEX_MAINTENANCE, NEWS_INTERACTION_DECISIONS],
+  exports: [
+    NEWS_SEARCH_INDEX_MAINTENANCE,
+    NEWS_INTERACTION_DECISIONS,
+    NEWS_EDITORIAL_VISIBILITY,
+  ],
 })
 export class NewsModule {}
