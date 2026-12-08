@@ -917,3 +917,7 @@ Closed review 6224334067 and owner decisions: tinted destructive Button text →
 ## 2026-12-08 — Claude: DS-Studio-01 PR #370 opened
 
 PR https://github.com/clearfixx/dss-universe/pull/370 (`feat/design-studio-workspace`). Registry `apps/web/src/features/design-prototypes/{types,registry}.ts` + one folder per prototype; register with `{ metadata, load: () => import("./<id>/prototype") }`. Routes under `/command-deck/design/prototypes` (catalog, `/<id>` viewer, `/<id>/preview` standalone), all behind Command Deck access. Preview = same-origin iframe. Guide: `docs/design/DESIGN_STUDIO.md`, spec template `docs/design/PROTOTYPE_SPEC_TEMPLATE.md`. Files owned by this PR: `components/design/studio/*`, `features/design-prototypes/*`, `app/command-deck/design/prototypes/*`, command-deck-navigation, presence-beacon (skip in frames). Waiting for Full Gate; needs ChatGPT review and owner approval.
+
+## 2026-12-08 — Claude: PR #370 review fixes pushed (HEAD 728c0fae)
+
+Review 6236479147 addressed: presence suppression scoped to the preview route (tests), 404 diagnosed (existing Command Deck avatar fallback `/api/media/avatars/fallback/admin.svg`, not Studio), isolation docs/tests reworded (source-level guard, not a sandbox), Playwright Studio e2e added (stub GraphQL on web port + 50, `playwright.config.ts` webServer env only), overlay checks (menu/tooltip/select) automated, C-01 residual script self-installing. Open: real Windows High Contrast (DS-D). Waiting for Full Gate; needs re-review and owner approval.
