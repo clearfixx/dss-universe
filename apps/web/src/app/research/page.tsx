@@ -9,6 +9,8 @@ import { loadSessionViewer } from "@/features/auth/session-data";
 import {
   loadResearchCatalog,
   loadResearchSearch,
+  RESEARCH_CATALOG_PAGE_SIZE,
+  RESEARCH_SEARCH_PAGE_SIZE,
 } from "@/features/research/research-data";
 
 export const metadata: Metadata = {
@@ -36,8 +38,8 @@ export default async function ResearchCatalogPage({ searchParams }: Props) {
   const catalog = !term
     ? (result as Awaited<ReturnType<typeof loadResearchCatalog>>)
     : null;
-  const items = term ? (search?.items ?? []) : (catalog?.researchSitemap ?? []);
-  const nextAfter = catalog?.researchSitemap.at(-1)?.id;
+  const items = term ? (search?.items ?? []) : (catalog?.researchCatalog ?? []);
+  const nextAfter = catalog?.researchCatalog.at(-1)?.id;
 
   return (
     <DssApplicationShell
@@ -151,7 +153,9 @@ export default async function ResearchCatalogPage({ searchParams }: Props) {
                 : "Опублікованих статей поки немає."}
             </p>
           )}
-          {term && search && currentPage * 20 < search.total ? (
+          {term &&
+          search &&
+          currentPage * RESEARCH_SEARCH_PAGE_SIZE < search.total ? (
             <Link
               href={`/research?q=${encodeURIComponent(term)}&page=${currentPage + 1}`}
               className="mt-5 inline-block text-cyan-300 hover:underline"
@@ -159,7 +163,7 @@ export default async function ResearchCatalogPage({ searchParams }: Props) {
               Наступна сторінка
             </Link>
           ) : null}
-          {!term && items.length === 50 && nextAfter ? (
+          {!term && items.length === RESEARCH_CATALOG_PAGE_SIZE && nextAfter ? (
             <Link
               href={`/research?after=${encodeURIComponent(nextAfter)}`}
               className="mt-5 inline-block text-cyan-300 hover:underline"

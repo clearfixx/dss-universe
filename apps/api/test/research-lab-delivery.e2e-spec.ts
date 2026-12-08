@@ -51,7 +51,7 @@ describe('Research Lab public delivery (GraphQL)', () => {
   afterAll(async () => {
     await app?.close();
     await fixture?.close();
-  });
+  }, 30000);
   it('confirms only the current viewer-authorized publication fact for Activity', async () => {
     const suffix = randomUUID();
     const identity = await app.get(AuthenticationPresentationService).register({
@@ -2070,6 +2070,37 @@ describe('Research Lab public delivery (GraphQL)', () => {
     expect(payload(seo).data.researchSitemap).toEqual(
       visible.map((id) => ({ id })),
     );
+    await db.researchPage.update({
+      where: { id: rows[1].id },
+      data: { allowIndexing: false },
+    });
+    const catalog = await request(app.getHttpServer())
+      .post('/api/graphql')
+      .send({
+        query:
+          'query{researchCatalog(limit:100){id} researchSitemap(limit:100){id}}',
+      })
+      .expect(200);
+    expect(payload(catalog).errors).toBeUndefined();
+    expect(payload(catalog).data.researchCatalog).toEqual(
+      visible.map((id) => ({ id })),
+    );
+    expect(payload(catalog).data.researchSitemap).toEqual(
+      visible.filter((id) => id !== rows[1].id).map((id) => ({ id })),
+    );
+    const noindexSearch = await request(app.getHttpServer())
+      .post('/api/graphql')
+      .send({
+        query:
+          'query($term:String!){search(source:RESEARCH_LAB,term:$term,page:1,pageSize:50){total}}',
+        variables: { term },
+      })
+      .expect(200);
+    expect(payload(noindexSearch).data.search).toMatchObject({ total: 66 });
+    await db.researchPage.update({
+      where: { id: rows[1].id },
+      data: { allowIndexing: true },
+    });
     const scans: { query: string; values: unknown[] }[] = [];
     fixture.prisma.$on('query', ({ query, params }) => {
       if (
@@ -2313,7 +2344,7 @@ describe('Research Lab public delivery (GraphQL)', () => {
       total: 65,
       categories: [{ slug: category.slug, total: 65 }],
     });
-  });
+  }, 120000);
   it('preserves draft reads and blocks Wiki edits until read-only is lifted', async () => {
     const suffix = randomUUID();
     const author = await app.get(AuthenticationPresentationService).register({

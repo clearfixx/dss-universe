@@ -1,11 +1,15 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { useState, useTransition } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import type { ResearchInteractionsQuery } from "@/gql/graphql";
+import type {
+  ResearchInteractionsQuery,
+  ResearchRepliesQuery,
+} from "@/gql/graphql";
 
 import { createResearchComment, setResearchVote } from "./research-actions";
 
@@ -13,28 +17,40 @@ export function ResearchInteractions({
   targetId,
   path,
   viewer,
+  allowComments,
+  allowRating,
   initial,
+  commentsPage,
+  selectedThread,
+  replies,
+  replyPage,
 }: {
   targetId: string;
   path: string;
   viewer: boolean;
+  allowComments: boolean;
+  allowRating: boolean;
   initial: ResearchInteractionsQuery;
+  commentsPage: number;
+  selectedThread: string | null;
+  replies: ResearchRepliesQuery["commentsForTarget"] | null;
+  replyPage: number;
 }) {
   const router = useRouter();
   const [body, setBody] = useState("");
-  const [reaction, setReaction] = useState(initial.reactionSummary);
+  const reaction = initial.reactionSummary;
   const [message, setMessage] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const vote = (kind: "UPVOTE" | "DOWNVOTE") =>
     startTransition(async () => {
       try {
-        const next = await setResearchVote(
+        await setResearchVote(
           targetId,
           reaction.viewerReaction === kind ? null : kind,
           path,
         );
-        if (next) setReaction(next);
         setMessage(null);
+        router.refresh();
       } catch (error) {
         setMessage(
           error instanceof Error ? error.message : "Оцінку не збережено.",
@@ -44,7 +60,12 @@ export function ResearchInteractions({
   const comment = () =>
     startTransition(async () => {
       try {
-        await createResearchComment(targetId, body, path);
+        await createResearchComment(
+          targetId,
+          body,
+          path,
+          selectedThread ?? undefined,
+        );
         setBody("");
         setMessage(null);
         router.refresh();
@@ -68,7 +89,7 @@ export function ResearchInteractions({
       <div className="flex items-center gap-2" aria-label="Оцінка статті">
         <Button
           variant="outline"
-          disabled={!viewer || pending}
+          disabled={!viewer || !allowRating || pending}
           onClick={() => vote("UPVOTE")}
           aria-pressed={reaction.viewerReaction === "UPVOTE"}
         >
@@ -82,7 +103,7 @@ export function ResearchInteractions({
         </span>
         <Button
           variant="outline"
-          disabled={!viewer || pending}
+          disabled={!viewer || !allowRating || pending}
           onClick={() => vote("DOWNVOTE")}
           aria-pressed={reaction.viewerReaction === "DOWNVOTE"}
         >
@@ -94,22 +115,87 @@ export function ResearchInteractions({
           {initial.commentsForTarget.items.map((item) => (
             <li key={item.id} className="rounded-xl border border-white/10 p-4">
               <p className="text-xs text-slate-500">
-                Учасник {String(item.authorId).slice(0, 8)} ·{" "}
+                {item.authorUsername} ·{" "}
                 {new Date(String(item.createdAt)).toLocaleDateString("uk-UA")}
               </p>
               <p className="mt-2 whitespace-pre-wrap text-slate-200">
                 {item.isDeleted ? "Коментар видалено." : item.body}
               </p>
+              <Link
+                href={`${path}?commentsPage=${commentsPage}&thread=${encodeURIComponent(item.id)}`}
+                className="mt-2 inline-block text-sm text-cyan-300 hover:underline"
+              >
+                {selectedThread === item.id
+                  ? "Показано відповіді"
+                  : "Переглянути відповіді"}
+              </Link>
+              {selectedThread === item.id && replies ? (
+                <div className="mt-4 space-y-3 border-l border-white/15 pl-4">
+                  {replies.items.length ? (
+                    replies.items.map((reply) => (
+                      <div
+                        key={reply.id}
+                        className="rounded-lg border border-white/10 p-3"
+                      >
+                        <p className="text-xs text-slate-400">
+                          {reply.authorUsername} ·{" "}
+                          {new Date(String(reply.createdAt)).toLocaleDateString(
+                            "uk-UA",
+                          )}
+                        </p>
+                        <p className="mt-2 whitespace-pre-wrap">
+                          {reply.isDeleted ? "Коментар видалено." : reply.body}
+                        </p>
+                      </div>
+                    ))
+                  ) : (
+                    <p className="text-sm text-slate-400">
+                      Відповідей ще немає.
+                    </p>
+                  )}
+                  {replyPage > 1 ? (
+                    <Link
+                      href={`${path}?commentsPage=${commentsPage}&thread=${encodeURIComponent(item.id)}&replyPage=${replyPage - 1}`}
+                      className="text-sm text-cyan-300"
+                    >
+                      Попередні відповіді
+                    </Link>
+                  ) : null}
+                  {replyPage < replies.totalPages ? (
+                    <Link
+                      href={`${path}?commentsPage=${commentsPage}&thread=${encodeURIComponent(item.id)}&replyPage=${replyPage + 1}`}
+                      className="ml-4 text-sm text-cyan-300"
+                    >
+                      Наступні відповіді
+                    </Link>
+                  ) : null}
+                </div>
+              ) : null}
             </li>
           ))}
         </ul>
       ) : (
         <p className="text-sm text-slate-400">Коментарів поки немає.</p>
       )}
-      {viewer ? (
+      <nav
+        aria-label="Сторінки коментарів"
+        className="flex gap-4 text-sm text-cyan-300"
+      >
+        {commentsPage > 1 ? (
+          <Link href={`${path}?commentsPage=${commentsPage - 1}`}>
+            Попередні коментарі
+          </Link>
+        ) : null}
+        {commentsPage * 20 < initial.commentsForTarget.total ? (
+          <Link href={`${path}?commentsPage=${commentsPage + 1}`}>
+            Наступні коментарі
+          </Link>
+        ) : null}
+      </nav>
+      {viewer && allowComments ? (
         <div className="space-y-2">
           <label htmlFor="research-comment" className="text-sm font-medium">
-            Ваш коментар
+            {selectedThread ? "Ваша відповідь" : "Ваш коментар"}
           </label>
           <Textarea
             id="research-comment"
@@ -122,9 +208,13 @@ export function ResearchInteractions({
             Коментувати
           </Button>
         </div>
-      ) : (
+      ) : !viewer ? (
         <p className="text-sm text-slate-400">
           Увійдіть, щоб коментувати або оцінити статтю.
+        </p>
+      ) : (
+        <p className="text-sm text-slate-400">
+          Коментарі для цієї статті вимкнено.
         </p>
       )}
       {message ? (

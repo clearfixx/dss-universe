@@ -3,7 +3,7 @@ import type { MetadataRoute } from "next";
 import { loadPublishedStaticPageIndex } from "@/features/static-pages/static-page-data";
 import { siteConfig } from "@/config/site.config";
 import { loadPublicNewsCatalog } from "@/features/news/news-data";
-import { loadResearchCatalog } from "@/features/research/research-data";
+import { loadResearchSitemap, RESEARCH_CATALOG_PAGE_SIZE } from "@/features/research/research-data";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const staticEntries: MetadataRoute.Sitemap = [
@@ -40,15 +40,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   >();
   try {
     let after: string | undefined;
-    let batch: Awaited<
-      ReturnType<typeof loadResearchCatalog>
-    >["researchSitemap"];
+    let batch: Awaited<ReturnType<typeof loadResearchSitemap>>;
     do {
-      const result = await loadResearchCatalog(after);
-      batch = result.researchSitemap;
+      batch = await loadResearchSitemap(after);
       for (const page of batch) research.set(page.id, page);
       after = batch.at(-1)?.id;
-    } while (batch.length === 50 && after);
+    } while (batch.length === RESEARCH_CATALOG_PAGE_SIZE && after);
   } catch {
     // Research pages fail independently of static pages and News.
   }

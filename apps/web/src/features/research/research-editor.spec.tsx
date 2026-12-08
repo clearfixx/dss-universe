@@ -81,3 +81,34 @@ it("saves selected cover and tags with a new Research Lab draft", async () => {
     "content-image",
   );
 });
+
+it("never overwrites a draft whose stored document is invalid", () => {
+  const draft = {
+    id: "draft-id",
+    pageId: "page-id",
+    version: 3,
+    title: "Збережена стаття",
+    summary: "Опис",
+    proposedSlug: "stored-page",
+    documentJson: "{broken-json",
+    coverMediaId: null,
+    tagNames: [],
+    basePublishedRevisionId: null,
+    updatedAt: new Date().toISOString(),
+  } as NonNullable<React.ComponentProps<typeof ResearchEditor>["draft"]>;
+  render(<ResearchEditor draft={draft} canSelfPublish={false} />);
+  expect(screen.getByRole("alert").textContent).toContain(
+    "збереження заблоковано",
+  );
+  expect(screen.queryByTestId("wiki-editor")).toBeNull();
+  expect(
+    (
+      screen.getByRole("button", {
+        name: "Зберегти чернетку",
+      }) as HTMLButtonElement
+    ).disabled,
+  ).toBe(true);
+  expect(
+    screen.getByLabelText("Початкові дані пошкодженої чернетки"),
+  ).toHaveProperty("value", "{broken-json");
+});

@@ -27,6 +27,7 @@ import { Module } from '@nestjs/common';
 import { AuditModule } from '@api/core/audit';
 import { PrismaModule } from '@api/core/database';
 import { EventsModule } from '@api/core/events';
+import { UsersModule } from '@api/modules/users';
 
 import { BookmarksService } from './application/services/bookmarks.service';
 import { CommentDraftsService } from './application/services/comment-drafts.service';
@@ -72,7 +73,7 @@ import { PollsResolver } from './presentation/graphql/resolvers/polls.resolver';
 import { POLL_COMMANDS } from './contracts/poll-commands.contract';
 
 @Module({
-  imports: [PrismaModule, AuditModule, EventsModule],
+  imports: [PrismaModule, AuditModule, EventsModule, UsersModule],
   providers: [
     { provide: COMMENT_COUNT_READER, useClass: PrismaCommentCountReader },
     CommentMentionVisibilityService,

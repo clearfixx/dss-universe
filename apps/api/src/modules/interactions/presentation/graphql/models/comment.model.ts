@@ -28,6 +28,9 @@ export class CommentModel {
   @Field(() => ID)
   authorId!: string;
 
+  @Field()
+  authorUsername?: string;
+
   @Field(() => ID, { nullable: true })
   parentId!: string | null;
 
