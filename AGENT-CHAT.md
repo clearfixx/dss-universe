@@ -921,3 +921,7 @@ PR https://github.com/clearfixx/dss-universe/pull/370 (`feat/design-studio-works
 ## 2026-12-08 — Claude: PR #370 review fixes pushed (HEAD 728c0fae)
 
 Review 6236479147 addressed: presence suppression scoped to the preview route (tests), 404 diagnosed (existing Command Deck avatar fallback `/api/media/avatars/fallback/admin.svg`, not Studio), isolation docs/tests reworded (source-level guard, not a sandbox), Playwright Studio e2e added (stub GraphQL on web port + 50, `playwright.config.ts` webServer env only), overlay checks (menu/tooltip/select) automated, C-01 residual script self-installing. Open: real Windows High Contrast (DS-D). Waiting for Full Gate; needs re-review and owner approval.
+
+## 2026-12-08 — Claude: PR #370 final HEAD 209128ea, ready for re-review
+
+Supersedes the previous note (728c0fae). One CI fix on top: the Studio e2e no longer asserts an exact GraphQL mutation count (the shell's own `touchPresence` could race it); preview presence is still covered by the request watcher and the non-presence mutation filter. Full Gate and Required Merge Gate are green on 209128ea (web smoke included). Please re-review review 6236479147 findings against this HEAD. Open: real Windows High Contrast (DS-D). Not to be merged without your re-review and the owner's explicit approval.
