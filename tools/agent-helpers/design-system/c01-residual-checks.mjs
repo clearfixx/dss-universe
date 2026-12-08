@@ -4,10 +4,13 @@
 //   node tools/agent-helpers/design-system/c01-residual-checks.mjs [baseUrl=http://localhost:3100] [outDir=.]
 // The script copies the harness pages from ./color-harness into two TEMPORARY, unprotected dev routes
 // (apps/web/src/app/ds-color-harness and ds-avatar-harness), runs the checks against them and ALWAYS removes them
-// again, also on failure. It refuses non-local base URLs. Never commit or deploy those routes.
-import { copyFileSync, mkdirSync, rmSync } from "node:fs";
+// again, also on failure. If either route directory already exists it stops without touching anything. Foreign
+// files that appear in those directories are never deleted (see temp-routes.mjs). It refuses non-local base URLs.
+// Never commit or deploy those routes.
+import { mkdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
+import { createTempRoutes, withTempRoutes } from "./temp-routes.mjs";
 
 const base = process.argv[2] ?? "http://localhost:3100";
 const outDir = process.argv[3] ?? ".";
@@ -22,11 +25,7 @@ const routes = [
 const require = createRequire(new URL("../../../apps/web/package.json", import.meta.url));
 const { chromium } = require("@playwright/test");
 mkdirSync(outDir, { recursive: true });
-
-for (const [name, source] of routes) {
-  mkdirSync(`${appDir}${name}`, { recursive: true });
-  copyFileSync(source, `${appDir}${name}/page.tsx`);
-}
+const temp = createTempRoutes(appDir, routes);
 // The dev server notices new route files asynchronously: wait until both answer 200 (first hit also compiles them).
 async function waitForRoutes() {
   const deadline = Date.now() + 120_000;
@@ -38,8 +37,7 @@ async function waitForRoutes() {
   }
 }
 
-const browser = await chromium.launch();
-try {
+await withTempRoutes(temp, { launch: () => chromium.launch(), run: async (browser) => {
   await waitForRoutes();
   const page = await browser.newPage({ viewport: { width: 1500, height: 1000 }, deviceScaleFactor: 1 });
   // The first request compiles the temporary route on the dev server.
@@ -73,7 +71,4 @@ try {
   for (const id of ["legacy-card-default", "kanagawa-muted-default", "v1-canvas-sm", "legacy-card-photos"]) {
     await zoom.locator(`#${id}`).screenshot({ path: `${outDir}/avatar-${id}.png` });
   }
-} finally {
-  await browser.close();
-  for (const [name] of routes) rmSync(`${appDir}${name}`, { recursive: true, force: true });
-}
+} });
