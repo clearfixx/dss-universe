@@ -26,6 +26,9 @@ import { defineConfig, devices } from "@playwright/test";
 import { resolveWebSmokeEndpoint } from "../../scripts/web-smoke-endpoint.mjs";
 
 const endpoint = resolveWebSmokeEndpoint();
+// The Design Studio browser test serves a tiny GraphQL stand-in on this port (see e2e/helpers/studio-api-stub.ts).
+// Keep the +50 rule in step with studioStubPort() there; the config stays free of local imports.
+const stubApi = `http://127.0.0.1:${Number(endpoint.port) + 50}`;
 
 export default defineConfig({
   testDir: "./e2e",
@@ -49,5 +52,6 @@ export default defineConfig({
     url: endpoint.baseURL,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
+    env: { NEXT_PUBLIC_API_URL: `${stubApi}/api`, NEXT_PUBLIC_GRAPHQL_URL: `${stubApi}/api/graphql` },
   },
 });

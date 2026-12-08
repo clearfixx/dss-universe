@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 import { semanticTokens } from "@dss/design-system";
@@ -8,6 +8,10 @@ import { describe, expect, it } from "vitest";
 import { countDebt } from "@/config/design-debt";
 
 import preview from "./color-proposal.json";
+
+/** Soft-status tokens are for text and icons only: report fill/border/ring-like utilities that use one. */
+const SOFT_MISUSE = /(?:^|[\s"'`:])(?:bg|border(?:-[trblxy])?|ring|outline|divide|from|via|to)-(?:\(--[\w-]+-soft\)|\[var\(--[\w-]+-soft\)\]|[a-z]+-soft)(?![\w-])/g;
+const findSoftMisuse = (text: string) => text.match(SOFT_MISUSE) ?? [];
 
 // Contract for the production colour tokens introduced by C-01 (soft-status text, destructive
 // foreground, legacy primary). Values are read from globals.css — the only source — and checked for
@@ -123,11 +127,25 @@ describe("semantic colour contract (C-01)", () => {
     }
   });
 
-  it("soft tokens never appear in fills or borders of the demo cases or the recipes", () => {
-    const text = JSON.stringify(preview.cases);
-    expect(text).not.toMatch(/(?:bg|border|ring|from|to|via)-(--w+-soft)/);
-    const recipes = readFileSync(fileURLToPath(new URL("../../../../../packages/design-system/src/recipes/button.ts", import.meta.url)), "utf8");
-    expect(recipes).not.toMatch(/(?:bg|border|ring)-w+-soft/);
+  it("the soft-token misuse detector flags fills/borders/rings and allows text and icons", () => {
+    const bad = [
+      "bg-info-soft", "bg-(--info-soft)", "bg-(--info-soft)/5", "bg-[var(--info-soft)]", "border-destructive-soft/40",
+      "border-(--info-soft)/40", "border-t-warning-soft", "ring-success-soft", "hover:bg-destructive-soft/10", "x from-info-soft",
+    ];
+    const good = [
+      "text-info-soft", "text-(--info-soft)", "hover:text-destructive-soft", "bg-brand-cyan/5", "border-brand-cyan/30",
+      "[&_svg]:text-warning-soft", "bg-destructive/10 text-destructive-soft",
+    ];
+    for (const example of bad) expect(findSoftMisuse(example), example).not.toEqual([]);
+    for (const example of good) expect(findSoftMisuse(example), example).toEqual([]);
+  });
+
+  it("soft tokens never appear in fills or borders of the demo cases or any shared recipe", () => {
+    expect(findSoftMisuse(JSON.stringify(preview.cases))).toEqual([]);
+    const dir = fileURLToPath(new URL("../../../../../packages/design-system/src/recipes/", import.meta.url));
+    const files = readdirSync(dir).filter((name) => name.endsWith(".ts") && !name.endsWith(".spec.ts"));
+    expect(files.length).toBeGreaterThan(5);
+    for (const name of files) expect(findSoftMisuse(readFileSync(dir + name, "utf8")), name).toEqual([]);
   });
 
   it.each(scopes)("%s: destructive-foreground is AA on the solid fill at rest, hover and active (lightened)", (scope) => {

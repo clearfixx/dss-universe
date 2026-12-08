@@ -30,6 +30,7 @@ import {
   Globe,
   GraduationCap,
   Languages,
+  LayoutTemplate,
   LifeBuoy,
   Link2,
   Mail,
@@ -136,6 +137,7 @@ export const COMMAND_DECK_GROUPS: readonly CommandDeckGroup[] = [
         matches: ["/command-deck/settings"],
       },
       { label: "UI Kit", icon: Palette, href: "/command-deck/design/ui-kit" },
+      { label: "Screen Prototypes", icon: LayoutTemplate, href: "/command-deck/design/prototypes", matches: ["/command-deck/design/prototypes"] },
     ],
   },
 ];
