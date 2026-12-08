@@ -5,7 +5,7 @@
  * containers, no data access, nothing persisted. The component is keyed by scenario so switching scenarios always
  * starts from a clean local state (the Studio's Reset reloads the frame the same way).
  */
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -118,6 +118,24 @@ function CommunityHubOverview({ scenario }: PrototypeProps) {
   const query = search.trim().toLowerCase();
   const matching = pool.filter((item) => item.title.toLowerCase().includes(query));
 
+  const cards: Record<string, ReactNode> = {
+    activity: <ActivityCard items={matching} filter={filter} onFilter={setFilter} onOpen={openTopic} onAll={() => scrollTo("discussions")} />,
+    moderation: <ModerationQueue empty={data.moderationEmpty} onOpen={openDemo} />,
+    subscriptions: <SubscriptionsCard items={subscriptionItems} onOpen={openTopic} onAll={() => openDemo("Усі підписки")} />,
+    trending: <TrendingCard items={trendingItems} onOpen={openTopic} />,
+    help: <HelpCard items={helpItems} onOpen={openTopic} onAll={() => openDemo("Питання без відповідей")} />,
+    pinned: <PinnedCard items={pinnedItems} onOpen={openTopic} />,
+    online: <WhoOnlineCard snapshot={snapshot} onAll={openOnline} />,
+    ranking: <RankingCard onAll={() => openDemo("Рейтинг учасників")} />,
+  };
+  // Blocks the role may not see are absent; the ranking moves left when the left column would otherwise end far
+  // above the right one, so no empty gap opens before Community Pulse (no content is added to fill space).
+  const columns = viewer.role === "admin"
+    ? { left: ["activity", "moderation", "subscriptions", "help"], right: ["trending", "pinned", "online", "ranking"] }
+    : viewer.role === "member"
+      ? { left: ["activity", "subscriptions", "ranking"], right: ["trending", "help", "pinned", "online"] }
+      : { left: ["activity", "ranking"], right: ["trending", "help", "pinned", "online"] };
+
   return (
     <div className="flex min-h-screen flex-col bg-background text-foreground" data-scenario={scenario} data-module={moduleId}>
       <Navbar
@@ -153,18 +171,8 @@ function CommunityHubOverview({ scenario }: PrototypeProps) {
               <CategoryGrid categories={categories} onOpen={openCategory} />
 
               <div className="mt-4 grid gap-4 min-[1024px]:grid-cols-[minmax(0,1.6fr)_minmax(240px,1fr)] min-[1440px]:grid-cols-[minmax(0,2fr)_minmax(260px,1fr)]">
-                <div className="flex min-w-0 flex-col gap-4">
-                  <ActivityCard items={matching} filter={filter} onFilter={setFilter} onOpen={openTopic} onAll={() => scrollTo("discussions")} />
-                  {viewer.role === "admin" && <ModerationQueue empty={data.moderationEmpty} onOpen={openDemo} />}
-                  {viewer.role !== "guest" && <SubscriptionsCard items={subscriptionItems} onOpen={openTopic} onAll={() => openDemo("Усі підписки")} />}
-                </div>
-                <div className="flex min-w-0 flex-col gap-4">
-                  <TrendingCard items={trendingItems} onOpen={openTopic} />
-                  <HelpCard items={helpItems} onOpen={openTopic} onAll={() => openDemo("Питання без відповідей")} />
-                  <PinnedCard items={pinnedItems} onOpen={openTopic} />
-                  <WhoOnlineCard snapshot={snapshot} onAll={openOnline} />
-                  <RankingCard onAll={() => openDemo("Рейтинг учасників")} />
-                </div>
+                <div className="flex min-w-0 flex-col gap-4">{columns.left.map((id) => <Fragment key={id}>{cards[id]}</Fragment>)}</div>
+                <div className="flex min-w-0 flex-col gap-4">{columns.right.map((id) => <Fragment key={id}>{cards[id]}</Fragment>)}</div>
               </div>
 
               <CommunityPulse snapshot={snapshot} birthdays={data.birthdays} onGreet={() => setToast("Привітання надіслано (демонстрація)")} />

@@ -44,14 +44,14 @@ export function CategoryGrid({ categories, onOpen }: { categories: readonly HubC
       {categories.map((category) => {
         const Icon = CATEGORY_ICON[category.icon];
         return (
-          <button key={category.id} type="button" onClick={() => onOpen(category)} data-testid="hub-category" className="flex min-w-0 items-start gap-3.5 rounded-xl border border-card-outline bg-card p-4 text-left transition-colors outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 max-md:gap-2 max-md:p-3">
+          <button key={category.id} type="button" onClick={() => onOpen(category)} data-testid="hub-category" className="flex min-w-0 items-start gap-3.5 rounded-xl border border-card-outline bg-card p-4 text-left transition-colors outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 max-md:gap-2 max-md:p-3 max-[419px]:flex-wrap">
             <span className="grid shrink-0 place-items-center rounded-md bg-primary/10 p-3 text-primary max-md:p-2"><Icon aria-hidden className="size-6" /></span>
             <span className="min-w-0 flex-1">
               <span className="block font-semibold wrap-anywhere">{category.name}</span>
               <span className="mt-1 mb-2 block text-[13px] text-muted-foreground wrap-anywhere">{category.description}</span>
               <span className="block text-xs text-link max-md:hidden">{category.subcategories}</span>
             </span>
-            <span className="shrink-0 text-right text-[11px] text-muted-foreground max-md:whitespace-normal md:whitespace-nowrap">
+            <span className="shrink-0 text-right text-xs text-muted-foreground max-md:whitespace-normal md:whitespace-nowrap max-[419px]:basis-full max-[419px]:text-left">
               <strong className="block text-[13px] font-semibold text-foreground">{category.topics} тем</strong>
               {category.replies} відповідей
               <span className="max-md:hidden"><br />Остання відповідь<br />{category.last}</span>

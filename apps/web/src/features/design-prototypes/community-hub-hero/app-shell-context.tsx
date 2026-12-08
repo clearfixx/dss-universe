@@ -135,7 +135,7 @@ export function Navbar({
             </DropdownMenu>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button type="button" variant="ghost" size="icon" aria-label="Сповіщення: 3 нових" className="relative"><Bell /><span aria-hidden className="absolute top-1 right-0.5 text-[10px] leading-none font-semibold text-warning-soft">3</span></Button>
+                <Button type="button" variant="ghost" size="icon" aria-label="Сповіщення: 3 нових" className="relative"><Bell /><span aria-hidden className="absolute top-1 right-0.5 text-xs leading-none font-semibold text-warning-soft">3</span></Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
                 <DropdownMenuItem onSelect={() => actions.demo("Нова відповідь у темі")}>Нова відповідь у темі</DropdownMenuItem>
@@ -193,7 +193,7 @@ export function SidebarNav({
     const labels = OTHER_MODULE_ITEMS[moduleId];
     return (
       <nav aria-label="Навігація модуля" className="flex flex-col gap-1">
-        {!rail && <p className="px-2.5 pt-1 pb-2 text-[11px] font-medium tracking-wider text-muted-foreground uppercase">{moduleId.replace("-", " ")}</p>}
+        {!rail && <p className="px-2.5 pt-1 pb-2 text-xs font-medium tracking-wider text-muted-foreground uppercase">{moduleId.replace("-", " ")}</p>}
         {labels.map((label, index) => {
           const Icon = OTHER_MODULE_ICONS[index % OTHER_MODULE_ICONS.length]!;
           return (
@@ -210,7 +210,7 @@ export function SidebarNav({
     <nav aria-label="Навігація Community Hub" className="flex flex-col gap-1">
       {HUB_GROUPS.map((group) => (
         <div key={group.id} className="flex flex-col gap-1">
-          {!rail && <p className="px-2.5 pt-4 pb-1 text-[11px] font-medium tracking-wider text-muted-foreground uppercase first:pt-1">{group.title}</p>}
+          {!rail && <p className="px-2.5 pt-4 pb-1 text-xs font-medium tracking-wider text-muted-foreground uppercase first:pt-1">{group.title}</p>}
           {group.items.filter((item) => canSeeSideItem(item, viewer.role)).map((item) => {
             const Icon = item.icon;
             const count = itemCount(item, counts);
@@ -219,7 +219,7 @@ export function SidebarNav({
               <Button key={item.id} type="button" variant="ghost" title={item.label} aria-label={rail ? item.label : undefined} aria-current={current ? "page" : undefined} className={cn(row, rail && railRow, current && activeClass)} onClick={() => actions.goto(item.target, item.id, item.label)}>
                 <Icon aria-hidden />
                 {!rail && <span className="truncate">{item.label}</span>}
-                {!rail && count !== undefined && <span className="ml-auto text-[11px] text-primary tabular-nums">{count}</span>}
+                {!rail && count !== undefined && <span className="ml-auto text-xs text-primary tabular-nums">{count}</span>}
               </Button>
             );
           })}
@@ -227,24 +227,24 @@ export function SidebarNav({
       ))}
       {!rail && (
         <div className="flex flex-col gap-1">
-          <p className="px-2.5 pt-4 pb-1 text-[11px] font-medium tracking-wider text-muted-foreground uppercase">Розділи форуму</p>
+          <p className="px-2.5 pt-4 pb-1 text-xs font-medium tracking-wider text-muted-foreground uppercase">Розділи форуму</p>
           {HUB_SECTIONS.map((section) => {
             const Icon = section.icon;
             const open = openSections[section.id] ?? false;
             return (
-              <div key={section.id} className="flex flex-col gap-1">
-                <Button type="button" variant="ghost" aria-expanded={open} aria-controls={`hub-tree-${section.id}`} className={row} onClick={() => onToggleSection(section.id)}>
+              <div key={section.id} className="flex flex-col gap-0.5">
+                <Button type="button" variant="ghost" aria-expanded={open} aria-controls={`hub-tree-${section.id}`} className={cn(row, "aria-expanded:bg-transparent hover:bg-muted", open && "font-medium text-foreground")} onClick={() => onToggleSection(section.id)}>
                   <Icon aria-hidden /><span className="truncate">{section.label}</span><ChevronDown aria-hidden className={cn("ml-auto transition-transform", open && "rotate-180")} />
                 </Button>
                 {open && (
-                  <div id={`hub-tree-${section.id}`} className="flex flex-col gap-1 pl-4">
-                    {section.children.map((child) => <Button key={child} type="button" variant="ghost" className={row} onClick={() => actions.demo(child)}><span className="truncate">{child}</span></Button>)}
+                  <div id={`hub-tree-${section.id}`} className="mb-1 flex flex-col gap-0.5">
+                    {section.children.map((child) => <Button key={child} type="button" variant="ghost" size="sm" className="justify-start pr-2.5 pl-9 text-[13px] font-normal text-muted-foreground hover:text-foreground" onClick={() => actions.demo(child)}><span className="truncate">{child}</span></Button>)}
                   </div>
                 )}
               </div>
             );
           })}
-          <p className="px-2.5 pt-6 text-[11px] font-medium tracking-wider text-muted-foreground">Build. Inspire. Grow.</p>
+          <p className="px-2.5 pt-6 text-xs font-medium tracking-wider text-muted-foreground">Build. Inspire. Grow.</p>
         </div>
       )}
     </nav>

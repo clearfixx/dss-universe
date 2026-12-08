@@ -92,6 +92,10 @@ test("Design Studio: menu, tooltip and select overlays live in the preview and h
   await page.goto("/command-deck/design/prototypes/workspace-smoke?scope=v1&viewport=full");
   const frame = page.frameLocator('iframe[title="Workspace Smoke Prototype preview"]');
   const actions = frame.getByRole("button", { name: "Actions" });
+  const tooltipTrigger = frame.getByRole("button", { name: "Tooltip" });
+  // React marks elements one by one while it hydrates, so the Actions button can be ready while the Tooltip trigger
+  // (the last interactive element) is not: a focus event before that is lost. Wait for the last one, which implies the rest.
+  await hydrated(tooltipTrigger);
   await hydrated(actions);
 
   // DropdownMenu: keyboard open, arrow navigation, Escape, focus returns; the menu is in the preview document.
@@ -108,7 +112,6 @@ test("Design Studio: menu, tooltip and select overlays live in the preview and h
   await expect(actions).toBeFocused();
 
   // Tooltip: opens on keyboard focus (Escape closes it and keeps focus), and on hover without moving focus.
-  const tooltipTrigger = frame.getByRole("button", { name: "Tooltip" });
   await frame.getByRole("button", { name: "Open popover" }).focus();
   await page.keyboard.press("Tab");
   await expect(tooltipTrigger).toBeFocused();
@@ -159,7 +162,8 @@ test("Design Studio: Community Hub overview prototype scopes, viewports, scenari
   const frame = page.frameLocator('iframe[title="Community Hub — Hero & Welcome preview"]');
   await expect(frame.getByRole("heading", { name: "Вітаємо, DSS Admin!" })).toBeVisible({ timeout: COLD_ROUTE_MS });
   await hydrated(page.getByLabel("Design scope"));
-  await hydrated(frame.getByRole("button", { name: "Створити тему", exact: true }));
+  // The footer link is the last interactive element, so its hydration implies the whole overview is interactive.
+  await hydrated(frame.getByRole("button", { name: "Підтримка", exact: true }));
 
   await page.getByLabel("Design scope").selectOption("kanagawa");
   await expect.poll(() => frame.locator("[data-prototype-id]").evaluate((element) => element.parentElement?.getAttribute("data-dss-design"))).toBe("kanagawa");
@@ -262,7 +266,7 @@ test("Design Studio: Community Hub overview prototype scopes, viewports, scenari
 
 test("Design Studio: Community Hub overview has no horizontal overflow at the breakpoint edges", async ({ page, baseURL }) => {
   await page.context().addCookies([{ name: "dss_access_token", value: e2eAccessToken(ADMIN_SUBJECT), url: baseURL! }]);
-  for (const width of [1920, 1440, 1439, 1280, 1024, 1023, 768, 767, 390]) {
+  for (const width of [1920, 1440, 1439, 1280, 1024, 1023, 768, 767, 390, 360, 320]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/command-deck/design/prototypes/community-hub-hero/preview?scope=kanagawa&scenario=long-content");
     await expect(page.getByTestId("hub-hero")).toBeVisible({ timeout: COLD_ROUTE_MS });

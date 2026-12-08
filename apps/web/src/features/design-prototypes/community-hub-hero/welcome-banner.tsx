@@ -26,7 +26,7 @@ export function WelcomeBanner({ viewer, showAnnouncement, onCreate, onSignIn, on
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/brand/dss-logo-mark.svg" alt="" width={70} height={61} className="h-[30px] w-[34px] shrink-0 md:h-[42px] md:w-12 min-[1024px]:h-[61px] min-[1024px]:w-[70px]" />
           <div className="min-w-0">
-            <p className="mb-2 text-[11px] font-semibold tracking-[0.13em] text-primary">DSS COMMUNITY HUB</p>
+            <p className="mb-2 text-xs font-semibold tracking-[0.13em] text-primary">DSS COMMUNITY HUB</p>
             <h1 id="hub-hero-title" className="font-heading text-[23px] leading-tight font-semibold wrap-anywhere md:text-[28px]">{greetingFor(viewer)}</h1>
             <p className="my-2.5 max-w-[470px] text-muted-foreground">Спільнота DSS Universe — місце для обговорень, обміну досвідом та розвитку спільних ідей.</p>
             <p className="text-[17px] font-semibold tracking-wide text-link">Build. Inspire. Grow.</p>
@@ -47,7 +47,7 @@ export function WelcomeBanner({ viewer, showAnnouncement, onCreate, onSignIn, on
                   <Icon aria-hidden className="size-[22px] shrink-0 text-primary max-[1439px]:size-[18px]" />
                   <div className="min-w-0">
                     <dd className="text-[15px] font-semibold whitespace-nowrap tabular-nums md:text-base min-[1440px]:text-[19px]">{stat.value}</dd>
-                    <dt className="text-[10px] text-muted-foreground md:text-sm">{stat.label}</dt>
+                    <dt className="text-xs text-muted-foreground md:text-sm">{stat.label}</dt>
                   </div>
                 </div>
               );

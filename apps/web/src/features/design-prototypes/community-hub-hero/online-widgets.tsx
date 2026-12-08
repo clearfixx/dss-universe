@@ -30,12 +30,12 @@ function LiveBadge({ children }: { children: string }) {
 function RatioBar({ snapshot }: { snapshot: PresenceSnapshot }) {
   return (
     <div className="mt-4 border-t border-border pt-3">
-      <div className="my-1 flex justify-between text-[11px]"><span className="text-primary">Користувачі</span><span className="text-muted-foreground">Гості</span></div>
+      <div className="my-1 flex justify-between text-xs"><span className="text-primary">Користувачі</span><span className="text-muted-foreground">Гості</span></div>
       <div role="img" aria-label={presenceSummary(snapshot)} className="flex h-[7px] overflow-hidden rounded-full bg-muted">
         <span className="bg-primary" style={{ width: `${snapshot.memberPercent}%` }} />
         <span className="bg-muted-foreground/40" style={{ width: `${snapshot.guestPercent}%` }} />
       </div>
-      <div className="my-1 flex justify-between text-[11px]"><span className="text-primary tabular-nums">{formatPercent(snapshot.memberPercent)}</span><span className="text-muted-foreground tabular-nums">{formatPercent(snapshot.guestPercent)}</span></div>
+      <div className="my-1 flex justify-between text-xs"><span className="text-primary tabular-nums">{formatPercent(snapshot.memberPercent)}</span><span className="text-muted-foreground tabular-nums">{formatPercent(snapshot.guestPercent)}</span></div>
     </div>
   );
 }
@@ -112,7 +112,7 @@ export function CommunityPulse({ snapshot, birthdays, onGreet }: { snapshot: Pre
         <p className="sr-only">{presenceSummary(snapshot)}</p>
         <div className="grid gap-6 min-[768px]:grid-cols-[1.2fr_1fr]">
           <div className="min-w-0">
-            <div className="grid grid-cols-3 gap-3"><Tile icon={Users} value={snapshot.total} label="Загалом онлайн" /><Tile icon={User} value={snapshot.members} label="Користувачі" /><Tile icon={Eye} value={snapshot.guests} label="Гості" /></div>
+            <div className="grid gap-3 min-[420px]:grid-cols-3"><Tile icon={Users} value={snapshot.total} label="Загалом онлайн" /><Tile icon={User} value={snapshot.members} label="Користувачі" /><Tile icon={Eye} value={snapshot.guests} label="Гості" /></div>
             <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
               {snapshot.avatars.length > 0
                 ? <AvatarGroup surface="card" max={7} members={[...snapshot.avatars]} label={`Користувачі онлайн: ${formatCount(snapshot.members)}`} />
@@ -122,7 +122,7 @@ export function CommunityPulse({ snapshot, birthdays, onGreet }: { snapshot: Pre
               </Button>
             </div>
             <div id={listId} hidden={!expanded} className="mt-3 rounded-lg bg-muted p-3"><OnlineList snapshot={snapshot} /></div>
-            <ul aria-label="Групи учасників (демонстраційні)" className="mt-4 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
+            <ul aria-label="Групи учасників (демонстраційні)" className="mt-4 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
               {(Object.keys(PRESENCE_GROUP_LABEL) as PresenceGroup[]).map((group) => <li key={group} className={GROUP_TEXT[group]}>● {PRESENCE_GROUP_LABEL[group]}</li>)}
             </ul>
           </div>
