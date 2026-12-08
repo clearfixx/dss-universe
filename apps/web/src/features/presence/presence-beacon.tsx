@@ -13,14 +13,25 @@
  */
 "use client";
 
+import { usePathname } from "next/navigation";
 import { useEffect } from "react";
 
 export const PRESENCE_INTERVAL_MS = 4 * 60 * 1000;
 
+/**
+ * The standalone Design Studio prototype preview (`/command-deck/design/prototypes/<id>/preview`) is a test
+ * document, not a visit: it sends no presence, whether it is framed by the viewer or opened in its own tab.
+ * Every other page, framed or not, keeps the normal presence behaviour.
+ */
+const PROTOTYPE_PREVIEW_PATH = /^\/command-deck\/design\/prototypes\/[^/]+\/preview\/?$/;
+export function isPrototypePreviewPath(pathname: string | null | undefined): boolean {
+  return typeof pathname === "string" && PROTOTYPE_PREVIEW_PATH.test(pathname);
+}
+
 export function PresenceBeacon() {
+  const suppressed = isPrototypePreviewPath(usePathname());
   useEffect(() => {
-    // A framed document (the Design Studio preview) is not a separate visit.
-    if (window.self !== window.top) return;
+    if (suppressed) return;
     let last = 0;
     const signal = () => {
       if (document.visibilityState !== "visible") return;
@@ -37,6 +48,6 @@ export function PresenceBeacon() {
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", signal);
     };
-  }, []);
+  }, [suppressed]);
   return null;
 }
