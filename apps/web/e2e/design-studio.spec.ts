@@ -1,0 +1,149 @@
+import { expect, test, type Locator } from "@playwright/test";
+
+import { ADMIN_SUBJECT, e2eAccessToken, NO_ACCESS_SUBJECT, startStudioApiStub, type StudioApiStub } from "./helpers/studio-api-stub";
+
+const COLD_ROUTE_MS = 30_000;
+/** React marks an element when it is hydrated; clicking earlier would be lost on a server-rendered, not yet interactive page. */
+const hydrated = (locator: Locator) =>
+  expect.poll(() => locator.evaluate((element) => Object.keys(element).some((key) => key.startsWith("__reactProps"))), { timeout: COLD_ROUTE_MS }).toBe(true);
+const PREVIEW = "/command-deck/design/prototypes/workspace-smoke/preview";
+test.describe.configure({ mode: "serial" }); // one worker owns the API stub
+let api: StudioApiStub;
+
+test.beforeAll(async () => { api = await startStudioApiStub(); });
+test.afterAll(async () => { await api.close(); });
+
+
+test("Design Studio: catalog, viewer, scope, viewport, overlay, scenarios and reset in a real browser", async ({ page, baseURL }) => {
+  await page.context().addCookies([{ name: "dss_access_token", value: e2eAccessToken(ADMIN_SUBJECT), url: baseURL! }]);
+  const previewPresence: string[] = [];
+  page.on("request", (request) => {
+    if (request.method() === "POST" && new URL(request.url()).pathname === "/presence" && request.frame().url().includes("/preview")) previewPresence.push(request.url());
+  });
+
+  await page.goto("/command-deck/design/prototypes");
+  await expect(page.getByRole("heading", { name: "Screen prototypes" })).toBeVisible();
+  await page.getByLabel("Search prototypes by name").fill("smoke");
+  const openLink = page.getByRole("link", { name: "Open Workspace Smoke Prototype" });
+  await hydrated(openLink);
+  await openLink.click();
+  await expect(page).toHaveURL(/\/command-deck\/design\/prototypes\/workspace-smoke$/, { timeout: COLD_ROUTE_MS });
+
+  const frameElement = page.locator('iframe[title="Workspace Smoke Prototype preview"]');
+  const frame = page.frameLocator('iframe[title="Workspace Smoke Prototype preview"]');
+  await expect(frame.getByRole("heading", { name: "Workspace smoke" })).toBeVisible({ timeout: COLD_ROUTE_MS });
+  const scopeOf = () => frame.locator("[data-prototype-id]").evaluate((element) => ({ attr: element.parentElement?.getAttribute("data-dss-design") ?? null, primary: getComputedStyle(element).getPropertyValue("--primary").trim() }));
+  await hydrated(page.getByLabel("Design scope"));
+  await hydrated(frame.getByRole("button", { name: "Open dialog" }));
+  const legacy = await scopeOf();
+  expect(legacy.attr).toBeNull();
+
+  // Scope: the real Kanagawa contract is applied inside the preview document only.
+  await page.getByLabel("Design scope").selectOption("kanagawa");
+  await expect(frame.locator('[data-dss-design="kanagawa"]')).toHaveCount(1, { timeout: COLD_ROUTE_MS });
+  await hydrated(frame.getByRole("button", { name: "Open dialog" }));
+  const kanagawa = await scopeOf();
+  expect(kanagawa.attr).toBe("kanagawa");
+  expect(kanagawa.primary).not.toBe(legacy.primary);
+  await expect(page.locator("html")).not.toHaveAttribute("data-dss-design", /.+/);
+
+  // Viewport: the frame has the real width and the prototype reacts to it.
+  await page.getByLabel("Viewport").selectOption("mobile");
+  await hydrated(frame.getByRole("button", { name: "Open dialog" }));
+  await expect.poll(async () => (await frameElement.boundingBox())?.width).toBe(390);
+  await expect.poll(() => frameElement.evaluate((element) => (element as HTMLIFrameElement).contentWindow!.innerWidth)).toBe(390);
+  await expect.poll(() => frame.locator(".grid").first().evaluate((element) => getComputedStyle(element).gridTemplateColumns.split(" ").length)).toBe(1);
+
+  // Dialog: portal inside the preview document, Escape closes it, focus returns.
+  const trigger = frame.getByRole("button", { name: "Open dialog" });
+  await trigger.click();
+  await expect(frame.getByRole("dialog")).toBeVisible();
+  await expect(page.locator('[role="dialog"]')).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(frame.getByRole("dialog")).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+
+  // Scenarios and Reset.
+  await page.getByLabel("Scenario").selectOption("empty");
+  await expect(frame.getByText("No items yet")).toBeVisible();
+  await page.getByLabel("Scenario").selectOption("error");
+  await expect(frame.getByText("Items could not be loaded")).toBeVisible();
+  await page.getByRole("button", { name: /Reset/ }).click();
+  await expect(page.getByLabel("Scenario")).toHaveValue("default");
+  await expect(frame.getByTestId("smoke-item")).toHaveCount(6);
+
+  // Standalone preview opens with the chosen scope and scenario and has no Studio chrome.
+  const standalone = page.getByRole("link", { name: /Open standalone preview/ });
+  await expect(standalone).toHaveAttribute("href", `${PREVIEW}?scope=kanagawa&scenario=default`);
+  await page.waitForLoadState("networkidle");
+  const mutationsBeforePreview = api.mutations.length;
+  await page.goto(`${PREVIEW}?scope=kanagawa&scenario=empty`);
+  await expect(page.getByText("No items yet")).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Command Deck" })).toHaveCount(0);
+  await page.waitForLoadState("networkidle");
+
+  // The preview sends no presence (framed or standalone), and nothing the Studio does mutates data. The only
+  // mutation the API sees is the Command Deck pages' own presence beacon, never one from the preview.
+  expect(previewPresence).toEqual([]);
+  expect(api.mutations.length).toBe(mutationsBeforePreview);
+  expect(api.mutations.filter((query) => !query.includes("touchPresence"))).toEqual([]);
+});
+
+test("Design Studio: menu, tooltip and select overlays live in the preview and handle keyboard and Escape", async ({ page, baseURL }) => {
+  await page.context().addCookies([{ name: "dss_access_token", value: e2eAccessToken(ADMIN_SUBJECT), url: baseURL! }]);
+  await page.goto("/command-deck/design/prototypes/workspace-smoke?scope=v1&viewport=full");
+  const frame = page.frameLocator('iframe[title="Workspace Smoke Prototype preview"]');
+  const actions = frame.getByRole("button", { name: "Actions" });
+  await hydrated(actions);
+
+  // DropdownMenu: keyboard open, arrow navigation, Escape, focus returns; the menu is in the preview document.
+  await actions.focus();
+  await page.keyboard.press("Enter");
+  await expect(frame.getByRole("menu")).toBeVisible({ timeout: COLD_ROUTE_MS });
+  await expect(page.locator('[role="menu"]')).toHaveCount(0);
+  await expect(frame.getByRole("menu")).toHaveAttribute("data-dss-design", "v1");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+  await expect(frame.getByRole("menuitem", { name: "Archive" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(frame.getByRole("menu")).toHaveCount(0);
+  await expect(actions).toBeFocused();
+
+  // Tooltip: opens on keyboard focus (Escape closes it and keeps focus), and on hover without moving focus.
+  const tooltipTrigger = frame.getByRole("button", { name: "Tooltip" });
+  await frame.getByRole("button", { name: "Open popover" }).focus();
+  await page.keyboard.press("Tab");
+  await expect(tooltipTrigger).toBeFocused();
+  await expect(frame.getByRole("tooltip").first()).toBeVisible();
+  await expect(page.locator('[role="tooltip"]')).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(frame.getByRole("tooltip")).toHaveCount(0);
+  await expect(tooltipTrigger).toBeFocused();
+  await frame.getByRole("button", { name: "Open popover" }).hover();
+  await tooltipTrigger.hover();
+  await expect(frame.getByRole("tooltip").first()).toBeVisible();
+  await frame.getByRole("heading", { name: "Workspace smoke" }).hover();
+  await expect(frame.getByRole("tooltip")).toHaveCount(0);
+
+  // Select: Escape closes the list and returns focus to its trigger.
+  const select = frame.getByRole("combobox", { name: "Sort items" });
+  await select.click();
+  await expect(frame.getByRole("listbox")).toBeVisible();
+  await expect(page.locator('[role="listbox"]')).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(frame.getByRole("listbox")).toHaveCount(0);
+  await expect(select).toBeFocused();
+});
+
+test("Design Studio: direct preview URLs are refused without Command Deck access", async ({ page, baseURL }) => {
+  // No session: redirected to sign-in, no prototype content.
+  await page.goto(PREVIEW);
+  await expect(page).toHaveURL(/\/login\?returnTo=/, { timeout: COLD_ROUTE_MS });
+  await expect(page.getByText("Workspace smoke")).toHaveCount(0);
+
+  // Signed in without Command Deck access: not found, even for a real prototype id.
+  await page.context().addCookies([{ name: "dss_access_token", value: e2eAccessToken(NO_ACCESS_SUBJECT), url: baseURL! }]);
+  const response = await page.goto(PREVIEW);
+  expect(response?.status()).toBe(404);
+  await expect(page.getByText("Workspace smoke")).toHaveCount(0);
+});
