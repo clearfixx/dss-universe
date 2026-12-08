@@ -16,6 +16,7 @@ import type { PrismaService } from '@api/core/database';
 import {
   ReputationModule,
   REPUTATION_TOTAL_READER,
+  REPUTATION_CHANGE_VISIBILITY,
 } from '@api/modules/reputation';
 import { PrismaCommentCountReader } from '../../modules/interactions/infrastructure/repositories/prisma-comment-count.reader';
 import { PrismaReputationTotalReader } from '../../modules/reputation/infrastructure/repositories/prisma-reputation-total.reader';
@@ -28,7 +29,7 @@ describe('Owner evidence read boundaries', () => {
   it('publishes the Reputation scalar token, not its ledger service or repository', () => {
     expect(
       Reflect.getMetadata(MODULE_METADATA.EXPORTS, ReputationModule),
-    ).toEqual([REPUTATION_TOTAL_READER]);
+    ).toEqual([REPUTATION_TOTAL_READER, REPUTATION_CHANGE_VISIBILITY]);
   });
   it('counts only non-deleted authored comments without new target or visibility filters', async () => {
     const count = jest.fn().mockResolvedValue(7);

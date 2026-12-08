@@ -140,7 +140,7 @@ export class ForumIntegrationsService {
         const previous = await tx.forumNewsDiscussion.findUnique({
           where: { newsArticleId: articleId },
         });
-        await tx.forumNewsDiscussion.upsert({
+        const linked = await tx.forumNewsDiscussion.upsert({
           where: { newsArticleId: articleId },
           create: { newsArticleId: articleId, topicId, linkedById: actorId },
           update: { topicId, linkedById: actorId, linkedAt: new Date() },
@@ -148,7 +148,18 @@ export class ForumIntegrationsService {
         await this.record(tx, actorId, topicId, 'news_discussion.linked', {
           articleId,
           previousTopicId: previous?.topicId ?? null,
+          previousLinkedAt: previous?.linkedAt.toISOString() ?? null,
+          linkedAt: linked.linkedAt.toISOString(),
         });
+        await this.recordNewsLinkNotifications(
+          tx,
+          actorId,
+          topicId,
+          categoryId,
+          articleId,
+          article.authorId,
+          linked.linkedAt,
+        );
       });
     } catch (error) {
       if (
@@ -188,6 +199,7 @@ export class ForumIntegrationsService {
       await this.record(tx, actorId, link.topicId, 'news_discussion.unlinked', {
         articleId,
         previousTopicId: link.topicId,
+        linkedAt: link.linkedAt.toISOString(),
       });
     });
     return true;
@@ -261,6 +273,99 @@ export class ForumIntegrationsService {
         payload: { topicId, ...metadata },
       }),
     );
+  }
+
+  private async recordNewsLinkNotifications(
+    tx: TransactionClient,
+    actorId: string,
+    topicId: string,
+    categoryId: string,
+    articleId: string,
+    authorId: string,
+    linkedAt: Date,
+  ): Promise<void> {
+    const forum = await tx.forumTopic.findUniqueOrThrow({
+      where: { id: topicId },
+      select: { forum: { select: { id: true, parentId: true } } },
+    });
+    const assignments = await tx.forumModeratorAssignment.findMany({
+      where: {
+        categoryId,
+        revokedAt: null,
+        OR: [
+          { forumId: null },
+          {
+            forumId: {
+              in: [forum.forum.id, forum.forum.parentId].filter(
+                (id): id is string => !!id,
+              ),
+            },
+          },
+        ],
+      },
+      select: { moderatorId: true },
+    });
+    const globalModerators = await tx.user.findMany({
+      where: {
+        status: 'ACTIVE',
+        OR: [
+          {
+            directPermissions: {
+              some: {
+                permission: {
+                  key: { in: ['forum.moderate.all', 'forum.structure.manage'] },
+                },
+              },
+            },
+          },
+          {
+            roles: {
+              some: {
+                role: {
+                  permissions: {
+                    some: {
+                      permission: {
+                        key: {
+                          in: ['forum.moderate.all', 'forum.structure.manage'],
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        ],
+      },
+      select: { id: true },
+    });
+    const recipientIds = [
+      ...new Set([
+        authorId,
+        ...assignments.map(({ moderatorId }) => moderatorId),
+        ...globalModerators.map(({ id }) => id),
+      ]),
+    ].filter((id) => id !== actorId);
+    for (let offset = 0; offset < recipientIds.length; offset += 500) {
+      await this.outbox.append(
+        tx,
+        createEventEnvelope({
+          name: 'notifications.forum.news-discussion-linked.v1',
+          version: 1,
+          category: 'integration',
+          producer: PRODUCER,
+          actorId,
+          aggregate: { type: 'ForumTopic', id: topicId },
+          payload: {
+            topicId,
+            articleId,
+            authorId,
+            linkedAt: linkedAt.toISOString(),
+            recipientIds: recipientIds.slice(offset, offset + 500),
+          },
+        }),
+      );
+    }
   }
 
   private notFound(target: string): never {

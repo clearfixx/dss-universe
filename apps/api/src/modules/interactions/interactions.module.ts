@@ -36,6 +36,8 @@ import { InteractionPolicyRegistryService } from './application/services/interac
 import { InteractionPolicyRegistrationsService } from './application/services/interaction-policy-registrations.service';
 import { INTERACTION_POLICY_REGISTRATIONS } from './contracts/interaction-policy-registrations.contract';
 import { COMMENT_COUNT_READER } from './contracts/comment-count-reader.contract';
+import { COMMENT_MENTION_VISIBILITY } from './contracts/comment-mention-visibility.contract';
+import { CommentMentionVisibilityService } from './infrastructure/repositories/prisma-comment-mention-visibility';
 import { PrismaCommentCountReader } from './infrastructure/repositories/prisma-comment-count.reader';
 import { PrismaInteractionTargetWriter } from './infrastructure/repositories/prisma-interaction-target.writer';
 import { InteractionTargetsService } from './application/services/interaction-targets.service';
@@ -73,6 +75,11 @@ import { POLL_COMMANDS } from './contracts/poll-commands.contract';
   imports: [PrismaModule, AuditModule, EventsModule],
   providers: [
     { provide: COMMENT_COUNT_READER, useClass: PrismaCommentCountReader },
+    CommentMentionVisibilityService,
+    {
+      provide: COMMENT_MENTION_VISIBILITY,
+      useExisting: CommentMentionVisibilityService,
+    },
     InteractionPolicyRegistryService,
     InteractionPolicyRegistrationsService,
     {
@@ -130,6 +137,7 @@ import { POLL_COMMANDS } from './contracts/poll-commands.contract';
   ],
   exports: [
     COMMENT_COUNT_READER,
+    COMMENT_MENTION_VISIBILITY,
     INTERACTION_POLICY_REGISTRATIONS,
     POLL_COMMANDS,
   ],

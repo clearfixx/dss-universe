@@ -360,11 +360,13 @@ describe('Comment mention transaction characterization (e2e)', () => {
       expect(
         Object.keys(event.payload as Record<string, unknown>).sort(),
       ).toEqual([
+        'activatedAt',
         'actorId',
         'commentId',
         'interactionTargetId',
         'mentionId',
         'recipientId',
+        'retractedAt',
       ]);
     }
     expect(

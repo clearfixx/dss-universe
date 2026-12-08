@@ -238,6 +238,36 @@ describe('Forum Community Points producer (e2e)', () => {
     });
   }
 
+  it('captures the Forum post subscriber set at creation time', async () => {
+    const s = await scene();
+    const subscriber = await user();
+    const lateSubscriber = await user();
+    await fixture.prisma.forumTopicSubscription.create({
+      data: { topicId: s.topic.id, userId: subscriber },
+    });
+    const posted = await reply(s.topic.id);
+    const fact = await fixture.prisma.outboxEvent.findFirstOrThrow({
+      where: {
+        producer: 'dss.api.forum',
+        eventName: 'notifications.forum.post.v1',
+        aggregateId: posted.post.id,
+      },
+      select: { payload: true },
+    });
+    await fixture.prisma.forumTopicSubscription.delete({
+      where: { userId_topicId: { userId: subscriber, topicId: s.topic.id } },
+    });
+    await fixture.prisma.forumTopicSubscription.create({
+      data: { topicId: s.topic.id, userId: lateSubscriber },
+    });
+    expect(fact.payload).toMatchObject({
+      postId: posted.post.id,
+      topicId: s.topic.id,
+      authorId: posted.author,
+      recipientIds: [subscriber],
+    });
+  });
+
   async function drainDiscovery() {
     for (;;) {
       const result = await discovery.forward();
