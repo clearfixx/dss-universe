@@ -1,68 +1,69 @@
 "use client";
 
 /**
- * Community Welcome Banner: the subject of this design study. Identity, greeting, purpose, the primary action,
- * an optional notice and one compact helper block. A dismissed or absent notice leaves no empty container.
+ * Community Welcome Banner (CH-21): identity, greeting, purpose, slogan, two actions, four figures and an optional
+ * notice. A dismissed or absent notice leaves no empty container behind.
  */
-import { Megaphone, Plus, TriangleAlert, X } from "lucide-react";
-import { useState } from "react";
+import { FileText, LayoutGrid, Megaphone, MessageSquare, Plus, Users, X, type LucideIcon } from "lucide-react";
 
-import { AvatarGroup } from "@/components/ui/avatar-group";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 
-import { CreateTopicDialog } from "./create-topic-dialog";
-import { onlineMembers, type HubAnnouncement, type HubCategory, type HubViewer } from "./fixtures";
+import { announcement, greetingFor, heroStats, type HubViewer } from "./fixtures";
 
-function Notice({ announcement, onDismiss, onAction }: { announcement: HubAnnouncement; onDismiss: () => void; onAction: () => void }) {
-  const Icon = announcement.tone === "warning" ? TriangleAlert : Megaphone;
+const STAT_ICON: Readonly<Record<(typeof heroStats)[number]["id"], LucideIcon>> = { members: Users, topics: MessageSquare, posts: FileText, sections: LayoutGrid };
+
+export function WelcomeBanner({ viewer, showAnnouncement, onCreate, onSignIn, onDiscussions, onDetails, onDismiss }: {
+  viewer: HubViewer; showAnnouncement: boolean; onCreate: () => void; onSignIn: () => void; onDiscussions: () => void; onDetails: () => void; onDismiss: () => void;
+}) {
   return (
-    <section aria-label="Оголошення" className="flex items-start gap-3 rounded-lg bg-muted p-3 sm:p-4" data-testid="hub-announcement">
-      <Icon aria-hidden className={`mt-0.5 size-4 shrink-0 ${announcement.tone === "warning" ? "text-warning-soft" : "text-info-soft"}`} />
-      <div className="min-w-0 flex-1 space-y-1">
-        <Badge variant={announcement.tone === "warning" ? "warning" : "info"}>{announcement.label}</Badge>
-        <p className="text-sm font-medium wrap-anywhere">{announcement.title}</p>
-        <p className="text-sm text-muted-foreground wrap-anywhere">{announcement.text}</p>
-        {announcement.actionLabel && <Button type="button" variant="link" size="sm" className="h-auto px-0" onClick={onAction}>{announcement.actionLabel}</Button>}
+    <section aria-labelledby="hub-hero-title" className="relative overflow-hidden rounded-xl border border-card-outline bg-card p-4 md:p-6" data-testid="hub-hero">
+      <div aria-hidden className="pointer-events-none absolute -top-20 -right-24 size-[300px] rounded-full border border-border">
+        <div className="absolute right-[22px] bottom-[15px] size-[155px] rounded-full bg-primary/10" />
       </div>
-      <Button type="button" variant="ghost" size="icon-sm" aria-label="Закрити оголошення" onClick={onDismiss}><X /></Button>
-    </section>
-  );
-}
-
-export function WelcomeBanner({ viewer, announcement, categories, notify }: { viewer: HubViewer | null; announcement: HubAnnouncement | null; categories: readonly HubCategory[]; notify: (message: string) => void }) {
-  const [dismissed, setDismissed] = useState(false);
-  const notice = announcement && !dismissed ? announcement : null;
-
-  return (
-    <section aria-labelledby="hub-hero-title" className="flex flex-col gap-6 rounded-xl bg-card p-5 sm:p-6 lg:p-8" data-testid="hub-hero">
-      <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
-        <div className="min-w-0 max-w-2xl space-y-3">
-          <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">DSS Universe · Community Hub</p>
-          <h1 id="hub-hero-title" className="font-heading text-2xl font-semibold tracking-tight wrap-anywhere sm:text-3xl">
-            {viewer ? `Вітаємо, ${viewer.name}` : "Ласкаво просимо до Community Hub"}
-          </h1>
-          <p className="text-sm text-muted-foreground sm:text-base">
-            Спільнота, що стоїть за чудовим програмним забезпеченням. Обговорюйте, діліться досвідом і розвивайтеся разом.
-          </p>
-          <div className="flex flex-wrap items-center gap-2 pt-1">
-            <CreateTopicDialog
-              viewer={viewer}
-              categories={categories}
-              onSubmitted={(title) => notify(`Демонстрація: тему «${title}» не збережено`)}
-              trigger={<Button type="button" size="lg"><Plus data-icon="inline-start" />{viewer ? "Створити тему" : "Увійти, щоб створити тему"}</Button>}
-            />
-            <Button type="button" variant="ghost" size="lg" onClick={() => notify("Правила спільноти (демонстрація)")}>Правила спільноти</Button>
+      <div className="relative grid gap-4 min-[1190px]:grid-cols-[1.1fr_1fr] min-[1190px]:gap-6">
+        <div className="flex min-w-0 items-center gap-2.5 md:gap-[18px] max-md:items-start">
+          {/* Static brand asset of the application; decorative next to the visible name. */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/brand/dss-logo-mark.svg" alt="" width={70} height={61} className="h-[30px] w-[34px] shrink-0 md:h-[42px] md:w-12 min-[1024px]:h-[61px] min-[1024px]:w-[70px]" />
+          <div className="min-w-0">
+            <p className="mb-2 text-[11px] font-semibold tracking-[0.13em] text-primary">DSS COMMUNITY HUB</p>
+            <h1 id="hub-hero-title" className="font-heading text-[23px] leading-tight font-semibold wrap-anywhere md:text-[28px]">{greetingFor(viewer)}</h1>
+            <p className="my-2.5 max-w-[470px] text-muted-foreground">Спільнота DSS Universe — місце для обговорень, обміну досвідом та розвитку спільних ідей.</p>
+            <p className="text-[17px] font-semibold tracking-wide text-link">Build. Inspire. Grow.</p>
           </div>
         </div>
-        <div className="flex shrink-0 items-center gap-3">
-          <AvatarGroup surface="card" members={[...onlineMembers]} label="Учасники онлайн" />
-          <p className="text-sm text-muted-foreground">
-            <span className="font-medium text-foreground">1,2 тис.</span> онлайн
-          </p>
+        <div className="flex min-w-0 flex-col justify-center gap-[18px] min-[1190px]:border-l min-[1190px]:border-border min-[1190px]:pl-6">
+          <div className="grid gap-2.5 md:flex md:flex-wrap">
+            {viewer.role === "guest"
+              ? <Button type="button" onClick={onSignIn}>Увійти</Button>
+              : <Button type="button" onClick={onCreate}><Plus data-icon="inline-start" />Створити тему</Button>}
+            <Button type="button" variant="outline" onClick={onDiscussions}>Усі обговорення →</Button>
+          </div>
+          <dl className="grid max-w-[650px] grid-cols-4 gap-1.5 md:gap-3">
+            {heroStats.map((stat) => {
+              const Icon = STAT_ICON[stat.id];
+              return (
+                <div key={stat.id} className="flex min-w-0 items-center gap-2 max-md:flex-col max-md:gap-0.5 max-md:text-center">
+                  <Icon aria-hidden className="size-[22px] shrink-0 text-primary max-[1439px]:size-[18px]" />
+                  <div className="min-w-0">
+                    <dd className="text-[15px] font-semibold whitespace-nowrap tabular-nums md:text-base min-[1440px]:text-[19px]">{stat.value}</dd>
+                    <dt className="text-[10px] text-muted-foreground md:text-sm">{stat.label}</dt>
+                  </div>
+                </div>
+              );
+            })}
+          </dl>
         </div>
       </div>
-      {notice && <Notice announcement={notice} onDismiss={() => { setDismissed(true); notify("Оголошення закрито"); }} onAction={() => notify("Докладніше (демонстрація)")} />}
+      {showAnnouncement && (
+        <section aria-label="Оголошення" className="relative mt-[22px] flex flex-wrap items-center gap-2 rounded-md bg-warning/10 p-3 md:flex-nowrap md:gap-3" data-testid="hub-announcement">
+          <Megaphone aria-hidden className="size-[18px] shrink-0 text-warning-soft" />
+          <strong className="font-semibold text-warning-soft">{announcement.title}</strong>
+          <span className="order-3 basis-full text-foreground md:order-none md:flex-1 md:basis-auto">{announcement.text}</span>
+          <Button type="button" variant="link" size="sm" className="ml-auto md:ml-0" onClick={onDetails}>Детальніше →</Button>
+          <Button type="button" variant="ghost" size="icon-sm" aria-label="Закрити оголошення" onClick={onDismiss}><X /></Button>
+        </section>
+      )}
     </section>
   );
 }

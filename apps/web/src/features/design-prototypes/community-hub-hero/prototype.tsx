@@ -1,60 +1,196 @@
 "use client";
 
 /**
- * Community Hub — Hero & Welcome (design study, Draft). Composes shared UI components and local fixtures only:
- * no production containers, no data access, nothing persisted. Scenario state is keyed so switching scenarios
- * always starts from a clean local state.
+ * Community Hub — Overview (Revision 03, Draft). Composes shared UI components and local fixtures only: no production
+ * containers, no data access, nothing persisted. The component is keyed by scenario so switching scenarios always
+ * starts from a clean local state (the Studio's Reset reloads the frame the same way).
  */
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 import type { PrototypeProps } from "../types";
-import { Breadcrumbs, Navbar, Sidebar, Toolbar } from "./app-shell-context";
-import { getScenario } from "./fixtures";
-import { CategoryList, CommunityInfo, RecentDiscussions } from "./hub-content";
+import { Breadcrumbs, Navbar, SidebarNav, Toolbar, useSidebarSections, type ShellActions } from "./app-shell-context";
+import { CreateTopicDialog } from "./create-topic-dialog";
+import {
+  activityItems, announcement, categories, getScenario, helpItems, longActivity, pinnedItems, queueCounts, subscriptionItems, trendingItems,
+  type ActivityItem, type HubCategory,
+} from "./fixtures";
+import {
+  ActivityCard, CategoryGrid, HelpCard, HubFooter, ModerationQueue, PinnedCard, RankingCard, SectionTitle, SubscriptionsCard, TrendingCard,
+  type ActivityFilter,
+} from "./hub-content";
+import { CommunityPulse, OnlineList, WhoOnlineCard } from "./online-widgets";
+import { presenceFor } from "./presence-model";
+import { SHELL_MODULES, type ModuleId, type SideTarget } from "./shell-config";
 import { WelcomeBanner } from "./welcome-banner";
 
-function CommunityHubHero({ scenario }: PrototypeProps) {
+type Modal = Readonly<{ title: string; body: ReactNode }> | null;
+
+const SCROLL_IDS: Partial<Record<SideTarget, string>> = { discussions: "hub-discussions", categories: "hub-categories", moderation: "hub-moderation", online: "hub-online" };
+
+function CommunityHubOverview({ scenario }: PrototypeProps) {
   const data = getScenario(scenario);
-  const [notice, setNotice] = useState("");
+  const { viewer } = data;
+  const snapshot = presenceFor(data.presence);
+
+  const [moduleId, setModuleId] = useState<ModuleId>("community-hub");
+  const [modal, setModal] = useState<Modal>(null);
+  const [composer, setComposer] = useState(false);
+  const [toast, setToast] = useState("");
+  const [dismissed, setDismissed] = useState(false);
+  const [filter, setFilter] = useState<ActivityFilter>("all");
+  const [search, setSearch] = useState("");
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [added, setAdded] = useState<readonly ActivityItem[]>([]);
+  const [activeItem, setActiveItem] = useState("overview");
+  const [openSections, toggleSection] = useSidebarSections();
+  const searchRef = useRef<HTMLInputElement>(null);
+  // Dialogs here open from menus and buttons without a Radix Trigger, so focus is returned explicitly to the
+  // last control outside menus and dialogs.
+  const lastOutside = useRef<HTMLElement | null>(null);
+  const returnFocus = useCallback((event: Event) => { event.preventDefault(); lastOutside.current?.focus(); }, []);
+
+  useEffect(() => {
+    if (!toast) return;
+    const timer = setTimeout(() => setToast(""), 2800);
+    return () => clearTimeout(timer);
+  }, [toast]);
+
+  useEffect(() => {
+    const onFocusIn = (event: FocusEvent) => {
+      const target = event.target instanceof HTMLElement ? event.target : null;
+      if (target && !target.closest('[role="menu"],[role="dialog"],[role="listbox"]')) lastOutside.current = target;
+    };
+    document.addEventListener("focusin", onFocusIn);
+    return () => document.removeEventListener("focusin", onFocusIn);
+  }, []);
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setSearchOpen(true);
+        searchRef.current?.focus();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  const openTopic = useCallback((item: ActivityItem) => setModal({
+    title: item.title,
+    body: <><p className="text-sm text-muted-foreground">Демонстраційна тема. Повноцінна сторінка теми буде окремим прототипом.</p><p className="mt-3">Обговорення досвіду розробки та практичних рішень у DSS Universe.</p></>,
+  }), []);
+  const openDemo = useCallback((label: string) => setModal({ title: label, body: <p className="text-sm text-muted-foreground">Демонстраційна навігація. Цей екран не входить до поточного прототипу.</p> }), []);
+  const openCategory = (category: HubCategory) => setModal({
+    title: category.name,
+    body: <div className="flex flex-col gap-3"><p>{category.description}</p><p className="text-sm text-muted-foreground">{category.subcategories}</p><p>{category.topics} тем · {category.replies} відповідей</p></div>,
+  });
+  const openOnline = () => setModal({ title: "Хто онлайн", body: <OnlineList snapshot={snapshot} /> });
+
+  const scrollTo = (target: SideTarget) => {
+    const id = SCROLL_IDS[target];
+    const element = id ? document.getElementById(id) : null;
+    if (element) element.scrollIntoView({ block: "start" });
+    else window.scrollTo({ top: 0 });
+  };
+
+  const actions: ShellActions = {
+    selectModule: (id) => { setModuleId(id); window.scrollTo({ top: 0 }); },
+    demo: openDemo,
+    create: () => (viewer.role === "guest" ? setToast("Увійдіть, щоб створити тему") : setComposer(true)),
+    goto: (target, itemId, label) => {
+      if (itemId && target !== "demo" && target !== "online") setActiveItem(itemId);
+      if (target === "online") openOnline();
+      else if (target === "demo") openDemo(label ?? "Розділ");
+      else scrollTo(target);
+    },
+  };
+
+  const moderation = data.moderationEmpty ? 0 : queueCounts.reduce<number>((sum, value) => sum + value, 0);
+  const counts = { unread: "24", online: snapshot.total, moderation } as const;
+  const sidebarProps = { viewer, moduleId, counts, activeItem, openSections, onToggleSection: toggleSection, actions } as const;
+  const activeLabel = SHELL_MODULES.find((module) => module.id === moduleId)?.label ?? "";
+
+  const pool = [...added, ...(data.longContent ? [longActivity] : []), ...activityItems];
+  const query = search.trim().toLowerCase();
+  const matching = pool.filter((item) => item.title.toLowerCase().includes(query));
 
   return (
-    <div className="flex min-h-screen flex-col bg-background text-foreground" data-scenario={scenario}>
-      <Navbar viewer={data.viewer} notify={setNotice} />
+    <div className="flex min-h-screen flex-col bg-background text-foreground" data-scenario={scenario} data-module={moduleId}>
+      <Navbar
+        viewer={viewer} activeModule={moduleId} actions={actions} searchOpen={searchOpen} onSearchToggle={() => setSearchOpen((open) => !open)}
+        search={search} onSearch={setSearch} searchRef={searchRef}
+        renderSidebar={(close) => <SidebarNav {...sidebarProps} rail={false} actions={{ ...actions, selectModule: (id) => { close(); actions.selectModule(id); }, goto: (...args) => { close(); actions.goto(...args); }, demo: (label) => { close(); actions.demo(label); } }} />}
+      />
       <div className="flex min-w-0 flex-1">
-        <Sidebar notify={setNotice} />
-        <main className="mx-auto flex min-w-0 w-full max-w-6xl flex-1 flex-col gap-4 p-4 sm:p-6">
-          <div className="flex items-center gap-3">
-            <Breadcrumbs trail={["Спільнота", "Форум"]} />
-            <p className="min-w-0 flex-1 truncate text-right text-xs text-muted-foreground" aria-live="polite" data-testid="hub-notice">{notice}</p>
-            <Toolbar>
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild><Button type="button" variant="outline" size="sm">Дії</Button></DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  <DropdownMenuItem onSelect={() => setNotice("Позначено всі як прочитані (демонстрація)")}>Позначити все прочитаним</DropdownMenuItem>
-                  <DropdownMenuItem onSelect={() => setNotice("Підписку оновлено (демонстрація)")}>Підписатися на розділ</DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </Toolbar>
+        <aside className="hidden w-[230px] shrink-0 overflow-y-auto bg-card p-3 min-[1440px]:block" aria-label="Бічна панель"><div className="sticky top-[72px]"><SidebarNav {...sidebarProps} rail={false} /></div></aside>
+        <aside className="hidden w-16 shrink-0 bg-card py-3 min-[1024px]:max-[1439px]:block" aria-label="Бічна панель (згорнута)"><div className="sticky top-[72px]"><SidebarNav {...sidebarProps} rail /></div></aside>
+
+        <main className="mx-auto flex w-full min-w-0 max-w-[1800px] flex-1 flex-col self-start p-3 md:p-5 min-[1440px]:px-[26px] min-[1440px]:py-[22px]">
+          <div className="mb-[18px] flex items-center gap-2.5">
+            <Breadcrumbs trail={["DSS Universe", activeLabel]} />
+            <span className="flex-1" />
+            <Toolbar viewer={viewer} actions={actions} />
           </div>
 
-          <WelcomeBanner viewer={data.viewer} announcement={data.announcement} categories={data.categories} notify={setNotice} />
+          {moduleId !== "community-hub" ? (
+            <section className="rounded-xl border border-card-outline bg-card p-4" data-testid="hub-module-preview">
+              <h1 className="text-base font-semibold">{activeLabel}</h1>
+              <p className="my-3 text-sm text-muted-foreground">Демонстрація навігації модуля. Повний екран поза межами цього прототипу.</p>
+              <Button type="button" variant="outline" onClick={() => actions.selectModule("community-hub")}>Повернутися до Community Hub</Button>
+            </section>
+          ) : (
+            <>
+              <WelcomeBanner
+                viewer={viewer} showAnnouncement={data.announcement && !dismissed} onCreate={actions.create} onSignIn={() => openDemo("Вхід до спільноти")}
+                onDiscussions={() => scrollTo("discussions")} onDismiss={() => { setDismissed(true); setToast("Оголошення закрито"); }}
+                onDetails={() => setModal({ title: announcement.title, body: <><p>{announcement.text}</p><p className="mt-3 text-sm text-muted-foreground">{announcement.details}</p></> })}
+              />
+              <SectionTitle title="Розділи спільноти" actionLabel="Усі розділи →" onAction={() => scrollTo("categories")} />
+              <CategoryGrid categories={categories} onOpen={openCategory} />
 
-          <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_16rem]">
-            <div className="flex min-w-0 flex-col gap-4">
-              <RecentDiscussions discussions={data.discussions} />
-              <CategoryList categories={data.categories} />
-            </div>
-            <CommunityInfo />
-          </div>
+              <div className="mt-4 grid gap-4 min-[1024px]:grid-cols-[minmax(0,1.6fr)_minmax(240px,1fr)] min-[1440px]:grid-cols-[minmax(0,2fr)_minmax(260px,1fr)]">
+                <div className="flex min-w-0 flex-col gap-4">
+                  <ActivityCard items={matching} filter={filter} onFilter={setFilter} onOpen={openTopic} onAll={() => scrollTo("discussions")} />
+                  {viewer.role === "admin" && <ModerationQueue empty={data.moderationEmpty} onOpen={openDemo} />}
+                  {viewer.role !== "guest" && <SubscriptionsCard items={subscriptionItems} onOpen={openTopic} onAll={() => openDemo("Усі підписки")} />}
+                </div>
+                <div className="flex min-w-0 flex-col gap-4">
+                  <TrendingCard items={trendingItems} onOpen={openTopic} />
+                  <HelpCard items={helpItems} onOpen={openTopic} onAll={() => openDemo("Питання без відповідей")} />
+                  <PinnedCard items={pinnedItems} onOpen={openTopic} />
+                  <WhoOnlineCard snapshot={snapshot} onAll={openOnline} />
+                  <RankingCard onAll={() => openDemo("Рейтинг учасників")} />
+                </div>
+              </div>
+
+              <CommunityPulse snapshot={snapshot} birthdays={data.birthdays} onGreet={() => setToast("Привітання надіслано (демонстрація)")} />
+            </>
+          )}
+          <HubFooter onDemo={openDemo} />
         </main>
       </div>
+
+      <CreateTopicDialog onCloseAutoFocus={returnFocus} open={composer} onOpenChange={setComposer} categories={categories} onSubmit={(title) => {
+        setAdded((list) => [{ id: `new-${list.length}`, title, author: viewer.name, when: "щойно", replies: 0, kind: "topic" }, ...list]);
+        setFilter("all");
+        setToast("Тему додано лише до демонстрації");
+      }} />
+      <Dialog open={modal !== null} onOpenChange={(open) => { if (!open) setModal(null); }}>
+        <DialogContent onCloseAutoFocus={returnFocus}>
+          <DialogHeader><DialogTitle className="wrap-anywhere">{modal?.title}</DialogTitle><DialogDescription className="sr-only">Демонстраційний перегляд</DialogDescription></DialogHeader>
+          {modal?.body}
+          <DialogFooter><DialogClose asChild><Button type="button" variant="outline">Закрити</Button></DialogClose></DialogFooter>
+        </DialogContent>
+      </Dialog>
+      {toast && <div role="status" data-testid="hub-notice" className="fixed right-5 bottom-5 z-50 rounded-lg bg-popover px-4 py-3 text-sm text-popover-foreground shadow-lg">{toast}</div>}
     </div>
   );
 }
 
 export default function CommunityHubHeroPrototype({ scenario }: PrototypeProps) {
-  return <CommunityHubHero key={scenario} scenario={scenario} />;
+  return <CommunityHubOverview key={scenario} scenario={scenario} />;
 }

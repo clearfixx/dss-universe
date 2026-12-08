@@ -1,6 +1,6 @@
 # DSS Design Studio
 
-Internal engineering tool inside Command Deck for designing, demonstrating, testing and accepting future DSS Universe screens with the **real** shared components. It is not a product, a CMS or a Figma replacement. Package: DS-Studio-01 (merged into `main` in PR #370, squash `fca75808`). First prototype: `community-hub-hero` (DS-Studio-02, Draft).
+Internal engineering tool inside Command Deck for designing, demonstrating, testing and accepting future DSS Universe screens with the **real** shared components. It is not a product, a CMS or a Figma replacement. Package: DS-Studio-01 (merged into `main` in PR #370, squash `fca75808`). First prototype: `community-hub-hero` (DS-Studio-02, Revision 03, Draft).
 
 ## 1. Purpose
 Show the current design system, host interactive screen prototypes built from shared UI, check responsiveness, states and design scopes, record approved decisions and hand approved presentation code to production modules.

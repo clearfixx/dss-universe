@@ -1,58 +1,65 @@
-# Prototype specification — Community Hub — Hero & Welcome
+# Prototype specification — Community Hub · Overview (Revision 03)
 
-Prototype ID: `community-hub-hero`
+Prototype ID: `community-hub-hero` (title "Community Hub — Hero & Welcome")
 Module: community-hub
-Version: 0.1.0
+Version: 0.2.0
 Status: draft
-Approved revision: (empty; set only after the owner's explicit design approval)
+Approved revision: (empty; set only after the owner's explicit visual acceptance)
 
-Design experiment (DS-Studio-02). Not a production migration; production Community Hub is untouched.
+Design study (DS-Studio-02, Revision 03). Not a production migration: production Community Hub, App Shell, Forum, Moderation Center and Upload Center are untouched. Sources of truth: owner-approved `DSS_Community_Hub_Preview_03.html` (composition and interaction reference, replaces Preview 02), `DSS_COMMUNITY_HUB_V2_AUDIT.md` (requirements CH-01..04, CH-21, CH-22) and the Design System / Design Studio documents. The HTML was only syntax-checked by its author, so it is not treated as browser-validated; every breakpoint below was checked in a real browser.
 
-## 1. Purpose
-Judge the Community Welcome Banner in a realistic page: App Shell context above and around it, a minimal forum context below it. Identity: DSS Universe, "The community behind great software", Build. Inspire. Grow. The space-station idea is a background metaphor only; no roles, ranks, XP or gamification.
+## Community Hub Design Contract — Revision 03
+1. **Identity.** DSS Universe · Community Hub · "Build. Inspire. Grow." The space-station idea is a background metaphor; no member tiers, ranks, XP or gamification.
+2. **Surfaces.** Matte Kanagawa hierarchy: page `background`, shell and cards `card`, quiet inner blocks `muted`; borders only on cards and the hero (`card-outline`), accents are functional (`primary`, `link`, `success`/`warning`/`info` soft). No glow, gloss, 3D or gradients. The decorative orbit in the banner is part of the approved composition and uses `border` and a 10 % `primary` fill.
+3. **Shell responsibilities.** Navbar = global modules; Sidebar = module navigation from one configuration; Toolbar = actions of this page; Breadcrumbs = place in the hierarchy. Nothing is duplicated between them.
+4. **Breakpoints (preview-only arbitrary values; global breakpoints unchanged).** ≥1440 full Sidebar · 1024–1439 collapsed icon rail · 768–1023 Sidebar in a Sheet · ≤767 vertical composition with full-width banner actions. Module links collapse into a "Модулі" dropdown below 1190; search becomes an icon below 768.
+5. **Presence.** One deterministic snapshot (`presence-model.ts`) feeds both "Хто онлайн" and "Пульс спільноти". Fixture 123 users / 234 guests / 357 total, 34,5 % / 65,5 %. A future production integration must reuse one query/subscription for both widgets.
+6. **Data.** Fixtures only; no GraphQL/REST/WebSocket/Redis, no persistence, no real personal data, no mutations.
 
-## 2. Screen structure
-Navbar (global navigation) → Sidebar (module navigation) → Breadcrumbs + Toolbar (this page's actions) → Welcome Banner → recent discussions, forum categories, compact community information.
+## Screen structure
+Navbar → (Sidebar | Breadcrumbs + Toolbar → Welcome Banner → forum sections → [recent activity with filters · moderation queue · subscriptions] + [active discussions · help needed · pinned topics · Who online · ranking] → Community Pulse → Footer).
 
-## 3. Layout
-Banner: one calm surface (`bg-card`), eyebrow, greeting, one-sentence purpose, primary action, secondary text action, one compact helper (online members). The notice is a muted strip inside the banner and does not exist in the DOM when absent or dismissed. Content below uses shared Cards on the page background; hierarchy comes from surfaces, not borders.
+## Mapping to DS components
+Button, Card (header/title/action/content), Tabs (activity filters), Dialog (composer, details, topic, online list), DropdownMenu (module, "Більше", bookmarks, notifications, Personal Hub, page actions), Sheet (tablet/mobile Sidebar), Select, Input, Textarea, Avatar, AvatarGroup (+N derived from real data; shared contract shows `99+` above 99), icons from `lucide-react`, brand mark `/brand/dss-logo-mark.svg` (static asset).
+Local composition only: `app-shell-context.tsx`, `shell-config.ts`, `welcome-banner.tsx`, `hub-content.tsx`, `online-widgets.tsx`, `create-topic-dialog.tsx`, `presence-model.ts`, `fixtures.ts`.
 
-## 4. Shared components
-Button, Badge, Card (+ header/title/description/content), Dialog, DropdownMenu, Sheet (mobile navigation), Select, Input, Textarea, Avatar, AvatarGroup. Icons: `lucide-react`.
-Local composition only (prototype-specific): `app-shell-context.tsx` (Navbar, Sidebar, Breadcrumbs, Toolbar), `welcome-banner.tsx`, `create-topic-dialog.tsx`, `hub-content.tsx`.
-Missing primitives: no shared **Breadcrumbs** or **Toolbar** component exists; both are composed locally here from lists/buttons and are candidates for a future shared primitive (not changed in this package).
+## Mapping to requirements
+- CH-01 Home: decomposed into presentation blocks over fixtures; production containers untouched.
+- CH-02 Categories/sections: category cards with subsections, topics, replies, last reply (maps to ForumSectionList; production keeps it).
+- CH-03 Topic/activity cards: shared row pattern with title, author, time, replies (maps to ForumTopicRow).
+- CH-04 Moderation queue: four queues including auto-hidden; allowed zero queues (`empty-queue`) show "Усі черги порожні." and a calm zero state (maps to ForumModQueue).
+- CH-21 Welcome Banner: new presentation component with conditional announcement (details dialog, dismissal, no empty container).
+- CH-22 Responsive: 1920 / 1440 / 1280 / 1024 / 768 / 390 plus edges 1439 / 1023 / 767, no horizontal overflow (automated for all of them).
+Remaining requirements stay open for later integration (ForumPostFiles, ForumDocument and server contracts are out of scope).
 
-## 5. Semantic tokens
-Only existing roles: background, card, muted, foreground, muted-foreground, primary, secondary, info/warning soft. No new tokens, no hardcoded colors, no glow or gradients.
+## Scenarios
+`default` (Admin, announcement) · `member` (no moderation queue) · `guest` (no create action, no moderation or subscriptions; fixture state only, Studio access stays protected) · `no-announcement` · `empty-queue` · `long-content` (long name, titles, 1 284 503 replies) · `online-empty` (0/0) · `members-only` · `guests-only` · `no-birthdays`. Reset is the Studio's Reset.
 
-## 6. Responsive behavior
-Checked at 390 / 768 / 1280 / 1440 / full without horizontal overflow (automated). Below `lg` the Sidebar becomes a Sheet opened from the Navbar; below `md` the global links hide; below `xl` search becomes an icon. No CSS transform scaling.
+## Interactions
+Module switch (including from "Більше": the dropdown button shows the active module, `aria-current`), module-specific Sidebar, section tree, hub Sidebar targets (scroll or demonstration dialogs), search filtering activity (Ctrl/Cmd+K focuses it; not covered by automated tests), activity tabs, topic/category/announcement/online dialogs, demonstration composer (the new topic exists only locally), announcement dismissal, Community Pulse expansion. Escape closes overlays; focus returns to the opening control.
 
-## 7. Interaction behavior
-Local React state only. Mobile navigation sheet (Escape closes, focus returns), user and page-action dropdown menus, "Створити тему" opens a demonstration dialog (nothing is created), the notice can be dismissed. Guests see a sign-in explanation instead of the form (fixture state only; Studio access stays protected).
+## Deviations from the HTML reference (for the owner)
+1. Icons are `lucide-react` / the DSS brand mark instead of the HTML's symbols and glyphs (requested).
+2. Guests see "Увійти" in place of the Personal Hub button (the HTML shows an admin avatar to guests); notifications, Quick Add and bookmarks stay hidden for guests.
+3. Mobile search is an icon that opens a search row; the HTML hides search below 768.
+4. Community Pulse tiles, icon squares, the 7-avatar row and the "Привітати" action follow the owner's widget screenshots; counters use the HTML labels ("Загалом онлайн", "Користувачі", "Гості").
+5. AvatarGroup shows `99+` where the HTML shows `+119` (shared component contract); the accessible label keeps the exact number.
+6. Navbar module buttons use tighter padding below 1440 so a long user name fits at 1280.
+7. The collapsed (1024–1439) Sidebar is a separate rail instance (icons with names in `aria-label`/`title`); the tree and footer exist only in the full Sidebar and the Sheet.
+8. "Академія" and "Downloads" are illustrative: no such routes exist in the production registry (`components/shell/shell-navigation.ts`), which also names modules differently (Спільнота, Адмінпанель, Новини, Учасники, Медіатека). Role-group names in the Pulse legend (Commander, Guardian, Contributor, Member) are illustrative and must be reconciled with the real role model.
 
-## 8. Scenarios
-- `default` — signed-in member, standard greeting, routine notice.
-- `announcement` — important notice with action.
-- `no-announcement` — no notice, no empty container.
-- `guest` — signed-out fixture state.
-- `long-content` — long name, titles, categories and notice.
-Loading/error states are intentionally absent: a static Hero has no meaningful ones.
+## Gaps in the design system
+No shared **Breadcrumbs**, **Toolbar**, **Sidebar/NavRail**, two-segment **Ratio bar** or **Stat tile** primitive; all are composed locally and are candidates for shared primitives. Not changed in this package.
 
-## 9. Accessibility
-Heading hierarchy (one h1), landmarks (header, nav ×3 with labels, main, region for the notice), `aria-current` on current items, labelled icon buttons, live region for demo feedback, keyboard operation through shared Radix components.
+## Integration gates (before any production work)
+1. Visual acceptance by the owner (Kanagawa, 1440 and Full width first); only then `approvedRevision`.
+2. Reconcile module names, routes and permissions with the production registry and server-side guards.
+3. Reconcile Pulse groups with the real role model.
+4. One presence data source for both widgets (no duplicate queries or subscriptions); "Дивитись усіх" must link to the real online page.
+5. Keep ForumSectionList, ForumTopicRow, ForumPostFiles, ForumDocument, ForumModQueue and their server contracts.
 
-## 10. Functional invariants
-No GraphQL/REST/WebSocket/Redis, no production data containers, no persistence, no real personal data, no mutations.
+## Accessibility
+One h1; landmarks (header, labelled navs, aside, main, footer, region for the notice); `aria-current` for the active module/item; `aria-expanded` on the tree, the Pulse list and menus; labelled icon buttons; a two-segment bar with a text equivalent (`role="img"` label plus a screen-reader summary); focus return after Escape.
 
-## 11. Protected areas
-Production Community Hub, App Shell, Forum, Newsroom, Personal Hub, Upload Center.
-
-## 12. Production handoff
-Nothing to hand off until approved. When approved: the Banner's markup and spacing become a presentation component; data and logic stay in production containers.
-
-## 13. Acceptance criteria
-Owner's design acceptance in Kanagawa at 1440 and Full width first. Technical tests do not replace it.
-
-## 14. Verification results
-See the PR description. Automated: Studio e2e (scope, all viewports without overflow, mobile sheet, dialog, scenarios, long content, reset, no console errors, no mutations). Not verified: Firefox/Safari, touch devices, real Windows High Contrast, pixel comparison, design approval.
+## Verification results
+Automated (Playwright, real Chromium, Kanagawa): all five Studio viewports and the edge widths 1920/1440/1439/1280/1024/1023/768/767/390 without horizontal overflow (incl. long content), module switch with active state, composer, online dialog and focus return, Pulse expansion, announcement dismissal, mobile Sheet with Escape and focus return, all ten scenarios and permissions, Reset, no console errors, no mutations. Not verified: Firefox/Safari, touch devices, real Windows High Contrast, pixel comparison, keyboard-only walk of every control (Radix primitives covered), design approval.
