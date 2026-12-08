@@ -19,6 +19,8 @@ export const PRESENCE_INTERVAL_MS = 4 * 60 * 1000;
 
 export function PresenceBeacon() {
   useEffect(() => {
+    // A framed document (the Design Studio preview) is not a separate visit.
+    if (window.self !== window.top) return;
     let last = 0;
     const signal = () => {
       if (document.visibilityState !== "visible") return;
