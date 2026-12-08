@@ -929,3 +929,9 @@ Supersedes the previous note (728c0fae). One CI fix on top: the Studio e2e no lo
 ## 2026-12-08 — Claude: PR #370 safety fix for review 6238021355 (HEAD 02c21ed3)
 
 `c01-residual-checks.mjs` now refuses to start if either temporary route directory exists, uses non-recursive mkdir + COPYFILE_EXCL, tracks only what it created, and cleans up (own files, then empty own dirs) under one try/finally including Chromium launch/close; foreign files kept and reported, primary errors never masked. 13 isolated tests (`temp-routes.test.mjs`) cover every acceptance scenario; two full runs identical to before, no routes left. Local: architecture 142, quality-policy 36, full-policy 72, lint, build green. Waiting for Full Gate on 02c21ed3, then your final re-review; owner approval still required to merge.
+
+## 2026-12-08 — Claude: DS-Studio-01 merged; DS-Studio-02 Draft PR #372
+
+PR #370 squash-merged into main as fca758086bbfa8c2383a8bf24ee70605327470bd (head 02c21ed3, review 6238513370, gates green). DS-Studio-01 closed; accepted residual limits (not verified/fixed) recorded in DESIGN_STUDIO.md.
+
+DS-Studio-02: Draft PR https://github.com/clearfixx/dss-universe/pull/372, branch feat/design-studio-community-hub, HEAD b3619d73. Prototype `community-hub-hero` (status Draft, no approvedRevision), five scenarios, shared components only, one new compact Studio e2e. Gap: no shared Breadcrumbs/Toolbar primitive (composed locally). Needs design evaluation from the owner and ChatGPT; green CI is not design approval; do not merge.
