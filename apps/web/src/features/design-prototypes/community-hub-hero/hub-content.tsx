@@ -65,7 +65,7 @@ export function CategoryGrid({ categories, onOpen }: { categories: readonly HubC
 
 export function ItemRow({ item, onOpen, showReplies = true }: { item: ActivityItem; onOpen: (item: ActivityItem) => void; showReplies?: boolean }) {
   return (
-    <button type="button" onClick={() => onOpen(item)} data-testid="hub-item" className="flex w-full items-center gap-2.5 rounded-lg px-1 py-3 text-left outline-none first:pt-0 hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50">
+    <button type="button" onClick={() => onOpen(item)} data-testid="hub-item" className="flex w-full items-center gap-2.5 rounded-lg px-1 py-3 text-left outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50">
       <Avatar><AvatarFallback>{initialsOf(item.author)}</AvatarFallback></Avatar>
       <span className="min-w-0 flex-1">
         <span className="block font-medium wrap-anywhere">{item.title}</span>
@@ -78,7 +78,7 @@ export function ItemRow({ item, onOpen, showReplies = true }: { item: ActivityIt
 
 function ItemList({ items, onOpen, empty }: { items: readonly ActivityItem[]; onOpen: (item: ActivityItem) => void; empty?: string }) {
   if (items.length === 0) return <p className="text-sm text-muted-foreground">{empty ?? "Нічого не знайдено."}</p>;
-  return <div className="flex flex-col">{items.map((item) => <ItemRow key={item.id} item={item} onOpen={onOpen} />)}</div>;
+  return <div className="flex flex-col" data-testid="hub-item-list">{items.map((item) => <ItemRow key={item.id} item={item} onOpen={onOpen} />)}</div>;
 }
 
 export type ActivityFilter = "all" | "topic" | "reply";
@@ -93,7 +93,7 @@ export function ActivityCard({ items, filter, onFilter, onOpen, onAll }: { items
           <TabsTrigger value="topic">Теми</TabsTrigger>
           <TabsTrigger value="reply">Відповіді</TabsTrigger>
         </TabsList>
-        {(["all", "topic", "reply"] as const).map((value) => <TabsContent key={value} value={value} className="pt-3"><ItemList items={visible(value)} onOpen={onOpen} /></TabsContent>)}
+        {(["all", "topic", "reply"] as const).map((value) => <TabsContent key={value} value={value}><ItemList items={visible(value)} onOpen={onOpen} /></TabsContent>)}
       </Tabs>
     </Panel>
   );

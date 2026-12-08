@@ -47,6 +47,7 @@ function CommunityHubOverview({ scenario }: PrototypeProps) {
   const [activeItem, setActiveItem] = useState("overview");
   const [openSections, toggleSection] = useSidebarSections();
   const searchRef = useRef<HTMLInputElement>(null);
+  const mainRef = useRef<HTMLElement>(null);
   // Dialogs here open from menus and buttons without a Radix Trigger, so focus is returned explicitly to the
   // last control outside menus and dialogs.
   const lastOutside = useRef<HTMLElement | null>(null);
@@ -94,11 +95,11 @@ function CommunityHubOverview({ scenario }: PrototypeProps) {
     const id = SCROLL_IDS[target];
     const element = id ? document.getElementById(id) : null;
     if (element) element.scrollIntoView({ block: "start" });
-    else window.scrollTo({ top: 0 });
+    else mainRef.current?.scrollTo({ top: 0 });
   };
 
   const actions: ShellActions = {
-    selectModule: (id) => { setModuleId(id); window.scrollTo({ top: 0 }); },
+    selectModule: (id) => { setModuleId(id); mainRef.current?.scrollTo({ top: 0 }); },
     demo: openDemo,
     create: () => (viewer.role === "guest" ? setToast("Увійдіть, щоб створити тему") : setComposer(true)),
     goto: (target, itemId, label) => {
@@ -137,17 +138,17 @@ function CommunityHubOverview({ scenario }: PrototypeProps) {
       : { left: ["activity", "ranking"], right: ["trending", "help", "pinned", "online"] };
 
   return (
-    <div className="flex min-h-screen flex-col bg-background text-foreground" data-scenario={scenario} data-module={moduleId}>
+    <div className="relative flex h-dvh flex-col overflow-hidden bg-[color-mix(in_oklab,var(--background)_82%,black)] text-foreground" data-scenario={scenario} data-module={moduleId}>
       <Navbar
         viewer={viewer} activeModule={moduleId} actions={actions} searchOpen={searchOpen} onSearchToggle={() => setSearchOpen((open) => !open)}
         search={search} onSearch={setSearch} searchRef={searchRef}
         renderSidebar={(close) => <SidebarNav {...sidebarProps} rail={false} actions={{ ...actions, selectModule: (id) => { close(); actions.selectModule(id); }, goto: (...args) => { close(); actions.goto(...args); }, demo: (label) => { close(); actions.demo(label); } }} />}
       />
-      <div className="flex min-w-0 flex-1">
-        <aside className="hidden w-[230px] shrink-0 overflow-y-auto bg-card p-3 min-[1440px]:block" aria-label="Бічна панель"><div className="sticky top-[72px]"><SidebarNav {...sidebarProps} rail={false} /></div></aside>
-        <aside className="hidden w-16 shrink-0 bg-card py-3 min-[1024px]:max-[1439px]:block" aria-label="Бічна панель (згорнута)"><div className="sticky top-[72px]"><SidebarNav {...sidebarProps} rail /></div></aside>
+      <div className="flex min-h-0 min-w-0 flex-1">
+        <aside className="hidden w-[230px] shrink-0 overflow-y-auto bg-[color-mix(in_oklab,var(--card)_88%,var(--background))] p-3 min-[1440px]:block" aria-label="Бічна панель" data-testid="hub-sidebar"><SidebarNav {...sidebarProps} rail={false} /></aside>
+        <aside className="hidden w-16 shrink-0 overflow-y-auto bg-[color-mix(in_oklab,var(--card)_88%,var(--background))] py-3 min-[1024px]:max-[1439px]:block" aria-label="Бічна панель (згорнута)" data-testid="hub-rail"><SidebarNav {...sidebarProps} rail /></aside>
 
-        <main className="mx-auto flex w-full min-w-0 max-w-[1800px] flex-1 flex-col self-start p-3 md:p-5 min-[1440px]:px-[26px] min-[1440px]:py-[22px]">
+        <main ref={mainRef} className="relative min-w-0 flex-1 overflow-y-auto" data-testid="hub-main"><div className="mx-auto flex w-full max-w-[1800px] flex-col p-3 md:p-5 min-[1440px]:px-[26px] min-[1440px]:py-[22px]">
           <div className="mb-[18px] flex items-center gap-2.5">
             <Breadcrumbs trail={["DSS Universe", activeLabel]} />
             <span className="flex-1" />
@@ -179,7 +180,7 @@ function CommunityHubOverview({ scenario }: PrototypeProps) {
             </>
           )}
           <HubFooter onDemo={openDemo} />
-        </main>
+        </div></main>
       </div>
 
       <CreateTopicDialog onCloseAutoFocus={returnFocus} open={composer} onOpenChange={setComposer} categories={categories} onSubmit={(title) => {

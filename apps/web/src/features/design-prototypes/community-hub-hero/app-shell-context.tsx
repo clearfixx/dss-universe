@@ -57,7 +57,7 @@ export function Navbar({
   const [sheetOpen, setSheetOpen] = useState(false);
 
   return (
-    <header className="sticky top-0 z-20 bg-card">
+    <header className="z-20 shrink-0 bg-card">
       <div className="flex h-[60px] items-center gap-2 px-3 md:gap-3 md:px-5 min-[1440px]:gap-4">
         <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
           <SheetTrigger asChild>
@@ -186,7 +186,7 @@ export function SidebarNav({
   viewer: HubViewer; moduleId: ModuleId; rail: boolean; counts: SidebarCounts; activeItem: string;
   openSections: Readonly<Record<string, boolean>>; onToggleSection: (id: string) => void; actions: ShellActions;
 }) {
-  const row = "justify-start gap-2.5 px-2.5 font-normal text-muted-foreground";
+  const row = "justify-start gap-2.5 px-2.5 font-normal text-muted-foreground [&_svg]:size-[18px] [&_svg]:stroke-[1.6]";
   const railRow = "justify-center px-0";
 
   if (moduleId !== "community-hub") {

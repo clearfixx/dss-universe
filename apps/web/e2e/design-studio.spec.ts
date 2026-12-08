@@ -273,3 +273,56 @@ test("Design Studio: Community Hub overview has no horizontal overflow at the br
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `overflow at ${width}`).toBeLessThanOrEqual(0);
   }
 });
+
+test("Design Studio: Community Hub shell keeps Sidebar fixed under Navbar while main scrolls independently", async ({ page, baseURL }) => {
+  await page.context().addCookies([{ name: "dss_access_token", value: e2eAccessToken(ADMIN_SUBJECT), url: baseURL! }]);
+  for (const [width, aside] of [[1920, "hub-sidebar"], [1440, "hub-sidebar"], [1280, "hub-rail"], [1024, "hub-rail"], [768, null], [390, null], [360, null], [320, null]] as const) {
+    // A short viewport forces both the long navigation tree and the main content to overflow.
+    await page.setViewportSize({ width, height: 520 });
+    await page.goto("/command-deck/design/prototypes/community-hub-hero/preview?scope=kanagawa");
+    await expect(page.getByTestId("hub-hero")).toBeVisible({ timeout: COLD_ROUTE_MS });
+    const main = page.getByTestId("hub-main");
+    const headerBottom = await page.locator("header").first().evaluate((element) => element.getBoundingClientRect().bottom);
+    // No page-level vertical scrollbar: the shell is exactly one viewport tall.
+    expect(await page.evaluate(() => document.documentElement.scrollHeight - document.documentElement.clientHeight), `page scroll at ${width}`).toBeLessThanOrEqual(0);
+    expect(await main.evaluate((element) => element.scrollHeight > element.clientHeight), `main overflows at ${width}`).toBe(true);
+    await main.evaluate((element) => { element.scrollTop = 400; });
+    expect(await main.evaluate((element) => element.scrollTop), `main scrolled at ${width}`).toBeGreaterThan(0);
+    expect(await page.locator("header").first().evaluate((element) => element.getBoundingClientRect().bottom)).toBe(headerBottom);
+    if (aside) {
+      const side = page.getByTestId(aside);
+      const box = await side.boundingBox();
+      // Starts directly under the Navbar, fills the rest of the viewport, and stays put while main scrolls.
+      expect(box!.y, `sidebar top at ${width}`).toBeCloseTo(headerBottom, 0);
+      expect(box!.y + box!.height, `sidebar bottom at ${width}`).toBeCloseTo(520, 0);
+      if (aside === "hub-sidebar") {
+        // The long tree scrolls inside the Sidebar without moving the page or main.
+        expect(await side.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(true);
+        const mainTop = await main.evaluate((element) => element.scrollTop);
+        await side.evaluate((element) => { element.scrollTop = element.scrollHeight; });
+        expect(await side.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+        expect(await main.evaluate((element) => element.scrollTop)).toBe(mainTop);
+        expect((await side.boundingBox())!.y).toBeCloseTo(headerBottom, 0);
+      }
+    } else {
+      await expect(page.getByTestId("hub-sidebar")).toBeHidden();
+      await expect(page.getByTestId("hub-rail")).toBeHidden();
+    }
+  }
+});
+
+test("Design Studio: Community Hub list rows share one geometry, including the first", async ({ page, baseURL }) => {
+  await page.context().addCookies([{ name: "dss_access_token", value: e2eAccessToken(ADMIN_SUBJECT), url: baseURL! }]);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/command-deck/design/prototypes/community-hub-hero/preview?scope=kanagawa");
+  await expect(page.getByTestId("hub-hero")).toBeVisible({ timeout: COLD_ROUTE_MS });
+  const lists = page.getByTestId("hub-item-list");
+  for (let index = 0; index < await lists.count(); index += 1) {
+    const rows = await lists.nth(index).getByTestId("hub-item").evaluateAll((elements) => elements.map((element) => {
+      const style = getComputedStyle(element);
+      return { top: style.paddingTop, bottom: style.paddingBottom, left: style.paddingLeft };
+    }));
+    expect(rows.length).toBeGreaterThan(0);
+    for (const row of rows) expect(row, `list ${index}`).toEqual(rows[0]);
+  }
+});
