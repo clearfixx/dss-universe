@@ -1,17 +1,4 @@
-/**
- * ===============================================================
- * 🚀 DSS Universe
- * ---------------------------------------------------------------
- * 📦 Module: Web Notifications
- * 📄 File: apps/web/src/app/notifications/page.tsx
- *
- * 🎯 Purpose:
- * The member's notifications. Only mentions so far (owner 2026-11-28).
- *
- * 🚀 Build. Share. Grow.
- * ===============================================================
- */
-import { AtSign, ChevronLeft, ChevronRight } from "lucide-react";
+import { Bell } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -19,28 +6,53 @@ import { redirect } from "next/navigation";
 import { DesignScope } from "@/components/ui/design-scope";
 import { DssApplicationShell } from "@/components/shell/session-application-shell";
 import { loadSessionViewer } from "@/features/auth/session-data";
-import { ForumAvatar } from "@/features/forum/forum-avatar";
-import { forumWhen } from "@/features/forum/forum-format";
-import { searchPage } from "@/features/forum/forum-search-model";
-import { ForumStatePanel } from "@/features/forum/forum-states";
-import { markAllMentionsRead } from "@/features/notifications/mention-actions";
-import { loadMentions } from "@/features/notifications/mention-data";
-import { MentionLink } from "@/features/notifications/mention-link";
+import {
+  markAllNotificationsRead,
+  markNotificationRead,
+} from "@/features/notifications/notification-actions";
+import { loadNotifications } from "@/features/notifications/notification-data";
+import type { MyNotificationsQuery } from "@/gql/graphql";
 
 export const metadata: Metadata = { title: "Сповіщення | DSS Universe" };
-
 const PATH = "/notifications";
+type Item = MyNotificationsQuery["myNotifications"]["items"][number];
 
-type Props = { searchParams: Promise<{ page?: string }> };
+const labels: Record<string, string> = {
+  FORUM_MENTION: "Вас згадали на форумі",
+  FORUM_SUBSCRIPTION: "Нове повідомлення у підписаній темі",
+  RESEARCH_MENTION: "Вас згадали у Research Lab",
+  RESEARCH_REVIEW: "Оновлення рецензії Research Lab",
+  RESEARCH_SUBSCRIPTION: "Оновлення підписаної сторінки",
+  COMMENT_MENTION: "Відповідь або згадка в коментарях",
+  REPUTATION_CHANGE: "Змінилася ваша репутація",
+  NEWS_EDITORIAL: "Оновлення редакційного процесу",
+  FORUM_NEWS_LINK: "Нове обговорення новини",
+  DIRECT_MESSAGE: "Нове приватне повідомлення",
+};
 
-export default async function NotificationsRoute({ searchParams }: Props) {
-  const requested = searchPage((await searchParams).page);
-  if (!(await loadSessionViewer())) {
+function destination(item: Item) {
+  if (item.privateConversationId)
+    return `/messages/${encodeURIComponent(item.privateConversationId)}`;
+  if (item.postId)
+    return `/community/forum/posts/${encodeURIComponent(item.postId)}`;
+  if (item.forumTopicId)
+    return `/community/forum/topics/${encodeURIComponent(item.forumTopicId)}`;
+  if (item.pageId && item.revisionId && item.kind === "RESEARCH_REVIEW")
+    return `/research/review/${encodeURIComponent(item.pageId)}/${encodeURIComponent(item.revisionId)}`;
+  if (item.pageId) return "/research";
+  if (item.newsArticleId) return "/news";
+  if (item.reputationEntryId) return "/settings/profile";
+  return PATH;
+}
+
+export default async function NotificationsRoute({
+  searchParams,
+}: {
+  searchParams: Promise<{ after?: string }>;
+}) {
+  if (!(await loadSessionViewer()))
     redirect(`/login?returnTo=${encodeURIComponent(PATH)}`);
-  }
-  const list = await loadMentions(requested);
-  const items = list?.items ?? [];
-  const href = (page: number) => (page > 1 ? `${PATH}?page=${page}` : PATH);
+  const list = await loadNotifications((await searchParams).after);
 
   return (
     <DssApplicationShell
@@ -48,115 +60,100 @@ export default async function NotificationsRoute({ searchParams }: Props) {
       breadcrumbs={[{ label: "Сповіщення" }]}
     >
       <DesignScope revision="kanagawa">
-      <div className="mx-auto max-w-3xl space-y-4">
-        <header className="flex flex-wrap items-center gap-3">
-          <div className="min-w-0 flex-1">
-            <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
-              Сповіщення
-            </h1>
-            <p className="text-sm text-muted-foreground" role="status">
-              {list?.unread
-                ? `Непрочитаних: ${list.unread}`
-                : "Непрочитаних немає."}
-            </p>
-          </div>
-          {list?.unread ? (
-            <form action={markAllMentionsRead}>
-              <button
-                type="submit"
-                className="h-10 rounded-md border border-border px-4 text-sm font-semibold text-foreground hover:bg-secondary focus-visible:outline-2 focus-visible:outline-ring"
+        <main className="mx-auto max-w-3xl space-y-5">
+          <header className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h1 className="text-2xl font-bold">Сповіщення</h1>
+              <p className="text-sm text-muted-foreground" role="status">
+                Непрочитаних: {list.unread}
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Link
+                className="rounded-md border border-border px-3 py-2 text-sm hover:bg-secondary"
+                href="/settings/profile#notifications"
               >
-                Позначити все прочитаним
-              </button>
-            </form>
-          ) : null}
-        </header>
-
-        <section
-          aria-label="Згадки"
-          className="overflow-hidden rounded-card border border-border bg-card"
-        >
-          {items.length === 0 ? (
-            <ForumStatePanel icon={<AtSign />} title="Поки що тиша">
-              Коли хтось згадає вас у повідомленні, це з’явиться тут.
-            </ForumStatePanel>
-          ) : (
-            <ul>
-              {items.map((item) => {
-                const unread = !item.readAt;
-                const name =
-                  item.actor?.displayName || item.actor?.username || "Учасник";
-                return (
-                  <li
-                    key={item.id}
-                    className="border-b border-border last:border-b-0"
+                Налаштування
+              </Link>
+              {list.unread > 0 ? (
+                <form action={markAllNotificationsRead}>
+                  <button
+                    className="rounded-md border border-border px-3 py-2 text-sm hover:bg-secondary focus-visible:outline-2 focus-visible:outline-ring"
+                    type="submit"
                   >
-                    <MentionLink
-                      id={item.id}
-                      postId={item.postId}
-                      unread={unread}
-                      className={`flex gap-3 px-4 py-3 transition-colors motion-reduce:transition-none hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-[-2px] ${
-                        unread ? "bg-secondary" : ""
-                      }`}
-                    >
-                      <ForumAvatar
-                        member={item.actor ?? null}
-                        className="size-10 shrink-0 text-xs"
-                      />
-                      <span className="min-w-0 flex-1">
-                        <span className="block text-sm break-words text-foreground">
-                          <span className="font-semibold text-foreground">
-                            {name}
-                          </span>{" "}
-                          — вас згадали у темі «{item.topicTitle}»
-                        </span>
-                        <span className="block text-xs text-muted-foreground">
-                          Повідомлення #{item.postNumber} ·{" "}
-                          {forumWhen(item.createdAt)}
-                        </span>
-                      </span>
-                      {unread ? (
-                        <span className="mt-1.5 size-2.5 shrink-0 rounded-full bg-primary">
-                          <span className="sr-only">Непрочитане</span>
-                        </span>
-                      ) : null}
-                    </MentionLink>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </section>
-
-        {list && list.totalPages > 1 ? (
-          <nav
-            aria-label="Сторінки"
-            className="flex items-center justify-center gap-2"
+                    Позначити все прочитаним
+                  </button>
+                </form>
+              ) : null}
+            </div>
+          </header>
+          <section
+            aria-label="Список сповіщень"
+            className="overflow-hidden rounded-card border border-border bg-card"
           >
-            {list.page > 1 ? (
-              <Link
-                href={href(list.page - 1)}
-                aria-label="Попередня сторінка"
-                className="flex size-9 items-center justify-center rounded-md border border-border hover:bg-secondary focus-visible:outline-2 focus-visible:outline-ring"
-              >
-                <ChevronLeft className="size-4" aria-hidden="true" />
-              </Link>
-            ) : null}
-            <span className="text-sm text-foreground">
-              Сторінка {list.page} з {list.totalPages}
-            </span>
-            {list.page < list.totalPages ? (
-              <Link
-                href={href(list.page + 1)}
-                aria-label="Наступна сторінка"
-                className="flex size-9 items-center justify-center rounded-md border border-border hover:bg-secondary focus-visible:outline-2 focus-visible:outline-ring"
-              >
-                <ChevronRight className="size-4" aria-hidden="true" />
-              </Link>
-            ) : null}
-          </nav>
-        ) : null}
-      </div>
+            {list.items.length === 0 ? (
+              <div className="grid justify-items-center gap-2 p-10 text-center">
+                <Bell
+                  aria-hidden="true"
+                  className="size-8 text-muted-foreground"
+                />
+                <p className="font-medium">Сповіщень поки немає</p>
+                <p className="text-sm text-muted-foreground">
+                  Нові події з’являться тут.
+                </p>
+              </div>
+            ) : (
+              <ul>
+                {list.items.map((item) => (
+                  <li
+                    key={`${item.kind}:${item.id}`}
+                    className={`flex flex-wrap items-center gap-3 border-b border-border p-4 last:border-b-0 ${item.readAt ? "" : "bg-secondary/60"}`}
+                  >
+                    <Link
+                      href={destination(item)}
+                      prefetch={false}
+                      className="min-w-0 flex-1 rounded-sm focus-visible:outline-2 focus-visible:outline-ring"
+                    >
+                      <span className="block font-medium">
+                        {labels[item.kind] ?? "Нове сповіщення"}
+                      </span>
+                      <time
+                        className="text-xs text-muted-foreground"
+                        dateTime={String(item.at)}
+                      >
+                        {new Date(String(item.at)).toLocaleString("uk-UA")}
+                      </time>
+                    </Link>
+                    {!item.readAt ? (
+                      <form
+                        action={markNotificationRead.bind(
+                          null,
+                          item.kind,
+                          item.id,
+                        )}
+                      >
+                        <button
+                          type="submit"
+                          className="rounded-md border border-border px-3 py-2 text-xs hover:bg-secondary focus-visible:outline-2 focus-visible:outline-ring"
+                        >
+                          Позначити прочитаним
+                        </button>
+                      </form>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+          {list.nextCursor ? (
+            <Link
+              className="inline-flex rounded-md border border-border px-4 py-2 text-sm hover:bg-secondary focus-visible:outline-2 focus-visible:outline-ring"
+              href={`${PATH}?after=${encodeURIComponent(list.nextCursor)}`}
+            >
+              Старіші сповіщення
+            </Link>
+          ) : null}
+        </main>
       </DesignScope>
     </DssApplicationShell>
   );

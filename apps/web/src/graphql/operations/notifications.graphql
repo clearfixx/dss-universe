@@ -47,6 +47,14 @@ query MyNotifications($after: String, $limit: Int!) {
       revisionId
       actorId
       reviewKind
+      commentId
+      forumTopicId
+      interactionTargetId
+      newsArticleId
+      newsDecisionId
+      privateConversationId
+      privateMessageId
+      reputationEntryId
     }
     nextCursor
     unread

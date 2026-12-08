@@ -194,13 +194,17 @@ export async function updateNotificationSettings(
   const categories = formData
     .getAll("categories")
     .map(String) as NotificationCategory[];
+  const emailCategories = formData
+    .getAll("emailCategories")
+    .map(String) as NotificationCategory[];
   await getClient().mutate({
     mutation: UpdateViewerNotificationSettingsDocument,
     variables: {
       input: {
         inAppCategories: categories,
         emailEnabled: formData.get("emailEnabled") === "on",
-        emailCategories: categories,
+        emailCategories,
+        emailLocale: String(formData.get("emailLocale") ?? "uk"),
         digestFrequency: String(
           formData.get("digestFrequency") ?? "OFF",
         ) as NotificationDigestFrequency,

@@ -3,9 +3,12 @@ import type { PropsWithChildren, ReactNode } from "react";
 import { loadAdminCommandDeckAccess } from "@/features/auth/admin-access";
 import { loadSessionViewer } from "@/features/auth/session-data";
 import { loadForumModerationOverview } from "@/features/forum/forum-data";
-import { loadViewerForumStats, loadViewerMenuProgress } from "@/features/profile/profile-data";
+import {
+  loadViewerForumStats,
+  loadViewerMenuProgress,
+} from "@/features/profile/profile-data";
 import { loadShellVariant } from "@/features/appearance/appearance-data";
-import { loadUnreadMentionCount } from "@/features/notifications/mention-data";
+import { loadUnreadNotificationCount } from "@/features/notifications/notification-data";
 
 import {
   DssApplicationShell as DssApplicationShellClient,
@@ -39,7 +42,7 @@ export async function DssApplicationShell({
     ? await Promise.all([
         loadViewerMenuProgress(viewer.id),
         loadViewerForumStats(),
-        loadUnreadMentionCount(),
+        loadUnreadNotificationCount(),
       ])
     : [null, null, 0];
   const [canAccessAdminDeck, canModerate] = viewer

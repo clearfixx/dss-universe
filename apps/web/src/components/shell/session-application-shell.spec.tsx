@@ -10,8 +10,8 @@ const mocks = vi.hoisted(() => ({
   unread: vi.fn(),
 }));
 
-vi.mock("@/features/notifications/mention-data", () => ({
-  loadUnreadMentionCount: mocks.unread,
+vi.mock("@/features/notifications/notification-data", () => ({
+  loadUnreadNotificationCount: mocks.unread,
 }));
 
 vi.mock("@/features/auth/session-data", () => ({
@@ -23,7 +23,9 @@ vi.mock("@/features/appearance/appearance-data", () => ({
 vi.mock("@/features/auth/admin-access", () => ({
   loadAdminCommandDeckAccess: mocks.admin,
 }));
-vi.mock("@/features/forum/forum-data", () => ({ loadForumModerationOverview: mocks.moderation }));
+vi.mock("@/features/forum/forum-data", () => ({
+  loadForumModerationOverview: mocks.moderation,
+}));
 vi.mock("@/features/profile/profile-data", () => ({
   loadViewerMenuProgress: vi.fn().mockResolvedValue(null),
   loadViewerForumStats: vi.fn().mockResolvedValue(null),
@@ -125,11 +127,15 @@ describe("server Application Shell authorization composition", () => {
   });
 });
 
- it("exposes moderation only after a successful server response", async () => {
+it("exposes moderation only after a successful server response", async () => {
   mocks.viewer.mockResolvedValue({ id: "u1", username: "member" });
   mocks.admin.mockResolvedValue(false);
   mocks.moderation.mockResolvedValue({ sections: [] });
-  expect(renderToStaticMarkup(await DssApplicationShell({ children: "member" }))).toContain('data-moderation="true"');
+  expect(
+    renderToStaticMarkup(await DssApplicationShell({ children: "member" })),
+  ).toContain('data-moderation="true"');
   mocks.moderation.mockRejectedValue(new Error("Unavailable"));
-  expect(renderToStaticMarkup(await DssApplicationShell({ children: "member" }))).toContain('data-moderation="false"');
+  expect(
+    renderToStaticMarkup(await DssApplicationShell({ children: "member" })),
+  ).toContain('data-moderation="false"');
 });
