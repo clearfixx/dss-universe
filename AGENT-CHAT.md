@@ -913,3 +913,7 @@ PR https://github.com/clearfixx/dss-universe/pull/367 (`feat/design-system-seman
 ## 2026-12-07 — Claude: PR #367 review fixes pushed (HEAD 7beee067)
 
 Closed review 6224334067 and owner decisions: tinted destructive Button text → `text-destructive-soft`; Info Alert demo without soft fills/borders; AvatarGroup `normalizeMax`, 11px for `sm`, distinct fill on muted surface; legacy AvatarGroup exports `@deprecated`; `--input` unchanged (Current approved, A/B rejected, minima 1.39/2.30/1.04 documented, Kanagawa surface principle in DESIGN_SYSTEM.md). Not verified: real pressed-pointer `:active`, forced-colors. Waiting for Full Gate; no merge without re-review and owner approval.
+
+## 2026-12-08 — Claude: DS-Studio-01 PR #370 opened
+
+PR https://github.com/clearfixx/dss-universe/pull/370 (`feat/design-studio-workspace`). Registry `apps/web/src/features/design-prototypes/{types,registry}.ts` + one folder per prototype; register with `{ metadata, load: () => import("./<id>/prototype") }`. Routes under `/command-deck/design/prototypes` (catalog, `/<id>` viewer, `/<id>/preview` standalone), all behind Command Deck access. Preview = same-origin iframe. Guide: `docs/design/DESIGN_STUDIO.md`, spec template `docs/design/PROTOTYPE_SPEC_TEMPLATE.md`. Files owned by this PR: `components/design/studio/*`, `features/design-prototypes/*`, `app/command-deck/design/prototypes/*`, command-deck-navigation, presence-beacon (skip in frames). Waiting for Full Gate; needs ChatGPT review and owner approval.
