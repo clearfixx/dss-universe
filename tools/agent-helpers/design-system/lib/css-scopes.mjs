@@ -31,19 +31,27 @@ export function readScopes(root = process.cwd()) {
     if (depth > 5) throw new Error(`Token ${name} in ${scope}: reference chain too deep`);
     return resolve(scope, ref[1], depth + 1);
   };
-  return { scopes, resolve };
+  // An optional token may be absent (undefined). A token that exists but has a broken var() chain
+  // still throws: a missing optional token and a corrupted chain are different situations.
+  const resolveOptional = (scope, name) => (lookup(scope, name) === undefined ? undefined : resolve(scope, name));
+  return { scopes, resolve, resolveOptional };
 }
 
 /** Parses #rgb/#rrggbb/rgba()/rgb() into {r,g,b,a}; throws on anything else. */
+const channel = (n, what, value) => { if (!Number.isFinite(n) || n < 0 || n > 255) throw new Error(`Invalid ${what} channel in "${value}"`); return n; };
+const alpha = (n, value) => { if (!Number.isFinite(n) || n < 0 || n > 1) throw new Error(`Alpha outside 0–1 in "${value}"`); return n; };
 export function parseColor(value) {
-  if (value && typeof value === "object" && [value.r, value.g, value.b, value.a].every(Number.isFinite)) return value;
+  if (value && typeof value === "object") {
+    const { r, g, b, a } = value;
+    return { r: channel(r, "red", JSON.stringify(value)), g: channel(g, "green", JSON.stringify(value)), b: channel(b, "blue", JSON.stringify(value)), a: alpha(a, JSON.stringify(value)) };
+  }
   const v = String(value).trim();
   let m = v.match(/^#([0-9a-f]{3})$/i);
   if (m) return { r: parseInt(m[1][0] + m[1][0], 16), g: parseInt(m[1][1] + m[1][1], 16), b: parseInt(m[1][2] + m[1][2], 16), a: 1 };
   m = v.match(/^#([0-9a-f]{6})$/i);
   if (m) return { r: parseInt(m[1].slice(0, 2), 16), g: parseInt(m[1].slice(2, 4), 16), b: parseInt(m[1].slice(4, 6), 16), a: 1 };
   m = v.match(/^rgba?\(\s*([\d.]+)[ ,]+([\d.]+)[ ,]+([\d.]+)(?:[ ,/]+([\d.]+))?\s*\)$/i);
-  if (m) return { r: +m[1], g: +m[2], b: +m[3], a: m[4] === undefined ? 1 : +m[4] };
+  if (m) return { r: channel(+m[1], "red", v), g: channel(+m[2], "green", v), b: channel(+m[3], "blue", v), a: m[4] === undefined ? 1 : alpha(+m[4], v) };
   throw new Error(`Unrecognised colour value: "${value}"`);
 }
 
@@ -55,7 +63,7 @@ export function blend(over, under, opacity = 1) {
   return { r: o.r * a + u.r * (1 - a), g: o.g * a + u.g * (1 - a), b: o.b * a + u.b * (1 - a), a: 1 };
 }
 
-const lin = (c) => { const v = c / 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
+const lin = (c) => { const v = c / 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
 const luminance = ({ r, g, b }) => 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
 /** WCAG contrast of two colours; a translucent foreground is first composited on the background. */
 export function contrast(fg, bg) {
@@ -87,4 +95,10 @@ function fromOklab([L, a, b]) {
 export function mixOklab(base, other, percent) {
   const x = toOklab(parseColor(base)), y = toOklab(parseColor(other)), t = percent / 100;
   return fromOklab(x.map((v, i) => v * (1 - t) + y[i] * t));
+}
+
+/** RGBA equality that respects alpha (two colours are the same only if channels and alpha match). */
+export function sameColor(a, b, tolerance = 0.5) {
+  const x = parseColor(a), y = parseColor(b);
+  return Math.abs(x.r - y.r) <= tolerance && Math.abs(x.g - y.g) <= tolerance && Math.abs(x.b - y.b) <= tolerance && Math.abs(x.a - y.a) < 0.005;
 }
