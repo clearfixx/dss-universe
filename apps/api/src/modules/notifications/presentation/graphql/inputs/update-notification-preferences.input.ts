@@ -13,7 +13,13 @@
  */
 
 import { Field, InputType, registerEnumType } from '@nestjs/graphql';
-import { ArrayUnique, IsBoolean, IsEnum } from 'class-validator';
+import {
+  ArrayUnique,
+  IsBoolean,
+  IsEnum,
+  IsIn,
+  ValidateIf,
+} from 'class-validator';
 
 import type {
   NotificationCategory,
@@ -62,6 +68,11 @@ export class UpdateNotificationPreferencesInput {
   @Field(() => NotificationDigestFrequencyInput)
   @IsEnum(NotificationDigestFrequencyInput)
   digestFrequency!: NotificationDigestFrequency;
+
+  @Field(() => String, { nullable: true })
+  @ValidateIf((_, value: unknown) => value !== undefined)
+  @IsIn(['uk', 'en'])
+  emailLocale?: string;
 }
 
 /**

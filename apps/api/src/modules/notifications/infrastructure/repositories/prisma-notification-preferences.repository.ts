@@ -43,7 +43,11 @@ export class PrismaNotificationPreferencesRepository implements NotificationPref
     return this.prisma.$transaction(async (transaction) => {
       const record = await transaction.userNotificationPreferences.upsert({
         where: { userId },
-        create: { userId, ...preferences },
+        create: {
+          userId,
+          ...preferences,
+          emailLocale: preferences.emailLocale ?? 'uk',
+        },
         update: preferences,
       });
       await this.audit.append(transaction, {
