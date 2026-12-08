@@ -462,3 +462,36 @@ test("Design Studio: Color Lab shows every forced interactive state and stays wi
     }
   }
 });
+
+test("Design Studio: Color Lab keeps Full preview in sync with browser fullscreen", async ({ page, baseURL }) => {
+  test.setTimeout(120_000);
+  await page.context().addCookies([{ name: "dss_access_token", value: e2eAccessToken(ADMIN_SUBJECT), url: baseURL! }]);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(LAB);
+  await expect(page.getByRole("heading", { name: "DSS Color Lab" })).toBeVisible({ timeout: COLD_ROUTE_MS });
+  await hydrated(page.getByTestId("lab-playground").getByRole("button").last());
+  const editor = page.getByRole("complementary", { name: "Token Editor" });
+  const toggle = page.getByRole("button", { name: /Full preview|Exit preview mode/ });
+
+  // The browser leaves fullscreen on its own (Escape): the mode must end with it.
+  await toggle.click();
+  await expect(editor).toBeHidden();
+  const entered = await page.evaluate(() => new Promise<boolean>((resolve) => setTimeout(() => resolve(document.fullscreenElement !== null), 500)));
+  if (entered) {
+    await page.evaluate(() => document.exitFullscreen());
+    await expect(editor).toBeVisible();
+    await expect(toggle).toHaveAttribute("aria-pressed", "false");
+  } else {
+    await toggle.click();
+    await expect(editor).toBeVisible();
+  }
+
+  // The browser refuses fullscreen: the preview mode still works and says why.
+  await page.evaluate(() => { document.documentElement.requestFullscreen = () => Promise.reject(new Error("denied")); });
+  await toggle.click();
+  await expect(editor).toBeHidden();
+  await expect(page.getByTestId("lab-fullscreen-note")).toContainText("refused");
+  await toggle.click();
+  await expect(editor).toBeVisible();
+  await expect(page.getByTestId("lab-fullscreen-note")).toBeHidden();
+});

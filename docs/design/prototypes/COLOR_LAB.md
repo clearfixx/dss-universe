@@ -21,7 +21,11 @@ Route: `/command-deck/design/prototypes/color-lab` (standalone: `/preview?scope=
 - **C — Kanagawa Refined**: the owner's starting hypothesis, applied on top of B (not approved).
 
 ## Isolation
-Palettes are applied as custom properties on the preview panes only (inline style); the lab chrome stays on Kanagawa A. Typography tokens are never set: font families are identical in every palette (tested). Portalled overlays (Dialog, Popover, Select, …) sit outside the pane, so one stylesheet, present only while the prototype is mounted, applies the palette of the pane last used to `body` and to portalled design scopes. The Studio isolation guard allows web storage in exactly one file (`color-lab/storage.ts`) — the only change to that test.
+Palettes are applied as custom properties on the preview panes only (inline style); the lab chrome stays on Kanagawa A. Typography tokens are never set: font families are identical in every palette (tested). Portalled overlays (Dialog, Popover, Select, …) sit outside the pane, so one stylesheet, present only while the prototype is mounted, applies the palette of the pane last used to `body` and to portalled design scopes. **Explicit limitation (Compare):** the production Dialog, Popover, Select, DropdownMenu, Sheet and Tooltip portal to `document.body` and expose no container, so a dialog opened from pane A or B cannot be scoped to its own pane without changing production components (a portal-container context), which is out of scope. Overlays therefore follow the pane last used and the Compare header says so; overlay appearance in Compare must not be read as an exact side-by-side. Single-palette mode is exact. Overlays are compared by switching the palette and reopening them.
+
+**Full preview:** hides editor and inspector; browser fullscreen is best-effort on top. A refused request keeps the preview mode with a note; leaving fullscreen by Escape/F11 (`fullscreenchange`) ends the mode.
+
+The Studio isolation guard allows web storage in exactly one file (`color-lab/storage.ts`) — the only change to that test.
 
 ## Token audit (findings)
 1. The Kanagawa scope declares 33 colour tokens; shell-surface exists only in Kanagawa (extension). `dss-link`, `dss-menu-active`, `dss-dialog-footer`, `dss-card-outline` are derived references.

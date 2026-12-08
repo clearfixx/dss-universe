@@ -175,7 +175,7 @@ function Data() {
 
 function Overlays() {
   return (
-    <Block title="Overlays" note="Portalled overlays take the palette of the pane you last interacted with.">
+    <Block title="Overlays" note="Portalled overlays take the palette of the pane last used; in Compare this is not an exact side-by-side.">
       <TooltipProvider>
         <div className="flex flex-wrap gap-2">
           <Dialog><DialogTrigger asChild><Button variant="outline">Dialog</Button></DialogTrigger><DialogContent><DialogHeader><DialogTitle>Dialog</DialogTitle><DialogDescription>Raised surface on an overlay.</DialogDescription></DialogHeader><Input aria-label="Dialog input" placeholder="Input in dialog" /></DialogContent></Dialog>

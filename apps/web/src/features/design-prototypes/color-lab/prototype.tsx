@@ -5,7 +5,7 @@
  * current Kanagawa palette. Portalled overlays (outside the pane) follow the pane last interacted with through one
  * stylesheet that exists only while this prototype is mounted. Nothing is persisted outside the palette store (storage.ts).
  */
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Expand, Shrink } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -92,13 +92,29 @@ export default function ColorLab({ scenario }: PrototypeProps) {
 
   const wide = useSyncExternalStore(subscribeWide, () => window.matchMedia("(min-width: 1024px)").matches, () => true);
 
-  const [fullscreen, setFullscreen] = useState(false);
+  // Full preview hides the editor and inspector. Browser fullscreen is best-effort on top of it: if the browser refuses,
+  // the preview mode still works; if the browser leaves fullscreen (Escape, F11, tab policy) the mode ends with it.
+  const [fullscreenNote, setFullscreenNote] = useState("");
+  const enteredFullscreen = useRef(false);
+  useEffect(() => {
+    const onChange = () => {
+      if (document.fullscreenElement) return;
+      if (enteredFullscreen.current) { enteredFullscreen.current = false; setPreviewOnly(false); }
+    };
+    document.addEventListener("fullscreenchange", onChange);
+    return () => document.removeEventListener("fullscreenchange", onChange);
+  }, []);
   const toggleFullscreen = () => {
-    setPreviewOnly((current) => !current);
-    const root = document.documentElement;
-    if (!fullscreen) void root.requestFullscreen?.().catch(() => undefined);
-    else if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
-    setFullscreen((current) => !current);
+    setFullscreenNote("");
+    if (previewOnly) {
+      setPreviewOnly(false);
+      if (document.fullscreenElement) { enteredFullscreen.current = false; void document.exitFullscreen().catch(() => undefined); }
+      return;
+    }
+    setPreviewOnly(true);
+    const request = document.documentElement.requestFullscreen?.();
+    if (!request) { setFullscreenNote("Browser fullscreen is not available here; showing the preview only."); return; }
+    request.then(() => { enteredFullscreen.current = true; }).catch(() => setFullscreenNote("The browser refused fullscreen; showing the preview only."));
   };
 
   const changedCount = changedIds(values, sourceValues).length;
@@ -161,6 +177,8 @@ export default function ColorLab({ scenario }: PrototypeProps) {
         {compare && <div className="flex flex-col gap-1"><span className="text-sm font-medium">Editing</span>
           <div role="group" aria-label="Palette being edited" className="flex gap-1"><Button type="button" size="sm" variant={slot === "left" ? "default" : "outline"} aria-pressed={slot === "left"} onClick={() => setSlot("left")}>A</Button><Button type="button" size="sm" variant={slot === "right" ? "default" : "outline"} aria-pressed={slot === "right"} onClick={() => setSlot("right")}>B</Button></div></div>}
         <span className="flex-1" />
+        {fullscreenNote && <span role="status" className="text-xs text-muted-foreground" data-testid="lab-fullscreen-note">{fullscreenNote}</span>}
+        {compare && <span className="text-xs text-muted-foreground" data-testid="lab-overlay-note">Overlays (dialogs, menus, popovers) are portalled and follow the pane last used: not an exact side-by-side.</span>}
         {!persisted && <span role="status" className="text-xs text-warning-soft">Storage unavailable: changes are not saved.</span>}
         <Button type="button" variant="outline" size="sm" aria-pressed={previewOnly} onClick={toggleFullscreen}>{previewOnly ? <Shrink /> : <Expand />}{previewOnly ? "Exit preview mode" : "Full preview"}</Button>
       </header>

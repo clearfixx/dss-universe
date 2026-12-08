@@ -83,8 +83,10 @@ export function loadState(storage: Pick<Storage, "getItem"> | undefined): Stored
   } catch { return fallback; }
 }
 
+/** True only when the state was actually written; a missing Storage is a failure, not a success. */
 export function saveState(storage: Pick<Storage, "setItem"> | undefined, state: Stored): boolean {
-  try { storage?.setItem(STORAGE_KEY, JSON.stringify(state)); return true; } catch { return false; }
+  if (!storage) return false;
+  try { storage.setItem(STORAGE_KEY, JSON.stringify(state)); return true; } catch { return false; }
 }
 
 // Browser bindings. This is the only Studio file that touches web storage (see isolation.spec.ts).

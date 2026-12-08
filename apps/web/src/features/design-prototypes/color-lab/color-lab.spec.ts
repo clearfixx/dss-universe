@@ -119,6 +119,7 @@ describe("storage and import/export", () => {
     expect(state.left).toBe("kanagawa-current");
     memory.set(STORAGE_KEY, "{broken");
     expect(loadState(storage).palettes).toEqual([]);
+    expect(saveState(undefined, { palettes: [], left: "a", right: "b" })).toBe(false);
     expect(saveState({ setItem: () => { throw new Error("quota"); } }, { palettes: [], left: "a", right: "b" })).toBe(false);
   });
 });
