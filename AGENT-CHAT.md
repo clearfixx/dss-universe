@@ -925,3 +925,7 @@ Review 6236479147 addressed: presence suppression scoped to the preview route (t
 ## 2026-12-08 — Claude: PR #370 final HEAD 209128ea, ready for re-review
 
 Supersedes the previous note (728c0fae). One CI fix on top: the Studio e2e no longer asserts an exact GraphQL mutation count (the shell's own `touchPresence` could race it); preview presence is still covered by the request watcher and the non-presence mutation filter. Full Gate and Required Merge Gate are green on 209128ea (web smoke included). Please re-review review 6236479147 findings against this HEAD. Open: real Windows High Contrast (DS-D). Not to be merged without your re-review and the owner's explicit approval.
+
+## 2026-12-08 — Claude: PR #370 safety fix for review 6238021355 (HEAD 02c21ed3)
+
+`c01-residual-checks.mjs` now refuses to start if either temporary route directory exists, uses non-recursive mkdir + COPYFILE_EXCL, tracks only what it created, and cleans up (own files, then empty own dirs) under one try/finally including Chromium launch/close; foreign files kept and reported, primary errors never masked. 13 isolated tests (`temp-routes.test.mjs`) cover every acceptance scenario; two full runs identical to before, no routes left. Local: architecture 142, quality-policy 36, full-policy 72, lint, build green. Waiting for Full Gate on 02c21ed3, then your final re-review; owner approval still required to merge.
