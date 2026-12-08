@@ -326,3 +326,139 @@ test("Design Studio: Community Hub list rows share one geometry, including the f
     for (const row of rows) expect(row, `list ${index}`).toEqual(rows[0]);
   }
 });
+
+const LAB = "/command-deck/design/prototypes/color-lab/preview?scope=kanagawa";
+
+test("Design Studio: Color Lab edits, compares, inspects and persists palettes in isolation", async ({ page, baseURL }) => {
+  test.setTimeout(120_000);
+  await page.context().addCookies([{ name: "dss_access_token", value: e2eAccessToken(ADMIN_SUBJECT), url: baseURL! }]);
+  const consoleErrors: string[] = [];
+  page.on("console", (message) => {
+    if (message.type() === "error" && !message.text().includes("Failed to load resource")) consoleErrors.push(message.text());
+  });
+  const mutationsBefore = api.mutations.length;
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(LAB);
+  await expect(page.getByRole("heading", { name: "DSS Color Lab" })).toBeVisible({ timeout: COLD_ROUTE_MS });
+  // The last button of the Live Preview is the last interactive element of the lab, so its hydration implies the whole lab is interactive.
+  await hydrated(page.getByTestId("lab-playground").getByRole("button").last());
+
+  // Three independent starting palettes; A is the initial one.
+  await expect(page.getByLabel("Palette", { exact: true }).locator("option")).toHaveText(["A — Current Kanagawa", "B — HTML Original", "C — Kanagawa Refined"]);
+  const pane = page.locator('[data-lab-pane="left"]');
+  const paneBg = () => pane.evaluate((element) => getComputedStyle(element).backgroundColor);
+  const fontOf = () => pane.evaluate((element) => getComputedStyle(element).fontFamily);
+  expect(await paneBg()).toBe("rgb(27, 26, 34)");
+  const font = await fontOf();
+  await page.getByLabel("Palette", { exact: true }).selectOption("html-original");
+  await expect.poll(paneBg).toBe("rgb(23, 23, 31)");
+  expect(await fontOf(), "typography is identical in every palette").toBe(font);
+  await page.getByLabel("Palette", { exact: true }).selectOption("kanagawa-refined");
+  await expect.poll(paneBg).toBe("rgb(23, 23, 31)");
+
+  // Instant edit with a change indicator, resolved derived colour and per-token reset.
+  const background = page.getByLabel("Page background value", { exact: true });
+  await background.fill("#101010");
+  await background.blur();
+  await expect.poll(paneBg).toBe("rgb(16, 16, 16)");
+  await expect(page.getByTestId("changed-background")).toBeVisible();
+  await expect(page.getByTestId("resolved-dss-link")).toHaveText(/#[0-9a-f]{6}/);
+  await page.getByRole("button", { name: "Reset Page background" }).click();
+  await expect.poll(paneBg).toBe("rgb(23, 23, 31)");
+  await expect(page.getByTestId("changed-background")).toBeHidden();
+
+  // Invalid hex is refused (value restored).
+  await background.fill("not-a-colour");
+  await background.blur();
+  await expect(background).toHaveValue("#17171f");
+
+  // Inspector reports a failing combination and does not change the colour.
+  const problems = page.getByTestId("lab-problem-count");
+  // Real finding: the 1.56:1 control border on a card is below 3:1 in every starting palette.
+  await expect(problems).toContainText("1 combination below");
+  await expect(page.getByTestId("pair-n3")).toHaveAttribute("data-problem", "true");
+  await page.getByLabel("Foreground value", { exact: true }).fill("#1f1e26");
+  await page.getByLabel("Foreground value", { exact: true }).blur();
+  await expect(problems).toContainText(/[2-9]d* combinations below/);
+  await expect(page.getByTestId("pair-t1")).toHaveAttribute("data-problem", "true");
+  await expect(page.getByLabel("Foreground value", { exact: true })).toHaveValue("#1f1e26");
+  await page.getByRole("button", { name: "Reset palette" }).click();
+  await expect(problems).toContainText("1 combination below");
+
+  // Presets: invalid import is rejected, valid import creates a preset, changed-only export, persistence across reloads.
+  await page.getByLabel("Import / export text").fill('{"tokens":{"background":"red"}}');
+  await page.getByRole("button", { name: "Import JSON" }).click();
+  await expect(page.getByTestId("lab-message")).toContainText("Invalid value");
+  await page.getByLabel("Import / export text").fill('{"name":"Lab import","tokens":{"background":"#202020","bogus":"#fff"}}');
+  await page.getByRole("button", { name: "Import JSON" }).click();
+  await expect(page.getByTestId("lab-message")).toContainText("Unknown token");
+  await expect(page.getByLabel("Palette", { exact: true }).locator("option")).toHaveCount(4);
+  await page.getByRole("button", { name: "Changed only (JSON)" }).click();
+  await expect(page.getByLabel("Import / export text")).toHaveValue(/"tokens": \{\s*\}/);
+  await page.getByLabel("Page background value", { exact: true }).fill("#222222");
+  await page.getByLabel("Page background value", { exact: true }).blur();
+  await page.getByRole("button", { name: "Changed only (CSS)" }).click();
+  await expect(page.getByLabel("Import / export text")).toHaveValue(/--background: #222222;/);
+  await page.getByRole("button", { name: "Update preset" }).click();
+  await page.reload();
+  await hydrated(page.getByTestId("lab-playground").getByRole("button").last());
+  await expect(page.getByLabel("Palette", { exact: true })).toHaveText(/Lab import/);
+  await expect.poll(paneBg).toBe("rgb(34, 34, 34)");
+  await page.getByRole("button", { name: "Delete preset" }).click();
+  await expect(page.getByLabel("Palette", { exact: true }).locator("option")).toHaveCount(3);
+
+  // Isolation: nothing leaks to the document root or to other storage; no API writes.
+  expect(await page.evaluate(() => document.documentElement.style.getPropertyValue("--background"))).toBe("");
+  expect(await page.evaluate(() => Object.keys(window.localStorage).filter((key) => !key.startsWith("dss-color-lab")).length)).toBe(0);
+  expect(consoleErrors).toEqual([]);
+  expect(api.mutations.slice(mutationsBefore).filter((query) => !query.includes("touchPresence"))).toEqual([]);
+});
+
+test("Design Studio: Color Lab compares two palettes with identical content and independent edits", async ({ page, baseURL }) => {
+  test.setTimeout(120_000);
+  await page.context().addCookies([{ name: "dss_access_token", value: e2eAccessToken(ADMIN_SUBJECT), url: baseURL! }]);
+  await page.setViewportSize({ width: 1920, height: 1000 });
+  await page.goto(`${LAB}&scenario=compare`);
+  await expect(page.getByTestId("pane-title-left")).toBeVisible({ timeout: COLD_ROUTE_MS });
+  await hydrated(page.getByTestId("lab-playground").last().getByRole("button").last());
+  const left = page.locator('[data-lab-pane="left"]');
+  const right = page.locator('[data-lab-pane="right"]');
+  const bg = (pane: Locator) => pane.evaluate((element) => getComputedStyle(element).backgroundColor);
+  expect(await bg(left)).toBe("rgb(27, 26, 34)");
+  expect(await bg(right)).toBe("rgb(23, 23, 31)");
+  // Same components and texts in both panes.
+  expect(await right.getByTestId("lab-block").count()).toBe(await left.getByTestId("lab-block").count());
+  expect(await right.innerText()).toContain("Primary");
+  await expect(page.getByTestId("lab-diff")).toContainText("Differences");
+  await expect(page.getByTestId("diff-background")).toBeVisible();
+
+  // Editing A does not change B; copying a token moves it across.
+  await page.getByLabel("Page background value", { exact: true }).fill("#303030");
+  await page.getByLabel("Page background value", { exact: true }).blur();
+  await expect.poll(() => bg(left)).toBe("rgb(48, 48, 48)");
+  expect(await bg(right)).toBe("rgb(23, 23, 31)");
+  await page.getByRole("button", { name: "Copy Page background left to right" }).click();
+  await expect.poll(() => bg(right)).toBe("rgb(48, 48, 48)");
+  await expect(page.getByTestId("diff-background")).toBeHidden();
+});
+
+test("Design Studio: Color Lab shows every forced interactive state and stays within the viewport", async ({ page, baseURL }) => {
+  test.setTimeout(180_000);
+  await page.context().addCookies([{ name: "dss_access_token", value: e2eAccessToken(ADMIN_SUBJECT), url: baseURL! }]);
+  await page.goto(`${LAB}&scenario=states`);
+  await expect(page.getByTestId("lab-state").first()).toBeVisible({ timeout: COLD_ROUTE_MS });
+  await expect(page.getByTestId("lab-state")).toHaveCount(9);
+  for (const width of [1440, 1280, 1024, 1023, 768, 390, 360, 320]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto(width === 1440 ? `${LAB}&scenario=states` : LAB);
+    await expect(page.getByTestId("color-lab")).toBeVisible({ timeout: COLD_ROUTE_MS });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `overflow at ${width}`).toBeLessThanOrEqual(0);
+    if (width < 1024) {
+      await expect(page.getByRole("tab", { name: "Token Editor" })).toBeVisible();
+      await page.getByRole("tab", { name: "Inspector" }).click();
+      await expect(page.getByTestId("lab-inspector")).toBeVisible();
+    } else {
+      await expect(page.getByRole("complementary", { name: "Token Editor" })).toBeVisible();
+    }
+  }
+});
