@@ -145,3 +145,72 @@ test("Design Studio: direct preview URLs are refused without Command Deck access
   expect(response?.status()).toBe(404);
   await expect(page.getByText("Workspace smoke")).toHaveCount(0);
 });
+
+test("Design Studio: Community Hub hero prototype scopes, viewports, scenarios and local interactivity", async ({ page, baseURL }) => {
+  await page.context().addCookies([{ name: "dss_access_token", value: e2eAccessToken(ADMIN_SUBJECT), url: baseURL! }]);
+  const consoleErrors: string[] = [];
+  page.on("console", (message) => {
+    // The shell's avatar fallback 404 is a known dev-server artefact (see DESIGN_STUDIO.md), not this prototype.
+    if (message.type() === "error" && !message.text().includes("Failed to load resource")) consoleErrors.push(message.text());
+  });
+  const mutationsBefore = api.mutations.length;
+
+  await page.goto("/command-deck/design/prototypes/community-hub-hero");
+  const frame = page.frameLocator('iframe[title="Community Hub — Hero & Welcome preview"]');
+  await expect(frame.getByRole("heading", { name: "Вітаємо, Олена" })).toBeVisible({ timeout: COLD_ROUTE_MS });
+  await hydrated(page.getByLabel("Design scope"));
+  await hydrated(frame.getByRole("button", { name: "Створити тему" }));
+
+  await page.getByLabel("Design scope").selectOption("kanagawa");
+  await expect.poll(() => frame.locator("[data-prototype-id]").evaluate((element) => element.parentElement?.getAttribute("data-dss-design"))).toBe("kanagawa");
+
+  const overflow = () => frame.locator("body").evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  for (const viewport of ["mobile", "tablet", "laptop", "desktop", "full"]) {
+    await page.getByLabel("Viewport").selectOption(viewport);
+    await expect(frame.getByRole("heading", { name: "Вітаємо, Олена" })).toBeVisible();
+    expect(await overflow(), `horizontal overflow at ${viewport}`).toBeLessThanOrEqual(0);
+  }
+
+  // Mobile: navigation lives in a sheet; Escape closes it and focus returns to the trigger.
+  await page.getByLabel("Viewport").selectOption("mobile");
+  const menu = frame.getByRole("button", { name: "Відкрити навігацію" });
+  await hydrated(menu);
+  await menu.click();
+  await expect(frame.getByRole("dialog")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(frame.getByRole("dialog")).toHaveCount(0);
+  await expect(menu).toBeFocused();
+
+  // Primary action opens the demonstration dialog; submitting saves nothing.
+  await frame.getByRole("button", { name: "Створити тему" }).click();
+  await expect(frame.getByRole("dialog", { name: "Створити тему" })).toBeVisible();
+  const submit = frame.getByRole("button", { name: /Опублікувати/ });
+  await expect(submit).toBeDisabled();
+  await frame.getByLabel("Заголовок").fill("Пробна тема");
+  await submit.click();
+  await expect(frame.getByTestId("hub-notice")).toContainText("не збережено");
+
+  // Scenarios: a dismissed or absent notice leaves no container behind.
+  await page.getByLabel("Scenario").selectOption("announcement");
+  await expect(frame.getByTestId("hub-announcement")).toBeVisible();
+  await frame.getByRole("button", { name: "Закрити оголошення" }).click();
+  await expect(frame.getByTestId("hub-announcement")).toHaveCount(0);
+  await page.getByLabel("Scenario").selectOption("no-announcement");
+  await expect(frame.getByTestId("hub-hero")).toBeVisible();
+  await expect(frame.getByTestId("hub-announcement")).toHaveCount(0);
+  await page.getByLabel("Scenario").selectOption("guest");
+  await expect(frame.getByRole("heading", { name: "Ласкаво просимо до Community Hub" })).toBeVisible();
+  await expect(frame.getByRole("button", { name: "Увійти, щоб створити тему" })).toBeVisible();
+  await page.getByLabel("Scenario").selectOption("long-content");
+  await expect(frame.getByTestId("hub-announcement")).toBeVisible();
+  for (const viewport of ["mobile", "desktop", "full"]) {
+    await page.getByLabel("Viewport").selectOption(viewport);
+    expect(await overflow(), `long content overflow at ${viewport}`).toBeLessThanOrEqual(0);
+  }
+
+  // Reset returns to the default scenario; the prototype never mutates data.
+  await page.getByRole("button", { name: /Reset/ }).click();
+  await expect(page.getByLabel("Scenario")).toHaveValue("default");
+  expect(consoleErrors).toEqual([]);
+  expect(api.mutations.slice(mutationsBefore).filter((query) => !query.includes("touchPresence"))).toEqual([]);
+});

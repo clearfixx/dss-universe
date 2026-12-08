@@ -13,10 +13,12 @@ import {
   type PrototypeScope,
   type PrototypeViewportId,
 } from "./types";
+import { communityHubHeroMetadata } from "./community-hub-hero/metadata";
 import { workspaceSmokeMetadata } from "./workspace-smoke/metadata";
 
 export const PROTOTYPE_REGISTRY: readonly PrototypeEntry[] = [
   { metadata: workspaceSmokeMetadata, load: () => import("./workspace-smoke/prototype") },
+  { metadata: communityHubHeroMetadata, load: () => import("./community-hub-hero/prototype") },
 ];
 
 const ID_PATTERN = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
