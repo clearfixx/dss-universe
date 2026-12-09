@@ -57,7 +57,7 @@ export function Navbar({
   const [sheetOpen, setSheetOpen] = useState(false);
 
   return (
-    <header className="z-20 shrink-0 bg-card">
+    <header className="z-20 shrink-0 bg-surface-navbar">
       <div className="flex h-[60px] items-center gap-2 px-3 md:gap-3 md:px-5 min-[1440px]:gap-4">
         <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
           <SheetTrigger asChild>

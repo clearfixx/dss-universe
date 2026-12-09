@@ -1,10 +1,10 @@
 "use client";
 
 /**
- * Live Preview content: real DSS components (apps/web/src/components/ui/*) and the Community Hub prototype blocks.
+ * Live Preview content: real DSS components (apps/web/src/components/ui/*) and the Community Hub prototype in its own document (hub-frame.tsx).
  * It never styles components itself; colours come only from the palette variables on the wrapping element.
  */
-import { useRef, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Bell, Check, ChevronDown, Info } from "lucide-react";
 
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
@@ -32,18 +32,13 @@ import { Toast } from "@/components/ui/toast";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 
-import { Breadcrumbs, Navbar, SidebarNav, Toolbar, type ShellActions } from "../community-hub-hero/app-shell-context";
-import { activityItems, categories, getScenario } from "../community-hub-hero/fixtures";
-import { ActivityCard, CategoryGrid, ModerationQueue, RankingCard } from "../community-hub-hero/hub-content";
-import { CommunityPulse, WhoOnlineCard } from "../community-hub-hero/online-widgets";
-import { presenceFor } from "../community-hub-hero/presence-model";
-import { WelcomeBanner } from "../community-hub-hero/welcome-banner";
+import { HubFrame } from "./hub-frame";
+import type { PaletteValues } from "./palettes";
 
 export const FORCED_STATES = ["default", "hover", "active", "selected", "focus-visible", "disabled", "loading", "error", "success"] as const;
 export type ForcedState = (typeof FORCED_STATES)[number];
 
 const noop = () => undefined;
-const actions: ShellActions = { selectModule: noop, demo: noop, create: noop, goto: noop };
 
 function Block({ title, note, children, className }: { title: string; note?: string; children: ReactNode; className?: string }) {
   return (
@@ -90,23 +85,6 @@ export function StatesMatrix() {
   );
 }
 
-function Shell() {
-  const search = useRef<HTMLInputElement>(null);
-  const viewer = getScenario("default").viewer;
-  return (
-    <Block title="App Shell" note="Navbar, Sidebar, NavRail, Breadcrumbs, Toolbar (Community Hub prototype components; not yet shared DS components).">
-      <div className="overflow-hidden rounded-card ring-1 ring-card-outline">
-        <Navbar viewer={viewer} activeModule="community-hub" actions={actions} searchOpen={false} onSearchToggle={noop} search="" onSearch={noop} searchRef={search} renderSidebar={() => null} />
-        <div className="flex">
-          <aside className="hidden w-[230px] shrink-0 bg-shell-surface p-3 md:block"><SidebarNav viewer={viewer} moduleId="community-hub" rail={false} counts={{ unread: "24", online: 357, moderation: 4 }} activeItem="overview" openSections={{}} onToggleSection={noop} actions={actions} /></aside>
-          <aside className="hidden w-16 shrink-0 bg-shell-surface py-3 max-md:block"><SidebarNav viewer={viewer} moduleId="community-hub" rail counts={{ unread: "24", online: 357, moderation: 4 }} activeItem="overview" openSections={{}} onToggleSection={noop} actions={actions} /></aside>
-          <div className="flex min-w-0 flex-1 items-center gap-2 p-4"><Breadcrumbs trail={["DSS Universe", "Community Hub"]} /><span className="flex-1" /><Toolbar viewer={viewer} actions={actions} /></div>
-        </div>
-      </div>
-    </Block>
-  );
-}
-
 function Actions() {
   return (
     <Block title="Actions" note="No ContextMenu primitive exists in the DS yet (gap); DropdownMenu shown.">
@@ -127,7 +105,7 @@ function Forms() {
   const [value, setValue] = useState("a");
   return (
     <Block title="Form controls">
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid gap-4 @2xl:grid-cols-2">
         <div className="flex flex-col gap-1.5"><Label htmlFor="lab-input">Input</Label><Input id="lab-input" placeholder="Placeholder" /></div>
         <div className="flex flex-col gap-1.5"><Label htmlFor="lab-invalid">Invalid input</Label><Input id="lab-invalid" aria-invalid defaultValue="Wrong" /></div>
         <div className="flex flex-col gap-1.5"><Label htmlFor="lab-ta">Textarea</Label><Textarea id="lab-ta" placeholder="Write something" /></div>
@@ -193,7 +171,7 @@ function Feedback() {
   const [toast, setToast] = useState(true);
   return (
     <Block title="Feedback">
-      <div className="grid gap-3 md:grid-cols-2">
+      <div className="grid gap-3 @2xl:grid-cols-2">
         <Alert><Info /><AlertTitle>Default</AlertTitle><AlertDescription>Informational alert.</AlertDescription></Alert>
         <Alert variant="success"><AlertTitle>Success</AlertTitle><AlertDescription>Saved.</AlertDescription></Alert>
         <Alert variant="warning"><AlertTitle>Warning</AlertTitle><AlertDescription>Check this.</AlertDescription></Alert>
@@ -202,7 +180,7 @@ function Feedback() {
       {toast && <Toast onDismiss={() => setToast(false)} dismissLabel="Dismiss" tone="success">Toast message</Toast>}
       <Progress value={62} aria-label="Progress" />
       <div className="flex items-center gap-3"><Skeleton className="h-8 w-40" /><Skeleton className="size-8 rounded-full" /><Spinner /></div>
-      <div className="grid gap-3 md:grid-cols-2">
+      <div className="grid gap-3 @2xl:grid-cols-2">
         <EmptyState><EmptyStateTitle>Nothing here</EmptyStateTitle><EmptyStateDescription>Empty state description.</EmptyStateDescription></EmptyState>
         <ErrorState><p className="font-medium">Could not load</p><p className="text-sm text-muted-foreground">Error state description.</p></ErrorState>
       </div>
@@ -210,26 +188,19 @@ function Feedback() {
   );
 }
 
-function Hub() {
-  const data = getScenario("default");
-  const snapshot = presenceFor(data.presence);
+/** The Hub in its own document: navbar, sidebar and page canvas as they render at the pane width. */
+function HubPage({ values, name }: { values: PaletteValues; name: string }) {
   return (
-    <Block title="Community Hub" note="Blocks from the community-hub-hero prototype (fixtures).">
-      <WelcomeBanner viewer={data.viewer} showAnnouncement onCreate={noop} onSignIn={noop} onDiscussions={noop} onDetails={noop} onDismiss={noop} />
-      <CategoryGrid categories={categories.slice(0, 2)} onOpen={noop} />
-      <div className="grid gap-4 lg:grid-cols-2">
-        <ActivityCard items={activityItems.slice(0, 3)} filter="all" onFilter={noop} onOpen={noop} onAll={noop} />
-        <div className="flex flex-col gap-4"><ModerationQueue empty={false} onOpen={noop} /><WhoOnlineCard snapshot={snapshot} onAll={noop} /></div>
-      </div>
-      <div className="grid gap-4 lg:grid-cols-2"><CommunityPulse snapshot={snapshot} birthdays onGreet={noop} /><RankingCard onAll={noop} /></div>
+    <Block title="Community Hub" note="The real Community Hub prototype in its own document, so its breakpoints follow this pane's width.">
+      <HubFrame values={values} title={`Community Hub with ${name}`} className="h-[720px] w-full rounded-card border-0" />
     </Block>
   );
 }
 
-export function Playground() {
+export function Playground({ values, name }: { values: PaletteValues; name: string }) {
   return (
     <div className="flex min-w-0 flex-col gap-4" data-testid="lab-playground">
-      <Shell /><Actions /><Forms /><Data /><Overlays /><Feedback /><Hub />
+      <HubPage values={values} name={name} /><Actions /><Forms /><Data /><Overlays /><Feedback />
     </div>
   );
 }

@@ -17,6 +17,10 @@
   --color-card: var(--card);
   --color-card-foreground: var(--card-foreground);
   --color-card-outline: var(--dss-card-outline, color-mix(in oklab, var(--foreground) 10%, transparent));
+  /* Independent shell surfaces. Navbar and Sidebar are separate tokens; each falls back to the surface the shell used
+     before they existed (Sidebar -> shell-surface, Navbar -> card) so a scope that does not set them is unchanged. */
+  --color-surface-sidebar: var(--dss-surface-sidebar, var(--shell-surface, var(--background)));
+  --color-surface-navbar: var(--dss-surface-navbar, var(--card));
   --color-card-footer: var(--dss-card-footer, color-mix(in oklab, var(--muted) 50%, transparent));
 
   --color-popover: var(--popover);
