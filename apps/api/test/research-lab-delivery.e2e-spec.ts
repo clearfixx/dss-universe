@@ -2098,6 +2098,19 @@ describe('Research Lab public delivery (GraphQL)', () => {
     expect(ownRows(catalogData.researchSitemap)).toEqual(
       visible.filter((id) => id !== rows[1].id).map((id) => ({ id })),
     );
+    const categories = await request(app.getHttpServer())
+      .post('/api/graphql')
+      .send({
+        query:
+          'query($categoryId:ID!,$missingId:ID!){matching:researchCatalog(categoryId:$categoryId,limit:100){id} missing:researchCatalog(categoryId:$missingId,limit:100){id}}',
+        variables: { categoryId: category.id, missingId: randomUUID() },
+      })
+      .expect(200);
+    expect(payload(categories).errors).toBeUndefined();
+    expect(payload(categories).data.matching).toEqual(
+      visible.map((id) => ({ id })),
+    );
+    expect(payload(categories).data.missing).toEqual([]);
     const noindexSearch = await request(app.getHttpServer())
       .post('/api/graphql')
       .send({

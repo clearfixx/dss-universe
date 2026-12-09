@@ -53,10 +53,10 @@ async function requiredContext() {
   return context;
 }
 
-export async function loadResearchCatalog(after?: string) {
+export async function loadResearchCatalog(after?: string, categoryId?: string) {
   const result = await getClient().query({
     query: ResearchCatalogDocument,
-    variables: { after, limit: RESEARCH_CATALOG_PAGE_SIZE },
+    variables: { after, categoryId, limit: RESEARCH_CATALOG_PAGE_SIZE },
     context: await authContext(),
     fetchPolicy: "no-cache",
   });
