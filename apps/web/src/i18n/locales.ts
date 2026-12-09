@@ -6,16 +6,18 @@
  * 📄 File: apps/web/src/i18n/locales.ts
  *
  * 🎯 Purpose:
- * Locale code rules and active-locale resolution for the interface.
+ * Locale code contract for the interface and active-locale resolution.
  * Ukrainian is the default and cannot be disabled.
  *
  * 🧠 Responsibilities:
- * • normalizes BCP-47-like codes (en, en-US);
- * • falls back to the default locale for unknown or disabled codes.
+ * • canonicalizes codes with Intl.getCanonicalLocales;
+ * • accepts only the News subset: language `xx` or `xx-XX`;
+ * • falls back to the default locale for unknown, invalid or disabled codes.
  *
  * ⚠️ Important:
- * The active list comes from the localization registry, never from a
- * hard-coded list of languages.
+ * Script subtags (`sr-Latn`, `zh-Hant-TW`) are rejected because News
+ * `language` does not store them. Extending the contract is an owner
+ * decision that must change News and this module together.
  *
  * 🚀 Build. Share. Grow.
  * ===============================================================
@@ -24,23 +26,34 @@
 export const DEFAULT_LOCALE = "uk";
 export const LOCALE_COOKIE = "dss_locale";
 
-const LOCALE_PATTERN = /^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$/;
+/** Same structural rule as News `language` (apps/api news services). */
+const NEWS_LANGUAGE_PATTERN = /^[a-z]{2}(?:-[A-Z]{2})?$/;
+const MAX_INPUT_LENGTH = 16;
 
 /**
- * Returns the canonical form of a locale code (`en-us` → `en-US`),
- * or null when the value is not a plausible language tag.
+ * Returns the canonical News-compatible form of a locale code
+ * (` EN-us ` → `en-US`), or null when the value is not accepted.
+ * Never throws.
  */
-export function normalizeLocaleCode(value: string): string | null {
-  const trimmed = value.trim().toLowerCase();
-  if (!LOCALE_PATTERN.test(trimmed)) {
+export function normalizeLocaleCode(value: unknown): string | null {
+  if (typeof value !== "string") {
     return null;
   }
-  return trimmed
-    .split("-")
-    .map((part, index) =>
-      index > 0 && part.length === 2 ? part.toUpperCase() : part,
-    )
-    .join("-");
+  const trimmed = value.trim();
+  if (trimmed.length === 0 || trimmed.length > MAX_INPUT_LENGTH) {
+    return null;
+  }
+  let canonical: string;
+  try {
+    const [first] = Intl.getCanonicalLocales(trimmed);
+    if (first === undefined) {
+      return null;
+    }
+    canonical = first;
+  } catch {
+    return null;
+  }
+  return NEWS_LANGUAGE_PATTERN.test(canonical) ? canonical : null;
 }
 
 /**
@@ -48,18 +61,15 @@ export function normalizeLocaleCode(value: string): string | null {
  * an active locale; otherwise the default locale is returned.
  */
 export function resolveLocale(
-  requested: string | null | undefined,
+  requested: unknown,
   activeLocales: readonly string[],
 ): string {
-  if (!requested) {
-    return DEFAULT_LOCALE;
-  }
   const normalized = normalizeLocaleCode(requested);
-  if (!normalized) {
+  if (normalized === null) {
     return DEFAULT_LOCALE;
   }
   const match = activeLocales.find(
-    (locale) => locale.toLowerCase() === normalized.toLowerCase(),
+    (locale) => normalizeLocaleCode(locale) === normalized,
   );
-  return match ?? DEFAULT_LOCALE;
+  return match === undefined ? DEFAULT_LOCALE : normalized;
 }
