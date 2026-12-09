@@ -13,9 +13,13 @@ if ($configuration.POSTGRES_DB -ne 'dss_test' -or $configuration.POSTGRES_USER -
   throw 'The container is not the expected disposable dss_test database.'
 }
 $password = [uri]::EscapeDataString($configuration.POSTGRES_PASSWORD)
+$binding = $container[0].NetworkSettings.Ports.'5432/tcp'[0]
+if (-not $binding -or $binding.HostIp -ne '127.0.0.1' -or $binding.HostPort -notmatch '^[0-9]{1,5}$') {
+  throw 'The disposable database does not have an expected loopback port binding.'
+}
 $previousDatabaseUrl = $env:DATABASE_URL
 $previousRedisPort = $env:REDIS_PORT
-$env:DATABASE_URL = "postgresql://dss_test:$password@127.0.0.1:5435/dss_test"
+$env:DATABASE_URL = "postgresql://dss_test:$password@127.0.0.1:$($binding.HostPort)/dss_test"
 $env:REDIS_PORT = '6381'
 try {
   Push-Location apps/api
