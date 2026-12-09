@@ -138,15 +138,15 @@ function CommunityHubOverview({ scenario }: PrototypeProps) {
       : { left: ["activity", "ranking"], right: ["trending", "help", "pinned", "online"] };
 
   return (
-    <div className="relative flex h-dvh flex-col overflow-hidden bg-[color-mix(in_oklab,var(--background)_82%,black)] text-foreground" data-scenario={scenario} data-module={moduleId}>
+    <div className="relative flex h-dvh flex-col overflow-hidden bg-background text-foreground [color-scheme:dark] [scrollbar-color:var(--muted)_transparent] [scrollbar-width:thin]" data-scenario={scenario} data-module={moduleId}>
       <Navbar
         viewer={viewer} activeModule={moduleId} actions={actions} searchOpen={searchOpen} onSearchToggle={() => setSearchOpen((open) => !open)}
         search={search} onSearch={setSearch} searchRef={searchRef}
         renderSidebar={(close) => <SidebarNav {...sidebarProps} rail={false} actions={{ ...actions, selectModule: (id) => { close(); actions.selectModule(id); }, goto: (...args) => { close(); actions.goto(...args); }, demo: (label) => { close(); actions.demo(label); } }} />}
       />
       <div className="flex min-h-0 min-w-0 flex-1">
-        <aside className="hidden w-[230px] shrink-0 overflow-y-auto bg-[color-mix(in_oklab,var(--card)_88%,var(--background))] p-3 min-[1440px]:block" aria-label="Бічна панель" data-testid="hub-sidebar"><SidebarNav {...sidebarProps} rail={false} /></aside>
-        <aside className="hidden w-16 shrink-0 overflow-y-auto bg-[color-mix(in_oklab,var(--card)_88%,var(--background))] py-3 min-[1024px]:max-[1439px]:block" aria-label="Бічна панель (згорнута)" data-testid="hub-rail"><SidebarNav {...sidebarProps} rail /></aside>
+        <aside className="hidden w-[230px] shrink-0 overflow-y-auto bg-surface-sidebar p-3 min-[1440px]:block" aria-label="Бічна панель" data-testid="hub-sidebar"><SidebarNav {...sidebarProps} rail={false} /></aside>
+        <aside className="hidden w-16 shrink-0 overflow-y-auto bg-surface-sidebar py-3 min-[1024px]:max-[1439px]:block" aria-label="Бічна панель (згорнута)" data-testid="hub-rail"><SidebarNav {...sidebarProps} rail /></aside>
 
         <main ref={mainRef} className="relative min-w-0 flex-1 overflow-y-auto" data-testid="hub-main"><div className="mx-auto flex w-full max-w-[1800px] flex-col p-3 md:p-5 min-[1440px]:px-[26px] min-[1440px]:py-[22px]">
           <div className="mb-[18px] flex items-center gap-2.5">

@@ -343,8 +343,8 @@ test("Design Studio: Color Lab edits, compares, inspects and persists palettes i
   // The last button of the Live Preview is the last interactive element of the lab, so its hydration implies the whole lab is interactive.
   await hydrated(page.getByTestId("lab-playground").getByRole("button").last());
 
-  // Three independent starting palettes; A is the initial one.
-  await expect(page.getByLabel("Palette", { exact: true }).locator("option")).toHaveText(["A — Current Kanagawa", "B — HTML Original", "C — Kanagawa Refined"]);
+  // Four independent starting palettes; A is the initial one.
+  await expect(page.getByLabel("Palette", { exact: true }).locator("option")).toHaveText(["A — Current Kanagawa", "B — HTML Original", "C — Kanagawa Refined", "D — Kanagawa Violet Elevation"]);
   const pane = page.locator('[data-lab-pane="left"]');
   const paneBg = () => pane.evaluate((element) => getComputedStyle(element).backgroundColor);
   const fontOf = () => pane.evaluate((element) => getComputedStyle(element).fontFamily);
@@ -379,7 +379,7 @@ test("Design Studio: Color Lab edits, compares, inspects and persists palettes i
   await expect(page.getByTestId("pair-n3")).toHaveAttribute("data-problem", "true");
   await page.getByLabel("Foreground value", { exact: true }).fill("#1f1e26");
   await page.getByLabel("Foreground value", { exact: true }).blur();
-  await expect(problems).toContainText(/[2-9]d* combinations below/);
+  await expect(problems).toContainText(/\b([2-9]|\d{2,}) combinations below/);
   await expect(page.getByTestId("pair-t1")).toHaveAttribute("data-problem", "true");
   await expect(page.getByLabel("Foreground value", { exact: true })).toHaveValue("#1f1e26");
   await page.getByRole("button", { name: "Reset palette" }).click();
@@ -392,7 +392,7 @@ test("Design Studio: Color Lab edits, compares, inspects and persists palettes i
   await page.getByLabel("Import / export text").fill('{"name":"Lab import","tokens":{"background":"#202020","bogus":"#fff"}}');
   await page.getByRole("button", { name: "Import JSON" }).click();
   await expect(page.getByTestId("lab-message")).toContainText("Unknown token");
-  await expect(page.getByLabel("Palette", { exact: true }).locator("option")).toHaveCount(4);
+  await expect(page.getByLabel("Palette", { exact: true }).locator("option")).toHaveCount(5);
   await page.getByRole("button", { name: "Changed only (JSON)" }).click();
   await expect(page.getByLabel("Import / export text")).toHaveValue(/"tokens": \{\s*\}/);
   await page.getByLabel("Page background value", { exact: true }).fill("#222222");
@@ -405,7 +405,7 @@ test("Design Studio: Color Lab edits, compares, inspects and persists palettes i
   await expect(page.getByLabel("Palette", { exact: true })).toHaveText(/Lab import/);
   await expect.poll(paneBg).toBe("rgb(34, 34, 34)");
   await page.getByRole("button", { name: "Delete preset" }).click();
-  await expect(page.getByLabel("Palette", { exact: true }).locator("option")).toHaveCount(3);
+  await expect(page.getByLabel("Palette", { exact: true }).locator("option")).toHaveCount(4);
 
   // Isolation: nothing leaks to the document root or to other storage; no API writes.
   expect(await page.evaluate(() => document.documentElement.style.getPropertyValue("--background"))).toBe("");
@@ -494,4 +494,96 @@ test("Design Studio: Color Lab keeps Full preview in sync with browser fullscree
   await toggle.click();
   await expect(editor).toBeVisible();
   await expect(page.getByTestId("lab-fullscreen-note")).toBeHidden();
+});
+
+const FRAME = 'iframe[data-testid="lab-hub-frame"]';
+const colourOf = (locator: Locator) => locator.evaluate((element) => {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 1;
+  const context = canvas.getContext("2d", { colorSpace: "srgb" })!;
+  context.fillStyle = getComputedStyle(element).backgroundColor;
+  context.fillRect(0, 0, 1, 1);
+  const [r, g, b] = context.getImageData(0, 0, 1, 1).data;
+  return `rgb(${r}, ${g}, ${b})`;
+});
+
+test("Design Studio: Color Lab Full preview shows the real Community Hub with preset D at its declared colours", async ({ page, baseURL }) => {
+  test.setTimeout(180_000);
+  await page.context().addCookies([{ name: "dss_access_token", value: e2eAccessToken(ADMIN_SUBJECT), url: baseURL! }]);
+  await page.setViewportSize({ width: 1920, height: 1000 });
+  await page.goto(LAB);
+  await expect(page.getByRole("heading", { name: "DSS Color Lab" })).toBeVisible({ timeout: COLD_ROUTE_MS });
+  await page.getByLabel("Palette", { exact: true }).selectOption("kanagawa-violet-elevation");
+  await page.getByRole("button", { name: "Full preview" }).click();
+  await expect(page.getByRole("complementary", { name: "Token Editor" })).toBeHidden();
+  await expect(page.getByRole("complementary", { name: "Inspector" })).toBeHidden();
+  const hub = page.frameLocator(FRAME);
+  await expect(hub.getByTestId("hub-sidebar")).toBeVisible({ timeout: COLD_ROUTE_MS });
+  await expect(hub.getByTestId("hub-category").first()).toBeVisible();
+
+  // Declared (approved hsl converted to hex) equals the computed background of the real surface: no derived colour-mix.
+  await expect.poll(() => colourOf(hub.locator("[data-scenario]").first())).toBe("rgb(31, 31, 40)"); // page, hsl(240 12.68% 13.92%)
+  expect(await colourOf(hub.getByTestId("hub-sidebar"))).toBe("rgb(22, 22, 29)"); // sidebar, hsl(240 13.73% 10%)
+  expect(await colourOf(hub.locator("header").first())).toBe("rgb(38, 37, 47)"); // navbar, hsl(246 12% 16.5%)
+  expect(await colourOf(hub.getByTestId("hub-category").first())).toBe("rgb(45, 44, 54)"); // card, hsl(246 10.2% 19.22%)
+
+  // The scroll areas are dark: no white scrollbars.
+  const scrollbars = await hub.getByTestId("hub-main").evaluate((element) => ({ scheme: getComputedStyle(element).colorScheme, colour: getComputedStyle(element).scrollbarColor }));
+  expect(scrollbars.scheme).toBe("dark");
+  expect(scrollbars.colour).not.toMatch(/^auto/);
+});
+
+test("Design Studio: Color Lab edits Navbar and Sidebar independently", async ({ page, baseURL }) => {
+  test.setTimeout(180_000);
+  await page.context().addCookies([{ name: "dss_access_token", value: e2eAccessToken(ADMIN_SUBJECT), url: baseURL! }]);
+  await page.setViewportSize({ width: 1920, height: 1000 });
+  await page.goto(LAB);
+  await expect(page.getByRole("heading", { name: "DSS Color Lab" })).toBeVisible({ timeout: COLD_ROUTE_MS });
+  await page.getByLabel("Palette", { exact: true }).selectOption("kanagawa-violet-elevation");
+  await expect(page.getByLabel("Page background value", { exact: true })).toHaveValue("#1f1f28");
+  await page.getByLabel("Navbar value", { exact: true }).fill("#303050");
+  await page.getByLabel("Navbar value", { exact: true }).blur();
+  await page.getByRole("button", { name: "Full preview" }).click();
+  const hub = page.frameLocator(FRAME);
+  await expect(hub.getByTestId("hub-sidebar")).toBeVisible({ timeout: COLD_ROUTE_MS });
+  await expect.poll(() => colourOf(hub.locator("header").first())).toBe("rgb(48, 48, 80)");
+  expect(await colourOf(hub.getByTestId("hub-sidebar")), "Sidebar is untouched by a Navbar edit").toBe("rgb(22, 22, 29)");
+  await page.getByRole("button", { name: "Exit preview mode" }).click();
+  await page.getByLabel("Sidebar value", { exact: true }).fill("#050510");
+  await page.getByLabel("Sidebar value", { exact: true }).blur();
+  await page.getByRole("button", { name: "Full preview" }).click();
+  await expect.poll(() => colourOf(page.frameLocator(FRAME).getByTestId("hub-sidebar"))).toBe("rgb(5, 5, 16)");
+  expect(await colourOf(page.frameLocator(FRAME).locator("header").first()), "Navbar is untouched by a Sidebar edit").toBe("rgb(48, 48, 80)");
+});
+
+test("Design Studio: Color Lab Compare renders both panes under identical conditions without overflow", async ({ page, baseURL }) => {
+  test.setTimeout(240_000);
+  await page.context().addCookies([{ name: "dss_access_token", value: e2eAccessToken(ADMIN_SUBJECT), url: baseURL! }]);
+  for (const width of [1920, 1440, 1280, 1024, 768, 375]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(`${LAB}&scenario=compare`);
+    await expect(page.getByTestId("lab-preview")).toBeVisible({ timeout: COLD_ROUTE_MS });
+    if (width < 1024) await page.getByRole("tab", { name: "Live Preview" }).click();
+    await expect(page.locator(FRAME)).toHaveCount(2);
+    const frames = await page.locator(FRAME).evaluateAll((nodes) => nodes.map((node) => Math.round(node.getBoundingClientRect().width)));
+    expect(frames[0], `pane widths at ${width}`).toBe(frames[1]);
+    for (const slot of ["left", "right"]) {
+      const pane = page.locator(`[data-lab-pane="${slot}"]`);
+      // The pane never overflows horizontally and no control collapses to a sliver that wraps its label by a few characters.
+      const metrics = await pane.evaluate((element) => {
+        const slivers = [...element.querySelectorAll("button, label, h3, p")].filter((node) => {
+          const box = node.getBoundingClientRect();
+          return box.width > 0 && (node.textContent ?? "").trim().length > 8 && box.width < 40;
+        }).length;
+        return { overflow: element.scrollWidth - element.clientWidth, slivers };
+      });
+      expect(metrics.overflow, `${slot} pane overflow at ${width}`).toBeLessThanOrEqual(0);
+      expect(metrics.slivers, `${slot} pane collapsed controls at ${width}`).toBe(0);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `page overflow at ${width}`).toBeLessThanOrEqual(0);
+  }
+  // The chrome scroll areas follow the dark palette (no white scrollbars).
+  const chrome = await page.getByTestId("color-lab").evaluate((element) => ({ scheme: getComputedStyle(element).colorScheme, colour: getComputedStyle(element).scrollbarColor }));
+  expect(chrome.scheme).toBe("dark");
+  expect(chrome.colour).not.toMatch(/^auto/);
 });

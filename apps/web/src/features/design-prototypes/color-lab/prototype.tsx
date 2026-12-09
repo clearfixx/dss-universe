@@ -16,6 +16,7 @@ import { cn } from "@/lib/utils";
 import type { PrototypeProps } from "../types";
 import { Inspector } from "./inspector";
 import { BUILTIN_PALETTES, KANAGAWA_CURRENT, TOKENS, paletteStyle, type Palette, type PaletteValues } from "./palettes";
+import { HubFrame } from "./hub-frame";
 import { Playground, StatesMatrix } from "./playground";
 import { PresetsPanel } from "./presets-panel";
 import { changedIds, commitStored, newPaletteId, parseStored, readStoredText, subscribeStored } from "./storage";
@@ -37,7 +38,7 @@ function overlayCss(values: PaletteValues): string {
 function Pane({ slot, name, values, onActivate, active, children, showTitle }: { slot: Slot; name: string; values: PaletteValues; onActivate: () => void; active: boolean; children: React.ReactNode; showTitle: boolean }) {
   return (
     <div style={paletteStyle(values)} data-lab-pane={slot} data-active={active || undefined} onPointerDownCapture={onActivate} onFocusCapture={onActivate}
-      className={cn("min-w-0 rounded-card bg-background p-3 text-foreground", active && showTitle && "ring-1 ring-ring")}>
+      className={cn("@container min-w-0 rounded-card bg-background p-3 text-foreground", active && showTitle && "ring-1 ring-ring")}>
       {showTitle && <h2 className="mb-3 text-sm font-semibold" data-testid={`pane-title-${slot}`}>{name}</h2>}
       {children}
     </div>
@@ -124,19 +125,28 @@ export default function ColorLab({ scenario }: PrototypeProps) {
   const copyToken = (id: string, from: Slot) => { const to: Slot = from === "left" ? "right" : "left"; setDrafts((current) => ({ ...current, [to]: { ...valuesOf(to), [id]: valuesOf(from)[id]! } })); };
 
   const preview = (
-    <div className="flex flex-col gap-3" data-testid="lab-preview">
+    <div className="@container flex flex-col gap-3" data-testid="lab-preview">
       {states ? (
-        <div className={cn("grid gap-3", compare && "lg:grid-cols-2")}>
-          {(["left"] as Slot[]).map((which) => <Pane key={which} slot={which} name={source(which).name} values={valuesOf(which)} active onActivate={() => setSlot(which)} showTitle={false}><StatesMatrix /></Pane>)}
-        </div>
+        <Pane slot="left" name={source("left").name} values={valuesOf("left")} active onActivate={() => setSlot("left")} showTitle={false}><StatesMatrix /></Pane>
       ) : compare ? (
-        <div className="grid gap-3 xl:grid-cols-2">
-          {(["left", "right"] as Slot[]).map((which) => <Pane key={which} slot={which} name={source(which).name + (drafts[which] ? " (edited)" : "")} values={valuesOf(which)} active={slot === which} onActivate={() => setSlot(which)} showTitle><Playground /></Pane>)}
+        // Two panes sit side by side only when the preview area can give each one a usable width; otherwise they stack
+        // at full width. Either way each pane is its own container, so both render under identical conditions.
+        <div className="grid gap-3 @6xl:grid-cols-2">
+          {(["left", "right"] as Slot[]).map((which) => <Pane key={which} slot={which} name={source(which).name + (drafts[which] ? " (edited)" : "")} values={valuesOf(which)} active={slot === which} onActivate={() => setSlot(which)} showTitle><Playground values={valuesOf(which)} name={source(which).name} /></Pane>)}
         </div>
       ) : (
-        <Pane slot="left" name={source("left").name} values={left} active onActivate={() => setSlot("left")} showTitle={false}><Playground /></Pane>
+        <Pane slot="left" name={source("left").name} values={left} active onActivate={() => setSlot("left")} showTitle={false}><Playground values={left} name={source("left").name} /></Pane>
       )}
     </div>
+  );
+
+  // Full Preview: only the Community Hub, in its own document at the real width of this area, without editor or inspector.
+  const fullPreview = (
+    <main aria-label="Full Preview" className={cn("grid min-h-0 min-w-0 flex-1 gap-px bg-background", compare && "grid-cols-2")} data-testid="lab-full-preview">
+      {(compare ? (["left", "right"] as Slot[]) : (["left"] as Slot[])).map((which) => (
+        <HubFrame key={which} values={valuesOf(which)} title={`Community Hub with ${source(which).name}`} className="h-full w-full border-0" />
+      ))}
+    </main>
   );
 
   const editor = (
@@ -167,8 +177,8 @@ export default function ColorLab({ scenario }: PrototypeProps) {
   );
 
   return (
-    <div style={paletteStyle(KANAGAWA_CURRENT)} className="flex h-dvh flex-col overflow-hidden bg-background text-foreground" data-testid="color-lab" data-scenario={scenario}>
-      <header className="flex shrink-0 flex-wrap items-end gap-3 bg-shell-surface px-4 py-3">
+    <div style={paletteStyle(KANAGAWA_CURRENT)} className="flex h-dvh flex-col overflow-hidden bg-background text-foreground [color-scheme:dark] [scrollbar-color:var(--muted)_transparent] [scrollbar-width:thin]" data-testid="color-lab" data-scenario={scenario}>
+      <header className="flex shrink-0 flex-wrap items-end gap-3 bg-surface-navbar px-4 py-3">
         <h1 className="mr-2 text-base font-semibold">DSS Color Lab</h1>
         <div className="flex flex-col gap-1"><Label htmlFor="lab-left">{compare ? "Palette A (left)" : "Palette"}</Label>
           <NativeSelect id="lab-left" value={ids.left} onChange={(event) => select("left", event.target.value)}>{all.map((palette) => <option key={palette.id} value={palette.id}>{palette.name}</option>)}</NativeSelect></div>
@@ -183,11 +193,11 @@ export default function ColorLab({ scenario }: PrototypeProps) {
         <Button type="button" variant="outline" size="sm" aria-pressed={previewOnly} onClick={toggleFullscreen}>{previewOnly ? <Shrink /> : <Expand />}{previewOnly ? "Exit preview mode" : "Full preview"}</Button>
       </header>
 
-      {wide ? (
+      {previewOnly ? fullPreview : wide ? (
       <div className="flex min-h-0 flex-1">
-        {!previewOnly && <aside aria-label="Token Editor" className="w-[340px] shrink-0 overflow-y-auto bg-shell-surface p-4">{editor}</aside>}
+        <aside aria-label="Token Editor" className="w-[340px] shrink-0 overflow-y-auto bg-surface-sidebar p-4">{editor}</aside>
         <main aria-label="Live Preview" className="relative min-w-0 flex-1 overflow-y-auto p-4">{preview}</main>
-        {!previewOnly && <aside aria-label="Inspector" className="w-[340px] shrink-0 overflow-y-auto bg-shell-surface p-4">{inspector}</aside>}
+        <aside aria-label="Inspector" className="w-[340px] shrink-0 overflow-y-auto bg-surface-sidebar p-4">{inspector}</aside>
       </div>
       ) : (
       <Tabs defaultValue="preview" className="flex min-h-0 flex-1 flex-col">
