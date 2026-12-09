@@ -287,6 +287,9 @@ importers:
       '@dss/editor':
         specifier: workspace:*
         version: link:../../packages/editor
+      '@formatjs/icu-messageformat-parser':
+        specifier: 3.5.23
+        version: 3.5.23
       '@graphql-typed-document-node/core':
         specifier: ^3.2.0
         version: 3.2.0(graphql@16.14.2)
