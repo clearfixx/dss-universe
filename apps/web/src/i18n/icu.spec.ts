@@ -107,6 +107,16 @@ describe("validateTranslation: rejected translations", () => {
   });
 });
 
+describe("validateTranslation: source problems", () => {
+  it("rejects a translation when the source itself contains markup", () => {
+    expect(reasonOf("<b>Hi</b>", "Привіт")).toMatch(/^source markup/);
+  });
+
+  it("rejects a translation when the source is invalid ICU", () => {
+    expect(reasonOf("Привіт, {name", "Привіт")).toMatch(/^source invalid ICU/);
+  });
+});
+
 describe("validateSourceMessage", () => {
   it("accepts valid system messages", () => {
     expect(validateSourceMessage("Привіт, {name}")).toEqual({ ok: true });

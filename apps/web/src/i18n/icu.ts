@@ -138,6 +138,9 @@ export function validateTranslation(
   if (!sourceAnalysis.ok) {
     return { ok: false, reason: `source ${sourceAnalysis.reason}` };
   }
+  if (sourceAnalysis.problems.length > 0) {
+    return { ok: false, reason: `source ${sourceAnalysis.problems[0]}` };
+  }
 
   const translationAnalysis = safeAnalyze(translation);
   if (!translationAnalysis.ok) {

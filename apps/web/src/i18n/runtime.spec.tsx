@@ -76,6 +76,19 @@ describe("server-side translation through the real next-intl runtime", () => {
     );
   });
 
+  it("KNOWN LIMITATION (blocks activating other locales): Ukrainian plural fallback uses the active locale's plural rules", () => {
+    // The fallback is Ukrainian, but under en/de plural rules only `one` and
+    // `other` exist, so `few`/`many` never match and every count except 1
+    // renders the `other` form. Fix before any non-uk locale is activated.
+    const t = createTranslator({
+      locale: "en",
+      messages: messagesFor({}),
+      timeZone: TIME_ZONE,
+    }) as unknown as (key: string, values?: Record<string, unknown>) => string;
+    expect(t("news.count", { count: 3 })).toBe("Новин: 3 матеріалу");
+    expect(t("news.count", { count: 1 })).toBe("Новин: 1 матеріал");
+  });
+
   it("an invalid published translation renders the Ukrainian text, not a crash", () => {
     const t = createTranslator({
       locale: "en",
