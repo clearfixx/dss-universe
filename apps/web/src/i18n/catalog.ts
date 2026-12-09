@@ -6,79 +6,127 @@
  * 📄 File: apps/web/src/i18n/catalog.ts
  *
  * 🎯 Purpose:
- * Pure helpers that merge published translations over the bundled
- * Ukrainian fallback and convert flat keys into next-intl messages.
+ * Builds the message catalog for next-intl: the bundled Ukrainian
+ * fallback is the source of keys; published values replace it only
+ * when they pass ICU validation.
  *
  * 🧠 Responsibilities:
- * • uses a published value only when it is non-empty and keeps every
- *   placeholder of the fallback text;
- * • otherwise keeps the Ukrainian fallback;
- * • converts `auth.login.submit` keys into nested message objects.
+ * • reads only own properties of the inputs (no inherited lookups);
+ * • ignores published keys that the system registry does not know;
+ * • rejects invalid translations per key without failing the catalog;
+ * • converts flat keys into nested messages, rejecting key conflicts.
  *
  * ⚠️ Important:
- * A broken translation must never break a page: it is ignored.
+ * A bad published value must never break a page. A bad bundled fallback
+ * is a build defect and is asserted by tests, not hidden at runtime.
  *
  * 🚀 Build. Share. Grow.
  * ===============================================================
  */
+import { validateTranslation } from "./icu";
+import { isValidMessageKey } from "./message-keys";
 
 export type FlatMessages = Record<string, string>;
 export type NestedMessages = { [key: string]: string | NestedMessages };
 
-const PLACEHOLDER_PATTERN = /\{([A-Za-z_][A-Za-z0-9_]*)\}/g;
+export type RejectedTranslation = { key: string; reason: string };
 
-export function extractPlaceholders(text: string): string[] {
-  return [...text.matchAll(PLACEHOLDER_PATTERN)].map((match) => match[1]);
+export type CatalogBuild = {
+  messages: NestedMessages;
+  rejected: RejectedTranslation[];
+};
+
+function hasOwn(target: object, key: string): boolean {
+  return Object.prototype.hasOwnProperty.call(target, key);
 }
 
-function hasAllPlaceholders(fallback: string, candidate: string): boolean {
-  const required = new Set(extractPlaceholders(fallback));
-  const present = new Set(extractPlaceholders(candidate));
-  return [...required].every((name) => present.has(name));
+function defineValue(target: NestedMessages, key: string, value: unknown) {
+  Object.defineProperty(target, key, {
+    value,
+    enumerable: true,
+    writable: true,
+    configurable: true,
+  });
 }
 
-/**
- * Returns one value per fallback key. A published value replaces the
- * fallback only when it is non-blank and keeps the fallback placeholders.
- */
-export function mergePublishedMessages(
-  fallback: FlatMessages,
-  published: FlatMessages,
-): FlatMessages {
-  const merged: FlatMessages = {};
-  for (const [key, fallbackText] of Object.entries(fallback)) {
-    const candidate = published[key];
-    const usable =
-      typeof candidate === "string" &&
-      candidate.trim().length > 0 &&
-      hasAllPlaceholders(fallbackText, candidate);
-    merged[key] = usable ? candidate : fallbackText;
+function namespaceFor(node: NestedMessages, key: string): NestedMessages {
+  if (!hasOwn(node, key)) {
+    const created: NestedMessages = {};
+    defineValue(node, key, created);
+    return created;
   }
-  return merged;
+  const existing = node[key];
+  if (typeof existing === "object" && existing !== null) {
+    return existing;
+  }
+  throw new Error(`Message key conflict at "${key}"`);
 }
 
 /**
  * Converts `{ "a.b.c": "x" }` into `{ a: { b: { c: "x" } } }`.
- * Throws when one key would be both a value and a namespace.
+ * Throws on an invalid key, a non-string value, or a key that would be
+ * both a message and a namespace.
  */
 export function unflattenMessages(flat: FlatMessages): NestedMessages {
   const root: NestedMessages = {};
-  for (const [key, text] of Object.entries(flat)) {
+  for (const key of Object.keys(flat)) {
+    if (!isValidMessageKey(key)) {
+      throw new Error(`Invalid message key "${key}"`);
+    }
+    const text: unknown = flat[key];
+    if (typeof text !== "string") {
+      throw new Error(`Message "${key}" must be a string`);
+    }
     const parts = key.split(".");
     let node = root;
     for (const part of parts.slice(0, -1)) {
-      const next = node[part] ?? {};
-      if (typeof next === "string") {
-        throw new Error(`Message key conflict at "${key}"`);
-      }
-      node[part] = next;
-      node = next;
+      node = namespaceFor(node, part);
     }
     const leaf = parts[parts.length - 1];
-    if (typeof node[leaf] === "object") {
+    if (hasOwn(node, leaf)) {
       throw new Error(`Message key conflict at "${key}"`);
     }
-    node[leaf] = text;
+    defineValue(node, leaf, text);
   }
   return root;
+}
+
+/**
+ * Builds the catalog. Every bundled key is present in the result; a published
+ * value is used only when it is a string that passes ICU validation.
+ * Published keys outside the bundled registry are ignored.
+ */
+export function buildCatalog(
+  fallback: FlatMessages,
+  published: unknown,
+): CatalogBuild {
+  const rejected: RejectedTranslation[] = [];
+  const merged: FlatMessages = {};
+  const source: Record<string, unknown> =
+    typeof published === "object" && published !== null
+      ? (published as Record<string, unknown>)
+      : {};
+
+  for (const key of Object.keys(fallback)) {
+    const fallbackText = fallback[key];
+    if (!hasOwn(source, key)) {
+      merged[key] = fallbackText;
+      continue;
+    }
+    const candidate = source[key];
+    if (typeof candidate !== "string" || candidate.trim().length === 0) {
+      rejected.push({ key, reason: "value is blank or not a string" });
+      merged[key] = fallbackText;
+      continue;
+    }
+    const verdict = validateTranslation(fallbackText, candidate);
+    if (verdict.ok) {
+      merged[key] = candidate;
+    } else {
+      rejected.push({ key, reason: verdict.reason });
+      merged[key] = fallbackText;
+    }
+  }
+
+  return { messages: unflattenMessages(merged), rejected };
 }
