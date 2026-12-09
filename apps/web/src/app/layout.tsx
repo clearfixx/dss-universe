@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { NextIntlClientProvider } from "next-intl";
+import { getLocale, getMessages } from "next-intl/server";
 
 import { AppProviders } from "@/components/providers/app-providers";
 import { siteConfig } from "@/config/site.config";
@@ -12,16 +14,20 @@ export const metadata: Metadata = {
   description: "Build. Share. Inspire.",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const locale = await getLocale();
+  const messages = await getMessages();
   return (
-    <html lang="en" className="h-full antialiased">
+    <html lang={locale} className="h-full antialiased">
       <body className="min-h-full flex flex-col font-sans">
-        <AppProviders>{children}</AppProviders>
-        <PresenceBeacon />
+        <NextIntlClientProvider locale={locale} messages={messages}>
+          <AppProviders>{children}</AppProviders>
+          <PresenceBeacon />
+        </NextIntlClientProvider>
       </body>
     </html>
   );
