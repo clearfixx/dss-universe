@@ -92,6 +92,10 @@ test("Design Studio: menu, tooltip and select overlays live in the preview and h
   await page.goto("/command-deck/design/prototypes/workspace-smoke?scope=v1&viewport=full");
   const frame = page.frameLocator('iframe[title="Workspace Smoke Prototype preview"]');
   const actions = frame.getByRole("button", { name: "Actions" });
+  const tooltipTrigger = frame.getByRole("button", { name: "Tooltip" });
+  // React marks elements one by one while it hydrates, so the Actions button can be ready while the Tooltip trigger
+  // (the last interactive element) is not: a focus event before that is lost. Wait for the last one, which implies the rest.
+  await hydrated(tooltipTrigger);
   await hydrated(actions);
 
   // DropdownMenu: keyboard open, arrow navigation, Escape, focus returns; the menu is in the preview document.
@@ -108,7 +112,6 @@ test("Design Studio: menu, tooltip and select overlays live in the preview and h
   await expect(actions).toBeFocused();
 
   // Tooltip: opens on keyboard focus (Escape closes it and keeps focus), and on hover without moving focus.
-  const tooltipTrigger = frame.getByRole("button", { name: "Tooltip" });
   await frame.getByRole("button", { name: "Open popover" }).focus();
   await page.keyboard.press("Tab");
   await expect(tooltipTrigger).toBeFocused();
@@ -144,4 +147,182 @@ test("Design Studio: direct preview URLs are refused without Command Deck access
   const response = await page.goto(PREVIEW);
   expect(response?.status()).toBe(404);
   await expect(page.getByText("Workspace smoke")).toHaveCount(0);
+});
+
+test("Design Studio: Community Hub overview prototype scopes, viewports, scenarios and local interactivity", async ({ page, baseURL }) => {
+  await page.context().addCookies([{ name: "dss_access_token", value: e2eAccessToken(ADMIN_SUBJECT), url: baseURL! }]);
+  const consoleErrors: string[] = [];
+  page.on("console", (message) => {
+    // The shell avatar fallback 404 is a known dev-server artefact (see DESIGN_STUDIO.md), not this prototype.
+    if (message.type() === "error" && !message.text().includes("Failed to load resource")) consoleErrors.push(message.text());
+  });
+  const mutationsBefore = api.mutations.length;
+
+  await page.goto("/command-deck/design/prototypes/community-hub-hero");
+  const frame = page.frameLocator('iframe[title="Community Hub — Hero & Welcome preview"]');
+  await expect(frame.getByRole("heading", { name: "Вітаємо, DSS Admin!" })).toBeVisible({ timeout: COLD_ROUTE_MS });
+  await hydrated(page.getByLabel("Design scope"));
+  // The footer link is the last interactive element, so its hydration implies the whole overview is interactive.
+  await hydrated(frame.getByRole("button", { name: "Підтримка", exact: true }));
+
+  await page.getByLabel("Design scope").selectOption("kanagawa");
+  await expect.poll(() => frame.locator("[data-prototype-id]").evaluate((element) => element.parentElement?.getAttribute("data-dss-design"))).toBe("kanagawa");
+
+  const overflow = () => frame.locator("body").evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  const scenario = (id: string) => page.getByLabel("Scenario").selectOption(id);
+  const viewport = (id: string) => page.getByLabel("Viewport").selectOption(id);
+  for (const id of ["mobile", "tablet", "laptop", "desktop", "full"]) {
+    await viewport(id);
+    await expect(frame.getByRole("heading", { name: "Вітаємо, DSS Admin!" })).toBeVisible();
+    expect(await overflow(), `horizontal overflow at ${id}`).toBeLessThanOrEqual(0);
+  }
+
+  // Module switch from the "More" dropdown keeps the active module visible, and the module has its own sidebar.
+  await viewport("desktop");
+  await frame.getByRole("button", { name: "Більше", exact: true }).click();
+  await frame.getByRole("menuitem", { name: "Newsroom" }).click();
+  await expect(frame.getByRole("button", { name: "Більше · Newsroom" })).toHaveAttribute("aria-current", "page");
+  await expect(frame.getByTestId("hub-module-preview")).toBeVisible();
+  await frame.getByRole("button", { name: "Повернутися до Community Hub" }).click();
+  await expect(frame.getByTestId("hub-hero")).toBeVisible();
+
+  // Primary action: demonstration composer; the new topic only exists locally.
+  const create = frame.getByRole("button", { name: "Створити тему", exact: true });
+  await create.click();
+  await expect(frame.getByRole("dialog", { name: "Створити нову тему" })).toBeVisible();
+  await expect(page.locator('[role="dialog"]')).toHaveCount(0);
+  const submit = frame.getByRole("button", { name: /Створити \(демо\)/ });
+  await expect(submit).toBeDisabled();
+  await frame.getByLabel("Заголовок").fill("Пробна тема");
+  await frame.getByLabel("Зміст").fill("Текст");
+  await submit.click();
+  await expect(frame.getByTestId("hub-notice")).toContainText("лише до демонстрації");
+  await expect(frame.getByText("Пробна тема").first()).toBeVisible();
+
+  // Who online and Community Pulse share one snapshot; the list dialog returns focus on Escape.
+  const seeAll = frame.getByRole("button", { name: /Дивитись усіх →/ });
+  await seeAll.click();
+  await expect(frame.getByRole("dialog", { name: "Хто онлайн" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(frame.getByRole("dialog")).toHaveCount(0);
+  await expect(seeAll).toBeFocused();
+  const pulse = frame.getByRole("button", { name: "Дивитись усіх", exact: true });
+  await expect(pulse).toHaveAttribute("aria-expanded", "false");
+  await pulse.click();
+  await expect(frame.getByRole("button", { name: "Згорнути" })).toHaveAttribute("aria-expanded", "true");
+
+  // Announcement can be dismissed and leaves no container.
+  await frame.getByRole("button", { name: "Закрити оголошення" }).click();
+  await expect(frame.getByTestId("hub-announcement")).toHaveCount(0);
+
+  // Mobile: navigation lives in a sheet; Escape closes it and focus returns to the trigger.
+  await viewport("mobile");
+  const menu = frame.getByRole("button", { name: "Відкрити навігацію модуля" });
+  await menu.click();
+  await expect(frame.getByRole("dialog")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(frame.getByRole("dialog")).toHaveCount(0);
+  await expect(menu).toBeFocused();
+  await viewport("desktop");
+
+  // Scenarios and permissions.
+  await scenario("member");
+  await expect(frame.getByRole("heading", { name: "Вітаємо, Олена!" })).toBeVisible();
+  await expect(frame.getByText("Черга модерації")).toHaveCount(0);
+  await expect(frame.getByText("Мої підписки").first()).toBeVisible();
+  await scenario("guest");
+  await expect(frame.getByRole("heading", { name: "Вітаємо у спільноті!" })).toBeVisible();
+  await expect(frame.getByRole("button", { name: "Створити тему", exact: true })).toHaveCount(0);
+  await expect(frame.getByRole("button", { name: "Увійти", exact: true }).first()).toBeVisible();
+  await expect(frame.getByText("Черга модерації")).toHaveCount(0);
+  await expect(frame.getByText("Мої підписки")).toHaveCount(0);
+  await scenario("no-announcement");
+  await expect(frame.getByTestId("hub-hero")).toBeVisible();
+  await expect(frame.getByTestId("hub-announcement")).toHaveCount(0);
+  await scenario("empty-queue");
+  await expect(frame.getByText("Усі черги порожні.")).toBeVisible();
+  await scenario("online-empty");
+  await expect(frame.getByText("0 онлайн")).toBeVisible();
+  await expect(frame.getByText("Немає учасників").first()).toBeVisible();
+  await scenario("members-only");
+  await expect(frame.getByRole("img", { name: /гості 0 \(0,0%\)/ })).toBeVisible();
+  await scenario("guests-only");
+  await expect(frame.getByRole("img", { name: /користувачі 0 \(0,0%\)/ })).toBeVisible();
+  await scenario("no-birthdays");
+  await expect(frame.getByText("Сьогодні немає")).toBeVisible();
+  await scenario("long-content");
+  await expect(frame.getByText("Дуже довга назва обговорення").first()).toBeVisible();
+  for (const id of ["mobile", "desktop", "full"]) {
+    await viewport(id);
+    expect(await overflow(), `long content overflow at ${id}`).toBeLessThanOrEqual(0);
+  }
+
+  // Reset returns to the default scenario; the prototype never mutates data.
+  await page.getByRole("button", { name: /Reset/ }).click();
+  await expect(page.getByLabel("Scenario")).toHaveValue("default");
+  expect(consoleErrors).toEqual([]);
+  expect(api.mutations.slice(mutationsBefore).filter((query) => !query.includes("touchPresence"))).toEqual([]);
+});
+
+test("Design Studio: Community Hub overview has no horizontal overflow at the breakpoint edges", async ({ page, baseURL }) => {
+  await page.context().addCookies([{ name: "dss_access_token", value: e2eAccessToken(ADMIN_SUBJECT), url: baseURL! }]);
+  for (const width of [1920, 1440, 1439, 1280, 1024, 1023, 768, 767, 390, 360, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/command-deck/design/prototypes/community-hub-hero/preview?scope=kanagawa&scenario=long-content");
+    await expect(page.getByTestId("hub-hero")).toBeVisible({ timeout: COLD_ROUTE_MS });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `overflow at ${width}`).toBeLessThanOrEqual(0);
+  }
+});
+
+test("Design Studio: Community Hub shell keeps Sidebar fixed under Navbar while main scrolls independently", async ({ page, baseURL }) => {
+  await page.context().addCookies([{ name: "dss_access_token", value: e2eAccessToken(ADMIN_SUBJECT), url: baseURL! }]);
+  for (const [width, aside] of [[1920, "hub-sidebar"], [1440, "hub-sidebar"], [1280, "hub-rail"], [1024, "hub-rail"], [768, null], [390, null], [360, null], [320, null]] as const) {
+    // A short viewport forces both the long navigation tree and the main content to overflow.
+    await page.setViewportSize({ width, height: 520 });
+    await page.goto("/command-deck/design/prototypes/community-hub-hero/preview?scope=kanagawa");
+    await expect(page.getByTestId("hub-hero")).toBeVisible({ timeout: COLD_ROUTE_MS });
+    const main = page.getByTestId("hub-main");
+    const headerBottom = await page.locator("header").first().evaluate((element) => element.getBoundingClientRect().bottom);
+    // No page-level vertical scrollbar: the shell is exactly one viewport tall.
+    expect(await page.evaluate(() => document.documentElement.scrollHeight - document.documentElement.clientHeight), `page scroll at ${width}`).toBeLessThanOrEqual(0);
+    expect(await main.evaluate((element) => element.scrollHeight > element.clientHeight), `main overflows at ${width}`).toBe(true);
+    await main.evaluate((element) => { element.scrollTop = 400; });
+    expect(await main.evaluate((element) => element.scrollTop), `main scrolled at ${width}`).toBeGreaterThan(0);
+    expect(await page.locator("header").first().evaluate((element) => element.getBoundingClientRect().bottom)).toBe(headerBottom);
+    if (aside) {
+      const side = page.getByTestId(aside);
+      const box = await side.boundingBox();
+      // Starts directly under the Navbar, fills the rest of the viewport, and stays put while main scrolls.
+      expect(box!.y, `sidebar top at ${width}`).toBeCloseTo(headerBottom, 0);
+      expect(box!.y + box!.height, `sidebar bottom at ${width}`).toBeCloseTo(520, 0);
+      if (aside === "hub-sidebar") {
+        // The long tree scrolls inside the Sidebar without moving the page or main.
+        expect(await side.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(true);
+        const mainTop = await main.evaluate((element) => element.scrollTop);
+        await side.evaluate((element) => { element.scrollTop = element.scrollHeight; });
+        expect(await side.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+        expect(await main.evaluate((element) => element.scrollTop)).toBe(mainTop);
+        expect((await side.boundingBox())!.y).toBeCloseTo(headerBottom, 0);
+      }
+    } else {
+      await expect(page.getByTestId("hub-sidebar")).toBeHidden();
+      await expect(page.getByTestId("hub-rail")).toBeHidden();
+    }
+  }
+});
+
+test("Design Studio: Community Hub list rows share one geometry, including the first", async ({ page, baseURL }) => {
+  await page.context().addCookies([{ name: "dss_access_token", value: e2eAccessToken(ADMIN_SUBJECT), url: baseURL! }]);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/command-deck/design/prototypes/community-hub-hero/preview?scope=kanagawa");
+  await expect(page.getByTestId("hub-hero")).toBeVisible({ timeout: COLD_ROUTE_MS });
+  const lists = page.getByTestId("hub-item-list");
+  for (let index = 0; index < await lists.count(); index += 1) {
+    const rows = await lists.nth(index).getByTestId("hub-item").evaluateAll((elements) => elements.map((element) => {
+      const style = getComputedStyle(element);
+      return { top: style.paddingTop, bottom: style.paddingBottom, left: style.paddingLeft };
+    }));
+    expect(rows.length).toBeGreaterThan(0);
+    for (const row of rows) expect(row, `list ${index}`).toEqual(rows[0]);
+  }
 });
