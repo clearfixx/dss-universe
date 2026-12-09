@@ -2,8 +2,8 @@ import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { AppModule } from '../src/app.module';
 import { PrismaService } from '../src/core/database';
-import { LocalizationCatalogService } from '../src/modules/localization/application/localization-catalog.service';
-import { LocalizationRegistryService } from '../src/modules/localization/application/localization-registry.service';
+import { LocalizationCatalogService } from '../src/modules/localization/infrastructure/localization-catalog.service';
+import { LocalizationRegistryService } from '../src/modules/localization/infrastructure/localization-registry.service';
 import { LocalizationError } from '../src/modules/localization/domain/localization.rules';
 import { SYSTEM_MESSAGES_UK } from '@dss/localization';
 

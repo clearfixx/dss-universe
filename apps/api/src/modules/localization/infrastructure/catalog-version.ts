@@ -3,7 +3,7 @@
  * 🚀 DSS Universe
  * ---------------------------------------------------------------
  * 📦 Module: Localization
- * 📄 File: apps/api/src/modules/localization/application/catalog-version.ts
+ * 📄 File: apps/api/src/modules/localization/infrastructure/catalog-version.ts
  *
  * 🎯 Purpose:
  * Increments the published catalog version inside the caller's transaction.

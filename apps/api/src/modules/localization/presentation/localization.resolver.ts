@@ -46,8 +46,8 @@ import {
   LocalizationError,
   type LocalizationActor,
 } from '../domain/localization.rules';
-import { LocalizationCatalogService } from '../application/localization-catalog.service';
-import { LocalizationRegistryService } from '../application/localization-registry.service';
+import { LocalizationCatalogService } from '../infrastructure/localization-catalog.service';
+import { LocalizationRegistryService } from '../infrastructure/localization-registry.service';
 
 @InputType()
 class CreateLanguageInput {

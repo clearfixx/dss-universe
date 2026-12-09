@@ -3,7 +3,7 @@
  * 🚀 DSS Universe
  * ---------------------------------------------------------------
  * 📦 Module: Localization
- * 📄 File: apps/api/src/modules/localization/application/localization-catalog.service.ts
+ * 📄 File: apps/api/src/modules/localization/infrastructure/localization-catalog.service.ts
  *
  * 🎯 Purpose:
  * Public read of the published catalog and the idempotent synchronization of
@@ -92,7 +92,8 @@ export class LocalizationCatalogService {
   ): Promise<SyncResult> {
     assertAdministrationAllowed(actor, Permission.LocalizationKeysManage);
     const entries = Object.entries(bundle).map(([key, source]) => {
-      if (!isValidMessageKey(key))
+      const candidate: unknown = key;
+      if (!isValidMessageKey(candidate))
         throw new LocalizationError(
           'INVALID_INPUT',
           `Invalid bundled key: ${key}`,

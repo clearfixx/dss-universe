@@ -13,8 +13,8 @@
  */
 import { Module } from '@nestjs/common';
 import { AuthorizationModule } from '@api/core/authorization';
-import { LocalizationCatalogService } from './application/localization-catalog.service';
-import { LocalizationRegistryService } from './application/localization-registry.service';
+import { LocalizationCatalogService } from './infrastructure/localization-catalog.service';
+import { LocalizationRegistryService } from './infrastructure/localization-registry.service';
 import { LocalizationResolver } from './presentation/localization.resolver';
 
 @Module({

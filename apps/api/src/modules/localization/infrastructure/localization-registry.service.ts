@@ -3,7 +3,7 @@
  * 🚀 DSS Universe
  * ---------------------------------------------------------------
  * 📦 Module: Localization
- * 📄 File: apps/api/src/modules/localization/application/localization-registry.service.ts
+ * 📄 File: apps/api/src/modules/localization/infrastructure/localization-registry.service.ts
  *
  * 🎯 Purpose:
  * Administrative writes of the localization registry: languages, custom keys
