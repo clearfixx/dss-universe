@@ -24,18 +24,20 @@ type Props = {
     page?: string;
     after?: string;
     category?: string;
+    tag?: string;
+    technology?: string;
   }>;
 };
 
 export default async function ResearchCatalogPage({ searchParams }: Props) {
-  const { q, page, after, category } = await searchParams;
+  const { q, page, after, category, tag, technology } = await searchParams;
   const term = q?.trim() ?? "";
   const currentPage = Math.max(1, Number.parseInt(page ?? "1", 10) || 1);
   const [viewer, result] = await Promise.all([
     loadSessionViewer(),
     term
       ? loadResearchSearch(term, currentPage).catch(() => null)
-      : loadResearchCatalog(after, category).catch(() => null),
+      : loadResearchCatalog(after, category, tag, technology).catch(() => null),
   ]);
   const search = term
     ? (result as Awaited<ReturnType<typeof loadResearchSearch>>)
@@ -45,6 +47,20 @@ export default async function ResearchCatalogPage({ searchParams }: Props) {
     : null;
   const items = term ? (search?.items ?? []) : (catalog?.researchCatalog ?? []);
   const nextAfter = catalog?.researchCatalog.at(-1)?.id;
+  const nextFilters = new URLSearchParams();
+  if (category) nextFilters.set("category", category);
+  if (tag) nextFilters.set("tag", tag);
+  if (technology) nextFilters.set("technology", technology);
+  if (nextAfter) nextFilters.set("after", nextAfter);
+  const facetHref = (name: "category" | "tag" | "technology", id?: string) => {
+    const filters = new URLSearchParams();
+    if (category) filters.set("category", category);
+    if (tag) filters.set("tag", tag);
+    if (technology) filters.set("technology", technology);
+    if (id) filters.set(name, id);
+    else filters.delete(name);
+    return `/research${filters.size ? `?${filters.toString()}` : ""}`;
+  };
 
   return (
     <DssApplicationShell
@@ -102,7 +118,7 @@ export default async function ResearchCatalogPage({ searchParams }: Props) {
         {!term && catalog?.researchCategories.length ? (
           <section aria-label="Категорії" className="flex flex-wrap gap-2">
             <Link
-              href="/research"
+              href={facetHref("category")}
               aria-current={!category ? "page" : undefined}
               className="rounded-full border border-border px-3 py-1 text-sm text-link hover:bg-secondary"
             >
@@ -111,8 +127,54 @@ export default async function ResearchCatalogPage({ searchParams }: Props) {
             {catalog.researchCategories.map((entry) => (
               <Link
                 key={entry.id}
-                href={`/research?category=${encodeURIComponent(entry.id)}`}
+                href={facetHref("category", entry.id)}
                 aria-current={category === entry.id ? "page" : undefined}
+                className="rounded-full border border-border px-3 py-1 text-sm text-link hover:bg-secondary"
+              >
+                {entry.name}
+              </Link>
+            ))}
+          </section>
+        ) : null}
+
+        {!term && catalog?.researchTags.length ? (
+          <section aria-label="Теги" className="flex flex-wrap gap-2">
+            <h2 className="w-full text-sm font-semibold">Теги</h2>
+            <Link
+              href={facetHref("tag")}
+              aria-current={!tag ? "page" : undefined}
+              className="rounded-full border border-border px-3 py-1 text-sm text-link hover:bg-secondary"
+            >
+              Усі
+            </Link>
+            {catalog.researchTags.map((entry) => (
+              <Link
+                key={entry.id}
+                href={facetHref("tag", entry.id)}
+                aria-current={tag === entry.id ? "page" : undefined}
+                className="rounded-full border border-border px-3 py-1 text-sm text-link hover:bg-secondary"
+              >
+                #{entry.name}
+              </Link>
+            ))}
+          </section>
+        ) : null}
+
+        {!term && catalog?.researchTechnologies.length ? (
+          <section aria-label="Технології" className="flex flex-wrap gap-2">
+            <h2 className="w-full text-sm font-semibold">Технології</h2>
+            <Link
+              href={facetHref("technology")}
+              aria-current={!technology ? "page" : undefined}
+              className="rounded-full border border-border px-3 py-1 text-sm text-link hover:bg-secondary"
+            >
+              Усі
+            </Link>
+            {catalog.researchTechnologies.map((entry) => (
+              <Link
+                key={entry.id}
+                href={facetHref("technology", entry.id)}
+                aria-current={technology === entry.id ? "page" : undefined}
                 className="rounded-full border border-border px-3 py-1 text-sm text-link hover:bg-secondary"
               >
                 {entry.name}
@@ -240,7 +302,7 @@ export default async function ResearchCatalogPage({ searchParams }: Props) {
           ) : null}
           {!term && items.length === RESEARCH_CATALOG_PAGE_SIZE && nextAfter ? (
             <Link
-              href={`/research?after=${encodeURIComponent(nextAfter)}${category ? `&category=${encodeURIComponent(category)}` : ""}`}
+              href={`/research?${nextFilters.toString()}`}
               className="mt-5 inline-block text-cyan-300 hover:underline"
             >
               Далі

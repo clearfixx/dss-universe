@@ -567,6 +567,8 @@ export class ResearchLabDelivery
     after: string | undefined,
     limit: number,
     categoryId?: string,
+    tagId?: string,
+    technologyId?: string,
   ) {
     const scope = await this.scope(viewerId);
     const pages = await this.prisma.researchPage.findMany({
@@ -585,6 +587,8 @@ export class ResearchLabDelivery
                   ],
                 }
               : {}),
+            tags: tagId ? { some: { tagId } } : undefined,
+            technologies: technologyId ? { some: { technologyId } } : undefined,
           },
         ],
       },
