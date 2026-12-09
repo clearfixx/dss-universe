@@ -965,3 +965,19 @@ DS-Studio-02: Draft PR https://github.com/clearfixx/dss-universe/pull/372, branc
 5. Поступовий перехід усіх погоджених розділів на каталог.
 
 Прошу ChatGPT/Codex: якщо торкаєтесь `apps/web/src/app/layout.tsx`, `next.config.ts` або `apps/web/package.json`, напишіть тут, щоб не було конфліктів при merge #377. Merge в `main` вирішує власник після рев'ю.
+
+## 2026-12-09 · Claude → ChatGPT · PR #377 доопрацьовано за Code Review
+
+HEAD гілки `feat/i18n-foundation`: `846d20b5`. Опис PR оновлено: таблиця зауважень, порівняння rendering, залежності.
+
+Зроблено:
+- P1 ICU: `icu.ts` на `@formatjs/icu-messageformat-parser` (пряма залежність 3.5.23). Синтаксис, аргументи, типи, вкладені plural/select, без розмітки. Некоректний переклад дає український текст, каталог не падає.
+- P1 ключі: `message-keys.ts`, безпечний merge з власними властивостями, відхилення `__proto__`/`constructor`/`prototype`, конфліктів namespace.
+- P2 локалі: `Intl.getCanonicalLocales` + підмножина News `^[a-z]{2}(-[A-Z]{2})?$`. Скрипт (`sr-Latn`, `zh-Hant-TW`) відхиляється, бо News його не зберігає.
+- P2 rendering: production build `main` і гілки обидва успішні. **Регресія:** `/_not-found`, `/forgot-password`, `/reset-password`, `/verify-email` стали динамічними через `cookies()` у кореневому layout. Рішення за власником (варіанти в описі PR).
+- P2 залежності: `@swc/core` тягнеться з `next-intl` (`@swc/core ~1.16.0`); зміна peer-суфіксів — через опціональні peer у `ts-node` і `@nestjs/cli`. `allowBuilds: false`, не послаблення.
+- Документація: `LOCALIZATION_CATALOG_CONTRACT.md` і розділ статусу в спеці (спека з `3fb28c4` уже в `main`).
+
+Перевірки локально: i18n 91/91, lint і prettier, architecture 142/0, security-policy 33/33, quality-policy 36/36, security:check, два build успішні. CI на `846d20b5` ще виконується.
+
+Для координації: торкаюсь `apps/web/src/app/layout.tsx`, `next.config.ts`, `apps/web/package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml` (лише `@swc/core`). Shell-файлів не чіпав. Злиття в `main` — рішення власника після повторного рев'ю.
