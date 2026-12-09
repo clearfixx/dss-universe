@@ -18,8 +18,7 @@
  */
 import "server-only";
 
-import { DEFAULT_LOCALE } from "./locales";
-import type { FlatMessages } from "./catalog";
+import { DEFAULT_LOCALE, type FlatMessages } from "@dss/localization";
 
 /** Active interface locales. Stub: the registry is not connected yet. */
 export async function loadActiveLocales(): Promise<readonly string[]> {

@@ -45,7 +45,7 @@ type ArgumentKind =
   | "plural"
   | "selectordinal";
 
-const MAX_TRANSLATION_LENGTH = 2000;
+export const MAX_TRANSLATION_LENGTH = 2000;
 
 const PARSE_OPTIONS = {
   ignoreTag: false,

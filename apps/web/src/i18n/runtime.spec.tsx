@@ -5,7 +5,7 @@ import { NextIntlClientProvider, useTranslations } from "next-intl";
 import { createTranslator } from "next-intl";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { buildCatalog, type FlatMessages } from "./catalog";
+import { buildCatalog, type FlatMessages } from "@dss/localization";
 
 const FALLBACK: FlatMessages = {
   "news.count":
