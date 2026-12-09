@@ -26,14 +26,22 @@ describe("validateTranslation: accepted translations", () => {
       "{n, selectordinal, other {#-й}}",
     ],
     ["number formatting", "Всього {count, number}", "Усього {count, number}"],
-    ["date formatting", "Оновлено {d, date, short}", "Оновлено {d, date, medium}"],
+    [
+      "date formatting",
+      "Оновлено {d, date, short}",
+      "Оновлено {d, date, medium}",
+    ],
     ["time formatting", "Час {t, time, short}", "Час {t, time, short}"],
     [
       "nested plural inside select",
       "{g, select, male {{n, plural, one {# new message} other {# new messages}}} other {{n, plural, one {# new} other {# new}}}}",
       "{g, select, male {{n, plural, one {# нове} other {# нових}}} other {{n, plural, one {# нове} other {# нових}}}}",
     ],
-    ["escaped literal braces", "Use '{name}' here", "Використайте '{name}' тут"],
+    [
+      "escaped literal braces",
+      "Use '{name}' here",
+      "Використайте '{name}' тут",
+    ],
     ["no arguments", "Зберегти", "Save"],
   ])("accepts %s", (_label, source, translation) => {
     expect(reasonOf(source, translation)).toBeNull();
@@ -46,17 +54,21 @@ describe("validateTranslation: rejected translations", () => {
   });
 
   it("rejects a translation with a missing argument", () => {
-    expect(reasonOf("Привіт, {name}", "Привіт")).toMatch(/missing argument "name"/);
+    expect(reasonOf("Привіт, {name}", "Привіт")).toMatch(
+      /missing argument "name"/,
+    );
   });
 
   it("rejects a translation with an unexpected argument", () => {
-    expect(reasonOf("Привіт", "Привіт, {name}")).toMatch(/unexpected argument "name"/);
+    expect(reasonOf("Привіт", "Привіт, {name}")).toMatch(
+      /unexpected argument "name"/,
+    );
   });
 
   it("rejects an incompatible argument kind", () => {
-    expect(
-      reasonOf("Всього {count, number}", "Всього {count}"),
-    ).toMatch(/must be number, found simple/);
+    expect(reasonOf("Всього {count, number}", "Всього {count}")).toMatch(
+      /must be number, found simple/,
+    );
     expect(
       reasonOf("{n, plural, one {# a} other {# b}}", "{n, select, other {x}}"),
     ).toMatch(/must be plural, found select/);
@@ -82,9 +94,7 @@ describe("validateTranslation: rejected translations", () => {
   });
 
   it("rejects an argument used with two kinds in one message", () => {
-    expect(
-      reasonOf("{n} items", "{n} і {n, number}"),
-    ).toMatch(/both/);
+    expect(reasonOf("{n} items", "{n} і {n, number}")).toMatch(/both/);
   });
 
   it("rejects an overlong translation", () => {

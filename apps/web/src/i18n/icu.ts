@@ -100,7 +100,10 @@ function walk(elements: readonly MessageFormatElement[], collected: Collected) {
   }
 }
 
-function analyze(text: string): { kinds: Map<string, ArgumentKind>; problems: string[] } {
+function analyze(text: string): {
+  kinds: Map<string, ArgumentKind>;
+  problems: string[];
+} {
   const elements = parse(text, PARSE_OPTIONS);
   const collected: Collected = { kinds: new Map(), problems: [] };
   walk(elements, collected);

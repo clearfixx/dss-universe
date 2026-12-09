@@ -8,7 +8,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { buildCatalog, type FlatMessages } from "./catalog";
 
 const FALLBACK: FlatMessages = {
-  "news.count": "Новин: {count, plural, one {# матеріал} few {# матеріали} many {# матеріалів} other {# матеріалу}}",
+  "news.count":
+    "Новин: {count, plural, one {# матеріал} few {# матеріали} many {# матеріалів} other {# матеріалу}}",
   "news.role": "Роль: {role, select, admin {Адміністратор} other {Користувач}}",
   "news.total": "Всього {total, number}",
   "news.updated": "Оновлено {d, date, medium}",
@@ -94,9 +95,19 @@ function Probe() {
   );
 }
 
-function App({ locale, messages }: { locale: string; messages: Record<string, unknown> }) {
+function App({
+  locale,
+  messages,
+}: {
+  locale: string;
+  messages: Record<string, unknown>;
+}) {
   return (
-    <NextIntlClientProvider locale={locale} messages={messages} timeZone={TIME_ZONE}>
+    <NextIntlClientProvider
+      locale={locale}
+      messages={messages}
+      timeZone={TIME_ZONE}
+    >
       <Probe />
     </NextIntlClientProvider>
   );
@@ -111,7 +122,9 @@ describe("client-side translation and SSR/hydration consistency", () => {
     container.innerHTML = html;
     document.body.appendChild(container);
 
-    const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const errors = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => undefined);
     await act(async () => {
       hydrateRoot(container, <App locale="en" messages={messages} />);
     });

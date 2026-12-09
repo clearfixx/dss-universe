@@ -13,7 +13,10 @@ describe("buildCatalog", () => {
   it("keeps the Ukrainian fallback when nothing is published", () => {
     const { messages, rejected } = buildCatalog(FALLBACK, {});
     expect(messages).toEqual({
-      auth: { login: { submit: "Увійти до акаунта" }, greeting: "Привіт, {name}" },
+      auth: {
+        login: { submit: "Увійти до акаунта" },
+        greeting: "Привіт, {name}",
+      },
     });
     expect(rejected).toEqual([]);
   });
@@ -45,7 +48,10 @@ describe("buildCatalog", () => {
       "auth.greeting": 42,
     });
     expect(messages).toMatchObject({
-      auth: { login: { submit: "Увійти до акаунта" }, greeting: "Привіт, {name}" },
+      auth: {
+        login: { submit: "Увійти до акаунта" },
+        greeting: "Привіт, {name}",
+      },
     });
     expect(rejected).toHaveLength(2);
   });
@@ -92,26 +98,26 @@ describe("unflattenMessages", () => {
 
   it("rejects prototype-sensitive keys", () => {
     expect(() => unflattenMessages({ "__proto__.x": "1" })).toThrow(/Invalid/);
-    expect(() => unflattenMessages({ "constructor.x": "1" })).toThrow(/Invalid/);
+    expect(() => unflattenMessages({ "constructor.x": "1" })).toThrow(
+      /Invalid/,
+    );
     expect(() => unflattenMessages({ "a.prototype": "1" })).toThrow(/Invalid/);
   });
 
   it("rejects non-string runtime values", () => {
-    expect(() =>
-      unflattenMessages({ a: 1 as unknown as string }),
-    ).toThrow(/must be a string/);
+    expect(() => unflattenMessages({ a: 1 as unknown as string })).toThrow(
+      /must be a string/,
+    );
   });
 });
 
 describe("isValidMessageKey", () => {
-  it.each([
-    "auth.login.submit",
-    "locale.default.badge",
-    "a",
-    "navNews2",
-  ])("accepts %s", (key) => {
-    expect(isValidMessageKey(key)).toBe(true);
-  });
+  it.each(["auth.login.submit", "locale.default.badge", "a", "navNews2"])(
+    "accepts %s",
+    (key) => {
+      expect(isValidMessageKey(key)).toBe(true);
+    },
+  );
 
   it.each([
     "",

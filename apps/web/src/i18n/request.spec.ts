@@ -35,10 +35,16 @@ vi.mock("next-intl/server", () => ({
 
 import requestConfig from "./request";
 
-type Config = { locale: string; messages: Record<string, unknown>; timeZone: string };
+type Config = {
+  locale: string;
+  messages: Record<string, unknown>;
+  timeZone: string;
+};
 
 async function load(): Promise<Config> {
-  return (await (requestConfig as unknown as () => Promise<Config>)()) as Config;
+  return (await (
+    requestConfig as unknown as () => Promise<Config>
+  )()) as Config;
 }
 
 afterEach(() => {
@@ -54,7 +60,9 @@ describe("request configuration", () => {
   it("defaults to Ukrainian with no cookie", async () => {
     const config = await load();
     expect(config.locale).toBe("uk");
-    expect(config.messages).toMatchObject({ locale: { default: { badge: "Основна" } } });
+    expect(config.messages).toMatchObject({
+      locale: { default: { badge: "Основна" } },
+    });
   });
 
   it("uses an active locale from the cookie", async () => {
@@ -63,7 +71,9 @@ describe("request configuration", () => {
     state.published = { "locale.default.badge": "Default" };
     const config = await load();
     expect(config.locale).toBe("en");
-    expect(config.messages).toMatchObject({ locale: { default: { badge: "Default" } } });
+    expect(config.messages).toMatchObject({
+      locale: { default: { badge: "Default" } },
+    });
   });
 
   it("falls back to Ukrainian for a disabled locale in the cookie", async () => {
@@ -84,7 +94,9 @@ describe("request configuration", () => {
     state.publishedFails = true;
     const config = await load();
     expect(config.locale).toBe("en");
-    expect(config.messages).toMatchObject({ locale: { default: { badge: "Основна" } } });
+    expect(config.messages).toMatchObject({
+      locale: { default: { badge: "Основна" } },
+    });
   });
 
   it("falls back to Ukrainian when the active locale registry fails", async () => {
@@ -97,7 +109,9 @@ describe("request configuration", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     state.published = { "locale.default.badge": "Основна {" };
     const config = await load();
-    expect(config.messages).toMatchObject({ locale: { default: { badge: "Основна" } } });
+    expect(config.messages).toMatchObject({
+      locale: { default: { badge: "Основна" } },
+    });
     expect(warn).toHaveBeenCalledTimes(1);
     expect(JSON.stringify(warn.mock.calls)).toContain("locale.default.badge");
     expect(JSON.stringify(warn.mock.calls)).not.toContain("Основна {");
