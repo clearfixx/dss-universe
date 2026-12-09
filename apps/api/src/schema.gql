@@ -178,6 +178,27 @@ type AdminAuditRecord {
   reason: String
 }
 
+type AdminLocalizationKey {
+  context: String
+  id: ID!
+  key: String!
+  namespace: String!
+  origin: String!
+  retiredAt: DateTime
+  sourceUk: String!
+  sourceVersion: Int!
+  updatedAt: DateTime!
+}
+
+type AdminLocalizationLanguage {
+  code: String!
+  id: ID!
+  isActive: Boolean!
+  isPrimary: Boolean!
+  name: String!
+  updatedAt: DateTime!
+}
+
 type AdminStaticPage {
   description: String!
   documentJson: String!
@@ -735,6 +756,17 @@ input CreateForumTopicInput {
   kind: ForumTopicKind! = DISCUSSION
   tagIds: [ID!]
   title: String!
+}
+
+input CreateKeyInput {
+  context: String
+  key: String!
+  sourceUk: String!
+}
+
+input CreateLanguageInput {
+  code: String!
+  name: String!
 }
 
 input CreateModerationAnnotationInput {
@@ -2040,6 +2072,25 @@ type LevelTransitionHistory {
   totalPages: Int!
 }
 
+"""Published interface messages for one active language."""
+type LocalizationCatalog {
+  locale: String!
+  messages: [LocalizationMessage!]!
+  version: Int!
+}
+
+type LocalizationMessage {
+  key: String!
+  value: String!
+}
+
+type LocalizationSyncResult {
+  created: Int!
+  restored: Int!
+  retired: Int!
+  updated: Int!
+}
+
 input LoginInput {
   email: String!
   password: String!
@@ -2379,6 +2430,8 @@ type Mutation {
   createForumReply(input: CreateForumReplyInput!): ForumPost!
   createForumTag(forumId: ID!, input: ForumTagInput!): ForumTag!
   createForumTopic(input: CreateForumTopicInput!): ForumTopicCreated!
+  createLocalizationKey(input: CreateKeyInput!): AdminLocalizationKey!
+  createLocalizationLanguage(input: CreateLanguageInput!): AdminLocalizationLanguage!
   createModerationAnnotation(input: CreateModerationAnnotationInput!): ModerationAnnotation!
   createNewsCategory(input: NewsCategoryInput!): ManagedNewsCategory!
   createNewsDraft(input: CreateNewsDraftInput!): NewsEditorialArticle!
@@ -2399,6 +2452,7 @@ type Mutation {
   Erases the stored IP address and User-Agent of a post (forum.network.delete; reason required; audited).
   """
   deleteForumPostNetwork(postId: ID!, reason: String!): Boolean!
+  deleteLocalizationLanguage(code: String!): Boolean!
 
   """Author deletes their own reply where the section grants "delete own"."""
   deleteOwnForumPost(postId: ID!): ForumPostModerationResult!
@@ -2479,6 +2533,7 @@ type Mutation {
   removeBookmark(interactionTargetId: ID!): BookmarkMutationPayload!
   removeComment(commentId: ID!, reason: String): Comment!
   removeForumStaffNote(noteId: ID!): Boolean!
+  removeLocalizationTranslation(key: String!, locale: String!): Boolean!
   removeNewsPin(articleId: ID!): RemoveNewsPinResult!
   removeProfileWallPost(postId: ID!, reason: String): ProfileWallPost!
   removeResearchNavigationNode(input: ResearchRemoveNavigationInput!): Boolean!
@@ -2526,6 +2581,7 @@ type Mutation {
   Command Deck "Зберегти зміни": updates categories and forums (fields, order, switches, role matrices) in one transaction.
   """
   saveForumSettings(input: SaveForumSettingsInput!): [ForumCategory!]!
+  saveLocalizationTranslation(input: SaveTranslationInput!): Boolean!
   saveNewsDraft(input: SaveNewsDraftInput!): NewsEditorialArticle!
   saveResearchDraft(input: ResearchSaveDraftInput!): ResearchDraftReceipt!
   saveStaticPage(expectedRevision: Int!, id: ID!, input: StaticPageInput!): AdminStaticPage!
@@ -2548,6 +2604,7 @@ type Mutation {
   setForumTopicPinned(pinned: Boolean!, topicId: ID!): ForumTopic!
   setForumTopicTags(tagIds: [ID!]!, topicId: ID!): ForumTopic!
   setForumTrashRetention(days: Int!): ForumTrashRetention!
+  setLocalizationLanguageActive(active: Boolean!, code: String!): AdminLocalizationLanguage!
   setNewsArticleAuthor(articleId: ID!, authorId: ID!): NewsEditorialArticle!
   setNewsPin(input: SetNewsPinInput!): ManagedNewsPin!
   setPrivateConversationMuted(conversationId: ID!, muted: Boolean!): Boolean!
@@ -2569,6 +2626,7 @@ type Mutation {
   submitResearchDraft(input: ResearchSubmitInput!): ResearchRevisionReceipt!
   subscribeForumTopic(topicId: ID!): Boolean!
   subscribeResearchTarget(targetId: ID!, targetType: ResearchSubscriptionTargetType!): Boolean!
+  syncSystemLocalizationKeys: LocalizationSyncResult!
   tombstoneResearchPage(input: ResearchLifecycleInput!): Boolean!
 
   """Browser presence signal; send the dss_presence cookie."""
@@ -2597,6 +2655,7 @@ type Mutation {
   updateForumSignature(text: String!): ForumOwnSignature!
   updateForumTag(input: ForumTagInput!, tagId: ID!): ForumTag!
   updateLevelDefinition(input: UpdateLevelDefinitionInput!): LevelDefinition!
+  updateLocalizationKeySource(input: UpdateKeySourceInput!): AdminLocalizationKey!
   updateModerationSanctionPolicy(input: ModerationSanctionPolicyInput!): ModerationSanctionPolicy!
   updateNewsCategory(id: ID!, input: NewsCategoryInput!): ManagedNewsCategory!
   updateNewsSettings(input: UpdateNewsSettingsInput!): NewsSettings!
@@ -3199,6 +3258,8 @@ type Query {
   achievementsAdmin: [Achievement!]!
   activeAccountBan(subjectId: ID!): AccountBan
   adminCommandDeckAccess: Boolean!
+  adminLocalizationKeys(namespace: String): [AdminLocalizationKey!]!
+  adminLocalizationLanguages: [AdminLocalizationLanguage!]!
   adminPlatformAppearance: PlatformAppearance!
   adminStaticPage(id: ID!): AdminStaticPage!
   adminStaticPages: [AdminStaticPage!]!
@@ -3327,6 +3388,7 @@ type Query {
   levelDefinitions: [LevelDefinition!]!
   levelHistory(pagination: LevelHistoryPageInput, userId: ID!): LevelTransitionHistory!
   levelProgress(userId: ID!): LevelProgress!
+  localizationCatalog(locale: String!): LocalizationCatalog!
   managedNewsCategories: [ManagedNewsCategory!]!
   mediaAccessUrl(mediaId: ID!, variantName: String!): MediaAccess!
   mediaLibrary(input: MediaLibraryInput): MediaLibraryConnection!
@@ -4157,6 +4219,12 @@ input SaveNewsDraftInput {
   visibility: NewsVisibility!
 }
 
+input SaveTranslationInput {
+  key: String!
+  locale: String!
+  value: String!
+}
+
 input ScheduleNewsInput {
   articleId: ID!
   displayPublishedAt: DateTime
@@ -4379,6 +4447,11 @@ input UpdateCustomTitleInput {
 
 input UpdateCustomTitleSettingsInput {
   selectionCooldownDays: Int!
+}
+
+input UpdateKeySourceInput {
+  key: String!
+  sourceUk: String!
 }
 
 input UpdateLevelDefinitionInput {
