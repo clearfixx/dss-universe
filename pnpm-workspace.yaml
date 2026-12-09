@@ -23,6 +23,7 @@ overrides:
 allowBuilds:
   "@apollo/protobufjs": false
   "@parcel/watcher": false
+  "@swc/core": false
   "@prisma/engines": true
   "@scarf/scarf": false
   bcrypt: true
