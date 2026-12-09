@@ -2071,10 +2071,11 @@ describe('Research Lab public delivery (GraphQL)', () => {
     });
     expect(payload(seo).data.closed).toBeNull();
     expect(
-      ownRows(payload<{ researchSitemap: { id: string }[] }>(seo).data.researchSitemap),
-    ).toEqual(
-      visible.map((id) => ({ id })),
-    );
+      ownRows(
+        payload<{ researchSitemap: { id: string }[] }>(seo).data
+          .researchSitemap,
+      ),
+    ).toEqual(visible.map((id) => ({ id })));
     await db.researchPage.update({
       where: { id: rows[1].id },
       data: { allowIndexing: false },
