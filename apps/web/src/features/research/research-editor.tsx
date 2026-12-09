@@ -219,20 +219,20 @@ export function ResearchEditor({
   return (
     <div className="mx-auto max-w-5xl space-y-6">
       <header>
-        <p className="text-xs uppercase tracking-[0.2em] text-cyan-300">
+        <p className="text-xs uppercase tracking-[0.2em] text-link">
           Research Lab · редактор
         </p>
         <h1 className="mt-2 text-3xl font-semibold">
           {draft ? "Редагування чернетки" : "Нова стаття"}
         </h1>
-        <p className="mt-2 text-sm text-slate-400">
+        <p className="mt-2 text-sm text-muted-foreground">
           Правки зберігаються за версією. Після подання текст розглядає
           Guardian.
         </p>
       </header>
       <section
         aria-label="Стаття"
-        className="space-y-5 rounded-2xl border border-white/10 bg-slate-950/60 p-5 sm:p-7"
+        className="space-y-5 rounded-2xl border border-border bg-card p-5 sm:p-7"
       >
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="space-y-2 text-sm">
@@ -317,7 +317,7 @@ export function ResearchEditor({
         {invalidDocument ? (
           <div
             role="alert"
-            className="space-y-3 rounded-xl border border-rose-400/40 p-4 text-rose-200"
+            className="space-y-3 rounded-xl border border-destructive/40 p-4 text-destructive"
           >
             <p>
               Не вдалося прочитати збережений документ. Редагування й збереження
@@ -344,7 +344,7 @@ export function ResearchEditor({
           />
         )}
       </section>
-      <div className="space-y-4 rounded-2xl border border-white/10 p-5">
+      <div className="space-y-4 rounded-2xl border border-border p-5">
         {draft ? (
           <label className="block space-y-2 text-sm">
             Підсумок змін
@@ -393,7 +393,7 @@ export function ResearchEditor({
             </Button>
           ) : null}
         </div>
-        <p className="text-sm text-slate-400" role="status">
+        <p className="text-sm text-muted-foreground" role="status">
           {message ??
             (dirty
               ? "Є незбережені зміни."

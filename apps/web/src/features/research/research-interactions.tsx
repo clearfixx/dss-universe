@@ -78,11 +78,11 @@ export function ResearchInteractions({
   return (
     <section
       aria-label="Обговорення статті"
-      className="space-y-6 border-t border-white/10 pt-6"
+      className="space-y-6 border-t border-border pt-6"
     >
       <div className="flex flex-wrap items-center gap-3">
         <h2 className="text-xl font-semibold">Обговорення</h2>
-        <span className="text-sm text-slate-400">
+        <span className="text-sm text-muted-foreground">
           Коментарів: {initial.commentsForTarget.total}
         </span>
       </div>
@@ -113,31 +113,31 @@ export function ResearchInteractions({
       {initial.commentsForTarget.items.length ? (
         <ul className="space-y-3">
           {initial.commentsForTarget.items.map((item) => (
-            <li key={item.id} className="rounded-xl border border-white/10 p-4">
-              <p className="text-xs text-slate-500">
+            <li key={item.id} className="rounded-xl border border-border p-4">
+              <p className="text-xs text-muted-foreground">
                 {item.authorUsername} ·{" "}
                 {new Date(String(item.createdAt)).toLocaleDateString("uk-UA")}
               </p>
-              <p className="mt-2 whitespace-pre-wrap text-slate-200">
+              <p className="mt-2 whitespace-pre-wrap text-foreground">
                 {item.isDeleted ? "Коментар видалено." : item.body}
               </p>
               <Link
                 href={`${path}?commentsPage=${commentsPage}&thread=${encodeURIComponent(item.id)}`}
-                className="mt-2 inline-block text-sm text-cyan-300 hover:underline"
+                className="mt-2 inline-block text-sm text-link hover:underline"
               >
                 {selectedThread === item.id
                   ? "Показано відповіді"
                   : "Переглянути відповіді"}
               </Link>
               {selectedThread === item.id && replies ? (
-                <div className="mt-4 space-y-3 border-l border-white/15 pl-4">
+                <div className="mt-4 space-y-3 border-l border-border pl-4">
                   {replies.items.length ? (
                     replies.items.map((reply) => (
                       <div
                         key={reply.id}
-                        className="rounded-lg border border-white/10 p-3"
+                        className="rounded-lg border border-border p-3"
                       >
-                        <p className="text-xs text-slate-400">
+                        <p className="text-xs text-muted-foreground">
                           {reply.authorUsername} ·{" "}
                           {new Date(String(reply.createdAt)).toLocaleDateString(
                             "uk-UA",
@@ -149,14 +149,14 @@ export function ResearchInteractions({
                       </div>
                     ))
                   ) : (
-                    <p className="text-sm text-slate-400">
+                    <p className="text-sm text-muted-foreground">
                       Відповідей ще немає.
                     </p>
                   )}
                   {replyPage > 1 ? (
                     <Link
                       href={`${path}?commentsPage=${commentsPage}&thread=${encodeURIComponent(item.id)}&replyPage=${replyPage - 1}`}
-                      className="text-sm text-cyan-300"
+                      className="text-sm text-link"
                     >
                       Попередні відповіді
                     </Link>
@@ -164,7 +164,7 @@ export function ResearchInteractions({
                   {replyPage < replies.totalPages ? (
                     <Link
                       href={`${path}?commentsPage=${commentsPage}&thread=${encodeURIComponent(item.id)}&replyPage=${replyPage + 1}`}
-                      className="ml-4 text-sm text-cyan-300"
+                      className="ml-4 text-sm text-link"
                     >
                       Наступні відповіді
                     </Link>
@@ -175,11 +175,11 @@ export function ResearchInteractions({
           ))}
         </ul>
       ) : (
-        <p className="text-sm text-slate-400">Коментарів поки немає.</p>
+        <p className="text-sm text-muted-foreground">Коментарів поки немає.</p>
       )}
       <nav
         aria-label="Сторінки коментарів"
-        className="flex gap-4 text-sm text-cyan-300"
+        className="flex gap-4 text-sm text-link"
       >
         {commentsPage > 1 ? (
           <Link href={`${path}?commentsPage=${commentsPage - 1}`}>
@@ -209,16 +209,16 @@ export function ResearchInteractions({
           </Button>
         </div>
       ) : !viewer ? (
-        <p className="text-sm text-slate-400">
+        <p className="text-sm text-muted-foreground">
           Увійдіть, щоб коментувати або оцінити статтю.
         </p>
       ) : (
-        <p className="text-sm text-slate-400">
+        <p className="text-sm text-muted-foreground">
           Коментарі для цієї статті вимкнено.
         </p>
       )}
       {message ? (
-        <p role="alert" className="text-sm text-rose-300">
+        <p role="alert" className="text-sm text-destructive">
           {message}
         </p>
       ) : null}
