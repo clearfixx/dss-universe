@@ -66,7 +66,9 @@ describe("Design Studio isolation (source-level guards, not a runtime sandbox)",
   it("contains no direct network, storage or dynamic-code calls in the current Studio sources", () => {
     for (const file of studioFiles) {
       const text = readFileSync(file, "utf8");
-      expect(text, rel(file)).not.toMatch(/\bfetch\(|XMLHttpRequest|useMutation|useQuery|@apollo|gql`|"use server"|server-only|localStorage|sessionStorage|document\.cookie/);
+      expect(text, rel(file)).not.toMatch(/\bfetch\(|XMLHttpRequest|useMutation|useQuery|@apollo|gql`|"use server"|server-only|sessionStorage|document\.cookie/);
+      // Web storage is allowed in exactly one file: the Color Lab palette store (owner requirement for DS-Studio Color Lab).
+      if (!/color-lab\/storage\.ts$/.test(rel(file))) expect(text, rel(file)).not.toMatch(/localStorage/);
       expect(text, rel(file)).not.toMatch(/\beval\(|new Function\(/);
     }
   });

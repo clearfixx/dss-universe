@@ -1,6 +1,6 @@
 # DSS Design Studio
 
-Internal engineering tool inside Command Deck for designing, demonstrating, testing and accepting future DSS Universe screens with the **real** shared components. It is not a product, a CMS or a Figma replacement. Package: DS-Studio-01.
+Internal engineering tool inside Command Deck for designing, demonstrating, testing and accepting future DSS Universe screens with the **real** shared components. It is not a product, a CMS or a Figma replacement. Package: DS-Studio-01 (merged into `main` in PR #370, squash `fca75808`). First prototype: `community-hub-hero` (DS-Studio-02, Revision 03, Draft).
 
 ## 1. Purpose
 Show the current design system, host interactive screen prototypes built from shared UI, check responsiveness, states and design scopes, record approved decisions and hand approved presentation code to production modules.
@@ -88,10 +88,16 @@ Owner: concept, approvals, merge. ChatGPT: UX, prototypes, specs, independent re
 | Other browsers (Firefox, Safari), touch devices | not tested |
 | Windows/macOS/Linux specific font or scrollbar differences | not tested |
 
+Residual limits accepted at DS-Studio-01 closure (not verified, not fixed): real Windows High Contrast palettes, Firefox, Safari, physical touch devices, pixel comparison, the same-origin iframe as a security boundary, and a third-party process replacing a file the C-01 script created during its run.
+
 Known limitations: scope or scenario change reloads the frame (local prototype state resets); viewer choices are not persisted; the Radix tooltip stays open if the pointer leaves the iframe straight into the parent page (it closes on the next pointer move inside the frame); no visual comparison, comments, backend workflow, screenshots or pixel diff. The Command Deck header requests `/api/media/avatars/fallback/<user>.svg`, which answers 404 on a dev server without the production reverse proxy for `/api`; this is the existing shell, appears on every Command Deck page including the UI Kit, and is unrelated to the Studio.
 
 ## 15. Future stages
-Visual Comparison and Design Acceptance sections, Layout Patterns, first real prototype (Community Hub, designed by the owner with ChatGPT).
+Visual Comparison and Design Acceptance sections, Layout Patterns, further prototypes (the first, `community-hub-hero`, is in Draft).
 
 ## 16. Running the Studio browser tests
 `apps/web/e2e/design-studio.spec.ts` runs with the normal Playwright command (`pnpm --filter @dss/web test:e2e`). It needs no backend: the spec starts a tiny GraphQL stand-in (`e2e/helpers/studio-api-stub.ts`) on web port + 50 that answers only the Command Deck access check and the viewer query and records every mutation; `playwright.config.ts` points the dev server at it (other e2e specs are unaffected: with no stub running the API is unreachable exactly as before). Locally, stop any `next dev` of this checkout first (one dev server per directory) or set `DSS_WEB_TEST_PORT`. Waits are on DOM state and React hydration, not fixed sleeps; first visits to a route allow for dev-server compilation through an explicit 30 s on those assertions only.
+
+### Hydration and the API stand-in (CI notes)
+- React marks elements one by one while it hydrates, so a button can be interactive while a later one is not. A focus or click that arrives before that is lost without any error. Studio specs therefore wait (`hydrated(...)`) for the **last interactive element** of the prototype before the first interaction. This was the confirmed cause of a CI-only tooltip failure (the Tooltip trigger was not hydrated yet when it received focus; measured: in 12 of 12 loads the Actions button was hydrated while the Tooltip trigger was not).
+- `ECONNREFUSED 127.0.0.1:<web port + 50>` in the dev-server log is server-side rendering of other specs asking the GraphQL stand-in after `design-studio.spec.ts` has closed it (it only lives for that serial file). It is noise, not a failure; `ECONNRESET ... aborted` lines are navigations cancelled by the next `goto`.
