@@ -39,12 +39,15 @@ export interface NotificationPreferences {
   emailEnabled: boolean;
   emailCategories: NotificationCategory[];
   digestFrequency: NotificationDigestFrequency;
+  emailLocale: string;
 }
 
 export type UpdateNotificationPreferences = Omit<
   NotificationPreferences,
-  'userId'
->;
+  'userId' | 'emailLocale'
+> & {
+  emailLocale?: string;
+};
 
 /**
  * 🔔 Security notices are deliberately absent: the airlock never has a mute

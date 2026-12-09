@@ -854,6 +854,7 @@ export type UpdateNotificationPreferencesInput = {
   digestFrequency: NotificationDigestFrequency;
   emailCategories: Array<NotificationCategory>;
   emailEnabled: boolean;
+  emailLocale?: string | null | undefined;
   inAppCategories: Array<NotificationCategory>;
 };
 

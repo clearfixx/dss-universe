@@ -32,6 +32,9 @@ export class NotificationPreferencesModel {
 
   @Field(() => NotificationDigestFrequencyInput)
   digestFrequency!: NotificationDigestFrequencyInput;
+
+  @Field()
+  emailLocale!: string;
 }
 
 /**

@@ -38,6 +38,7 @@ import {
   type PasswordRecoveryJob,
   type EmailVerificationJob,
   type SecurityEmailAlertJob,
+  type OptionalNotificationEmailJob,
 } from "@dss/jobs";
 import { DeadLetterService } from "./dead-letter.service.js";
 import { createIntegrationEventProcessor } from "./integration-event.processor.js";
@@ -53,6 +54,9 @@ import { PostgresResearchSubscriptionProjector } from "./postgres-research-subsc
 import { PostgresResearchReviewProjector } from "./postgres-research-review.projector.js";
 import { PostgresResearchMentionProjector } from "./postgres-research-mention.projector.js";
 import { PostgresDomainNotificationProjector } from "./postgres-domain-notification.projector.js";
+import { OptionalEmailEnqueuer } from "./optional-email.enqueue.js";
+import { createOptionalEmailProcessor } from "./optional-email.processor.js";
+import { cleanupOptionalEmailHistory } from "./optional-email-maintenance.js";
 
 validateWorkerEnvironment(process.env);
 
@@ -130,6 +134,32 @@ const securityAlertWorker = mailTransport
       { connection, concurrency: 2 },
     )
   : null;
+const optionalEmailQueue =
+  mailTransport && process.env.OPTIONAL_EMAIL_WEB_URL
+    ? new Queue<OptionalNotificationEmailJob>(
+        DSS_QUEUE_NAMES.OPTIONAL_NOTIFICATIONS_EMAIL,
+        { connection },
+      )
+    : null;
+const optionalEmailEnqueuer = optionalEmailQueue
+  ? new OptionalEmailEnqueuer(pool, optionalEmailQueue)
+  : null;
+const optionalEmailWorker =
+  optionalEmailQueue && mailTransport
+    ? new Worker<OptionalNotificationEmailJob>(
+        DSS_QUEUE_NAMES.OPTIONAL_NOTIFICATIONS_EMAIL,
+        createOptionalEmailProcessor(
+          pool,
+          (mail) =>
+            mailTransport.sendMail({ ...mail, from: process.env.MAIL_FROM }),
+          process.env.OPTIONAL_EMAIL_WEB_URL!,
+        ),
+        { connection, concurrency: 2 },
+      )
+    : null;
+optionalEmailWorker?.on("failed", (job) => {
+  logger.error({ jobId: job?.id }, "Optional email delivery failed");
+});
 securityAlertWorker?.on("failed", (job) => {
   logger.error({ jobId: job?.id }, "Security email alert delivery failed");
 });
@@ -159,7 +189,9 @@ const researchSubscriptionProjector = new PostgresResearchSubscriptionProjector(
 );
 const researchReviewProjector = new PostgresResearchReviewProjector(pool);
 const researchMentionProjector = new PostgresResearchMentionProjector(pool);
-const domainNotificationProjector = new PostgresDomainNotificationProjector(pool);
+const domainNotificationProjector = new PostgresDomainNotificationProjector(
+  pool,
+);
 const worker = new Worker<IntegrationEventJob>(
   DSS_QUEUE_NAMES.INTEGRATION_EVENTS,
   createIntegrationEventProcessor(
@@ -170,6 +202,7 @@ const worker = new Worker<IntegrationEventJob>(
       await researchReviewProjector.project(event);
       await researchMentionProjector.project(event);
       await domainNotificationProjector.project(event);
+      await optionalEmailEnqueuer?.enqueue(event);
     },
     INTEGRATION_EVENT_CONSUMER_NAME,
   ),
@@ -232,15 +265,43 @@ const heartbeat = setInterval(() => {
 }, 10_000);
 heartbeat.unref();
 
+async function runOptionalEmailMaintenance(): Promise<void> {
+  await cleanupOptionalEmailHistory(pool);
+  if (!optionalEmailQueue) return;
+  for (;;) {
+    const cleaned = await optionalEmailQueue.clean(
+      30 * 24 * 60 * 60 * 1000,
+      1000,
+      "failed",
+    );
+    if (cleaned.length < 1000) return;
+  }
+}
+const emailMaintenance = setInterval(
+  () => {
+    void runOptionalEmailMaintenance().catch(() => {
+      logger.error("Optional email maintenance failed");
+    });
+  },
+  24 * 60 * 60 * 1000,
+);
+emailMaintenance.unref();
+void runOptionalEmailMaintenance().catch(() => {
+  logger.error("Optional email maintenance failed");
+});
+
 async function shutdown(): Promise<void> {
   clearInterval(heartbeat);
+  clearInterval(emailMaintenance);
   await worker.close();
   await mediaWorker.close();
   await recoveryWorker?.close();
   await verificationWorker?.close();
   await securityAlertWorker?.close();
+  await optionalEmailWorker?.close();
   mailTransport?.close();
   await deadLetterQueue.close();
+  await optionalEmailQueue?.close();
   await pool.end();
   await connection.quit();
 }

@@ -48,6 +48,7 @@ export function validateWorkerEnvironment(env: NodeJS.ProcessEnv): void {
     for (const key of [
       "PASSWORD_RESET_WEB_URL",
       "EMAIL_VERIFICATION_WEB_URL",
+      ...(env.OPTIONAL_EMAIL_WEB_URL ? ["OPTIONAL_EMAIL_WEB_URL"] : []),
     ]) {
       let url: URL;
       try {

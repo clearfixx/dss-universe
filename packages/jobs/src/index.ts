@@ -5,6 +5,7 @@ export const DSS_QUEUE_NAMES = {
   PASSWORD_RECOVERY: "dss.password-recovery",
   EMAIL_VERIFICATION: "dss.email-verification",
   SECURITY_EMAIL_ALERTS: "dss.security-email-alerts",
+  OPTIONAL_NOTIFICATIONS_EMAIL: "dss.optional-notifications-email",
 } as const;
 
 /** Contains no password or reset credential. Removed after processing. */
@@ -25,6 +26,20 @@ export type SecurityEmailAlertJob = {
   kind: SecurityAlertKind;
   email: string;
   occurredAt: string;
+};
+/** Source IDs only. Address, subject, and private content are resolved at delivery. */
+export type OptionalNotificationEmailJob = {
+  deliveryId: string;
+  recipientId: string;
+  eventId: string;
+  notificationId: string;
+  sourceType: string;
+  sourceId: string;
+  category: "MENTIONS" | "DIRECT_MESSAGES" | "REPUTATION" | "COMMENTS_REPLIES" | "SUBSCRIPTIONS" | "PUBLISHING_REVIEW" | "SUPPORT";
+  templateKey: string;
+  templateVersion: number;
+  locale: "uk" | "en";
+  idempotencyKey: string;
 };
 export const DSS_JOB_NAMES = {
   DISPATCH_INTEGRATION_EVENT: "dispatch-integration-event.v1",

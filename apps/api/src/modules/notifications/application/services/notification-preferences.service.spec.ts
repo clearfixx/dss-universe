@@ -41,7 +41,11 @@ describe('NotificationPreferencesService', () => {
 
   it('normalizes category order before persistence', async () => {
     upsert.mockImplementation((userId, preferences) =>
-      Promise.resolve({ userId, ...preferences }),
+      Promise.resolve({
+        userId,
+        ...preferences,
+        emailLocale: preferences.emailLocale ?? 'uk',
+      }),
     );
 
     await service.update('user-1', {

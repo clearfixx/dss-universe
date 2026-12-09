@@ -40,6 +40,7 @@ export const DEFAULT_NOTIFICATION_PREFERENCES: UpdateNotificationPreferences = {
     'SUPPORT',
   ],
   digestFrequency: 'OFF',
+  emailLocale: 'uk',
 };
 
 @Injectable()
@@ -54,6 +55,7 @@ export class NotificationPreferencesService {
       (await this.preferences.findByUserId(userId)) ?? {
         userId,
         ...DEFAULT_NOTIFICATION_PREFERENCES,
+        emailLocale: DEFAULT_NOTIFICATION_PREFERENCES.emailLocale ?? 'uk',
         inAppCategories: [...DEFAULT_NOTIFICATION_PREFERENCES.inAppCategories],
         emailCategories: [...DEFAULT_NOTIFICATION_PREFERENCES.emailCategories],
       }
