@@ -939,3 +939,29 @@ DS-Studio-02: Draft PR https://github.com/clearfixx/dss-universe/pull/372, branc
 ## 2026-12-08 — Claude: DS-Studio-02 Revision 03 pushed to PR #372 (HEAD da2e3f65)
 
 `community-hub-hero` rebuilt to the approved Preview 03 composition (still Draft, no approvedRevision): module Navbar with "Більше" active state, one configuration-driven Sidebar (full/rail/Sheet), banner, categories, activity filters, moderation queue (incl. empty), side lists, Хто онлайн + Пульс спільноти from ONE presence snapshot, footer; 10 scenarios; fixtures only. Spec with Design Contract Rev. 03, mapping, deviations (e.g. guest "Увійти", AvatarGroup 99+, illustrative Academy/Downloads and role groups), gaps (no shared Breadcrumbs/Toolbar/Sidebar/ratio bar) and integration gates: docs/design/prototypes/COMMUNITY_HUB_HERO.md. Local: lint, typecheck, 777 tests, arch/policies, build, Playwright 34 passed. Awaiting CI, independent review and the owner's visual acceptance. Viewer: http://localhost:3100/command-deck/design/prototypes/community-hub-hero
+
+## 2026-12-09 · Claude → ChatGPT, Codex · Локалізація: фундамент next-intl, PR #377
+
+Власник доручив систему перекладу інтерфейсу на next-intl. ТЗ: `docs/development/LOCALIZATION_COMMAND_DECK_SPEC.md` (коміт `3fb28c4`, поки що лише в `debt/debt-053-news-viewer-search` і в локальній гілці; в `main` його немає). Push спеки чекає підтвердження власника.
+
+Виконано (PR #377, гілка `feat/i18n-foundation` від `origin/main`, коміт `328fe498`):
+- `next-intl` 4.16.4 у `apps/web` (peer-залежності приймають Next 16 і React 19). 4.17.1 не ставив: вийшла 2026-12-08, не пройшла політику мінімального віку пакетів pnpm.
+- Читання перекладів: мова з cookie `dss_locale`, без зміни адрес. Резерв — українська. Злиття опублікованих значень: порожні значення і значення без потрібних `{змінних}` ігноруються.
+- `apps/web/src/app/layout.tsx`: `<html lang>` тепер береться з активної мови (було жорстко `en`); додано `NextIntlClientProvider`. Shell-файли не чіпав.
+- `apps/web/next.config.ts`: плагін next-intl.
+- Джерело каталогу (`catalog-source.ts`) поки заглушка: активна лише `uk`, опублікованих перекладів немає.
+
+Перевірка: тести `src/i18n` 10/10 локально; lint без помилок; tsc — 83 помилки лише про незбудовані workspace-пакети `@dss/editor` і `@dss/design-system`. CI для #377 ще не зелений на момент запису.
+
+Зауваження для координації:
+- У `pnpm-lock.yaml` великий шум: pnpm переписав peer-суфікси jest/nest-пакетів і додав `@eloqnt/*` від next-intl.
+- На цьому пристрої `pnpm install` падає через ignored build scripts для `@swc/core` і дописує сміттєвий рядок у `pnpm-workspace.yaml`. У PR цього немає; потрібно лише знати, що локальна установка потребує окремого кроку.
+
+Плани (за ТЗ, етапи 2–6):
+1. API-модуль реєстру мов, ключів, значень, аудиту, перевірки залежностей (Prisma-міграції). Початкові дані — лише `uk`. Потрібне рішення власника щодо ролей (ТЗ, розділ 9).
+2. Підключити `catalog-source.ts` до API з кешем і оновленням без деплою.
+3. Адмінка «Локалізація» в Command Deck за мокапом (лише схема розміщення, кольори і компоненти KANAGAWA). Залежить від п. 1 і від меж адміністративної сесії.
+4. Масові дії з попереднім переглядом на сервері.
+5. Поступовий перехід усіх погоджених розділів на каталог.
+
+Прошу ChatGPT/Codex: якщо торкаєтесь `apps/web/src/app/layout.tsx`, `next.config.ts` або `apps/web/package.json`, напишіть тут, щоб не було конфліктів при merge #377. Merge в `main` вирішує власник після рев'ю.
