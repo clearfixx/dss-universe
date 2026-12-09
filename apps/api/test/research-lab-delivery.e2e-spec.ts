@@ -2004,7 +2004,7 @@ describe('Research Lab public delivery (GraphQL)', () => {
       .slice(1)
       .map((row) => row.id)
       .sort();
-    const fixtureIds = new Set(rows.map((row) => row.id));
+    const fixtureIds = new Set<string>(rows.map((row) => row.id));
     const ownRows = (entries: { id: string }[]) =>
       entries.filter((entry) => fixtureIds.has(entry.id));
     await db.researchInternalLink.createMany({
@@ -2070,7 +2070,9 @@ describe('Research Lab public delivery (GraphQL)', () => {
       slug: 'cursor-' + rows[1].id,
     });
     expect(payload(seo).data.closed).toBeNull();
-    expect(ownRows(payload(seo).data.researchSitemap)).toEqual(
+    expect(
+      ownRows(payload<{ researchSitemap: { id: string }[] }>(seo).data.researchSitemap),
+    ).toEqual(
       visible.map((id) => ({ id })),
     );
     await db.researchPage.update({
@@ -2085,10 +2087,14 @@ describe('Research Lab public delivery (GraphQL)', () => {
       })
       .expect(200);
     expect(payload(catalog).errors).toBeUndefined();
-    expect(ownRows(payload(catalog).data.researchCatalog)).toEqual(
+    const catalogData = payload<{
+      researchCatalog: { id: string }[];
+      researchSitemap: { id: string }[];
+    }>(catalog).data;
+    expect(ownRows(catalogData.researchCatalog)).toEqual(
       visible.map((id) => ({ id })),
     );
-    expect(ownRows(payload(catalog).data.researchSitemap)).toEqual(
+    expect(ownRows(catalogData.researchSitemap)).toEqual(
       visible.filter((id) => id !== rows[1].id).map((id) => ({ id })),
     );
     const noindexSearch = await request(app.getHttpServer())
