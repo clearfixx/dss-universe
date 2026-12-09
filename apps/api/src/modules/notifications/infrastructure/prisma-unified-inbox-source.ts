@@ -62,6 +62,7 @@ export class PrismaUnifiedInboxSource implements UnifiedInboxSource {
       reputationChanges,
       newsEditorial,
       forumNewsLinks,
+      directMessages,
     ] = await Promise.all([
       this.prisma.mentionNotification.findMany({
         where: {
@@ -224,6 +225,25 @@ export class PrismaUnifiedInboxSource implements UnifiedInboxSource {
           readAt: true,
         },
       }),
+      this.prisma.domainNotification.findMany({
+        where: {
+          recipientId,
+          kind: 'DIRECT_MESSAGE',
+          sourceType: 'PrivateMessage',
+          retractedAt: null,
+          ...boundary('occurredAt', 'DIRECT_MESSAGE', before),
+        },
+        orderBy: [{ occurredAt: 'desc' }, { id: 'desc' }],
+        take,
+        select: {
+          id: true,
+          sourceId: true,
+          actorId: true,
+          interactionTargetId: true,
+          occurredAt: true,
+          readAt: true,
+        },
+      }),
     ]);
     const rows: UnifiedInboxRow[] = [
       ...mentions.map((row) => ({
@@ -342,6 +362,20 @@ export class PrismaUnifiedInboxSource implements UnifiedInboxSource {
         forumTopicId: row.sourceId,
         sourceActivatedAt: row.sourceActivatedAt,
       })),
+      ...directMessages.map((row) => ({
+        id: row.id,
+        kind: 'DIRECT_MESSAGE' as const,
+        at: row.occurredAt,
+        readAt: row.readAt,
+        postId: null,
+        pageId: null,
+        factId: null,
+        revisionId: null,
+        actorId: row.actorId,
+        reviewKind: null,
+        privateMessageId: row.sourceId,
+        privateConversationId: row.interactionTargetId,
+      })),
     ];
     return rows.sort(newestFirst).slice(0, take);
   }
@@ -388,6 +422,12 @@ export class PrismaUnifiedInboxSource implements UnifiedInboxSource {
       case 'FORUM_NEWS_LINK':
         await this.prisma.domainNotification.updateMany({
           where: { ...where, retractedAt: null, kind: 'FORUM_NEWS_LINK' },
+          data,
+        });
+        return;
+      case 'DIRECT_MESSAGE':
+        await this.prisma.domainNotification.updateMany({
+          where: { ...where, retractedAt: null, kind: 'DIRECT_MESSAGE' },
           data,
         });
         return;

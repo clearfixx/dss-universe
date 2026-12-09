@@ -2420,6 +2420,7 @@ type Mutation {
   giveReputation(input: GiveReputationInput!): ReputationEntry!
   grantCustomTitle(input: GrantCustomTitleInput!): UserTitleGrant!
   hideForumPost(postId: ID!, reason: String!): ForumPostModerationResult!
+  hidePrivateConversation(conversationId: ID!): Boolean!
   initiateMediaUpload(input: InitiateMediaUploadInput!): MediaUploadSession!
   issueAccountBan(input: IssueAccountBanInput!): AccountBan!
   issueModerationReadOnly(input: IssueModerationReadOnlyInput!): ModerationSanctionReceipt!
@@ -2443,6 +2444,7 @@ type Mutation {
 
   """Returns the unread count left."""
   markNotificationRead(id: ID!, kind: String!): Int!
+  markPrivateConversationRead(conversationId: ID!, throughSequence: Int!): Boolean!
 
   """Returns the unread count left."""
   markResearchMentionNotificationRead(id: ID!): Int!
@@ -2463,6 +2465,7 @@ type Mutation {
 
   """Erases a trashed topic for good. Platform owner only."""
   purgeForumTopic(reason: String!, topicId: ID!): Boolean!
+  purgePrivateMessage(messageId: ID!, reason: String!): Boolean!
   reactivateAccount(input: LoginInput!): AuthPayloadModel!
   recordForumTopicView(topicId: ID!): Boolean!
   recordInteractionShare(input: RecordShareInput!): AudienceEngagement!
@@ -2487,6 +2490,7 @@ type Mutation {
   replaceResearchInternalLinks(input: ResearchReplaceInternalLinksInput!): ResearchInternalLinkReceipt!
   reportContent(input: ReportContentInput!): ContentReport!
   reportForumPost(category: ForumReportCategory!, comment: String, postId: ID!): Boolean!
+  reportPrivateMessage(category: PrivateMessageReportCategory!, messageId: ID!, reason: String!): ID!
   requestEmailVerification: LogoutResultModel!
   requestNewsChanges(input: NewsDecisionInput!): NewsEditorialTransition!
   requestPasswordRecovery(input: RequestPasswordRecoveryInput!): LogoutResultModel!
@@ -2528,6 +2532,7 @@ type Mutation {
   scheduleNews(input: ScheduleNewsInput!): NewsEditorialTransition!
   selectCustomTitle(grantId: ID!): UserTitleGrant!
   selfPublishResearchDraft(input: ResearchSubmitInput!): ResearchRevisionReceipt!
+  sendPrivateMessage(body: String!, mediaIds: [ID!]! = [], recipientId: ID!): PrivateMessage!
   setAdminUserPassword(input: SetAdminUserPasswordInput!, userId: ID!): Boolean!
   setForumAutoHideThreshold(threshold: Int!): Int!
 
@@ -2545,6 +2550,7 @@ type Mutation {
   setForumTrashRetention(days: Int!): ForumTrashRetention!
   setNewsArticleAuthor(articleId: ID!, authorId: ID!): NewsEditorialArticle!
   setNewsPin(input: SetNewsPinInput!): ManagedNewsPin!
+  setPrivateConversationMuted(conversationId: ID!, muted: Boolean!): Boolean!
   setReaction(input: SetReactionInput!): SetReactionPayload!
   setResearchEditProtection(level: ResearchEditProtection!, pageId: ID!): ResearchEditPolicy!
   setResearchInteractionSetting(enabled: Boolean!, pageId: ID!, setting: ResearchInteractionSetting!): ResearchInteractionSettings!
@@ -3072,6 +3078,63 @@ input PreviewEditorDocumentInput {
   documentJson: String!
 }
 
+type PrivateConversation {
+  id: ID!
+  lastReadSequence: Int!
+  lastSequence: Int!
+  muted: Boolean!
+  otherUserId: ID!
+  unread: Int!
+  updatedAt: DateTime!
+}
+
+type PrivateConversationPage {
+  items: [PrivateConversation!]!
+  nextCursor: String
+}
+
+type PrivateMessage {
+  attachments: [PrivateMessageAttachment!]!
+  body: String!
+  conversationId: ID!
+  createdAt: DateTime!
+  id: ID!
+  senderId: ID!
+  sequence: Int!
+}
+
+type PrivateMessageAttachment {
+  filename: String!
+  mediaId: ID!
+  mimeType: String!
+  size: Int!
+}
+
+type PrivateMessagePage {
+  items: [PrivateMessage!]!
+  nextBeforeSequence: Int
+}
+
+enum PrivateMessageReportCategory {
+  HARASSMENT
+  ILLEGAL
+  MISINFORMATION
+  OTHER
+  SPAM
+}
+
+type PrivateMessageReportDetail {
+  body: String
+  category: String!
+  createdAt: DateTime!
+  id: ID!
+  messageId: ID!
+  reason: String!
+  reporterId: ID!
+  senderId: ID!
+  status: String!
+}
+
 type ProfileCompletion {
   completedCount: Int!
   completedFields: [ProfileCompletionField!]!
@@ -3311,6 +3374,9 @@ type Query {
   pollOptionVoters(limit: Int! = 20, optionId: ID!, page: Int! = 1, pollId: ID!): PollVoterPage!
   presenceSummary: PresenceSummary!
   previewEditorDocument(input: PreviewEditorDocumentInput!): EditorDocumentPreview!
+  privateConversations(after: String, limit: Int! = 20): PrivateConversationPage!
+  privateMessageReport(reportId: ID!): PrivateMessageReportDetail!
+  privateMessages(beforeSequence: Int, conversationId: ID!, limit: Int! = 20): PrivateMessagePage!
   profileWall(pagination: UsersPageInput, profileOwnerId: ID!): ProfileWallPage!
   publicActivityFeed(input: ActivityFeedInput): ActivityFeedPage!
   publishedStaticPages: [StaticPageAddress!]!
@@ -4269,6 +4335,8 @@ type UnifiedNotification {
   newsDecisionId: ID
   pageId: ID
   postId: ID
+  privateConversationId: ID
+  privateMessageId: ID
   readAt: DateTime
   reputationEntryId: ID
   reviewKind: String

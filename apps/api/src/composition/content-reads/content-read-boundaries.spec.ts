@@ -24,6 +24,7 @@ import {
   MEDIA_PROFILE_ASSET_COMMANDS,
   MEDIA_IMAGE_ELIGIBILITY,
   MEDIA_PUBLIC_ATTACHMENT_READER,
+  PRIVATE_MESSAGE_MEDIA_REFERENCES,
   type MediaPublicationEvidenceReader,
 } from '@api/modules/media';
 import {
@@ -51,6 +52,7 @@ describe('Content read boundaries', () => {
   };
   it('keeps Media repositories/upload services and full Activity service private', () => {
     expect(Reflect.getMetadata(MODULE_METADATA.EXPORTS, MediaModule)).toEqual([
+      PRIVATE_MESSAGE_MEDIA_REFERENCES,
       MEDIA_PUBLIC_ATTACHMENT_READER,
       MEDIA_PROFILE_ASSET_COMMANDS,
       MEDIA_PUBLICATION_EVIDENCE,

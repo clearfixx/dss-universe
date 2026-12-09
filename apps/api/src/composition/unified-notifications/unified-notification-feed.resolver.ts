@@ -42,6 +42,8 @@ class UnifiedNotificationModel {
   @Field(() => ID, { nullable: true }) newsArticleId!: string | null;
   @Field(() => ID, { nullable: true }) newsDecisionId!: string | null;
   @Field(() => ID, { nullable: true }) forumTopicId!: string | null;
+  @Field(() => ID, { nullable: true }) privateMessageId!: string | null;
+  @Field(() => ID, { nullable: true }) privateConversationId!: string | null;
   @Field(() => ID, { nullable: true }) pageId!: string | null;
   @Field(() => ID, { nullable: true }) revisionId!: string | null;
   @Field(() => ID, { nullable: true }) actorId!: string | null;

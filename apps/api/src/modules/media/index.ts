@@ -13,6 +13,11 @@
  */
 export { MediaModule } from './media.module';
 export {
+  PRIVATE_MESSAGE_MEDIA_REFERENCES,
+  type PrivateMessageMediaReferences,
+  type PrivateMessageMedia,
+} from './contracts/private-message-media.contract';
+export {
   MEDIA_LIBRARY_PERSISTENCE,
   type MediaLibraryPersistence,
 } from './contracts/media-library-persistence.port';

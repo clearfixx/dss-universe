@@ -153,6 +153,18 @@ export const PERMISSIONS = {
     label: 'Review content reports',
     description: 'Allows reviewing and resolving reports about public content.',
   },
+  PrivateMessageReportsView: {
+    key: 'communications.reports.view',
+    label: 'Review private message reports',
+    description:
+      'Allows audited access to the message attached to a private report.',
+  },
+  PrivateMessagesPurge: {
+    key: 'communications.messages.purge',
+    label: 'Purge private messages',
+    description:
+      'Allows audited removal of private message content and attachments.',
+  },
   ModerationAnnotationsManage: {
     key: 'moderation-annotations.manage',
     label: 'Manage moderation annotations',

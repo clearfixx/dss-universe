@@ -21,6 +21,7 @@ import type { PrismaService } from '@api/core/database';
 import {
   MediaModule,
   MEDIA_PUBLIC_ATTACHMENT_READER,
+  PRIVATE_MESSAGE_MEDIA_REFERENCES,
   MEDIA_PROFILE_ASSET_COMMANDS,
   MEDIA_PUBLICATION_EVIDENCE,
   MEDIA_ATTACHMENT_POLICY,
@@ -189,6 +190,7 @@ describe('Published News attachment boundaries', () => {
   );
   it('publishes only the new Media token, not its implementation or repository', () => {
     expect(Reflect.getMetadata(MODULE_METADATA.EXPORTS, MediaModule)).toEqual([
+      PRIVATE_MESSAGE_MEDIA_REFERENCES,
       MEDIA_PUBLIC_ATTACHMENT_READER,
       MEDIA_PROFILE_ASSET_COMMANDS,
       MEDIA_PUBLICATION_EVIDENCE,

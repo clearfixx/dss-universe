@@ -744,6 +744,9 @@ for (const [moduleName, expected] of [
       "MediaAttachmentPolicy",
       "MediaAttachmentDecision",
       "MediaAttachmentRejection",
+      "PRIVATE_MESSAGE_MEDIA_REFERENCES",
+      "PrivateMessageMediaReferences",
+      "PrivateMessageMedia",
     ],
   ],
   [

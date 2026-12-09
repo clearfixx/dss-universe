@@ -19,6 +19,8 @@ export class PostgresDomainNotificationProjector {
   async project(event: IntegrationEventJob): Promise<void> {
     if (event.eventName === "notifications.forum.post.v1") {
       await this.forumPost(event);
+    } else if (event.eventName === "notifications.private-message.sent.v1") {
+      await this.privateMessage(event);
     } else if (
       event.eventName === "notifications.mention.created.v1" ||
       event.eventName === "notifications.mention.retracted.v1"
@@ -38,6 +40,66 @@ export class PostgresDomainNotificationProjector {
     ) {
       await this.forumNewsLink(event);
     }
+  }
+
+  private async privateMessage(event: IntegrationEventJob): Promise<void> {
+    const payload = event.payload as Record<string, unknown> | null;
+    if (
+      event.producer !== "dss.api.communications" ||
+      event.category !== "integration" ||
+      event.eventVersion !== 1 ||
+      event.aggregateType !== "PrivateMessage" ||
+      !UUID.test(event.eventId) ||
+      !UUID.test(String(event.aggregateId)) ||
+      !payload ||
+      payload.messageId !== event.aggregateId ||
+      !UUID.test(String(payload.conversationId)) ||
+      !UUID.test(String(payload.senderId)) ||
+      !UUID.test(String(payload.recipientId)) ||
+      payload.senderId === payload.recipientId ||
+      event.actorId !== payload.senderId ||
+      !Number.isSafeInteger(payload.sequence) ||
+      (payload.sequence as number) <= 0 ||
+      !Number.isFinite(new Date(event.occurredAt).getTime())
+    )
+      throw new Error("Invalid private message notification fact");
+    await this.pool.query(
+      `INSERT INTO "domain_notifications"
+         ("id", "recipientId", "eventId", "kind", "sourceType", "sourceId",
+          "actorId", "interactionTargetId", "occurredAt")
+       SELECT gen_random_uuid(), recipient."id", $1::uuid, 'DIRECT_MESSAGE',
+              'PrivateMessage', message."id", message."senderId", message."conversationId",
+              $2::timestamptz AT TIME ZONE 'UTC'
+       FROM "private_messages" message
+       JOIN "private_conversation_states" state
+         ON state."conversationId" = message."conversationId" AND state."userId" = $3
+       JOIN "users" recipient ON recipient."id" = state."userId"
+       WHERE message."id" = $4 AND message."conversationId" = $5
+         AND message."senderId" = $6 AND message."sequence" = $7
+         AND message."purgedAt" IS NULL AND message."sequence" > state."deletedThroughSequence"
+         AND recipient."status" = 'ACTIVE' AND NOT state."muted"
+         AND NOT EXISTS (
+           SELECT 1 FROM "user_notification_preferences" preferences
+           WHERE preferences."userId" = recipient."id"
+             AND NOT ('DIRECT_MESSAGES'::"NotificationCategory" = ANY(preferences."inAppCategories"))
+         )
+         AND NOT EXISTS (
+           SELECT 1 FROM "user_blocks" block
+           WHERE block."deletedAt" IS NULL
+             AND ((block."blockerId" = recipient."id" AND block."blockedId" = message."senderId")
+               OR (block."blockerId" = message."senderId" AND block."blockedId" = recipient."id"))
+         )
+       ON CONFLICT ("recipientId", "eventId", "kind") DO NOTHING`,
+      [
+        event.eventId,
+        event.occurredAt,
+        payload.recipientId,
+        event.aggregateId,
+        payload.conversationId,
+        payload.senderId,
+        payload.sequence,
+      ],
+    );
   }
 
   private async forumNewsLink(event: IntegrationEventJob): Promise<void> {

@@ -44,6 +44,10 @@ import {
   type ResearchActivityVisibility,
   type ResearchReviewVisibility,
 } from '@api/modules/research-lab';
+import {
+  PRIVATE_MESSAGE_VISIBILITY,
+  type PrivateMessageVisibility,
+} from '@api/modules/communications';
 
 const SCAN_SIZE = 100;
 const MAX_PAGE_SIZE = 50;
@@ -104,6 +108,8 @@ export class UnifiedNotificationFeedService {
     private readonly newsVisibility: NewsEditorialVisibility,
     @Inject(FORUM_NEWS_LINK_VISIBILITY)
     private readonly forumNewsVisibility: ForumNewsLinkVisibility,
+    @Inject(PRIVATE_MESSAGE_VISIBILITY)
+    private readonly privateMessageVisibility: PrivateMessageVisibility,
   ) {}
 
   async page(viewerId: string, after: string | null, requestedSize: number) {
@@ -200,6 +206,7 @@ export class UnifiedNotificationFeedService {
     const reputation = rows.filter((row) => row.kind === 'REPUTATION_CHANGE');
     const news = rows.filter((row) => row.kind === 'NEWS_EDITORIAL');
     const forumNews = rows.filter((row) => row.kind === 'FORUM_NEWS_LINK');
+    const direct = rows.filter((row) => row.kind === 'DIRECT_MESSAGE');
     const [
       forumAllowed,
       publicationAllowed,
@@ -208,6 +215,7 @@ export class UnifiedNotificationFeedService {
       reputationAllowed,
       newsAllowed,
       forumNewsAllowed,
+      directAllowed,
     ] = await Promise.all([
       forum.length
         ? this.forumVisibility.visibleSubjects(
@@ -264,6 +272,12 @@ export class UnifiedNotificationFeedService {
             })),
           )
         : Promise.resolve(new Set<string>()),
+      direct.length
+        ? this.privateMessageVisibility.visibleMessages(
+            viewerId,
+            direct.map((row) => row.privateMessageId!),
+          )
+        : Promise.resolve(new Set<string>()),
     ]);
     return rows.filter((row) => {
       switch (row.kind) {
@@ -285,6 +299,8 @@ export class UnifiedNotificationFeedService {
           return forumNewsAllowed.has(
             `${row.newsArticleId}:${row.forumTopicId}:${row.sourceActivatedAt?.toISOString()}`,
           );
+        case 'DIRECT_MESSAGE':
+          return directAllowed.has(row.privateMessageId!);
       }
     });
   }

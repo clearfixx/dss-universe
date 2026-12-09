@@ -501,6 +501,12 @@ model User {
   forumSubscriptions      ForumTopicSubscription[]
   forumFollows            ForumFollow[]
   forumNewsLinks          ForumNewsDiscussion[]
+  privateConversationsLow PrivateConversation[] @relation("PrivateConversationLow")
+  privateConversationsHigh PrivateConversation[] @relation("PrivateConversationHigh")
+  privateConversationStates PrivateConversationState[]
+  privateMessagesSent PrivateMessage[] @relation("PrivateMessageSender")
+  privateMessageReports PrivateMessageReport[] @relation("PrivateMessageReporter")
+  privateMessageReportsReviewed PrivateMessageReport[] @relation("PrivateMessageReviewer")
   communityMissions       CommunityMission[]
   communityEvents         CommunityEvent[]
   contentGates            ContentGate[]
@@ -1299,6 +1305,80 @@ model DomainNotification {
   @@index([recipientId, retractedAt, occurredAt, id], map: "domain_notifications_recipient_window_idx")
   @@index([kind, sourceType, sourceId, retractedAt], map: "domain_notifications_source_idx")
   @@map("domain_notifications")
+}
+
+/// One unordered pair of members, reused after either participant hides history.
+model PrivateConversation {
+  id                String @id @default(uuid()) @db.Uuid
+  participantLowId  String
+  participantHighId String
+  lastSequence      Int @default(0)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  participantLow  User @relation("PrivateConversationLow", fields: [participantLowId], references: [id], onDelete: Restrict)
+  participantHigh User @relation("PrivateConversationHigh", fields: [participantHighId], references: [id], onDelete: Restrict)
+  states          PrivateConversationState[]
+  messages        PrivateMessage[]
+
+  @@unique([participantLowId, participantHighId], map: "private_conversations_pair_key")
+  @@index([updatedAt, id], map: "private_conversations_recent_idx")
+  @@map("private_conversations")
+}
+
+model PrivateConversationState {
+  conversationId         String @db.Uuid
+  userId                 String
+  deletedThroughSequence Int @default(0)
+  lastReadSequence       Int @default(0)
+  muted                  Boolean @default(false)
+  updatedAt              DateTime @updatedAt
+
+  conversation PrivateConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  user         User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([conversationId, userId])
+  @@index([userId, updatedAt, conversationId], map: "private_conversation_states_owner_idx")
+  @@map("private_conversation_states")
+}
+
+model PrivateMessage {
+  id             String @id @default(uuid()) @db.Uuid
+  conversationId String @db.Uuid
+  sequence       Int
+  senderId       String
+  body           String? @db.Text
+  createdAt      DateTime @default(now())
+  purgedAt       DateTime?
+
+  conversation PrivateConversation @relation(fields: [conversationId], references: [id], onDelete: Restrict)
+  sender       User @relation("PrivateMessageSender", fields: [senderId], references: [id], onDelete: Restrict)
+  reports      PrivateMessageReport[]
+
+  @@unique([conversationId, sequence], map: "private_messages_conversation_sequence_key")
+  @@index([conversationId, createdAt, id], map: "private_messages_conversation_time_idx")
+  @@map("private_messages")
+}
+
+model PrivateMessageReport {
+  id           String @id @default(uuid()) @db.Uuid
+  messageId    String @db.Uuid
+  reporterId   String
+  category     ContentReportCategory
+  reason       String @db.VarChar(1000)
+  status       ContentReportStatus @default(OPEN)
+  reviewedById String?
+  reviewNote   String? @db.VarChar(1000)
+  reviewedAt   DateTime?
+  createdAt    DateTime @default(now())
+
+  message    PrivateMessage @relation(fields: [messageId], references: [id], onDelete: Restrict)
+  reporter   User @relation("PrivateMessageReporter", fields: [reporterId], references: [id], onDelete: Restrict)
+  reviewedBy User? @relation("PrivateMessageReviewer", fields: [reviewedById], references: [id], onDelete: Restrict)
+
+  @@unique([messageId, reporterId], map: "private_message_reports_message_reporter_key")
+  @@index([status, createdAt, id], map: "private_message_reports_review_queue_idx")
+  @@map("private_message_reports")
 }
 
 model ResearchPageAudienceGroup {

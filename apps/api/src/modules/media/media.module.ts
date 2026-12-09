@@ -30,6 +30,8 @@ import { PrismaMediaImageEligibilityReader } from './infrastructure/repositories
 import { MEDIA_PUBLICATION_EVIDENCE } from './contracts/media-publication-evidence.contract';
 import { PrismaMediaPublicationEvidenceReader } from './infrastructure/repositories/prisma-media-publication-evidence.reader';
 import { MEDIA_ATTACHMENT_POLICY } from './contracts/media-attachment-policy.contract';
+import { PRIVATE_MESSAGE_MEDIA_REFERENCES } from './contracts/private-message-media.contract';
+import { PrismaPrivateMessageMedia } from './infrastructure/repositories/prisma-private-message-media';
 import { PrismaMediaAttachmentPolicy } from './infrastructure/repositories/prisma-media-attachment-policy';
 
 import { StorageModule } from '@api/core/storage';
@@ -74,6 +76,10 @@ import { PrismaCoverRepository } from './infrastructure/repositories/prisma-cove
 @Module({
   imports: [StorageModule],
   providers: [
+    {
+      provide: PRIVATE_MESSAGE_MEDIA_REFERENCES,
+      useClass: PrismaPrivateMessageMedia,
+    },
     {
       provide: MEDIA_UPLOAD_DESTINATION,
       useFactory: () => {
@@ -155,6 +161,7 @@ import { PrismaCoverRepository } from './infrastructure/repositories/prisma-cove
   ],
   controllers: [MediaUploadController, MediaDeliveryController],
   exports: [
+    PRIVATE_MESSAGE_MEDIA_REFERENCES,
     MEDIA_PUBLIC_ATTACHMENT_READER,
     MEDIA_PROFILE_ASSET_COMMANDS,
     MEDIA_PUBLICATION_EVIDENCE,
