@@ -23,20 +23,30 @@ export function hubFrameCss(values: PaletteValues): string {
   return `[data-dss-design][data-dss-design]{${declarations}}`;
 }
 
+export type FrameSheet = { document: Document; sheet: CSSStyleSheet };
+
+/**
+ * Puts `css` on the frame's current document and returns the sheet to reuse. A constructed sheet belongs to one
+ * document: the frame's first navigation replaces about:blank but keeps the same window, so the cache is keyed by
+ * document, not by window (adopting the old sheet throws NotAllowedError and takes the whole preview down).
+ */
+export function adoptFrameSheet(view: Window, doc: Document, cached: FrameSheet | null, css: string): FrameSheet {
+  const Sheet = (view as unknown as { CSSStyleSheet: typeof CSSStyleSheet }).CSSStyleSheet;
+  const next = cached?.document === doc ? cached : { document: doc, sheet: new Sheet() };
+  next.sheet.replaceSync(css);
+  if (!doc.adoptedStyleSheets.includes(next.sheet)) doc.adoptedStyleSheets = [...doc.adoptedStyleSheets, next.sheet];
+  return next;
+}
+
 export function HubFrame({ values, title, className }: { values: PaletteValues; title: string; className?: string }) {
   const frame = useRef<HTMLIFrameElement>(null);
-  const sheet = useRef<CSSStyleSheet | null>(null);
+  const sheet = useRef<FrameSheet | null>(null);
 
   const apply = useCallback(() => {
     const view = frame.current?.contentWindow;
     const doc = frame.current?.contentDocument;
     if (!view || !doc) return;
-    const css = hubFrameCss(values);
-    if (!sheet.current || sheet.current.constructor !== (view as unknown as { CSSStyleSheet: typeof CSSStyleSheet }).CSSStyleSheet) {
-      sheet.current = new (view as unknown as { CSSStyleSheet: typeof CSSStyleSheet }).CSSStyleSheet();
-    }
-    sheet.current.replaceSync(css);
-    if (!doc.adoptedStyleSheets.includes(sheet.current)) doc.adoptedStyleSheets = [...doc.adoptedStyleSheets, sheet.current];
+    sheet.current = adoptFrameSheet(view, doc, sheet.current, hubFrameCss(values));
   }, [values]);
 
   useEffect(apply, [apply]);
@@ -47,7 +57,7 @@ export function HubFrame({ values, title, className }: { values: PaletteValues; 
       title={title}
       data-testid="lab-hub-frame"
       src={`${HUB_FRAME_PATH}?scope=kanagawa&scenario=default`}
-      onLoad={() => { sheet.current = null; apply(); }}
+      onLoad={apply}
       className={className}
     />
   );
