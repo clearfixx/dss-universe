@@ -110,7 +110,7 @@ describe('Localization HTTP authorization (e2e)', () => {
     const response = await graphql('{ localizationActiveLocales { code } }');
     expect(response.status).toBe(200);
     expect(response.body.errors).toBeUndefined();
-    expect(response.body.data.localizationActiveLocales).toEqual(
+    expect(response.body.data?.localizationActiveLocales).toEqual(
       expect.arrayContaining([expect.objectContaining({ code: 'uk' })]),
     );
   });
