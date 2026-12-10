@@ -21,6 +21,7 @@ import socket
 import subprocess
 import sys
 import tempfile
+import time
 
 STAGE = "guard"
 
@@ -28,6 +29,19 @@ STAGE = "guard"
 def require(value):
     if not value:
         raise RuntimeError("Qualification controller assertion")
+
+
+def detach(command):
+    # macOS may report a just-used image as busy for a moment (indexing services). Bounded, never forced.
+    attempts = 5 if sys.platform == "darwin" else 1
+    for attempt in range(1, attempts + 1):
+        try:
+            subprocess.run(command, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            return
+        except subprocess.CalledProcessError:
+            if attempt == attempts:
+                raise
+            time.sleep(2 * attempt)
 
 
 def main():
@@ -63,6 +77,7 @@ def main():
     os.chown(work / "normal", uid, gid)
     (work / "outside" / "sentinel").write_text("SYNTHETIC OUTSIDE")
     controls, mounts, images = [], [], []
+    failed_stage = None
     children, channels = [], {}
     listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     listener.bind(("127.0.0.1", 0)); listener.listen(2); listener.settimeout(60)
@@ -146,9 +161,15 @@ def main():
             require(result.get("actor") == actor and result.get("identityChecked") is True)
             print(json.dumps(result), flush=True)
             connection, stream, child = channels[actor]
+            STAGE = "exit-" + actor
             stream.close(); connection.close(); require(child.wait(timeout=60) == 0)
+        STAGE = "verify-outside-sentinel"
         require((work / "outside" / "sentinel").read_text() == "SYNTHETIC OUTSIDE")
+        STAGE = "verify-shared-marker"
         require((work / "shared" / "service-marker").read_text() == "SYNTHETIC")
+    except BaseException:
+        failed_stage = STAGE
+        raise
     finally:
         listener.close()
         for connection, stream, _ in channels.values():
@@ -159,7 +180,9 @@ def main():
         for target in reversed(mounts):
             require(target.parent == work and target.name in ("separate", "bind", "idmapped", "ownership-on", "ownership-off"))
             command = ["/usr/bin/umount", str(target)] if sys.platform == "linux" else ["/usr/bin/hdiutil", "detach", "-quiet", str(target)]
-            subprocess.run(command, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            if failed_stage is None:
+                STAGE = "detach-" + target.name
+            detach(command)
         # New images and fixtures remain for disposable VM teardown. Never recurse through actor entries.
 
 
