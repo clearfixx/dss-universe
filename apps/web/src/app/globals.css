@@ -177,6 +177,11 @@ body {
    Portal content must receive the same scope when rendered outside the preview. */
 [data-dss-design="v1"],
 [data-dss-design="kanagawa"] {
+  --dss-surface-sidebar: var(--shell-surface);
+  --dss-surface-navbar: var(--card);
+  --dss-nav-active: var(--muted);
+  --dss-text-metadata: var(--muted-foreground);
+  --dss-scrollbar: var(--muted);
   --dss-button-secondary-bg: var(--secondary);
   --dss-button-secondary-fg: var(--secondary-foreground);
   --dss-button-secondary-border: transparent;

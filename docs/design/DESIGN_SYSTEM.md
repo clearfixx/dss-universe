@@ -322,6 +322,45 @@ Builds on packages A, B and DS-B Final (above) and keeps Kanagawa Violet Elevati
 | Feedback | Loader | Spinner only | named `Loader` | `feedback.ts` | busy | — |
 | Feedback | Skeleton, Progress, EmptyState, ErrorState | recipe | unchanged | `feedback.ts` | — | — |
 
+### Requirement matrix (DF-02A–F)
+
+Status: **had** — met on `main` before DF-02; **new** — done in DF-02; **partial** — see the note. Evidence names a spec in `apps/web/src/components/ui` unless stated; "kit" is `design-ui-kit.spec.tsx`, "e2e" is the UI Kit test in `e2e/design-studio.spec.ts`. A name here means that spec exercises the behaviour, not that every state of it was checked.
+
+| Req. | Requirement | Status | Evidence | Note |
+|---|---|---|---|---|
+| A | Button variants, sizes, disabled, icons | had | button; kit "Controls" | secondary and outline are separate variants |
+| A | Loading, icon-only button | new | df02-components; e2e | |
+| A | Secondary: transparent, sand text, thin border | had, moved to tokens | e2e computed colours; button | |
+| A | ButtonGroup | not done | — | no consumer |
+| B | Input, Textarea, Select, Switch, Label, Checkbox | had | field-recipe, fields, choice-fields, choice-recipe | |
+| B | RadioGroup, helper and error messages, indeterminate | new | df02-components; e2e | |
+| B | Read-only | new | field-recipe; catalogue | |
+| B | Focus-visible and invalid | had | field-recipe; e2e (focus outline, aria-invalid) | |
+| B | No overly contrasting borders | had | — | control border stays below 3:1 |
+| C | Card, Badge, Tag, Avatar, AvatarGroup, Table, Separator, Accordion | had | surface-recipe, badge-recipe, avatar-group, tabs-table-recipe, sheet-accordion-recipe, data-display | Avatar and Separator have no spec of their own |
+| C | Empty table, typography roles | new | df02-components; e2e contrast | pages not migrated (DF-04) |
+| D | Tabs, DropdownMenu | had | tabs-table-recipe, menu-feedback-recipe; kit | |
+| D | Pagination: pages, select, manual entry, validation, disabled | had (News), now shared | features/news/news-pagination; kit | keyboard relies on native controls |
+| D | Breadcrumbs, ContextMenu | new | df02-components; e2e (ContextMenu keyboard, focus return) | no production consumer yet |
+| E | Dialog, AlertDialog, Sheet, Popover, Tooltip | had | design-scope, surface-recipe; kit | |
+| E | One title style | new | sheet-accordion-recipe | AlertDialog and Dialog titles have no dedicated assertion |
+| E | z-index, Escape, focus return, portal scope | had | design-scope; application-shell e2e; e2e (Sheet, ContextMenu) | two layer tokens: raised, overlay |
+| E | Scoped portal container for Color Lab Compare | not done | — | analysed below |
+| F | Alert, Toast, Skeleton, Progress, Empty, Error | had | feedback, menu-feedback-recipe; kit | |
+| F | Loader, status icons (not colour alone) | new | df02-components | icons on Alert are opt-in |
+| F | Reduced motion | partial | choice recipe, globals.css media rule | not verified per component |
+| Catalogue | Real components only; every file in `components/ui` listed and imported | new | config/design-system-boundaries | |
+| Catalogue | Variants, sizes, live states, surfaces, purpose, usage, limits | partial | kit; e2e | states are shown for the main components, not for each one; the surface switch affects the catalogue stage only |
+| Tokens | No theme name or literal colour in recipes and components | new check | config/design-system-boundaries | `design-scope.tsx` is the one place that names themes |
+| Isolation | Nested v1 inside Kanagawa takes its own surface and secondary tokens | new | e2e; design-scope | portals follow the scope through context |
+| Accessibility | WCAG 2.2 AA | partial | e2e text contrast on three surfaces | no screen reader or full audit; see the defect below |
+
+### Theme Engine readiness
+A theme is a set of values for the tokens in `tokens/semantic-tokens.ts` under a scope selector. DF-02 added the surface, metadata, scrollbar and secondary-button names to that typed contract. Recipes and shared components name no theme and no colour (enforced by a spec). Not ready yet: Kanagawa still styles some slots by CSS rules in `globals.css` (checkbox, radio, menu and surface parts), which a new theme would have to repeat or those rules would have to move into recipes. The Theme Engine itself is not part of DF-02.
+
+### Known accessibility defect of the approved palette
+Metadata text (`--dss-text-metadata`, #9591A5) on the popover surface is 4.06:1, below 4.5:1 (on card 4.51:1, on page 5.35:1). The palette is frozen, so it is not changed here; the e2e test expects exactly this one failure. Fixing it needs an owner decision.
+
 ### Visible production changes
 - Dialog titles get normal line height (`leading-snug`) instead of `leading-none`; AlertDialog titles use `--foreground`.
 - Read-only inputs and textareas now have the muted fill.

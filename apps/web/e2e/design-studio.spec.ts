@@ -627,6 +627,54 @@ test("UI Kit catalog: secondary look, field wiring, context menu keyboard and po
   const all = stage.getByRole("checkbox", { name: "All channels" });
   await expect(all).toBeChecked({ indeterminate: true });
   expect(await style(all, "background-color")).toBe("rgb(149, 127, 184)");
+  // WCAG 2.2 AA text contrast of the shared roles on the three demo surfaces.
+  const ratios: Record<string, number> = {};
+  for (const surface of ["Page", "Popover", "Card"]) {
+    await page.getByRole("combobox", { name: "Demo surface" }).click();
+    await page.getByRole("option", { name: surface }).click();
+    Object.assign(ratios, await stage.evaluate((root, label) => {
+      const channels = (color: string) => {
+        const context = document.createElement("canvas").getContext("2d", { willReadFrequently: true })!;
+        context.fillStyle = color;
+        context.fillRect(0, 0, 1, 1);
+        return [...context.getImageData(0, 0, 1, 1).data].slice(0, 3);
+      };
+      const luminance = (color: string) => channels(color).map((value) => value / 255).map((value) => (value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4)).reduce((sum, value, index) => sum + value * [0.2126, 0.7152, 0.0722][index], 0);
+      const background = luminance(getComputedStyle(root).backgroundColor);
+      return Object.fromEntries([...root.querySelectorAll("p")].filter((node) => !node.closest("[role]")).map((node) => {
+        const text = luminance(getComputedStyle(node).color);
+        return [`${label} ${node.textContent}`, Math.round(((Math.max(text, background) + 0.05) / (Math.min(text, background) + 0.05)) * 100) / 100];
+      }));
+    }, surface));
+  }
+  console.log("contrast", JSON.stringify(ratios));
+  // Known defect of the approved palette: metadata on the popover surface is 4.06:1 (DESIGN_SYSTEM.md, DF-02).
+  expect(Object.keys(ratios).filter((key) => ratios[key] < 4.5)).toEqual(["Popover 12 replies · 2 days ago"]);
+
+  // A v1 scope nested in Kanagawa takes its own surface tokens, not the parent palette.
+  const nested = await stage.evaluate((root) => {
+    const scope = document.createElement("div");
+    scope.dataset.dssDesign = "v1";
+    root.append(scope);
+    const read = (element: Element, name: string) => getComputedStyle(element).getPropertyValue(name).trim();
+    const result = ["--dss-surface-sidebar", "--dss-surface-navbar", "--dss-text-metadata", "--dss-button-secondary-fg"].map((name) => read(scope, name) !== read(root, name));
+    scope.remove();
+    return result;
+  });
+  expect(nested).toEqual([true, true, true, true]);
+
+  await stage.getByRole("button", { name: "Sheet left" }).click();
+  await expect(page.getByRole("dialog", { name: "Sheet from the left" })).toHaveAttribute("data-dss-design", "kanagawa");
+  await page.keyboard.press("Escape");
+  await expect(stage.getByRole("button", { name: "Sheet left" })).toBeFocused();
+
+  // Phone width: nothing in the catalogue may be wider than the screen.
+  await page.setViewportSize({ width: 375, height: 812 });
+  const wide = () => page.locator("#catalog").evaluate((root) => [...root.querySelectorAll("*")].filter((node) => node.getBoundingClientRect().right > window.innerWidth + 1).map((node) => node.tagName + " " + node.getAttribute("class")?.slice(0, 80)).slice(0, 5));
+  await expect.poll(wide).toEqual([]);
+  await stage.screenshot({ path: test.info().outputPath("catalog-375.png") });
+  await page.setViewportSize({ width: 1280, height: 720 });
+
   const trigger = stage.getByRole("button", { name: "Right-click or press Shift+F10" });
   await trigger.click({ button: "right" });
   const menu = page.getByRole("menu");

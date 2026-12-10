@@ -13,7 +13,7 @@ import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, Di
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Breadcrumbs } from "@/components/shell/shell-breadcrumbs";
-import { NewsPagination } from "@/features/news/news-pagination";
+import { Pagination } from "@/components/ui/pagination";
 
 export function OverlaySamples() {
   const [checked, setChecked] = useState(false);
@@ -70,6 +70,7 @@ export function OverlaySamples() {
               <DropdownMenuCheckboxItem checked={checked} onCheckedChange={setChecked}>Checked option</DropdownMenuCheckboxItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem disabled>Disabled action</DropdownMenuItem>
+              <DropdownMenuItem variant="destructive" onSelect={() => setSelection("Removed example")}>Remove example</DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
@@ -107,7 +108,7 @@ export function NavigationSamples() {
           </AccordionItem>
         </Accordion>
         <Breadcrumbs pathname="/command-deck/design/ui-kit" trail={[{ href: "/command-deck", label: "Command Deck" }, { href: "/command-deck/design/ui-kit", label: "DSS UI Kit" }]} />
-        <NewsPagination mode="BOTH" totalPages={15} activePages={pages} canLoadMore={current < 15} onPageChange={(page) => setPages([page])} onLoadMore={() => setPages((previous) => [...previous, Math.min((previous.at(-1) ?? 1) + 1, 15)])} />
+        <Pagination mode="BOTH" totalPages={15} activePages={pages} canLoadMore={current < 15} onPageChange={(page) => setPages([page])} onLoadMore={() => setPages((previous) => [...previous, Math.min((previous.at(-1) ?? 1) + 1, 15)])} />
         <p role="status" className="text-xs text-muted-foreground">Demo pages: {pages.join(", ")}</p>
       </CardContent>
     </Card>
