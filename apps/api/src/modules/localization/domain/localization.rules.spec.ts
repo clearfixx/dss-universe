@@ -1,11 +1,23 @@
 import { DEFAULT_LOCALE } from '@dss/localization';
+import { AllowingTestAdminSession } from '../../../../test/support/allowing-admin-session';
+import { UnavailableAdminSessionBoundary } from '../infrastructure/unavailable-admin-session-boundary';
 import {
-  assertAdministrationAllowed,
-  isAdministrationEnabled,
+  assertPermission,
+  type AdminSessionBoundary,
   LocalizationError,
   namespaceOf,
   sourceFingerprint,
 } from './localization.rules';
+
+const OWNER = {
+  id: 'owner',
+  permissions: [
+    'localization.languages.manage',
+    'localization.keys.manage',
+    'localization.translations.manage',
+    'localization.history.read',
+  ],
+};
 
 describe('localization rules', () => {
   const original = process.env.LOCALIZATION_ADMIN_ENABLED;
@@ -32,30 +44,48 @@ describe('localization rules', () => {
     expect(DEFAULT_LOCALE).toBe('uk');
   });
 
-  it('blocks administration unless the flag is explicitly enabled', () => {
-    delete process.env.LOCALIZATION_ADMIN_ENABLED;
-    expect(isAdministrationEnabled()).toBe(false);
+  it('checks the permission only, never a process environment flag', () => {
     expect(() =>
-      assertAdministrationAllowed(
-        { id: 'u1', permissions: ['localization.keys.manage'] },
+      assertPermission(
+        { id: 'a', permissions: [] },
         'localization.keys.manage',
       ),
     ).toThrow(LocalizationError);
+    expect(() =>
+      assertPermission(OWNER, 'localization.keys.manage'),
+    ).not.toThrow();
+  });
+});
+
+describe('administrative session boundary', () => {
+  it('denies every actor in production, including the owner and an environment flag set to true', async () => {
+    process.env.LOCALIZATION_ADMIN_ENABLED = 'true';
+    const boundary: AdminSessionBoundary =
+      new UnavailableAdminSessionBoundary();
+    await expect(
+      boundary.require(OWNER, 'localization.keys.manage'),
+    ).rejects.toMatchObject({ code: 'ACCESS_DENIED' });
+    await expect(
+      boundary.require(
+        { id: 'guest', permissions: [] },
+        'localization.keys.manage',
+      ),
+    ).rejects.toBeInstanceOf(LocalizationError);
+    delete process.env.LOCALIZATION_ADMIN_ENABLED;
   });
 
-  it('requires the specific permission once administration is enabled', () => {
-    process.env.LOCALIZATION_ADMIN_ENABLED = 'true';
-    expect(() =>
-      assertAdministrationAllowed(
-        { id: 'u1', permissions: ['localization.keys.manage'] },
-        'localization.languages.manage',
+  it('test-only boundary still requires the specific permission', async () => {
+    const boundary = new AllowingTestAdminSession();
+    await expect(
+      boundary.require(
+        { id: 'admin', permissions: [] },
+        'localization.keys.manage',
       ),
-    ).toThrow('You do not have permission');
-    expect(() =>
-      assertAdministrationAllowed(
-        { id: 'u1', permissions: ['localization.languages.manage'] },
-        'localization.languages.manage',
-      ),
-    ).not.toThrow();
+    ).rejects.toMatchObject({
+      code: 'ACCESS_DENIED',
+    });
+    await expect(
+      boundary.require(OWNER, 'localization.keys.manage'),
+    ).resolves.toBeUndefined();
   });
 });

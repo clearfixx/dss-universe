@@ -216,6 +216,11 @@ export const PERMISSIONS = {
     description:
       'Allows reading and changing localization keys and running system key synchronization.',
   },
+  LocalizationHistoryRead: {
+    key: 'localization.history.read',
+    label: 'Read translation history',
+    description: 'Allows reading previous and new values of interface translations.',
+  },
   LocalizationTranslationsManage: {
     key: 'localization.translations.manage',
     label: 'Manage translations',

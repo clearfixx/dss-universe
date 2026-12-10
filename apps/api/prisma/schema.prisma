@@ -4026,3 +4026,22 @@ model LocalizationCatalogState {
 
   @@map("localization_catalog_state")
 }
+
+/// Append-only history of interface translation values. Codes are stored as
+/// plain strings so history survives deletion of the key or language.
+model LocalizationTranslationHistory {
+  id            String   @id @default(uuid())
+  keyCode       String
+  languageCode  String
+  /// CREATED | UPDATED | REMOVED | KEY_REMOVED
+  action        String
+  previousValue String?
+  newValue      String?
+  sourceVersion Int
+  actorId       String
+  auditRecordId String?
+  createdAt     DateTime @default(now())
+
+  @@index([keyCode, languageCode, createdAt])
+  @@map("localization_translation_history")
+}

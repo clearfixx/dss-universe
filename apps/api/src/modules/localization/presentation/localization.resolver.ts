@@ -6,12 +6,14 @@
  * 📄 File: apps/api/src/modules/localization/presentation/localization.resolver.ts
  *
  * 🎯 Purpose:
- * GraphQL of the localization registry: public read of the published catalog
- * and permission-guarded administration.
+ * GraphQL of the localization registry: public read of active locales and the
+ * published catalog, and administration behind JwtAuthGuard, PermissionsGuard
+ * and the administrative session boundary.
  *
  * ⚠️ Important:
- * `localizationCatalog` is public on purpose and exposes published, fresh
- * translations only. Fingerprints are internal and never returned.
+ * • Public queries expose published, fresh, valid messages only; no fingerprints,
+ *   no history, no permissions.
+ * • Language deletion and system-key synchronization are not exposed here.
  *
  * 🚀 Build. Share. Grow.
  * ===============================================================
@@ -34,20 +36,26 @@ import {
   Query,
   Resolver,
 } from '@nestjs/graphql';
-import { IsOptional, IsString, MaxLength } from 'class-validator';
+import { IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
 import { AuthUser, JwtAuthGuard, type AuthenticatedUser } from '@api/core/auth';
 import {
   Permission,
   PermissionsGuard,
   RequirePermissions,
 } from '@api/core/authorization';
-import { SYSTEM_MESSAGES_UK } from '@dss/localization';
 import {
   LocalizationError,
   type LocalizationActor,
 } from '../domain/localization.rules';
 import { LocalizationCatalogService } from '../infrastructure/localization-catalog.service';
-import { LocalizationRegistryService } from '../infrastructure/localization-registry.service';
+import {
+  LocalizationRegistryService,
+  type KeyView,
+  type TranslationView,
+} from '../infrastructure/localization-registry.service';
+
+const ORIGINS = ['SYSTEM', 'CUSTOM'] as const;
+const STATUSES = ['FRESH', 'STALE', 'MISSING'] as const;
 
 @InputType()
 class CreateLanguageInput {
@@ -56,20 +64,43 @@ class CreateLanguageInput {
 }
 
 @InputType()
+class KeyFilterInput {
+  @Field(() => String, { nullable: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  search?: string;
+  @Field(() => String, { nullable: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(60)
+  namespace?: string;
+  @Field(() => String, { nullable: true })
+  @IsOptional()
+  @IsIn(ORIGINS)
+  origin?: string;
+  @Field(() => String, { nullable: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(16)
+  locale?: string;
+  @Field(() => String, { nullable: true })
+  @IsOptional()
+  @IsIn(STATUSES)
+  status?: string;
+  @Field(() => Int, { nullable: true }) page?: number;
+  @Field(() => Int, { nullable: true }) pageSize?: number;
+}
+
+@InputType()
 class CreateKeyInput {
   @Field() @IsString() @MaxLength(200) key!: string;
   @Field() @IsString() @MaxLength(2000) sourceUk!: string;
-  @Field({ nullable: true })
+  @Field(() => String, { nullable: true })
   @IsOptional()
   @IsString()
   @MaxLength(300)
   context?: string;
-}
-
-@InputType()
-class UpdateKeySourceInput {
-  @Field() @IsString() @MaxLength(200) key!: string;
-  @Field() @IsString() @MaxLength(2000) sourceUk!: string;
 }
 
 @InputType()
@@ -95,6 +126,21 @@ class LocalizationCatalogModel {
   messages!: LocalizationMessageModel[];
 }
 
+@ObjectType('LocalizationActiveLocale')
+class ActiveLocaleModel {
+  @Field() code!: string;
+  @Field() name!: string;
+  @Field() isPrimary!: boolean;
+}
+
+@ObjectType('AdminLocalizationCoverage')
+class CoverageModel {
+  @Field(() => Int) totalKeys!: number;
+  @Field(() => Int) fresh!: number;
+  @Field(() => Int) stale!: number;
+  @Field(() => Int) missing!: number;
+}
+
 @ObjectType('AdminLocalizationLanguage')
 class AdminLanguageModel {
   @Field(() => ID) id!: string;
@@ -102,7 +148,40 @@ class AdminLanguageModel {
   @Field() name!: string;
   @Field() isActive!: boolean;
   @Field() isPrimary!: boolean;
+  @Field(() => CoverageModel) coverage!: CoverageModel;
   @Field() updatedAt!: Date;
+}
+
+@ObjectType('AdminLocalizationDependency')
+class DependencyModel {
+  @Field() category!: string;
+  @Field() model!: string;
+  @Field(() => Int) count!: number;
+}
+
+@ObjectType('AdminLocalizationDeletionPreview', {
+  description: 'Read-only consequences of deleting a language.',
+})
+class DeletionPreviewModel {
+  @Field() code!: string;
+  @Field() name!: string;
+  @Field() isActive!: boolean;
+  @Field() isPrimary!: boolean;
+  @Field(() => Int) translationCount!: number;
+  @Field(() => [DependencyModel]) dependencies!: DependencyModel[];
+  @Field() canDelete!: boolean;
+  @Field(() => [String]) blockers!: string[];
+}
+
+@ObjectType('AdminLocalizationTranslation')
+class TranslationModel {
+  @Field() locale!: string;
+  @Field() value!: string;
+  @Field() status!: string;
+  @Field() invalid!: boolean;
+  @Field(() => Int) sourceVersion!: number;
+  @Field() updatedAt!: Date;
+  @Field(() => String, { nullable: true }) updatedById!: string | null;
 }
 
 @ObjectType('AdminLocalizationKey')
@@ -116,14 +195,37 @@ class AdminKeyModel {
   @Field(() => String, { nullable: true }) context!: string | null;
   @Field(() => Date, { nullable: true }) retiredAt!: Date | null;
   @Field() updatedAt!: Date;
+  @Field(() => [TranslationModel]) translations!: TranslationModel[];
+  @Field(() => String, { nullable: true }) selectedStatus!: string | null;
 }
 
-@ObjectType('LocalizationSyncResult')
-class SyncResultModel {
-  @Field(() => Int) created!: number;
-  @Field(() => Int) updated!: number;
-  @Field(() => Int) retired!: number;
-  @Field(() => Int) restored!: number;
+@ObjectType('AdminLocalizationKeyPage')
+class KeyPageModel {
+  @Field(() => [AdminKeyModel]) items!: AdminKeyModel[];
+  @Field(() => Int) total!: number;
+  @Field(() => Int) page!: number;
+  @Field(() => Int) pageSize!: number;
+}
+
+@ObjectType('AdminLocalizationKeyDeletion')
+class KeyDeletionModel {
+  @Field(() => Int) translationsRemoved!: number;
+}
+
+@ObjectType('AdminLocalizationHistoryEntry', {
+  description: 'Restricted history of one translation value.',
+})
+class HistoryEntryModel {
+  @Field(() => ID) id!: string;
+  @Field() keyCode!: string;
+  @Field() languageCode!: string;
+  @Field() action!: string;
+  @Field(() => String, { nullable: true }) previousValue!: string | null;
+  @Field(() => String, { nullable: true }) newValue!: string | null;
+  @Field(() => Int) sourceVersion!: number;
+  @Field() actorId!: string;
+  @Field(() => String, { nullable: true }) auditRecordId!: string | null;
+  @Field() createdAt!: Date;
 }
 
 @Resolver()
@@ -138,11 +240,28 @@ export class LocalizationResolver {
     return this.execute(this.catalog.publishedCatalog(locale));
   }
 
+  @Query(() => [ActiveLocaleModel])
+  async localizationActiveLocales() {
+    return this.execute(this.catalog.activeLocales());
+  }
+
   @Query(() => [AdminLanguageModel])
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermissions(Permission.LocalizationLanguagesManage)
   adminLocalizationLanguages(@AuthUser() actor: AuthenticatedUser) {
     return this.execute(this.registry.listLanguages(this.toActor(actor)));
+  }
+
+  @Query(() => DeletionPreviewModel)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions(Permission.LocalizationLanguagesManage)
+  adminLocalizationLanguageDeletionPreview(
+    @AuthUser() actor: AuthenticatedUser,
+    @Args('code') code: string,
+  ) {
+    return this.execute(
+      this.registry.deletionPreview(this.toActor(actor), code),
+    );
   }
 
   @Mutation(() => AdminLanguageModel)
@@ -160,6 +279,19 @@ export class LocalizationResolver {
   @Mutation(() => AdminLanguageModel)
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermissions(Permission.LocalizationLanguagesManage)
+  updateLocalizationLanguageName(
+    @AuthUser() actor: AuthenticatedUser,
+    @Args('code') code: string,
+    @Args('name') name: string,
+  ) {
+    return this.execute(
+      this.registry.updateLanguageName(this.toActor(actor), code, name),
+    );
+  }
+
+  @Mutation(() => AdminLanguageModel)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions(Permission.LocalizationLanguagesManage)
   setLocalizationLanguageActive(
     @AuthUser() actor: AuthenticatedUser,
     @Args('code') code: string,
@@ -170,49 +302,87 @@ export class LocalizationResolver {
     );
   }
 
-  @Mutation(() => Boolean)
-  @UseGuards(JwtAuthGuard, PermissionsGuard)
-  @RequirePermissions(Permission.LocalizationLanguagesManage)
-  deleteLocalizationLanguage(
-    @AuthUser() actor: AuthenticatedUser,
-    @Args('code') code: string,
-  ) {
-    return this.execute(
-      this.registry.deleteLanguage(this.toActor(actor), code),
-    );
-  }
-
-  @Query(() => [AdminKeyModel])
+  @Query(() => KeyPageModel)
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermissions(Permission.LocalizationKeysManage)
-  adminLocalizationKeys(
+  async adminLocalizationKeys(
     @AuthUser() actor: AuthenticatedUser,
-    @Args('namespace', { nullable: true }) namespace?: string,
+    @Args('filter', { nullable: true }) filter?: KeyFilterInput,
   ) {
-    return this.execute(this.registry.listKeys(this.toActor(actor), namespace));
+    const page = await this.execute(
+      this.registry.listKeys(this.toActor(actor), {
+        ...filter,
+        origin: filter?.origin as 'SYSTEM' | 'CUSTOM' | undefined,
+        status: filter?.status as 'FRESH' | 'STALE' | 'MISSING' | undefined,
+      }),
+    );
+    return { ...page, items: page.items.map((item) => this.keyModel(item)) };
   }
 
   @Mutation(() => AdminKeyModel)
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermissions(Permission.LocalizationKeysManage)
-  createLocalizationKey(
+  async createLocalizationKey(
     @AuthUser() actor: AuthenticatedUser,
     @Args('input') input: CreateKeyInput,
   ) {
-    return this.execute(
+    const created = await this.execute(
       this.registry.createCustomKey(this.toActor(actor), { ...input }),
+    );
+    return this.keyModel(
+      await this.execute(
+        this.registry.getKey(this.toActor(actor), created.key),
+      ),
     );
   }
 
   @Mutation(() => AdminKeyModel)
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermissions(Permission.LocalizationKeysManage)
-  updateLocalizationKeySource(
+  async updateLocalizationKeySource(
     @AuthUser() actor: AuthenticatedUser,
-    @Args('input') input: UpdateKeySourceInput,
+    @Args('key') key: string,
+    @Args('sourceUk') sourceUk: string,
+  ) {
+    await this.execute(
+      this.registry.updateCustomKeySource(this.toActor(actor), {
+        key,
+        sourceUk,
+      }),
+    );
+    return this.keyModel(
+      await this.execute(this.registry.getKey(this.toActor(actor), key)),
+    );
+  }
+
+  @Mutation(() => AdminKeyModel)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions(Permission.LocalizationKeysManage)
+  async updateLocalizationKeyContext(
+    @AuthUser() actor: AuthenticatedUser,
+    @Args('key') key: string,
+    @Args('context', { nullable: true }) context?: string,
+  ) {
+    await this.execute(
+      this.registry.updateKeyContext(this.toActor(actor), {
+        key,
+        context: context ?? null,
+      }),
+    );
+    return this.keyModel(
+      await this.execute(this.registry.getKey(this.toActor(actor), key)),
+    );
+  }
+
+  @Mutation(() => KeyDeletionModel)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions(Permission.LocalizationKeysManage)
+  deleteLocalizationKey(
+    @AuthUser() actor: AuthenticatedUser,
+    @Args('key') key: string,
   ) {
     return this.execute(
-      this.registry.updateCustomKeySource(this.toActor(actor), { ...input }),
+      this.registry.deleteCustomKey(this.toActor(actor), key),
     );
   }
 
@@ -242,13 +412,25 @@ export class LocalizationResolver {
     );
   }
 
-  @Mutation(() => SyncResultModel)
+  @Query(() => [HistoryEntryModel])
   @UseGuards(JwtAuthGuard, PermissionsGuard)
-  @RequirePermissions(Permission.LocalizationKeysManage)
-  syncSystemLocalizationKeys(@AuthUser() actor: AuthenticatedUser) {
+  @RequirePermissions(Permission.LocalizationHistoryRead)
+  localizationTranslationHistory(
+    @AuthUser() actor: AuthenticatedUser,
+    @Args('key') key: string,
+    @Args('locale') locale: string,
+  ) {
     return this.execute(
-      this.catalog.syncSystemKeys(this.toActor(actor), SYSTEM_MESSAGES_UK),
+      this.registry.translationHistory(this.toActor(actor), { key, locale }),
     );
+  }
+
+  private keyModel(view: KeyView): AdminKeyModel {
+    return Object.assign(new AdminKeyModel(), view, {
+      translations: view.translations.map((translation: TranslationView) =>
+        Object.assign(new TranslationModel(), translation),
+      ),
+    });
   }
 
   private toActor(actor: AuthenticatedUser): LocalizationActor {

@@ -7,17 +7,19 @@
  *
  * 🎯 Purpose:
  * Pure rules of the localization registry: error codes, source fingerprints,
- * activation policy and the administration gate.
+ * namespace derivation and the permission check used behind the admin session
+ * boundary.
  *
  * ⚠️ Important:
- * Administration stays disabled until the Admin Session Boundary is ready.
- * The gate is server-side; the UI cannot bypass it.
+ * There is no environment switch that opens administration. Every
+ * administrative operation goes through `AdminSessionBoundary`; the default
+ * implementation denies everything until the Command Deck session boundary
+ * exists.
  *
  * 🚀 Build. Share. Grow.
  * ===============================================================
  */
 import { createHash } from 'node:crypto';
-import { DEFAULT_LOCALE } from '@dss/localization';
 
 export type LocalizationErrorCode =
   | 'ACCESS_DENIED'
@@ -40,6 +42,31 @@ export type LocalizationActor = {
   permissions: readonly string[];
 };
 
+/**
+ * Server-side administrative session boundary. Implementations decide whether
+ * the actor holds an elevated administrative session and then check the
+ * permission. Throwing `LocalizationError('ACCESS_DENIED')` denies the call.
+ */
+export interface AdminSessionBoundary {
+  require(actor: LocalizationActor, permission: string): Promise<void>;
+}
+
+export const ADMIN_SESSION_BOUNDARY = Symbol('ADMIN_SESSION_BOUNDARY');
+
+export const ADMIN_BOUNDARY_NOT_READY_MESSAGE =
+  'Localization administration requires an administrative session. The session boundary is not available yet.';
+
+export function assertPermission(
+  actor: LocalizationActor,
+  permission: string,
+): void {
+  if (!actor.permissions.includes(permission))
+    throw new LocalizationError(
+      'ACCESS_DENIED',
+      'You do not have permission to manage localization.',
+    );
+}
+
 export function sourceFingerprint(source: string): string {
   return createHash('sha256').update(source, 'utf8').digest('hex');
 }
@@ -49,32 +76,8 @@ export function namespaceOf(key: string): string {
   return key.split('.')[0] ?? key;
 }
 
-export function isAdministrationEnabled(): boolean {
-  return process.env.LOCALIZATION_ADMIN_ENABLED === 'true';
-}
-
-export const ADMINISTRATION_DISABLED_MESSAGE =
-  'Localization administration is disabled until the admin session boundary is ready.';
-
 export const NON_UK_ACTIVATION_BLOCKED_MESSAGE =
   'Only Ukrainian can be active. Other languages stay disabled until locale-aware fallback (LOC-09) and the extraction check (LOC-10) are complete.';
 
-export function isPrimaryLanguage(code: string): boolean {
-  return code.toLowerCase() === DEFAULT_LOCALE;
-}
-
-export function assertAdministrationAllowed(
-  actor: LocalizationActor,
-  permission: string,
-): void {
-  if (!isAdministrationEnabled())
-    throw new LocalizationError(
-      'ACCESS_DENIED',
-      ADMINISTRATION_DISABLED_MESSAGE,
-    );
-  if (!actor.permissions.includes(permission))
-    throw new LocalizationError(
-      'ACCESS_DENIED',
-      'You do not have permission to manage localization.',
-    );
-}
+export const LANGUAGE_DELETION_BLOCKED_MESSAGE =
+  'Language deletion is blocked until News and Research store language references as foreign keys. A concurrent content write could otherwise race the dependency check.';

@@ -6,59 +6,166 @@
  * 📄 File: apps/api/src/modules/localization/infrastructure/localization-registry.service.ts
  *
  * 🎯 Purpose:
- * Administrative writes of the localization registry: languages, custom keys
- * and translations. Every write is audited and bumps the catalog version in
- * the same transaction.
+ * Administrative operations of the localization registry: languages, custom
+ * keys, translations, translation history and the read-only deletion preview.
  *
  * ⚠️ Important:
- * System keys are owned by synchronization and are read-only here.
- * Non-Ukrainian languages cannot be activated in this release.
+ * • Every operation passes through AdminSessionBoundary first; denials are
+ *   audited with result DENIED.
+ * • Disabled languages accept and expose translations; only the public catalog
+ *   filters them out.
+ * • Language deletion is not exposed: a concurrent content write could race the
+ *   dependency check (see LOCALIZATION_REGISTRY_API.md, blocker).
+ * • Translation values go to the restricted history table, never to audit
+ *   metadata.
  *
  * 🚀 Build. Share. Grow.
  * ===============================================================
  */
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { AuditWriterService } from '@api/core/audit';
 import { PrismaService, type TransactionClient } from '@api/core/database';
 import { Permission } from '@api/core/authorization';
 import {
+  DEFAULT_LOCALE,
   isValidMessageKey,
   normalizeLocaleCode,
   validateSourceMessage,
   validateTranslation,
 } from '@dss/localization';
 import {
-  assertAdministrationAllowed,
-  isPrimaryLanguage,
-  LocalizationError,
+  ADMIN_SESSION_BOUNDARY,
+  type AdminSessionBoundary,
   type LocalizationActor,
-  namespaceOf,
+  LocalizationError,
+  LANGUAGE_DELETION_BLOCKED_MESSAGE,
   NON_UK_ACTIVATION_BLOCKED_MESSAGE,
+  namespaceOf,
   sourceFingerprint,
 } from '../domain/localization.rules';
 import { bumpCatalogVersion } from './catalog-version';
 
-export type LocalizationLanguageRecord = {
+export type TranslationStatus = 'FRESH' | 'STALE' | 'MISSING';
+
+export type KeyFilter = {
+  search?: string;
+  namespace?: string;
+  origin?: 'SYSTEM' | 'CUSTOM';
+  locale?: string;
+  status?: TranslationStatus;
+  page?: number;
+  pageSize?: number;
+};
+
+export type TranslationView = {
+  locale: string;
+  value: string;
+  status: TranslationStatus;
+  invalid: boolean;
+  sourceVersion: number;
+  updatedAt: Date;
+  updatedById: string | null;
+};
+
+export type KeyView = {
+  id: string;
+  key: string;
+  namespace: string;
+  origin: string;
+  sourceUk: string;
+  sourceVersion: number;
+  context: string | null;
+  retiredAt: Date | null;
+  updatedAt: Date;
+  translations: TranslationView[];
+  selectedStatus: TranslationStatus | null;
+};
+
+export type DeletionPreview = {
   code: string;
   name: string;
   isActive: boolean;
   isPrimary: boolean;
+  translationCount: number;
+  dependencies: Array<{
+    category: 'NEWS' | 'RESEARCH' | 'USER_PREFERENCES';
+    model: string;
+    count: number;
+  }>;
+  canDelete: false;
+  blockers: string[];
 };
+
+export type LanguageView = {
+  id: string;
+  code: string;
+  name: string;
+  isActive: boolean;
+  isPrimary: boolean;
+  coverage: {
+    totalKeys: number;
+    fresh: number;
+    stale: number;
+    missing: number;
+  };
+  updatedAt: Date;
+};
+
+const MAX_PAGE_SIZE = 100;
+const MAX_HISTORY = 200;
 
 @Injectable()
 export class LocalizationRegistryService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditWriterService,
+    @Inject(ADMIN_SESSION_BOUNDARY)
+    private readonly boundary: AdminSessionBoundary,
   ) {}
 
   // ---- languages ----------------------------------------------------------
 
-  async listLanguages(actor: LocalizationActor) {
-    assertAdministrationAllowed(actor, Permission.LocalizationLanguagesManage);
-    return this.prisma.localizationLanguage.findMany({
-      orderBy: [{ isPrimary: 'desc' }, { code: 'asc' }],
+  async listLanguages(actor: LocalizationActor): Promise<LanguageView[]> {
+    await this.authorize(
+      actor,
+      Permission.LocalizationLanguagesManage,
+      'language_list',
+    );
+    const [languages, keyTotal, translations] = await Promise.all([
+      this.prisma.localizationLanguage.findMany({
+        orderBy: [{ isPrimary: 'desc' }, { code: 'asc' }],
+      }),
+      this.prisma.localizationKey.count({ where: { retiredAt: null } }),
+      this.prisma.localizationTranslation.findMany({
+        select: {
+          languageId: true,
+          sourceHash: true,
+          key: { select: { sourceHash: true, retiredAt: true } },
+        },
+      }),
+    ]);
+    return languages.map((language) => {
+      const rows = translations.filter(
+        (row) => row.languageId === language.id && row.key.retiredAt === null,
+      );
+      const fresh = rows.filter(
+        (row) => row.sourceHash === row.key.sourceHash,
+      ).length;
+      return {
+        id: language.id,
+        code: language.code,
+        name: language.name,
+        isActive: language.isActive,
+        isPrimary: language.isPrimary,
+        coverage: {
+          totalKeys: keyTotal,
+          fresh,
+          stale: rows.length - fresh,
+          missing: Math.max(0, keyTotal - rows.length),
+        },
+        updatedAt: language.updatedAt,
+      };
     });
   }
 
@@ -66,19 +173,13 @@ export class LocalizationRegistryService {
     actor: LocalizationActor,
     input: { code: string; name: string },
   ) {
-    assertAdministrationAllowed(actor, Permission.LocalizationLanguagesManage);
-    const code = normalizeLocaleCode(input.code);
-    if (!code)
-      throw new LocalizationError(
-        'INVALID_INPUT',
-        'Unsupported language code.',
-      );
-    const name = input.name.trim();
-    if (name.length < 1 || name.length > 80)
-      throw new LocalizationError(
-        'INVALID_INPUT',
-        'Language name must be 1 to 80 characters.',
-      );
+    await this.authorize(
+      actor,
+      Permission.LocalizationLanguagesManage,
+      'language_create',
+    );
+    const code = this.canonicalCode(input.code);
+    const name = this.validatedName(input.name);
     return this.write(async (tx) => {
       const created = await tx.localizationLanguage.create({
         data: {
@@ -91,15 +192,46 @@ export class LocalizationRegistryService {
           updatedById: actor.id,
         },
       });
-      await this.audit.append(tx, {
-        action: 'localization.language_created',
-        actorType: 'USER',
-        actorId: actor.id,
-        targetType: 'LocalizationLanguage',
-        targetId: created.id,
-        metadata: { code },
-      });
+      await this.record(
+        tx,
+        actor,
+        'localization.language_created',
+        'LocalizationLanguage',
+        created.id,
+        { code },
+      );
       return created;
+    });
+  }
+
+  /** The code is immutable; only the display name changes. */
+  async updateLanguageName(
+    actor: LocalizationActor,
+    code: string,
+    name: string,
+  ) {
+    await this.authorize(
+      actor,
+      Permission.LocalizationLanguagesManage,
+      'language_rename',
+    );
+    const validated = this.validatedName(name);
+    return this.write(async (tx) => {
+      const row = await this.languageOrThrow(tx, code);
+      const updated = await tx.localizationLanguage.update({
+        where: { id: row.id },
+        data: { name: validated, updatedById: actor.id },
+      });
+      await bumpCatalogVersion(tx);
+      await this.record(
+        tx,
+        actor,
+        'localization.language_renamed',
+        'LocalizationLanguage',
+        row.id,
+        { code: row.code },
+      );
+      return updated;
     });
   }
 
@@ -108,109 +240,148 @@ export class LocalizationRegistryService {
     code: string,
     active: boolean,
   ) {
-    assertAdministrationAllowed(actor, Permission.LocalizationLanguagesManage);
-    if (active && !isPrimaryLanguage(code))
+    await this.authorize(
+      actor,
+      Permission.LocalizationLanguagesManage,
+      'language_activation',
+    );
+    const canonical = this.canonicalCode(code);
+    if (active && canonical.toLowerCase() !== DEFAULT_LOCALE)
       throw new LocalizationError(
         'CONFLICT',
         NON_UK_ACTIVATION_BLOCKED_MESSAGE,
       );
-    if (!active && isPrimaryLanguage(code))
+    if (!active && canonical.toLowerCase() === DEFAULT_LOCALE)
       throw new LocalizationError(
         'INVALID_INPUT',
         'Ukrainian is the primary language and cannot be deactivated.',
       );
     return this.write(async (tx) => {
-      const row = await this.languageOrThrow(tx, code);
+      const row = await this.languageOrThrow(tx, canonical);
       const updated = await tx.localizationLanguage.update({
         where: { id: row.id },
         data: { isActive: active, updatedById: actor.id },
       });
       await bumpCatalogVersion(tx);
-      await this.audit.append(tx, {
-        action: active
+      await this.record(
+        tx,
+        actor,
+        active
           ? 'localization.language_activated'
           : 'localization.language_deactivated',
-        actorType: 'USER',
-        actorId: actor.id,
-        targetType: 'LocalizationLanguage',
-        targetId: row.id,
-        metadata: { code },
-      });
+        'LocalizationLanguage',
+        row.id,
+        { code: row.code },
+      );
       return updated;
     });
   }
 
-  async deleteLanguage(actor: LocalizationActor, code: string) {
-    assertAdministrationAllowed(actor, Permission.LocalizationLanguagesManage);
-    if (isPrimaryLanguage(code))
-      throw new LocalizationError(
-        'INVALID_INPUT',
-        'Ukrainian cannot be deleted.',
-      );
-    return this.write(async (tx) => {
-      const row = await this.languageOrThrow(tx, code);
-      if (row.isActive)
-        throw new LocalizationError(
-          'CONFLICT',
-          'Deactivate the language before deleting it.',
-        );
-      const usage = await Promise.all([
-        tx.newsArticle.count({ where: { language: code } }),
-        tx.newsRevision.count({ where: { language: code } }),
-        tx.researchPage.count({ where: { language: code } }),
-        tx.researchManual.count({ where: { language: code } }),
-        tx.researchCollection.count({ where: { language: code } }),
-        tx.researchNavigationNode.count({ where: { language: code } }),
-        tx.researchSlugAlias.count({ where: { language: code } }),
-      ]);
-      if (usage.some((count) => count > 0))
-        throw new LocalizationError(
-          'CONFLICT',
-          'Language is in use by existing news or research content.',
-        );
-      await tx.localizationTranslation.deleteMany({
-        where: { languageId: row.id },
-      });
-      await tx.localizationLanguage.delete({ where: { id: row.id } });
-      await bumpCatalogVersion(tx);
-      await this.audit.append(tx, {
-        action: 'localization.language_deleted',
-        actorType: 'USER',
-        actorId: actor.id,
-        targetType: 'LocalizationLanguage',
-        targetId: row.id,
-        metadata: { code },
-      });
-      return true;
+  /**
+   * Read-only preview of what deleting a language would affect. The result is
+   * always `canDelete: false` in this release; the blockers explain why.
+   */
+  async deletionPreview(
+    actor: LocalizationActor,
+    code: string,
+  ): Promise<DeletionPreview> {
+    await this.authorize(
+      actor,
+      Permission.LocalizationLanguagesManage,
+      'language_deletion_preview',
+    );
+    const canonical = this.canonicalCode(code);
+    const language = await this.languageOrThrow(this.prisma, canonical);
+    const dependencies = await this.dependencyCounts(
+      this.prisma,
+      language.code,
+    );
+    const translationCount = await this.prisma.localizationTranslation.count({
+      where: { languageId: language.id },
     });
+    const blockers: string[] = [LANGUAGE_DELETION_BLOCKED_MESSAGE];
+    if (language.isPrimary) blockers.push('Ukrainian cannot be deleted.');
+    if (language.isActive)
+      blockers.push('Deactivate the language before deleting it.');
+    for (const dependency of dependencies)
+      if (dependency.count > 0)
+        blockers.push(
+          `${dependency.count} record(s) reference this language in ${dependency.model}.`,
+        );
+    return {
+      code: language.code,
+      name: language.name,
+      isActive: language.isActive,
+      isPrimary: language.isPrimary,
+      translationCount,
+      dependencies,
+      canDelete: false,
+      blockers,
+    };
   }
 
   // ---- keys ---------------------------------------------------------------
 
-  async listKeys(actor: LocalizationActor, namespace?: string) {
-    assertAdministrationAllowed(actor, Permission.LocalizationKeysManage);
-    return this.prisma.localizationKey.findMany({
-      where: namespace ? { namespace } : undefined,
+  async listKeys(actor: LocalizationActor, filter: KeyFilter) {
+    await this.authorize(actor, Permission.LocalizationKeysManage, 'key_list');
+    const pageSize = Math.min(
+      Math.max(filter.pageSize ?? 50, 1),
+      MAX_PAGE_SIZE,
+    );
+    const page = Math.max(filter.page ?? 1, 1);
+    const locale = filter.locale ? this.canonicalCode(filter.locale) : null;
+    const where: Prisma.LocalizationKeyWhereInput = {};
+    if (filter.namespace) where.namespace = filter.namespace;
+    if (filter.origin) where.origin = filter.origin;
+    if (filter.search) {
+      const term = filter.search.trim();
+      where.OR = [
+        { key: { contains: term, mode: 'insensitive' } },
+        { sourceUk: { contains: term, mode: 'insensitive' } },
+        {
+          translations: {
+            some: { value: { contains: term, mode: 'insensitive' } },
+          },
+        },
+      ];
+    }
+    const rows = await this.prisma.localizationKey.findMany({
+      where,
       orderBy: { key: 'asc' },
+      include: { translations: { include: { language: true } } },
     });
+    let views = rows.map((row) => this.keyView(row, locale));
+    if (filter.status)
+      views = views.filter((view) => view.selectedStatus === filter.status);
+    const items = views.slice((page - 1) * pageSize, page * pageSize);
+    return { items, total: views.length, page, pageSize };
+  }
+
+  async getKey(actor: LocalizationActor, key: string): Promise<KeyView> {
+    await this.authorize(actor, Permission.LocalizationKeysManage, 'key_read');
+    const row = await this.prisma.localizationKey.findUnique({
+      where: { key },
+      include: { translations: { include: { language: true } } },
+    });
+    if (!row) throw new LocalizationError('NOT_FOUND', 'Key not found.');
+    return this.keyView(row, null);
   }
 
   async createCustomKey(
     actor: LocalizationActor,
     input: { key: string; sourceUk: string; context?: string | null },
   ) {
-    assertAdministrationAllowed(actor, Permission.LocalizationKeysManage);
+    await this.authorize(
+      actor,
+      Permission.LocalizationKeysManage,
+      'key_create',
+    );
     if (!isValidMessageKey(input.key))
       throw new LocalizationError('INVALID_INPUT', 'Invalid message key.');
     const source = this.validatedSource(input.sourceUk);
-    const context = input.context?.trim() || null;
-    if (context && context.length > 300)
-      throw new LocalizationError('INVALID_INPUT', 'Context is too long.');
+    const context = this.validatedContext(input.context);
     return this.write(async (tx) => {
-      const exists = await tx.localizationKey.findUnique({
-        where: { key: input.key },
-      });
-      if (exists)
+      if (await tx.localizationKey.findUnique({ where: { key: input.key } }))
         throw new LocalizationError('CONFLICT', 'Key already exists.');
       const created = await tx.localizationKey.create({
         data: {
@@ -227,28 +398,32 @@ export class LocalizationRegistryService {
         },
       });
       await bumpCatalogVersion(tx);
-      await this.audit.append(tx, {
-        action: 'localization.key_created',
-        actorType: 'USER',
-        actorId: actor.id,
-        targetType: 'LocalizationKey',
-        targetId: created.id,
-        metadata: { key: created.key },
-      });
+      await this.record(
+        tx,
+        actor,
+        'localization.key_created',
+        'LocalizationKey',
+        created.id,
+        { key: created.key },
+      );
       return created;
     });
   }
 
   /**
    * Changes the Ukrainian source of a custom key. Translations made against the
-   * previous source stop matching their fingerprint and leave the catalog until
-   * they are reviewed; they are not deleted.
+   * previous source stop matching their fingerprint and leave the public catalog
+   * until reviewed; they are not deleted.
    */
   async updateCustomKeySource(
     actor: LocalizationActor,
     input: { key: string; sourceUk: string },
   ) {
-    assertAdministrationAllowed(actor, Permission.LocalizationKeysManage);
+    await this.authorize(
+      actor,
+      Permission.LocalizationKeysManage,
+      'key_source_change',
+    );
     const source = this.validatedSource(input.sourceUk);
     return this.write(async (tx) => {
       const row = await this.keyOrThrow(tx, input.key);
@@ -269,27 +444,112 @@ export class LocalizationRegistryService {
         },
       });
       await bumpCatalogVersion(tx);
-      await this.audit.append(tx, {
-        action: 'localization.key_source_changed',
-        actorType: 'USER',
-        actorId: actor.id,
-        targetType: 'LocalizationKey',
-        targetId: row.id,
-        metadata: { key: row.key, sourceVersion: updated.sourceVersion },
-      });
+      await this.record(
+        tx,
+        actor,
+        'localization.key_source_changed',
+        'LocalizationKey',
+        row.id,
+        {
+          key: row.key,
+          sourceVersion: updated.sourceVersion,
+        },
+      );
       return updated;
+    });
+  }
+
+  /** Context is descriptive metadata and is editable for every origin. */
+  async updateKeyContext(
+    actor: LocalizationActor,
+    input: { key: string; context: string | null },
+  ) {
+    await this.authorize(
+      actor,
+      Permission.LocalizationKeysManage,
+      'key_context_change',
+    );
+    const context = this.validatedContext(input.context);
+    return this.write(async (tx) => {
+      const row = await this.keyOrThrow(tx, input.key);
+      const updated = await tx.localizationKey.update({
+        where: { id: row.id },
+        data: { context, updatedById: actor.id },
+      });
+      await this.record(
+        tx,
+        actor,
+        'localization.key_context_changed',
+        'LocalizationKey',
+        row.id,
+        { key: row.key },
+      );
+      return updated;
+    });
+  }
+
+  /** Deletes a custom key with its translations. System keys are never deleted. */
+  async deleteCustomKey(
+    actor: LocalizationActor,
+    key: string,
+  ): Promise<{ translationsRemoved: number }> {
+    await this.authorize(
+      actor,
+      Permission.LocalizationKeysManage,
+      'key_delete',
+    );
+    return this.write(async (tx) => {
+      const row = await this.keyOrThrow(tx, key);
+      if (row.origin !== 'CUSTOM')
+        throw new LocalizationError(
+          'CONFLICT',
+          'System keys cannot be deleted; they are retired by synchronization.',
+        );
+      const translations = await tx.localizationTranslation.findMany({
+        where: { keyId: row.id },
+        include: { language: true },
+      });
+      for (const translation of translations)
+        await this.appendHistory(
+          tx,
+          actor,
+          row.key,
+          translation.language.code,
+          'KEY_REMOVED',
+          translation.value,
+          null,
+          translation.sourceVersion,
+          null,
+        );
+      await tx.localizationTranslation.deleteMany({ where: { keyId: row.id } });
+      await tx.localizationKey.delete({ where: { id: row.id } });
+      await bumpCatalogVersion(tx);
+      await this.record(
+        tx,
+        actor,
+        'localization.key_deleted',
+        'LocalizationKey',
+        row.id,
+        {
+          key: row.key,
+          translationsRemoved: translations.length,
+        },
+      );
+      return { translationsRemoved: translations.length };
     });
   }
 
   // ---- translations -------------------------------------------------------
 
+  /** Disabled languages accept translations; only publication is gated. */
   async saveTranslation(
     actor: LocalizationActor,
     input: { key: string; locale: string; value: string },
   ) {
-    assertAdministrationAllowed(
+    await this.authorize(
       actor,
       Permission.LocalizationTranslationsManage,
+      'translation_save',
     );
     const value = input.value.trim();
     if (value.length === 0)
@@ -302,17 +562,13 @@ export class LocalizationRegistryService {
       if (key.retiredAt)
         throw new LocalizationError('CONFLICT', 'Key is retired.');
       const language = await this.languageOrThrow(tx, input.locale);
-      if (!language.isActive)
-        throw new LocalizationError(
-          'CONFLICT',
-          'Language must be active before it can be translated.',
-        );
       const check = validateTranslation(key.sourceUk, value);
       if (!check.ok) throw new LocalizationError('INVALID_INPUT', check.reason);
+      const existing = await tx.localizationTranslation.findUnique({
+        where: { keyId_languageId: { keyId: key.id, languageId: language.id } },
+      });
       const row = await tx.localizationTranslation.upsert({
-        where: {
-          keyId_languageId: { keyId: key.id, languageId: language.id },
-        },
+        where: { keyId_languageId: { keyId: key.id, languageId: language.id } },
         create: {
           keyId: key.id,
           languageId: language.id,
@@ -329,18 +585,30 @@ export class LocalizationRegistryService {
         },
       });
       await bumpCatalogVersion(tx);
-      await this.audit.append(tx, {
-        action: 'localization.translation_saved',
-        actorType: 'USER',
-        actorId: actor.id,
-        targetType: 'LocalizationTranslation',
-        targetId: row.id,
-        metadata: {
+      const auditId = await this.record(
+        tx,
+        actor,
+        'localization.translation_saved',
+        'LocalizationTranslation',
+        row.id,
+        {
           key: key.key,
           locale: language.code,
           sourceVersion: key.sourceVersion,
+          created: existing === null,
         },
-      });
+      );
+      await this.appendHistory(
+        tx,
+        actor,
+        key.key,
+        language.code,
+        existing ? 'UPDATED' : 'CREATED',
+        existing?.value ?? null,
+        value,
+        key.sourceVersion,
+        auditId,
+      );
       return row;
     });
   }
@@ -349,34 +617,261 @@ export class LocalizationRegistryService {
     actor: LocalizationActor,
     input: { key: string; locale: string },
   ) {
-    assertAdministrationAllowed(
+    await this.authorize(
       actor,
       Permission.LocalizationTranslationsManage,
+      'translation_remove',
     );
     return this.write(async (tx) => {
       const key = await this.keyOrThrow(tx, input.key);
       const language = await this.languageOrThrow(tx, input.locale);
       const existing = await tx.localizationTranslation.findUnique({
-        where: {
-          keyId_languageId: { keyId: key.id, languageId: language.id },
-        },
+        where: { keyId_languageId: { keyId: key.id, languageId: language.id } },
       });
       if (!existing) return false;
       await tx.localizationTranslation.delete({ where: { id: existing.id } });
       await bumpCatalogVersion(tx);
-      await this.audit.append(tx, {
-        action: 'localization.translation_removed',
-        actorType: 'USER',
-        actorId: actor.id,
-        targetType: 'LocalizationTranslation',
-        targetId: existing.id,
-        metadata: { key: key.key, locale: language.code },
-      });
+      const auditId = await this.record(
+        tx,
+        actor,
+        'localization.translation_removed',
+        'LocalizationTranslation',
+        existing.id,
+        {
+          key: key.key,
+          locale: language.code,
+        },
+      );
+      await this.appendHistory(
+        tx,
+        actor,
+        key.key,
+        language.code,
+        'REMOVED',
+        existing.value,
+        null,
+        existing.sourceVersion,
+        auditId,
+      );
       return true;
     });
   }
 
+  /** Restricted: previous and new values of one translation, newest first. */
+  async translationHistory(
+    actor: LocalizationActor,
+    input: { key: string; locale: string },
+  ) {
+    await this.authorize(
+      actor,
+      Permission.LocalizationHistoryRead,
+      'history_read',
+    );
+    const locale = this.canonicalCode(input.locale);
+    return this.prisma.localizationTranslationHistory.findMany({
+      where: { keyCode: input.key, languageCode: locale },
+      orderBy: { createdAt: 'desc' },
+      take: MAX_HISTORY,
+    });
+  }
+
   // ---- helpers ------------------------------------------------------------
+
+  /**
+   * Boundary check with denial audit. A denied sensitive operation is recorded
+   * with result DENIED in its own transaction, then the denial is re-thrown.
+   */
+  private async authorize(
+    actor: LocalizationActor,
+    permission: string,
+    operation: string,
+  ): Promise<void> {
+    try {
+      await this.boundary.require(actor, permission);
+    } catch (error) {
+      await this.prisma.$transaction((tx) =>
+        this.audit.append(tx, {
+          action: `localization.${operation}_denied`,
+          actorType: 'USER',
+          actorId: actor.id,
+          targetType: 'LocalizationRegistry',
+          targetId: 'registry',
+          result: 'DENIED',
+          metadata: { permission },
+        }),
+      );
+      throw error;
+    }
+  }
+
+  private async record(
+    tx: TransactionClient,
+    actor: LocalizationActor,
+    action: string,
+    targetType: string,
+    targetId: string,
+    metadata: Record<string, string | number | boolean>,
+  ): Promise<string> {
+    return this.audit.append(tx, {
+      action,
+      actorType: 'USER',
+      actorId: actor.id,
+      targetType,
+      targetId,
+      metadata,
+    });
+  }
+
+  private async appendHistory(
+    tx: TransactionClient,
+    actor: LocalizationActor,
+    keyCode: string,
+    languageCode: string,
+    action: 'CREATED' | 'UPDATED' | 'REMOVED' | 'KEY_REMOVED',
+    previousValue: string | null,
+    newValue: string | null,
+    sourceVersion: number,
+    auditRecordId: string | null,
+  ): Promise<void> {
+    await tx.localizationTranslationHistory.create({
+      data: {
+        keyCode,
+        languageCode,
+        action,
+        previousValue,
+        newValue,
+        sourceVersion,
+        actorId: actor.id,
+        auditRecordId,
+      },
+    });
+  }
+
+  private async dependencyCounts(tx: TransactionClient, code: string) {
+    const language = (column: string) => ({
+      [column]: { equals: code, mode: 'insensitive' as const },
+    });
+    const [
+      newsArticle,
+      newsRevision,
+      researchPage,
+      researchManual,
+      researchCollection,
+      researchNavigationNode,
+      researchSlugAlias,
+      emailPreferences,
+      emailDeliveries,
+    ] = await Promise.all([
+      tx.newsArticle.count({ where: language('language') }),
+      tx.newsRevision.count({ where: language('language') }),
+      tx.researchPage.count({ where: language('language') }),
+      tx.researchManual.count({ where: language('language') }),
+      tx.researchCollection.count({ where: language('language') }),
+      tx.researchNavigationNode.count({ where: language('language') }),
+      tx.researchSlugAlias.count({ where: language('language') }),
+      tx.userNotificationPreferences.count({ where: language('emailLocale') }),
+      tx.optionalEmailDelivery.count({ where: language('locale') }),
+    ]);
+    return [
+      { category: 'NEWS' as const, model: 'NewsArticle', count: newsArticle },
+      { category: 'NEWS' as const, model: 'NewsRevision', count: newsRevision },
+      {
+        category: 'RESEARCH' as const,
+        model: 'ResearchPage',
+        count: researchPage,
+      },
+      {
+        category: 'RESEARCH' as const,
+        model: 'ResearchManual',
+        count: researchManual,
+      },
+      {
+        category: 'RESEARCH' as const,
+        model: 'ResearchCollection',
+        count: researchCollection,
+      },
+      {
+        category: 'RESEARCH' as const,
+        model: 'ResearchNavigationNode',
+        count: researchNavigationNode,
+      },
+      {
+        category: 'RESEARCH' as const,
+        model: 'ResearchSlugAlias',
+        count: researchSlugAlias,
+      },
+      {
+        category: 'USER_PREFERENCES' as const,
+        model: 'UserNotificationPreferences',
+        count: emailPreferences,
+      },
+      {
+        category: 'USER_PREFERENCES' as const,
+        model: 'OptionalEmailDelivery',
+        count: emailDeliveries,
+      },
+    ];
+  }
+
+  private keyView(
+    row: Prisma.LocalizationKeyGetPayload<{
+      include: { translations: { include: { language: true } } };
+    }>,
+    locale: string | null,
+  ): KeyView {
+    const translations = row.translations
+      .map(
+        (translation): TranslationView => ({
+          locale: translation.language.code,
+          value: translation.value,
+          status: translation.sourceHash === row.sourceHash ? 'FRESH' : 'STALE',
+          invalid: !validateTranslation(row.sourceUk, translation.value).ok,
+          sourceVersion: translation.sourceVersion,
+          updatedAt: translation.updatedAt,
+          updatedById: translation.updatedById,
+        }),
+      )
+      .sort((a, b) => a.locale.localeCompare(b.locale));
+    const selected = locale
+      ? (translations.find(
+          (translation) =>
+            translation.locale.toLowerCase() === locale.toLowerCase(),
+        ) ?? null)
+      : null;
+    return {
+      id: row.id,
+      key: row.key,
+      namespace: row.namespace,
+      origin: row.origin,
+      sourceUk: row.sourceUk,
+      sourceVersion: row.sourceVersion,
+      context: row.context,
+      retiredAt: row.retiredAt,
+      updatedAt: row.updatedAt,
+      translations,
+      selectedStatus: locale ? (selected?.status ?? 'MISSING') : null,
+    };
+  }
+
+  private canonicalCode(code: string): string {
+    const canonical = normalizeLocaleCode(code);
+    if (!canonical)
+      throw new LocalizationError(
+        'INVALID_INPUT',
+        'Unsupported language code.',
+      );
+    return canonical;
+  }
+
+  private validatedName(name: string): string {
+    const trimmed = name.trim();
+    if (trimmed.length < 1 || trimmed.length > 80)
+      throw new LocalizationError(
+        'INVALID_INPUT',
+        'Language name must be 1 to 80 characters.',
+      );
+    return trimmed;
+  }
 
   private validatedSource(source: string): string {
     const text = source.trim();
@@ -385,9 +880,17 @@ export class LocalizationRegistryService {
     return text;
   }
 
+  private validatedContext(context: string | null | undefined): string | null {
+    const trimmed = context?.trim() || null;
+    if (trimmed && trimmed.length > 300)
+      throw new LocalizationError('INVALID_INPUT', 'Context is too long.');
+    return trimmed;
+  }
+
   private async languageOrThrow(tx: TransactionClient, code: string) {
+    const canonical = this.canonicalCode(code);
     const row = await tx.localizationLanguage.findUnique({
-      where: { normalizedCode: code.toLowerCase() },
+      where: { normalizedCode: canonical.toLowerCase() },
     });
     if (!row) throw new LocalizationError('NOT_FOUND', 'Language not found.');
     return row;

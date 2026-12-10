@@ -38,6 +38,7 @@ import { PrismaClient } from '@prisma/client';
 
 import { seedPermissions } from './permissions.seed';
 import { seedRolePermissions } from './role-permissions.seed';
+import { seedLocalizationKeys } from './localization-keys.seed';
 import { seedRoles } from './roles.seed';
 import { seedUsers } from './users.seed';
 
@@ -47,6 +48,7 @@ export async function seedDatabase(prisma: PrismaClient) {
   await seedPermissions(prisma);
   await seedRoles(prisma);
   await seedRolePermissions(prisma);
+  await seedLocalizationKeys(prisma);
 
   await seedUsers(prisma);
 }
