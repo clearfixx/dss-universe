@@ -6,6 +6,18 @@ import { Slot } from "radix-ui";
 import { cn } from "@/lib/utils";
 import { Spinner } from "./feedback";
 
+type ButtonProps = React.ComponentProps<"button"> &
+  VariantProps<typeof buttonVariants> &
+  // `loading` and `asChild` exclude each other: a link or another child element cannot be disabled.
+  (
+    | {
+        asChild?: false;
+        /** Work in progress: shows a spinner, announces busy and disables the button. The label stays. */
+        loading?: boolean;
+      }
+    | { asChild: true; loading?: never }
+  );
+
 function Button({
   className,
   variant = "default",
@@ -15,12 +27,7 @@ function Button({
   disabled,
   children,
   ...props
-}: React.ComponentProps<"button"> &
-  VariantProps<typeof buttonVariants> & {
-    asChild?: boolean;
-    /** Work in progress: shows a spinner, announces busy and blocks activation. The label stays. */
-    loading?: boolean;
-  }) {
+}: ButtonProps) {
   const Comp = asChild ? Slot.Root : "button";
 
   return (
@@ -30,11 +37,9 @@ function Button({
       data-size={size}
       className={cn(buttonVariants({ variant, size, className }))}
       disabled={asChild ? disabled : disabled || loading}
-      aria-busy={loading || undefined}
-      aria-disabled={asChild && loading ? true : undefined}
+      aria-busy={(!asChild && loading) || undefined}
       {...props}
     >
-      {/* Slot needs exactly one child, so a link styled as a button gets no spinner. */}
       {loading && !asChild ? <><Spinner />{size?.startsWith("icon") ? null : children}</> : children}
     </Comp>
   );

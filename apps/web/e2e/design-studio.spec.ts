@@ -611,10 +611,18 @@ test("UI Kit catalog: secondary look, field wiring, context menu keyboard and po
   expect(await style(secondary, "color")).toBe("rgb(200, 192, 147)");
   expect(await style(secondary, "border-top-color")).toBe("rgb(81, 77, 96)");
 
+  const save = stage.getByRole("button", { name: "Save draft" });
   await expect(async () => {
-    await stage.getByRole("button", { name: "Save draft" }).click();
-    await expect(stage.getByRole("button", { name: "Save draft" })).toBeDisabled({ timeout: 1_000 });
+    await save.click();
+    await expect(save).toBeDisabled({ timeout: 1_000 });
   }).toPass({ timeout: 60_000 });
+  await save.evaluate((button) => button.addEventListener("click", () => { button.dataset.activated = "yes"; }));
+  await save.click({ force: true });
+  await save.focus();
+  await expect(save).not.toBeFocused();
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Space");
+  expect(await save.getAttribute("data-activated")).toBeNull();
   await secondary.click();
 
   const name = stage.getByRole("textbox", { name: "Station name" });
@@ -627,29 +635,73 @@ test("UI Kit catalog: secondary look, field wiring, context menu keyboard and po
   const all = stage.getByRole("checkbox", { name: "All channels" });
   await expect(all).toBeChecked({ indeterminate: true });
   expect(await style(all, "background-color")).toBe("rgb(149, 127, 184)");
-  // WCAG 2.2 AA text contrast of the shared roles on the three demo surfaces.
-  const ratios: Record<string, number> = {};
+  // Indeterminate survives real clicks: mixed -> checked -> unchecked -> mixed.
+  await all.click();
+  await expect(all).toBeChecked({ indeterminate: false });
+  await all.click();
+  await expect(all).not.toBeChecked();
+  await stage.getByRole("checkbox", { name: "Mail" }).click();
+  await expect(all).toBeChecked({ indeterminate: true });
+
+  // The new components are rendered and respond, not merely imported.
+  await stage.getByRole("radio", { name: "Weekly" }).check();
+  await expect(stage.getByRole("radio", { name: "Daily" })).not.toBeChecked();
+  await expect(stage.getByRole("button", { name: "Edit demo" })).toBeVisible();
+  await expect(stage.getByRole("navigation", { name: "Catalog example path" }).getByRole("link", { name: "Command Deck" })).toBeVisible();
+  await expect(stage.getByRole("cell", { name: "No services yet." })).toBeVisible();
+  await expect(stage.getByRole("status").filter({ hasText: "Loading example data" })).toBeVisible();
+  await expect(stage.getByText("Storage is almost full")).toBeVisible();
+  await stage.getByRole("button", { name: "Dismiss warning sample" }).click();
+  await expect(stage.getByText("warning toast sample")).toHaveCount(0);
+  const pages = page.locator("#navigation [data-slot=pagination]");
+  await expect(pages.getByRole("button", { name: /2/ }).first()).toBeVisible();
+
+  // WCAG 2.2 AA: each paragraph against what is really painted behind it, nested surfaces included.
+  const contrast = (where: string) => stage.evaluate((root, label) => {
+    const context = document.createElement("canvas").getContext("2d", { willReadFrequently: true })!;
+    const pixel = (layers: string[]) => {
+      context.clearRect(0, 0, 1, 1);
+      for (const layer of layers) { context.fillStyle = layer; context.fillRect(0, 0, 1, 1); }
+      const channels = [...context.getImageData(0, 0, 1, 1).data].slice(0, 3).map((value) => value / 255);
+      return channels.map((value) => (value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4)).reduce((sum, value, index) => sum + value * [0.2126, 0.7152, 0.0722][index], 0);
+    };
+    return [...root.querySelectorAll("p")].map((node) => {
+      const backgrounds: string[] = [];
+      for (let element: Element | null = node; element; element = element.parentElement) backgrounds.unshift(getComputedStyle(element).backgroundColor);
+      const behind = pixel(backgrounds);
+      const text = pixel([...backgrounds, getComputedStyle(node).color]);
+      return { text: `${label}: ${node.textContent}`, ratio: (Math.max(text, behind) + 0.05) / (Math.min(text, behind) + 0.05) };
+    });
+  }, where);
+
+  // A popover surface nested in the card stage, and one portalled outside every scope.
+  await stage.evaluate((root) => {
+    const inner = document.createElement("div");
+    inner.id = "nested-popover";
+    inner.className = "bg-popover";
+    inner.innerHTML = "<p class='text-xs text-metadata'>Nested metadata</p>";
+    root.append(inner);
+  });
+  const portalled = await page.evaluate(() => {
+    const host = document.createElement("div");
+    host.dataset.dssDesign = "kanagawa";
+    host.className = "bg-popover";
+    host.innerHTML = "<p class='text-metadata'>Portal</p>";
+    document.body.append(host);
+    const result = [getComputedStyle(host.firstElementChild!).color, getComputedStyle(host).backgroundColor];
+    host.remove();
+    return result;
+  });
+  expect(portalled).toEqual(["rgb(174, 168, 191)", "rgb(52, 51, 63)"]);
+
   for (const surface of ["Page", "Popover", "Card"]) {
     await page.getByRole("combobox", { name: "Demo surface" }).click();
     await page.getByRole("option", { name: surface }).click();
-    Object.assign(ratios, await stage.evaluate((root, label) => {
-      const channels = (color: string) => {
-        const context = document.createElement("canvas").getContext("2d", { willReadFrequently: true })!;
-        context.fillStyle = color;
-        context.fillRect(0, 0, 1, 1);
-        return [...context.getImageData(0, 0, 1, 1).data].slice(0, 3);
-      };
-      const luminance = (color: string) => channels(color).map((value) => value / 255).map((value) => (value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4)).reduce((sum, value, index) => sum + value * [0.2126, 0.7152, 0.0722][index], 0);
-      const background = luminance(getComputedStyle(root).backgroundColor);
-      return Object.fromEntries([...root.querySelectorAll("p")].filter((node) => !node.closest("[role]")).map((node) => {
-        const text = luminance(getComputedStyle(node).color);
-        return [`${label} ${node.textContent}`, Math.round(((Math.max(text, background) + 0.05) / (Math.min(text, background) + 0.05)) * 100) / 100];
-      }));
-    }, surface));
+    const measured = await contrast(surface);
+    expect(measured.length).toBeGreaterThan(5);
+    expect(measured.filter(({ ratio }) => ratio < 4.5)).toEqual([]);
   }
-  console.log("contrast", JSON.stringify(ratios));
-  // Known defect of the approved palette: metadata on the popover surface is 4.06:1 (DESIGN_SYSTEM.md, DF-02).
-  expect(Object.keys(ratios).filter((key) => ratios[key] < 4.5)).toEqual(["Popover 12 replies · 2 days ago"]);
+  await stage.locator("#nested-popover").evaluate((node) => node.remove());
 
   // A v1 scope nested in Kanagawa takes its own surface tokens, not the parent palette.
   const nested = await stage.evaluate((root) => {
@@ -676,6 +728,17 @@ test("UI Kit catalog: secondary look, field wiring, context menu keyboard and po
   await page.setViewportSize({ width: 1280, height: 720 });
 
   const trigger = stage.getByRole("button", { name: "Right-click or press Shift+F10" });
+  await trigger.focus();
+  await page.keyboard.press("Shift+F10");
+  await expect(page.getByRole("menu")).toBeVisible();
+  // Opened from the keyboard, the first item takes focus by itself.
+  await expect(page.getByRole("menuitem", { name: "Rename" })).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(page.getByRole("menuitem", { name: "Remove" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("menu")).toHaveCount(0);
+  await expect(stage.getByRole("status").filter({ hasText: "Removed (local demo)" })).toBeVisible();
+  await expect(trigger).toBeFocused();
   await trigger.click({ button: "right" });
   const menu = page.getByRole("menu");
   await expect(menu).toHaveAttribute("data-dss-design", "kanagawa");

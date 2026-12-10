@@ -27,9 +27,12 @@ describe("DF-02 components", () => {
     expect(onClick).not.toHaveBeenCalled();
   });
 
-  it("keeps a link with asChild a single element while loading", () => {
+  it("rejects loading together with asChild instead of faking a disabled link", () => {
+    // @ts-expect-error -- the combination is not part of the contract
     render(<Button asChild loading><a href="https://example.invalid">Open</a></Button>);
-    expect(screen.getByRole("link", { name: "Open" })).toHaveAttribute("aria-disabled", "true");
+    const link = screen.getByRole("link", { name: "Open" });
+    expect(link).not.toHaveAttribute("aria-disabled");
+    expect(link).not.toHaveAttribute("aria-busy");
   });
 
   it("names an icon-only button and replaces its icon while loading", () => {
@@ -67,6 +70,27 @@ describe("DF-02 components", () => {
     expect(ref.current?.indeterminate).toBe(true);
     rerender(<Checkbox aria-label="All" indeterminate={false} ref={ref} />);
     expect(ref.current?.indeterminate).toBe(false);
+  });
+
+  it("keeps indeterminate through clicks, renders and state changes", () => {
+    const box = () => screen.getByRole<HTMLInputElement>("checkbox", { name: "All" });
+    const view = (indeterminate: boolean, checked: boolean) => <Checkbox aria-label="All" indeterminate={indeterminate} checked={checked} onChange={() => undefined} />;
+    const { rerender } = render(view(true, false));
+    // A click that the parent ignores: no render follows.
+    fireEvent.click(box());
+    expect(box().indeterminate).toBe(true);
+    expect(box().checked).toBe(false);
+    // The same prop value after another render.
+    box().indeterminate = false;
+    rerender(view(true, false));
+    expect(box().indeterminate).toBe(true);
+    // mixed -> checked -> unchecked -> mixed
+    rerender(view(false, true));
+    expect([box().indeterminate, box().checked]).toEqual([false, true]);
+    rerender(view(false, false));
+    expect([box().indeterminate, box().checked]).toEqual([false, false]);
+    rerender(view(true, false));
+    expect(box().indeterminate).toBe(true);
   });
 
   it("marks the current breadcrumb and links the others", () => {

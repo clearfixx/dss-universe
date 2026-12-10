@@ -341,7 +341,7 @@ Status: **had** — met on `main` before DF-02; **new** — done in DF-02; **par
 | C | Empty table, typography roles | new | df02-components; e2e contrast | pages not migrated (DF-04) |
 | D | Tabs, DropdownMenu | had | tabs-table-recipe, menu-feedback-recipe; kit | |
 | D | Pagination: pages, select, manual entry, validation, disabled | had (News), now shared | features/news/news-pagination; kit | keyboard relies on native controls |
-| D | Breadcrumbs, ContextMenu | new | df02-components; e2e (ContextMenu keyboard, focus return) | no production consumer yet |
+| D | Breadcrumbs, ContextMenu | new | df02-components; e2e (Shift+F10, arrows, activation, Escape, focus return) | no production consumer yet |
 | E | Dialog, AlertDialog, Sheet, Popover, Tooltip | had | design-scope, surface-recipe; kit | |
 | E | One title style | new | sheet-accordion-recipe | AlertDialog and Dialog titles have no dedicated assertion |
 | E | z-index, Escape, focus return, portal scope | had | design-scope; application-shell e2e; e2e (Sheet, ContextMenu) | two layer tokens: raised, overlay |
@@ -350,20 +350,24 @@ Status: **had** — met on `main` before DF-02; **new** — done in DF-02; **par
 | F | Loader, status icons (not colour alone) | new | df02-components | icons on Alert are opt-in |
 | F | Reduced motion | partial | choice recipe, globals.css media rule | not verified per component |
 | Catalogue | Real components only; every file in `components/ui` listed and imported | new | config/design-system-boundaries | |
-| Catalogue | Variants, sizes, live states, surfaces, purpose, usage, limits | partial | kit; e2e | states are shown for the main components, not for each one; the surface switch affects the catalogue stage only |
+| Catalogue | Variants, sizes, live states, surfaces, purpose, usage, limits | partial | kit; e2e | states are shown for the main components, not for each one; e2e exercises the new components, not only their import; the surface switch affects the catalogue stage only |
 | Tokens | No theme name or literal colour in recipes and components | new check | config/design-system-boundaries | `design-scope.tsx` is the one place that names themes |
 | Isolation | Nested v1 inside Kanagawa takes its own surface and secondary tokens | new | e2e; design-scope | portals follow the scope through context |
-| Accessibility | WCAG 2.2 AA | partial | e2e text contrast on three surfaces | no screen reader or full audit; see the defect below |
+| Accessibility | WCAG 2.2 AA | partial | e2e paragraph contrast on three surfaces and nested popovers | no screen reader or full audit |
 
 ### Theme Engine readiness
 A theme is a set of values for the tokens in `tokens/semantic-tokens.ts` under a scope selector. DF-02 added the surface, metadata, scrollbar and secondary-button names to that typed contract. Recipes and shared components name no theme and no colour (enforced by a spec). Not ready yet: Kanagawa still styles some slots by CSS rules in `globals.css` (checkbox, radio, menu and surface parts), which a new theme would have to repeat or those rules would have to move into recipes. The Theme Engine itself is not part of DF-02.
 
-### Known accessibility defect of the approved palette
-Metadata text (`--dss-text-metadata`, #9591A5) on the popover surface is 4.06:1, below 4.5:1 (on card 4.51:1, on page 5.35:1). The palette is frozen, so it is not changed here; the e2e test expects exactly this one failure. Fixing it needs an owner decision.
+### Contracts fixed after visual acceptance
+- **Button:** `loading` and `asChild` exclude each other (a type error). A child element such as a link cannot be disabled, so no ARIA-only "disabled" is set on it. A loading button is natively disabled: neither mouse nor keyboard activates it.
+- **Checkbox:** a passed `indeterminate` controls the mixed state; it is written back after every render and change, because the browser clears the DOM property on click.
+- **ContextMenu:** opens with Shift+F10, focuses the first item, and returns focus to the trigger. Verified in Chromium only; macOS keyboards have no Shift+F10, which is one more reason every action needs a visible path.
+- **Metadata on popover surfaces:** `--dss-text-metadata` (#9591A5) is 4.06:1 on #34333F. Inside popover surfaces (`.bg-popover`) Kanagawa maps it to `--muted-foreground` (5.41:1). The global token, the surface and the palette are unchanged. The e2e test requires 4.5:1 for each paragraph of the catalogue stage against the backgrounds actually painted behind it; it is not a WCAG audit.
 
 ### Visible production changes
 - Dialog titles get normal line height (`leading-snug`) instead of `leading-none`; AlertDialog titles use `--foreground`.
 - Read-only inputs and textareas now have the muted fill.
+- Kanagawa metadata text on popover surfaces (menus, popovers, dialogs, sheets) uses the muted foreground.
 - Kanagawa secondary buttons look the same as before; legacy and v1 too. Only the place of the definition moved.
 
 ### Rules
@@ -373,6 +377,8 @@ Metadata text (`--dss-text-metadata`, #9591A5) on the popover surface is 4.06:1,
 - **Accessibility:** icon-only actions need a name; state is never colour alone; context-menu actions must also be reachable another way.
 
 ### Known limits
+- The UI Kit palette option is still labelled "Kanagawa Hybrid · Balanced" although it renders Violet Elevation (next UI Kit change).
+- Control borders stay below 3:1; reduced motion is not verified per component; ButtonGroup waits for a consumer; Theme Engine, portal containers (separate decision), App Shell (DF-03) and module migration (DF-04) are outside DF-02.
 - Overlays are portalled to `body`; in Color Lab Compare they take the palette of the last active pane. A scoped portal container is possible (a context read by every `*Content`), but changes the portal contract of production overlays and needs a separate decision.
 - `components/states/async-states.tsx` still hard-codes colours; it serves the media library, which this package does not touch (DF-04).
 - Accessibility was checked by unit and browser tests of behaviour; no screen reader and no full WCAG 2.2 AA audit.

@@ -424,6 +424,12 @@ body {
 }
 
 
+/* Metadata is 4.06:1 on the popover surface, so popover surfaces use the muted foreground for it. */
+[data-dss-design="kanagawa"] .bg-popover,
+[data-dss-design="kanagawa"].bg-popover {
+  --dss-text-metadata: var(--muted-foreground);
+}
+
 /* DFR: data and feedback surfaces are opt-in; legacy consumers stay unchanged. */
 :where([data-dss-design="kanagawa"]) [data-slot="card-footer"] {
   background: var(--card);
