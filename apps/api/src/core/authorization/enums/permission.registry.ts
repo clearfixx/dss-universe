@@ -219,7 +219,8 @@ export const PERMISSIONS = {
   LocalizationHistoryRead: {
     key: 'localization.history.read',
     label: 'Read translation history',
-    description: 'Allows reading previous and new values of interface translations.',
+    description:
+      'Allows reading previous and new values of interface translations.',
   },
   LocalizationTranslationsManage: {
     key: 'localization.translations.manage',
