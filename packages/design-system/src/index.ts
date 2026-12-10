@@ -3,12 +3,14 @@ export type { KanagawaExtensionToken, SemanticToken } from "./tokens/semantic-to
 export { buttonVariants } from "./recipes/button";
 export { badgeVariants, tagRemoveButton, tagVariants } from "./recipes/badge";
 export { tabsSlots } from "./recipes/tabs";
-export { tableSlots } from "./recipes/table";
+export { tableEmptyCell, tableSlots } from "./recipes/table";
+export { typographyVariants } from "./recipes/typography";
+export { breadcrumbSlots, paginationSlots } from "./recipes/navigation";
 export { menuSlots } from "./recipes/menu";
 export { alertVariants, feedbackSlots, toastSlots } from "./recipes/feedback";
-export { fieldVariants } from "./recipes/field";
+export { fieldLayoutSlots, fieldVariants } from "./recipes/field";
 export { choiceVariants, labelVariants } from "./recipes/choice";
-export { backdropVariants, surfaceVariants } from "./recipes/surface";
+export { backdropVariants, overlaySlots, surfaceVariants } from "./recipes/surface";
 export { accordionSlots } from "./recipes/accordion";
 export { sheetSlots } from "./recipes/sheet";
 export { cardSlots, cardVariants } from "./recipes/card";

@@ -595,3 +595,45 @@ test("Design Studio: Color Lab Compare renders both panes under identical condit
   expect(chrome.scheme).toBe("dark");
   expect(chrome.colour).not.toMatch(/^auto/);
 });
+
+// The UI Kit shares this file because both need the one API stub port.
+const style = (locator: Locator, property: string) => locator.evaluate((element, name) => getComputedStyle(element).getPropertyValue(name), property);
+
+test("UI Kit catalog: secondary look, field wiring, context menu keyboard and portal scope", async ({ page, baseURL }) => {
+  test.setTimeout(120_000);
+  await page.context().addCookies([{ name: "dss_access_token", value: e2eAccessToken(ADMIN_SUBJECT), url: baseURL! }]);
+  await page.goto("/command-deck/design/ui-kit");
+  const stage = page.getByTestId("catalog-stage");
+  await expect(stage).toBeVisible({ timeout: 60_000 });
+
+  const secondary = stage.getByRole("button", { name: "Stop saving" });
+  await expect.poll(() => style(secondary, "background-color")).toBe("rgba(0, 0, 0, 0)");
+  expect(await style(secondary, "color")).toBe("rgb(200, 192, 147)");
+  expect(await style(secondary, "border-top-color")).toBe("rgb(81, 77, 96)");
+
+  await expect(async () => {
+    await stage.getByRole("button", { name: "Save draft" }).click();
+    await expect(stage.getByRole("button", { name: "Save draft" })).toBeDisabled({ timeout: 1_000 });
+  }).toPass({ timeout: 60_000 });
+  await secondary.click();
+
+  const name = stage.getByRole("textbox", { name: "Station name" });
+  await name.fill("ab");
+  await expect(name).toHaveAttribute("aria-invalid", "true");
+  await expect(name).toHaveAccessibleDescription("3 characters or more. The name is too short.");
+  await name.focus();
+  expect(await style(name, "outline-style")).toBe("solid");
+
+  const all = stage.getByRole("checkbox", { name: "All channels" });
+  await expect(all).toBeChecked({ indeterminate: true });
+  expect(await style(all, "background-color")).toBe("rgb(149, 127, 184)");
+  const trigger = stage.getByRole("button", { name: "Right-click or press Shift+F10" });
+  await trigger.click({ button: "right" });
+  const menu = page.getByRole("menu");
+  await expect(menu).toHaveAttribute("data-dss-design", "kanagawa");
+  await page.keyboard.press("ArrowDown");
+  await expect(page.getByRole("menuitem", { name: "Rename" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+});

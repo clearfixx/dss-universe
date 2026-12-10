@@ -29,6 +29,10 @@ const invalidRing = "aria-invalid:ring-3 aria-invalid:ring-destructive/20";
 /** Dark-mode surface of the text-like fields. */
 const darkSurface = "dark:bg-field-dark";
 
+/** Read-only text entry: still focusable and selectable, visibly not editable. `:read-only` is not used because it
+ * also matches file inputs and selects. */
+const readOnly = "[&[readonly]]:bg-muted [&[readonly]]:text-muted-foreground";
+
 /** Native select and select trigger: size, shape, text and disabled state. */
 const selectBox =
   "h-(--dss-control-md) min-w-0 rounded-lg px-(--dss-field-px) text-sm text-foreground disabled:cursor-not-allowed disabled:opacity-50";
@@ -48,6 +52,7 @@ export const fieldVariants = cva(surface, {
         invalidRing,
         darkSurface,
         textEntry,
+        readOnly,
       ],
       textarea: [
         "flex field-sizing-content min-h-16 w-full rounded-lg px-(--dss-field-px) py-2",
@@ -56,6 +61,7 @@ export const fieldVariants = cva(surface, {
         invalidRing,
         darkSurface,
         textEntry,
+        readOnly,
       ],
       nativeSelect: [selectBox, focusRing, invalidRing, darkSurface],
       // Same box and states as the native select; only the layout differs
@@ -64,3 +70,13 @@ export const fieldVariants = cva(surface, {
     },
   },
 });
+
+/** Label, control, hint and error of one form field, and a titled group of choices. */
+export const fieldLayoutSlots = {
+  root: "grid gap-1.5",
+  hint: "text-xs text-muted-foreground",
+  error: "text-xs text-destructive-soft",
+  group: "grid gap-2",
+  legend: "mb-2 text-sm font-medium text-foreground",
+  option: "flex items-center gap-2",
+} as const;

@@ -289,3 +289,54 @@ Prototype workspace inside Command Deck: see `DESIGN_STUDIO.md` (architecture, r
 
 ## Kanagawa Violet Elevation v1.0
 The final colour specification of the Kanagawa scope (surfaces, text, buttons, states, rules): [KANAGAWA_VIOLET_ELEVATION.md](KANAGAWA_VIOLET_ELEVATION.md). Base surfaces must not be overridden locally.
+
+## DF-02 — UI Kit and component recipes
+
+Builds on packages A, B and DS-B Final (above) and keeps Kanagawa Violet Elevation v1.0 unchanged. Recipes own look and states; `apps/web/src/components/ui` owns markup, behaviour and accessibility; pages own composition only.
+
+### Component matrix
+
+"Before" is `main` at `9746fece`. Tests are Vitest specs in `components/ui` unless noted.
+
+| Group | Component | Before | Now | Style source | States | Remaining |
+|---|---|---|---|---|---|---|
+| Actions | Button | recipe; secondary restyled by a Kanagawa CSS rule; no loading | `loading`; secondary read from `--dss-button-secondary-*` in the recipe | `button.ts` | hover, active, focus, disabled, loading, expanded | — |
+| Actions | IconButton | `icon-*` sizes only | component with required `aria-label` | `button.ts` | as Button | — |
+| Actions | ButtonGroup | missing | not created: no consumer needs it | — | — | add with the first real use |
+| Forms | Input, Textarea | recipe | read-only look | `field.ts` | focus, invalid, disabled, read-only | border below 3:1 |
+| Forms | Field | missing | label + hint + error wiring | `field.ts` (`fieldLayoutSlots`) | invalid | one control per Field |
+| Forms | Select, NativeSelect, Switch, Label | recipe | unchanged | `field.ts`, `choice.ts` | open, checked, disabled, invalid | — |
+| Forms | Checkbox | recipe | `indeterminate`, with its Kanagawa mark | `choice.ts`, `globals.css` | checked, indeterminate, disabled, invalid | — |
+| Forms | RadioGroup | single native Radio | fieldset group | `field.ts`, `choice.ts` | checked, disabled, invalid | — |
+| Data | Card, Badge, Tag, Avatar, AvatarGroup, Separator, Accordion | present | unchanged | their recipes | hover, open | — |
+| Data | Table | recipe | `TableEmpty` row | `table.ts` | hover, selected, empty | sorting/selection belong to callers |
+| Data | Typography | none | `typographyVariants` roles | `typography.ts` | — | existing pages not migrated (DF-04) |
+| Navigation | Tabs, DropdownMenu | recipe | unchanged | `tabs.ts`, `menu.ts` | selected, open, disabled | — |
+| Navigation | ContextMenu | missing | content, item, label, separator | `menu.ts` | open, focus, destructive | no consumer yet; no sub-menus |
+| Navigation | Breadcrumbs | only in the shell | `ui/breadcrumbs` | `navigation.ts` | current | shell not migrated (DF-03) |
+| Navigation | Pagination | inside News | `ui/pagination`; News re-exports it | `navigation.ts` | current, disabled | Ukrainian default labels |
+| Overlays | Dialog, AlertDialog, Sheet | three title styles | one title/description style (`overlaySlots`) | `surface.ts`, `sheet.ts` | open, focus trap, Escape | — |
+| Overlays | Popover, Tooltip | recipe | unchanged | `surface.ts` | open | — |
+| Feedback | Alert | colour variants | optional `icon` | `feedback.ts` | five tones | icon is opt-in |
+| Feedback | Toast | colour tones | tone icon | `feedback.ts` | dismiss | no queue or placement |
+| Feedback | Loader | Spinner only | named `Loader` | `feedback.ts` | busy | — |
+| Feedback | Skeleton, Progress, EmptyState, ErrorState | recipe | unchanged | `feedback.ts` | — | — |
+
+### Visible production changes
+- Dialog titles get normal line height (`leading-snug`) instead of `leading-none`; AlertDialog titles use `--foreground`.
+- Read-only inputs and textareas now have the muted fill.
+- Kanagawa secondary buttons look the same as before; legacy and v1 too. Only the place of the definition moved.
+
+### Rules
+- **New component:** a recipe file per family, semantic tokens only, a thin component in `components/ui`, a spec, a catalogue entry (`components/design/component-catalog-data.ts`).
+- **Extending:** add a variant or prop only with a real consumer; callers may pass layout classes, not new colours for base surfaces.
+- **Variants:** primary is the one main action; secondary is a quieter named action; outline is a field-like control; ghost is for toolbars; destructive for removal.
+- **Accessibility:** icon-only actions need a name; state is never colour alone; context-menu actions must also be reachable another way.
+
+### Known limits
+- Overlays are portalled to `body`; in Color Lab Compare they take the palette of the last active pane. A scoped portal container is possible (a context read by every `*Content`), but changes the portal contract of production overlays and needs a separate decision.
+- `components/states/async-states.tsx` still hard-codes colours; it serves the media library, which this package does not touch (DF-04).
+- Accessibility was checked by unit and browser tests of behaviour; no screen reader and no full WCAG 2.2 AA audit.
+
+### Boundaries
+DF-02 is this component layer and its catalogue. DF-03 is the App Shell (Navbar, Sidebar, Toolbar, shell breadcrumbs). DF-04 migrates modules to these components.

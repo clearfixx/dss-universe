@@ -64,7 +64,7 @@ describe("shared Button recipe", () => {
   const variants = {
     default: "bg-primary",
     outline: "border-border",
-    secondary: "bg-secondary",
+    secondary: "bg-(--dss-button-secondary-bg)",
     ghost: "hover:bg-muted",
     destructive: "text-destructive-soft",
     "destructive-solid": "bg-destructive",
