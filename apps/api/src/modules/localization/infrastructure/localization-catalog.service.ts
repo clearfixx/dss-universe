@@ -20,7 +20,10 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '@api/core/database';
 import { validateTranslation } from '@dss/localization';
-import { LocalizationError } from '../domain/localization.rules';
+import {
+  LocalizationError,
+  isTranslationFresh,
+} from '../domain/localization.rules';
 
 export type PublishedCatalog = {
   locale: string;
@@ -67,12 +70,20 @@ export class LocalizationCatalogService {
           select: {
             value: true,
             sourceHash: true,
-            key: { select: { key: true, sourceUk: true, sourceHash: true } },
+            sourceVersion: true,
+            key: {
+              select: {
+                key: true,
+                sourceUk: true,
+                sourceHash: true,
+                sourceVersion: true,
+              },
+            },
           },
           orderBy: { key: { key: 'asc' } },
         });
         const messages = rows
-          .filter((row) => row.sourceHash === row.key.sourceHash)
+          .filter((row) => isTranslationFresh(row, row.key))
           .filter((row) => validateTranslation(row.key.sourceUk, row.value).ok)
           .map((row) => ({ key: row.key.key, value: row.value }));
         return { locale: language.code, version: state.version, messages };

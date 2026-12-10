@@ -67,6 +67,39 @@ export function assertPermission(
     );
 }
 
+/**
+ * A translation is fresh only when it was written against the current source
+ * revision. Comparing the fingerprint alone is not enough: A -> B -> A returns
+ * to the same fingerprint, but the source revision has moved on, so the
+ * translation must be reviewed again.
+ */
+export function isTranslationFresh(
+  translation: { sourceHash: string; sourceVersion: number },
+  key: { sourceHash: string; sourceVersion: number },
+): boolean {
+  return (
+    translation.sourceHash === key.sourceHash &&
+    translation.sourceVersion === key.sourceVersion
+  );
+}
+
+/**
+ * Message keys are nested objects in the catalog. `a.b` and `a.b.c` cannot
+ * coexist, so a key collides with any existing key that is a dotted prefix of
+ * it or that it is a dotted prefix of. Retired keys count as existing.
+ */
+export function findKeyPrefixCollision(
+  candidate: string,
+  existing: readonly string[],
+): string | null {
+  for (const key of existing) {
+    if (key === candidate) continue;
+    if (candidate.startsWith(`${key}.`) || key.startsWith(`${candidate}.`))
+      return key;
+  }
+  return null;
+}
+
 export function sourceFingerprint(source: string): string {
   return createHash('sha256').update(source, 'utf8').digest('hex');
 }
@@ -78,6 +111,9 @@ export function namespaceOf(key: string): string {
 
 export const NON_UK_ACTIVATION_BLOCKED_MESSAGE =
   'Only Ukrainian can be active. Other languages stay disabled until locale-aware fallback (LOC-09) and the extraction check (LOC-10) are complete.';
+
+export const UKRAINIAN_RENAME_BLOCKED_MESSAGE =
+  'Ukrainian is the source language and its name is fixed.';
 
 export const LANGUAGE_DELETION_BLOCKED_MESSAGE =
   'Language deletion is blocked until News and Research store language references as foreign keys. A concurrent content write could otherwise race the dependency check.';

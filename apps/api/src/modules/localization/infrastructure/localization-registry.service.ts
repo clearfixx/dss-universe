@@ -41,10 +41,14 @@ import {
   LocalizationError,
   LANGUAGE_DELETION_BLOCKED_MESSAGE,
   NON_UK_ACTIVATION_BLOCKED_MESSAGE,
+  UKRAINIAN_RENAME_BLOCKED_MESSAGE,
+  findKeyPrefixCollision,
+  isTranslationFresh,
   namespaceOf,
   sourceFingerprint,
 } from '../domain/localization.rules';
 import { bumpCatalogVersion } from './catalog-version';
+import { lockKeyRegistry } from './system-key-sync';
 
 export type TranslationStatus = 'FRESH' | 'STALE' | 'MISSING';
 
@@ -141,7 +145,10 @@ export class LocalizationRegistryService {
         select: {
           languageId: true,
           sourceHash: true,
-          key: { select: { sourceHash: true, retiredAt: true } },
+          sourceVersion: true,
+          key: {
+            select: { sourceHash: true, sourceVersion: true, retiredAt: true },
+          },
         },
       }),
     ]);
@@ -149,8 +156,8 @@ export class LocalizationRegistryService {
       const rows = translations.filter(
         (row) => row.languageId === language.id && row.key.retiredAt === null,
       );
-      const fresh = rows.filter(
-        (row) => row.sourceHash === row.key.sourceHash,
+      const fresh = rows.filter((row) =>
+        isTranslationFresh(row, row.key),
       ).length;
       return {
         id: language.id,
@@ -218,6 +225,11 @@ export class LocalizationRegistryService {
     const validated = this.validatedName(name);
     return this.write(async (tx) => {
       const row = await this.languageOrThrow(tx, code);
+      if (row.normalizedCode === DEFAULT_LOCALE)
+        throw new LocalizationError(
+          'CONFLICT',
+          UKRAINIAN_RENAME_BLOCKED_MESSAGE,
+        );
       const updated = await tx.localizationLanguage.update({
         where: { id: row.id },
         data: { name: validated, updatedById: actor.id },
@@ -381,8 +393,19 @@ export class LocalizationRegistryService {
     const source = this.validatedSource(input.sourceUk);
     const context = this.validatedContext(input.context);
     return this.write(async (tx) => {
+      await lockKeyRegistry(tx);
       if (await tx.localizationKey.findUnique({ where: { key: input.key } }))
         throw new LocalizationError('CONFLICT', 'Key already exists.');
+      // Retired keys count: their names stay reserved for restore.
+      const names = (
+        await tx.localizationKey.findMany({ select: { key: true } })
+      ).map((row) => row.key);
+      const collision = findKeyPrefixCollision(input.key, names);
+      if (collision)
+        throw new LocalizationError(
+          'CONFLICT',
+          `Key collides with existing key ${collision}.`,
+        );
       const created = await tx.localizationKey.create({
         data: {
           key: input.key,
@@ -824,7 +847,7 @@ export class LocalizationRegistryService {
         (translation): TranslationView => ({
           locale: translation.language.code,
           value: translation.value,
-          status: translation.sourceHash === row.sourceHash ? 'FRESH' : 'STALE',
+          status: isTranslationFresh(translation, row) ? 'FRESH' : 'STALE',
           invalid: !validateTranslation(row.sourceUk, translation.value).ok,
           sourceVersion: translation.sourceVersion,
           updatedAt: translation.updatedAt,

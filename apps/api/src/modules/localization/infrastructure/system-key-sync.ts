@@ -25,10 +25,20 @@ import type { AuditWriterService } from '@api/core/audit';
 import { isValidMessageKey, validateSourceMessage } from '@dss/localization';
 import {
   LocalizationError,
+  findKeyPrefixCollision,
   namespaceOf,
   sourceFingerprint,
 } from '../domain/localization.rules';
 import { bumpCatalogVersion } from './catalog-version';
+
+/**
+ * One advisory lock serializes every mutation that can add a key: system sync
+ * and custom key creation. Without it, two writers could each pass the prefix
+ * collision check and then both insert colliding keys.
+ */
+export async function lockKeyRegistry(tx: TransactionClient): Promise<void> {
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('localization.key-registry'))`;
+}
 
 export type SystemSyncResult = {
   created: number;
@@ -57,11 +67,28 @@ export async function syncSystemKeys(
     return { key, source, fingerprint: sourceFingerprint(source) };
   });
 
-  // Serialize concurrent bootstrap/release runs. Released automatically at commit.
-  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('localization.system-keys-sync'))`;
+  // Released automatically at commit.
+  await lockKeyRegistry(tx);
 
   const existing = await tx.localizationKey.findMany();
   const byKey = new Map(existing.map((row) => [row.key, row]));
+  const existingNames = existing.map((row) => row.key);
+  const bundledNames = entries.map((entry) => entry.key);
+  for (const entry of entries) {
+    const bundledCollision = findKeyPrefixCollision(entry.key, bundledNames);
+    if (bundledCollision)
+      throw new LocalizationError(
+        'INVALID_INPUT',
+        `Bundled key ${entry.key} collides with ${bundledCollision}.`,
+      );
+    if (byKey.has(entry.key)) continue;
+    const collision = findKeyPrefixCollision(entry.key, existingNames);
+    if (collision)
+      throw new LocalizationError(
+        'CONFLICT',
+        `Bundled key ${entry.key} collides with existing key ${collision}.`,
+      );
+  }
   const result: SystemSyncResult = {
     created: 0,
     updated: 0,

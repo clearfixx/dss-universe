@@ -1,10 +1,60 @@
 import { DEFAULT_LOCALE } from '@dss/localization';
 import {
   assertPermission,
+  findKeyPrefixCollision,
+  isTranslationFresh,
   LocalizationError,
   namespaceOf,
   sourceFingerprint,
 } from './localization.rules';
+
+describe('translation freshness', () => {
+  const fingerprintA = sourceFingerprint('A');
+  const fingerprintB = sourceFingerprint('B');
+
+  it('is fresh only for the current source revision', () => {
+    expect(
+      isTranslationFresh(
+        { sourceHash: fingerprintA, sourceVersion: 1 },
+        { sourceHash: fingerprintA, sourceVersion: 1 },
+      ),
+    ).toBe(true);
+  });
+
+  it('is stale after A -> B -> A even though the fingerprint returns to A', () => {
+    const translationOnA = { sourceHash: fingerprintA, sourceVersion: 1 };
+    const keyAfterReturn = { sourceHash: fingerprintA, sourceVersion: 3 };
+    expect(isTranslationFresh(translationOnA, keyAfterReturn)).toBe(false);
+  });
+
+  it('is stale when the fingerprint differs', () => {
+    expect(
+      isTranslationFresh(
+        { sourceHash: fingerprintA, sourceVersion: 2 },
+        { sourceHash: fingerprintB, sourceVersion: 2 },
+      ),
+    ).toBe(false);
+  });
+});
+
+describe('key prefix collisions', () => {
+  it('detects a key that is a dotted prefix of an existing key, and the reverse', () => {
+    expect(findKeyPrefixCollision('news.feed', ['news.feed.title'])).toBe(
+      'news.feed.title',
+    );
+    expect(findKeyPrefixCollision('news.feed.title', ['news.feed'])).toBe(
+      'news.feed',
+    );
+  });
+
+  it('does not treat a shared text prefix as a collision', () => {
+    expect(findKeyPrefixCollision('news.feedback', ['news.feed'])).toBeNull();
+  });
+
+  it('ignores the same key name', () => {
+    expect(findKeyPrefixCollision('news.feed', ['news.feed'])).toBeNull();
+  });
+});
 
 const OWNER = {
   id: 'owner',

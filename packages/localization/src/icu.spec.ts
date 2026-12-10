@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { validateSourceMessage, validateTranslation } from "./icu";
+import {
+  MAX_SOURCE_LENGTH,
+  validateSourceMessage,
+  validateTranslation,
+} from "./icu";
 
 function reasonOf(source: string, translation: string): string | null {
   const verdict = validateTranslation(source, translation);
@@ -128,5 +132,20 @@ describe("validateSourceMessage", () => {
 
   it("rejects markup in system messages", () => {
     expect(validateSourceMessage("<b>Hi</b>")).toMatchObject({ ok: false });
+  });
+});
+
+describe("validateSourceMessage bounds", () => {
+  it("rejects blank and whitespace-only sources", () => {
+    expect(validateSourceMessage("")).toMatchObject({ ok: false });
+    expect(validateSourceMessage("   \n\t")).toMatchObject({ ok: false });
+  });
+
+  it("rejects sources longer than the shared limit", () => {
+    const tooLong = "а".repeat(MAX_SOURCE_LENGTH + 1);
+    expect(validateSourceMessage(tooLong)).toMatchObject({ ok: false });
+    expect(validateSourceMessage("а".repeat(MAX_SOURCE_LENGTH))).toEqual({
+      ok: true,
+    });
   });
 });
