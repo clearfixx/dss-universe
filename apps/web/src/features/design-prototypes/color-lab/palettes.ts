@@ -1,5 +1,5 @@
 /**
- * Colour Lab token registry and the three starting palettes.
+ * Colour Lab token registry and the four built-in palettes.
  *
  * Preset A is copied from `[data-dss-design="kanagawa"]` in apps/web/src/app/globals.css (a spec test compares
  * them). Preset B is read from the owner's HTML Preview 03; tokens the HTML has no equivalent for are inherited from A
@@ -25,7 +25,9 @@ export type TokenDef = Readonly<{ id: string; group: TokenGroupId; label: string
 
 export const TOKENS: readonly TokenDef[] = [
   { id: "background", group: "surfaces", label: "Page background", description: "Canvas behind every surface." },
-  { id: "shell-surface", group: "surfaces", label: "App shell", description: "Navbar / Sidebar surface (Kanagawa extension)." },
+  { id: "dss-surface-sidebar", group: "surfaces", label: "Sidebar", description: "Sidebar and rail surface. Independent of Navbar; falls back to App shell." },
+  { id: "dss-surface-navbar", group: "surfaces", label: "Navbar", description: "Top navigation bar surface. Independent of Sidebar; falls back to Card." },
+  { id: "shell-surface", group: "surfaces", label: "App shell (legacy)", description: "Original single shell surface (Kanagawa extension). Production shell still reads it; Sidebar falls back to it." },
   { id: "card", group: "surfaces", label: "Card", description: "In-page content surface (Card, Panel)." },
   { id: "popover", group: "surfaces", label: "Raised / popover", description: "Menus, popovers, dialogs: the highest surface." },
   { id: "secondary", group: "surfaces", label: "Secondary", description: "Secondary buttons and chips." },
@@ -84,12 +86,21 @@ export const HTML_ORIGINAL: PaletteValues = data["html-original"];
 
 export const KANAGAWA_REFINED: PaletteValues = data["kanagawa-refined"];
 
+/**
+ * Preset D: Current Kanagawa with only the four surfaces approved after the interactive design test replaced
+ * (Sidebar < Page < Navbar "Violet Elevation" < Card). The values are the approved hsl() colours converted to hex
+ * (hsl(240 13.73% 10%), hsl(240 12.68% 13.92%), hsl(246 12% 16.5%), hsl(246 10.2% 19.22%)); a spec test checks the
+ * conversion. Every other token is identical to preset A.
+ */
+export const KANAGAWA_VIOLET_ELEVATION: PaletteValues = data["kanagawa-violet-elevation"];
+
 export type Palette = Readonly<{ id: string; name: string; builtin: boolean; values: PaletteValues }>;
 
 export const BUILTIN_PALETTES: readonly Palette[] = [
   { id: "kanagawa-current", name: "A — Current Kanagawa", builtin: true, values: KANAGAWA_CURRENT },
   { id: "html-original", name: "B — HTML Original", builtin: true, values: HTML_ORIGINAL },
   { id: "kanagawa-refined", name: "C — Kanagawa Refined", builtin: true, values: KANAGAWA_REFINED },
+  { id: "kanagawa-violet-elevation", name: "D — Kanagawa Violet Elevation", builtin: true, values: KANAGAWA_VIOLET_ELEVATION },
 ];
 
 /** Inline style that applies a palette to one subtree. Custom properties only: typography is never touched. */

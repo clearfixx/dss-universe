@@ -4,7 +4,8 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { composite, contrastRatio, grade, isHexColor, parseCssRgb, parseHex, toHex } from "./color-math";
-import { BUILTIN_PALETTES, HTML_ORIGINAL, KANAGAWA_CURRENT, KANAGAWA_REFINED, TOKENS, TOKEN_IDS, paletteStyle } from "./palettes";
+import { BUILTIN_PALETTES, HTML_ORIGINAL, KANAGAWA_CURRENT, KANAGAWA_REFINED, KANAGAWA_VIOLET_ELEVATION, TOKENS, TOKEN_IDS, paletteStyle } from "./palettes";
+import { hubFrameCss } from "./hub-frame";
 import { evaluatePairs } from "./pairs";
 import { resolveToken } from "./resolve";
 import { STORAGE_KEY, changedIds, exportCss, exportJson, loadState, parsePaletteJson, saveState } from "./storage";
@@ -121,5 +122,75 @@ describe("storage and import/export", () => {
     expect(loadState(storage).palettes).toEqual([]);
     expect(saveState(undefined, { palettes: [], left: "a", right: "b" })).toBe(false);
     expect(saveState({ setItem: () => { throw new Error("quota"); } }, { palettes: [], left: "a", right: "b" })).toBe(false);
+  });
+});
+
+function hslToRgb(h: number, s: number, l: number): number[] {
+  const sat = s / 100, light = l / 100, c = (1 - Math.abs(2 * light - 1)) * sat, x = c * (1 - Math.abs(((h / 60) % 2) - 1)), m = light - c / 2;
+  const [r, g, b] = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
+  return [r, g, b].map((value) => (value + m) * 255);
+}
+
+describe("preset D — Kanagawa Violet Elevation", () => {
+  const approved = { "dss-surface-sidebar": [240, 13.73, 10], background: [240, 12.68, 13.92], "dss-surface-navbar": [246, 12, 16.5], card: [246, 10.2, 19.22] } as const;
+
+  it("is the fourth built-in preset and leaves A, B and C untouched", () => {
+    expect(BUILTIN_PALETTES.map((palette) => palette.id)).toEqual(["kanagawa-current", "html-original", "kanagawa-refined", "kanagawa-violet-elevation"]);
+    expect(BUILTIN_PALETTES[3]!.name).toBe("D — Kanagawa Violet Elevation");
+    expect(KANAGAWA_CURRENT.background).toBe("#1b1a22");
+    expect(KANAGAWA_CURRENT.card).toBe("#22212b");
+  });
+  it("differs from Current Kanagawa in exactly the four approved surfaces", () => {
+    expect(changedIds(KANAGAWA_VIOLET_ELEVATION, KANAGAWA_CURRENT).sort()).toEqual(["background", "card", "dss-surface-navbar", "dss-surface-sidebar"]);
+  });
+  it("holds the approved hsl values (conversion error under half a colour step)", () => {
+    for (const [id, hsl] of Object.entries(approved)) {
+      const expected = hslToRgb(...(hsl as unknown as [number, number, number]));
+      const actual = resolveToken(KANAGAWA_VIOLET_ELEVATION, id)!;
+      for (const [index, channel] of [actual.r, actual.g, actual.b].entries()) expect(Math.abs(channel - expected[index]!), id + " channel " + index).toBeLessThan(0.5);
+    }
+  });
+  it("orders the surfaces Sidebar < Page < Navbar < Card by luminance", () => {
+    const luminance = (id: string) => { const c = resolveToken(KANAGAWA_VIOLET_ELEVATION, id)!; return 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b; };
+    expect(luminance("dss-surface-sidebar")).toBeLessThan(luminance("background"));
+    expect(luminance("background")).toBeLessThan(luminance("dss-surface-navbar"));
+    expect(luminance("dss-surface-navbar")).toBeLessThan(luminance("card"));
+  });
+  it("controls Navbar and Sidebar independently of each other and of the legacy shell surface", () => {
+    const edited = { ...KANAGAWA_VIOLET_ELEVATION, "dss-surface-navbar": "#101010" };
+    expect(toHex(resolveToken(edited, "dss-surface-sidebar")!)).toBe("#16161d");
+    expect(toHex(resolveToken(edited, "dss-surface-navbar")!)).toBe("#101010");
+    expect(KANAGAWA_VIOLET_ELEVATION["shell-surface"]).toBe(KANAGAWA_CURRENT["shell-surface"]);
+  });
+  it("older presets fall back so that Sidebar follows the legacy shell surface and Navbar follows Card", () => {
+    expect(KANAGAWA_CURRENT["dss-surface-sidebar"]).toBe("var(--shell-surface)");
+    expect(KANAGAWA_CURRENT["dss-surface-navbar"]).toBe("var(--card)");
+    expect(toHex(resolveToken(KANAGAWA_CURRENT, "dss-surface-navbar")!)).toBe(KANAGAWA_CURRENT.card);
+  });
+  it("inspector reports the new surfaces", () => {
+    const ids = evaluatePairs(KANAGAWA_VIOLET_ELEVATION).map((result) => result.pair.id);
+    for (const id of ["t23", "t25", "s7", "s8", "s9", "s10"]) expect(ids).toContain(id);
+  });
+});
+
+describe("rendering fidelity", () => {
+  const read = (path: string) => readFileSync(join(process.cwd(), "src", path), "utf8");
+  it("the Hub draws its surfaces with tokens, never with a derived colour-mix", () => {
+    const source = read("features/design-prototypes/community-hub-hero/prototype.tsx") + read("features/design-prototypes/community-hub-hero/app-shell-context.tsx");
+    expect(source).not.toContain("bg-[color-mix");
+    expect(source).toContain("bg-surface-sidebar");
+    expect(source).toContain("bg-surface-navbar");
+    expect(read("features/design-prototypes/community-hub-hero/prototype.tsx")).toContain("overflow-hidden bg-background");
+  });
+  it("the theme maps the independent shell surfaces with the previous surfaces as fallback", () => {
+    const css = read("app/globals.css");
+    expect(css).toContain("--color-surface-sidebar: var(--dss-surface-sidebar, var(--shell-surface, var(--background)));");
+    expect(css).toContain("--color-surface-navbar: var(--dss-surface-navbar, var(--card));");
+  });
+  it("the frame stylesheet carries every token and out-ranks the design scope", () => {
+    const css = hubFrameCss(KANAGAWA_VIOLET_ELEVATION);
+    expect(css.startsWith("[data-dss-design][data-dss-design]{")).toBe(true);
+    for (const token of TOKENS) expect(css).toContain("--" + token.id + ":");
+    expect(css).toContain("--background:#1f1f28;");
   });
 });
