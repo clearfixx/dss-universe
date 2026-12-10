@@ -15,6 +15,8 @@ test.afterAll(async () => { await api.close(); });
 
 
 test("Design Studio: catalog, viewer, scope, viewport, overlay, scenarios and reset in a real browser", async ({ page, baseURL }) => {
+  // Several routes compile on demand here; each wait allows COLD_ROUTE_MS, so the default 30 s total is too small.
+  test.setTimeout(120_000);
   await page.context().addCookies([{ name: "dss_access_token", value: e2eAccessToken(ADMIN_SUBJECT), url: baseURL! }]);
   const previewPresence: string[] = [];
   page.on("request", (request) => {
@@ -112,6 +114,12 @@ test("Design Studio: menu, tooltip and select overlays live in the preview and h
   await expect(actions).toBeFocused();
 
   // Tooltip: opens on keyboard focus (Escape closes it and keeps focus), and on hover without moving focus.
+  // The tooltip closes on any scroll of an ancestor. If Tab itself had to scroll the trigger into view, that late scroll
+  // event could close the tooltip it had just opened, so scroll first and let the event pass.
+  await tooltipTrigger.evaluate((element) => new Promise<void>((done) => {
+    element.scrollIntoView({ block: "center" });
+    requestAnimationFrame(() => requestAnimationFrame(() => done()));
+  }));
   await frame.getByRole("button", { name: "Open popover" }).focus();
   await page.keyboard.press("Tab");
   await expect(tooltipTrigger).toBeFocused();
