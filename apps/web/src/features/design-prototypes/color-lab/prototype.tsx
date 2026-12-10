@@ -1,8 +1,8 @@
 "use client";
 
 /**
- * DSS Color Lab. Palettes are applied as CSS custom properties on the preview panes only; the lab chrome keeps the
- * current Kanagawa palette. Portalled overlays (outside the pane) follow the pane last interacted with through one
+ * DSS Color Lab. Palettes are applied as CSS custom properties on the preview panes only; the lab chrome uses
+ * Kanagawa Violet Elevation v1.0. Portalled overlays (outside the pane) follow the pane last interacted with through one
  * stylesheet that exists only while this prototype is mounted. Nothing is persisted outside the palette store (storage.ts).
  */
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
@@ -15,7 +15,7 @@ import { cn } from "@/lib/utils";
 
 import type { PrototypeProps } from "../types";
 import { Inspector } from "./inspector";
-import { BUILTIN_PALETTES, KANAGAWA_CURRENT, TOKENS, paletteStyle, type Palette, type PaletteValues } from "./palettes";
+import { BUILTIN_PALETTES, KANAGAWA_VIOLET_ELEVATION, TOKENS, paletteStyle, type Palette, type PaletteValues } from "./palettes";
 import { HubFrame } from "./hub-frame";
 import { Playground, StatesMatrix } from "./playground";
 import { PresetsPanel } from "./presets-panel";
@@ -177,7 +177,7 @@ export default function ColorLab({ scenario }: PrototypeProps) {
   );
 
   return (
-    <div style={paletteStyle(KANAGAWA_CURRENT)} className="flex h-dvh flex-col overflow-hidden bg-background text-foreground [color-scheme:dark] [scrollbar-color:var(--muted)_transparent] [scrollbar-width:thin]" data-testid="color-lab" data-scenario={scenario}>
+    <div style={paletteStyle(KANAGAWA_VIOLET_ELEVATION)} className="flex h-dvh flex-col overflow-hidden bg-background text-foreground [color-scheme:dark] [scrollbar-color:var(--dss-scrollbar,var(--muted))_transparent] [scrollbar-width:thin]" data-testid="color-lab" data-scenario={scenario}>
       <header className="flex shrink-0 flex-wrap items-end gap-3 bg-surface-navbar px-4 py-3">
         <h1 className="mr-2 text-base font-semibold">DSS Color Lab</h1>
         <div className="flex flex-col gap-1"><Label htmlFor="lab-left">{compare ? "Palette A (left)" : "Palette"}</Label>

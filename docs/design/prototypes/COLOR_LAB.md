@@ -16,6 +16,7 @@ The Community Hub in the Live Preview and in Full Preview is the real `community
 - **Full preview**: hides editor and inspector, shows only the Community Hub (both palettes in Compare) at the real width of the window, and requests browser fullscreen. Below 1024 px the three areas become tabs.
 
 ## Palettes
+**Update (v1.0):** preset D is now the final [Kanagawa Violet Elevation v1.0](../KANAGAWA_VIOLET_ELEVATION.md) and equals the Kanagawa scope in `globals.css`; A is kept as the previous Kanagawa. The D row of the surface table below is current; the A row describes the previous palette.
 Four built-in presets. A, B and C are unchanged.
 - **A — Current Kanagawa**: copied from `[data-dss-design="kanagawa"]` in `apps/web/src/app/globals.css`; a unit test compares every token declared there. Derived tokens are kept as references (`--dss-menu-active: var(--muted)` etc.).
 - **B — HTML Original**: read from the owner's HTML Preview 03. Not present in the HTML and inherited from A (not original): destructive, destructive-foreground, destructive-soft, success-soft, warning-soft, info-soft, brand-cyan, dss-choice-outline. Mapping choices from the HTML: popover = menu surface `#2b2936`; secondary = button `#2b2936`; muted = hover tile `#2a2835`; accent = link `#b7a4d8`; selected = `.active` `#343040`; input border = dialog input border `#45404f`; field = `#2b2936`; ring = focus outline `#a18bc9`; shell-surface = sidebar `#201f29`.

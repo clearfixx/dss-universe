@@ -154,7 +154,7 @@ export function DssApplicationShell({
         as="aside"
         id="shell-sidebar"
         className={cn(
-          "fixed inset-y-0 left-0 z-30 hidden flex-col border-r border-[color:var(--shell-divider)] bg-[color:var(--shell-surface)] transition-[width] duration-200 motion-reduce:transition-none lg:flex",
+          "fixed inset-y-0 left-0 z-30 hidden flex-col border-r border-[color:var(--shell-divider)] bg-surface-sidebar transition-[width] duration-200 motion-reduce:transition-none lg:flex",
           sidebarCollapsed ? "w-16" : "w-60",
         )}
       >
@@ -195,7 +195,7 @@ export function DssApplicationShell({
       </DesignScope>
 
       <div className={cn("transition-[padding] duration-200 motion-reduce:transition-none", sidebarCollapsed ? "lg:pl-16" : "lg:pl-60")}>
-        <DesignScope revision="kanagawa" as="header" className="sticky top-0 z-20 flex h-14 items-center gap-1 sm:gap-3 border-b border-[color:var(--shell-divider)] bg-[color:var(--shell-surface)] px-2 sm:px-6">
+        <DesignScope revision="kanagawa" as="header" className="sticky top-0 z-20 flex h-14 items-center gap-1 sm:gap-3 border-b border-[color:var(--shell-divider)] bg-surface-navbar px-2 sm:px-6">
           <Button
             variant="ghost"
             size="icon"
