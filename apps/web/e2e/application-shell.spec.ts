@@ -101,7 +101,8 @@ test("shell chrome opts into kanagawa without changing page content tokens", asy
   const shell = page.locator("[data-shell-variant]");
   const header = shell.locator("header").first();
   await expect(header).toHaveAttribute("data-dss-design", "kanagawa");
-  await expect(header).toHaveCSS("background-color", "rgb(23, 22, 29)");
+  // Violet Elevation v1.0: navbar hsl(246 12% 16.5%), sidebar and drawer hsl(240 13.73% 10%).
+  await expect(header).toHaveCSS("background-color", "rgb(38, 37, 47)");
   await expect(shell.locator("main")).not.toHaveAttribute(
     "data-dss-design",
     "kanagawa",
@@ -113,12 +114,12 @@ test("shell chrome opts into kanagawa without changing page content tokens", asy
   ).toBe(true);
   const sidebar = shell.locator("#shell-sidebar");
   await expect(sidebar).toHaveAttribute("data-dss-design", "kanagawa");
-  await expect(sidebar).toHaveCSS("background-color", "rgb(23, 22, 29)");
+  await expect(sidebar).toHaveCSS("background-color", "rgb(22, 22, 29)");
   await page.setViewportSize({ width: 375, height: 812 });
   await header.getByRole("button", { name: "Відкрити навігацію" }).click();
   const drawer = page.getByRole("dialog", { name: "Навігація DSS Universe" });
   await expect(drawer).toHaveAttribute("data-dss-design", "kanagawa");
-  await expect(drawer).toHaveCSS("background-color", "rgb(23, 22, 29)");
+  await expect(drawer).toHaveCSS("background-color", "rgb(22, 22, 29)");
   await page.keyboard.press("Escape");
   await expect(drawer).not.toBeVisible();
 });

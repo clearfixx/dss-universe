@@ -352,7 +352,7 @@ test("Design Studio: Color Lab edits, compares, inspects and persists palettes i
   await hydrated(page.getByTestId("lab-playground").getByRole("button").last());
 
   // Four independent starting palettes; A is the initial one.
-  await expect(page.getByLabel("Palette", { exact: true }).locator("option")).toHaveText(["A — Current Kanagawa", "B — HTML Original", "C — Kanagawa Refined", "D — Kanagawa Violet Elevation"]);
+  await expect(page.getByLabel("Palette", { exact: true }).locator("option")).toHaveText(["A — Kanagawa before v1.0", "B — HTML Original", "C — Kanagawa Refined", "D — Kanagawa Violet Elevation v1.0"]);
   const pane = page.locator('[data-lab-pane="left"]');
   const paneBg = () => pane.evaluate((element) => getComputedStyle(element).backgroundColor);
   const fontOf = () => pane.evaluate((element) => getComputedStyle(element).fontFamily);

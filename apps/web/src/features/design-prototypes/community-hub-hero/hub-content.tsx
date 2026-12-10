@@ -51,7 +51,7 @@ export function CategoryGrid({ categories, onOpen }: { categories: readonly HubC
               <span className="mt-1 mb-2 block text-[13px] text-muted-foreground wrap-anywhere">{category.description}</span>
               <span className="block text-xs text-link max-md:hidden">{category.subcategories}</span>
             </span>
-            <span className="shrink-0 text-right text-xs text-muted-foreground max-md:whitespace-normal md:whitespace-nowrap max-[419px]:basis-full max-[419px]:text-left">
+            <span className="shrink-0 text-right text-xs text-metadata max-md:whitespace-normal md:whitespace-nowrap max-[419px]:basis-full max-[419px]:text-left">
               <strong className="block text-[13px] font-semibold text-foreground">{category.topics} тем</strong>
               {category.replies} відповідей
               <span className="max-md:hidden"><br />Остання відповідь<br />{category.last}</span>
@@ -71,7 +71,7 @@ export function ItemRow({ item, onOpen, showReplies = true }: { item: ActivityIt
         <span className="block font-medium wrap-anywhere">{item.title}</span>
         <span className="mt-0.5 block text-sm text-muted-foreground wrap-anywhere">{item.author} · {item.when}</span>
       </span>
-      {showReplies && <span className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground tabular-nums"><MessageSquare aria-hidden className="size-3.5" />{item.replies > 99999 ? formatCount(item.replies) : item.replies}</span>}
+      {showReplies && <span className="flex shrink-0 items-center gap-1 text-xs text-metadata tabular-nums"><MessageSquare aria-hidden className="size-3.5" />{item.replies > 99999 ? formatCount(item.replies) : item.replies}</span>}
     </button>
   );
 }
