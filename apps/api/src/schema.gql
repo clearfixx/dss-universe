@@ -3534,6 +3534,7 @@ type Query {
   researchInternalLinks(pageId: ID!): [ResearchInternalLinkEntry!]!
   researchManuals: [ResearchManualEntry!]!
   researchNavigation(language: String!): [ResearchNavigationEntry!]!
+  researchNavigationEntries(language: String!): [ResearchNavigationEntry!]!
   researchOwnDraft(pageId: ID!): ResearchOwnDraft
   researchOwnDrafts(limit: Int! = 50, offset: Int! = 0): [ResearchOwnDraftItem!]!
   researchPage(id: ID!): ResearchPublishedPage

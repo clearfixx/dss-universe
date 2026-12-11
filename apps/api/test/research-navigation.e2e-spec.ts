@@ -106,6 +106,21 @@ describe('Research navigation (e2e)', () => {
       position: 0,
       target: { categoryId: category.id },
     });
+    const visibleCategory = await fixture.prisma.researchCategory.create({
+      data: { name: 'Visible child', slug: `visible-${randomUUID()}` },
+    });
+    const visibleChild = await navigation.create(organizer, {
+      language: 'uk',
+      parentId: root.id,
+      position: 2,
+      target: { categoryId: visibleCategory.id },
+    });
+    const visibleGrandchild = await navigation.create(organizer, {
+      language: 'uk',
+      parentId: visibleChild.id,
+      position: 0,
+      target: { categoryId: category.id },
+    });
     await expect(
       navigation.create(organizer, {
         language: 'uk',
@@ -158,17 +173,49 @@ describe('Research navigation (e2e)', () => {
     };
     expect(body.errors).toBeUndefined();
     const nodes = body.data.researchNavigation;
-    expect(nodes).toEqual(
+    const rootNode = nodes.find((node) => node.id === root.id);
+    expect(rootNode?.targetKind).toBe('CATEGORY');
+    expect(rootNode?.targetId).toBe(category.id);
+    expect(rootNode?.children).toEqual([{ id: visibleChild.id }]);
+    expect(JSON.stringify(nodes)).not.toContain(child.id);
+    expect(JSON.stringify(nodes)).not.toContain(hiddenDescendant.id);
+
+    const flatResponse = await request(app.getHttpServer())
+      .post('/api/graphql')
+      .send({
+        query:
+          'query { researchNavigationEntries(language: "uk") { id parentId position targetKind targetId slug title } }',
+      });
+    const flatBody = flatResponse.body as unknown as {
+      errors?: unknown;
+      data: {
+        researchNavigationEntries: Array<{
+          id: string;
+          parentId: string | null;
+        }>;
+      };
+    };
+    expect(flatBody.errors).toBeUndefined();
+    expect(
+      flatBody.data.researchNavigationEntries.map(({ id, parentId }) => ({
+        id,
+        parentId,
+      })),
+    ).toEqual(
       expect.arrayContaining([
+        { id: root.id, parentId: null },
+        { id: visibleChild.id, parentId: root.id },
         {
-          id: root.id,
-          targetKind: 'CATEGORY',
-          targetId: category.id,
-          children: [],
+          id: visibleGrandchild.id,
+          parentId: visibleChild.id,
         },
       ]),
     );
-    expect(JSON.stringify(nodes)).not.toContain(child.id);
-    expect(JSON.stringify(nodes)).not.toContain(hiddenDescendant.id);
+    expect(
+      JSON.stringify(flatBody.data.researchNavigationEntries),
+    ).not.toContain(child.id);
+    expect(
+      JSON.stringify(flatBody.data.researchNavigationEntries),
+    ).not.toContain(hiddenDescendant.id);
   });
 });

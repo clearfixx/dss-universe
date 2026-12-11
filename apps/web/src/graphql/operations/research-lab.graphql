@@ -113,6 +113,18 @@ query ResearchSitemap($after: ID, $limit: Int!) {
   }
 }
 
+query ResearchNavigationEntries($language: String!) {
+  researchNavigationEntries(language: $language) {
+    id
+    parentId
+    position
+    targetKind
+    targetId
+    slug
+    title
+  }
+}
+
 query ResearchViewerCapabilities {
   researchViewerCapabilities {
     canReview

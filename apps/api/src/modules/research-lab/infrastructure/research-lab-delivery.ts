@@ -219,14 +219,13 @@ export class ResearchLabDelivery
         },
       ];
     });
-    const byId = new Map(
-      visible.map((node) => [
-        node.id,
-        { ...node, children: [] as typeof visible },
-      ]),
+    type NavigationTreeNode = (typeof visible)[number] & {
+      children: NavigationTreeNode[];
+    };
+    const byId = new Map<string, NavigationTreeNode>(
+      visible.map((node) => [node.id, { ...node, children: [] }]),
     );
-    const roots: Array<typeof byId extends Map<string, infer T> ? T : never> =
-      [];
+    const roots: NavigationTreeNode[] = [];
     for (const node of byId.values()) {
       if (!node.parentId) roots.push(node);
       else byId.get(node.parentId)?.children.push(node);

@@ -1,6 +1,7 @@
 import { BookOpen, FilePlus2, Search } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { getLocale } from "next-intl/server";
 
 import { DssApplicationShell } from "@/components/shell/session-application-shell";
 import { Button } from "@/components/ui/button";
@@ -8,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { loadSessionViewer } from "@/features/auth/session-data";
 import {
   loadResearchCatalog,
+  loadResearchNavigation,
   loadResearchSearch,
   RESEARCH_CATALOG_PAGE_SIZE,
   RESEARCH_SEARCH_PAGE_SIZE,
@@ -29,15 +31,84 @@ type Props = {
   }>;
 };
 
+type NavigationEntry = Awaited<
+  ReturnType<typeof loadResearchNavigation>
+>[number];
+type NavigationBranch = {
+  entry: NavigationEntry;
+  children: NavigationBranch[];
+};
+
+function navigationTree(
+  entries: readonly NavigationEntry[],
+): NavigationBranch[] {
+  const byId = new Map(
+    entries.map((entry) => [
+      entry.id,
+      { entry, children: [] as NavigationBranch[] },
+    ]),
+  );
+  const roots: NavigationBranch[] = [];
+  for (const branch of byId.values()) {
+    const parent = branch.entry.parentId
+      ? byId.get(branch.entry.parentId)
+      : null;
+    if (parent) parent.children.push(branch);
+    else roots.push(branch);
+  }
+  return roots;
+}
+
+function navigationHref(entry: NavigationEntry, language: string): string {
+  switch (entry.targetKind) {
+    case "CATEGORY":
+      return `/research?category=${encodeURIComponent(entry.targetId)}`;
+    case "MANUAL":
+      return `#manual-${encodeURIComponent(entry.targetId)}`;
+    case "COLLECTION":
+      return `#collection-${encodeURIComponent(entry.targetId)}`;
+    default:
+      return `/research/${encodeURIComponent(language)}/${encodeURIComponent(entry.slug)}`;
+  }
+}
+
+function NavigationItems({
+  branches,
+  language,
+}: {
+  branches: readonly NavigationBranch[];
+  language: string;
+}) {
+  return (
+    <ul className="space-y-2 border-l border-border pl-4">
+      {branches.map((branch) => (
+        <li key={branch.entry.id}>
+          <Link
+            href={navigationHref(branch.entry, language)}
+            className="text-sm text-link hover:underline"
+          >
+            {branch.entry.title || "Розділ"}
+          </Link>
+          {branch.children.length ? (
+            <NavigationItems branches={branch.children} language={language} />
+          ) : null}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export default async function ResearchCatalogPage({ searchParams }: Props) {
   const { q, page, after, category, tag, technology } = await searchParams;
   const term = q?.trim() ?? "";
   const currentPage = Math.max(1, Number.parseInt(page ?? "1", 10) || 1);
-  const [viewer, result] = await Promise.all([
+  const language = await getLocale();
+  const [viewer, result, navigation] = await Promise.all([
     loadSessionViewer(),
     term
       ? loadResearchSearch(term, currentPage).catch(() => null)
       : loadResearchCatalog(after, category, tag, technology).catch(() => null),
+    term ? [] : loadResearchNavigation(language).catch(() => []),
   ]);
   const search = term
     ? (result as Awaited<ReturnType<typeof loadResearchSearch>>)
@@ -194,6 +265,7 @@ export default async function ResearchCatalogPage({ searchParams }: Props) {
             {catalog.researchManuals.map((manual) => (
               <div
                 key={manual.id}
+                id={`manual-${manual.id}`}
                 className="rounded-xl border border-border bg-card p-5"
               >
                 <h2 className="font-semibold">{manual.title}</h2>
@@ -219,6 +291,7 @@ export default async function ResearchCatalogPage({ searchParams }: Props) {
             {catalog.researchCollections.map((collection) => (
               <div
                 key={collection.id}
+                id={`collection-${collection.id}`}
                 className="rounded-xl border border-border bg-card p-5"
               >
                 <h2 className="font-semibold">{collection.title}</h2>
@@ -242,6 +315,19 @@ export default async function ResearchCatalogPage({ searchParams }: Props) {
               </div>
             ))}
           </section>
+        ) : null}
+
+        {!term && navigation.length ? (
+          <nav
+            aria-label="Навігація Wiki"
+            className="rounded-xl border border-border bg-card p-5"
+          >
+            <h2 className="mb-3 text-xl font-semibold">Навігація Wiki</h2>
+            <NavigationItems
+              branches={navigationTree(navigation)}
+              language={language}
+            />
+          </nav>
         ) : null}
 
         <section
