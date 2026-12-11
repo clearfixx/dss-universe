@@ -246,6 +246,7 @@ query ProfileSettings {
     emailEnabled
     emailCategories
     digestFrequency
+    emailLocale
   }
   viewerTwoFactorStatus {
     enabled
@@ -350,6 +351,7 @@ mutation UpdateViewerNotificationSettings(
     emailEnabled
     emailCategories
     digestFrequency
+    emailLocale
   }
 }
 

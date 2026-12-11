@@ -118,6 +118,10 @@ class ResearchReviewItem {
   @Field(() => ID) id!: string;
   @Field(() => ID) pageId!: string;
   @Field(() => Int) number!: number;
+  @Field() title!: string;
+  @Field(() => ID) authorId!: string;
+  @Field() authorName!: string;
+  @Field() editSummary!: string;
   @Field() createdAt!: Date;
 }
 @ObjectType()
@@ -138,6 +142,7 @@ class ResearchPendingRevision {
   @Field() summary!: string;
   @Field() editSummary!: string;
   @Field() documentJson!: string;
+  @Field(() => ID, { nullable: true }) coverMediaId!: string | null;
 }
 @ObjectType()
 class ResearchOwnDraftItem {
@@ -243,14 +248,20 @@ export class ResearchLabCommandResolver {
   }
 
   @Query(() => [ResearchReviewItem])
-  researchReviewQueue(
+  async researchReviewQueue(
     @AuthUser() actor: AuthenticatedUser,
     @Args('offset', { type: () => Int, defaultValue: 0 }) offset: number,
     @Args('limit', { type: () => Int, defaultValue: 50 }) limit: number,
   ) {
     if (offset < 0 || limit < 1 || limit > 100)
       throw new BadRequestException('Invalid review pagination.');
-    return this.execute(this.workflow.reviewQueue(actor.id, offset, limit));
+    const items = await this.execute(
+      this.workflow.reviewQueue(actor.id, offset, limit),
+    );
+    return items.map((item) => ({
+      ...item,
+      authorName: item.author.displayName || item.author.username,
+    }));
   }
   @Query(() => [ResearchEditorialDecision])
   researchRevisionReviewHistory(

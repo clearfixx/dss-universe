@@ -39,6 +39,9 @@ async function context() {
 function refresh(pageId?: string) {
   revalidatePath("/research");
   revalidatePath("/research/review");
+  revalidatePath("/research/[language]/[slug]", "page");
+  revalidatePath("/research/[language]/[slug]/history", "page");
+  revalidatePath("/research/[language]/[slug]/diff", "page");
   if (pageId) revalidatePath(`/research/drafts/${pageId}`);
 }
 
@@ -196,12 +199,15 @@ export async function createResearchComment(
   targetId: string,
   body: string,
   path: string,
+  parentId?: string,
 ) {
   const normalized = body.trim();
   if (!normalized) throw new Error("Напишіть коментар.");
   const result = await getClient().mutate({
     mutation: CreateResearchCommentDocument,
-    variables: { input: { interactionTargetId: targetId, body: normalized } },
+    variables: {
+      input: { interactionTargetId: targetId, body: normalized, parentId },
+    },
     context: await context(),
   });
   revalidatePath(path);

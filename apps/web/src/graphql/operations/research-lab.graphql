@@ -4,6 +4,9 @@ fragment ResearchPageFields on ResearchPublishedPage {
   language
   slug
   state
+  allowComments
+  allowRating
+  indexable
   generation
   revisionId
   title
@@ -32,8 +35,20 @@ fragment ResearchPageFields on ResearchPublishedPage {
   }
 }
 
-query ResearchCatalog($after: ID, $limit: Int!, $language: String!) {
-  researchSitemap(after: $after, limit: $limit) {
+query ResearchCatalog(
+  $after: ID
+  $categoryId: ID
+  $tagId: ID
+  $technologyId: ID
+  $limit: Int!
+) {
+  researchCatalog(
+    after: $after
+    categoryId: $categoryId
+    tagId: $tagId
+    technologyId: $technologyId
+    limit: $limit
+  ) {
     id
     language
     slug
@@ -47,19 +62,62 @@ query ResearchCatalog($after: ID, $limit: Int!, $language: String!) {
     slug
     parentId
   }
-  researchNavigation(language: $language) {
+  researchTags {
     id
-    targetId
-    targetKind
+    name
+    slug
+  }
+  researchTechnologies {
+    id
+    name
+    slug
+  }
+  researchManuals {
+    id
+    language
+    title
+    description
+    chapters {
+      position
+      page {
+        id
+        slug
+        title
+      }
+    }
+  }
+  researchCollections {
+    id
+    language
+    title
+    description
+    items {
+      position
+      page {
+        id
+        slug
+        title
+      }
+    }
+  }
+}
+
+query ResearchSitemap($after: ID, $limit: Int!) {
+  researchSitemap(after: $after, limit: $limit) {
+    id
+    language
     slug
     title
-    children {
-      id
-      targetId
-      targetKind
-      slug
-      title
-    }
+    description
+    updatedAt
+  }
+}
+
+query ResearchViewerCapabilities {
+  researchViewerCapabilities {
+    canReview
+    canModerate
+    canOrganize
   }
 }
 
@@ -127,11 +185,15 @@ query ResearchOwnDraft($pageId: ID!) {
   }
 }
 
-query ResearchReviewQueue {
-  researchReviewQueue(limit: 50) {
+query ResearchReviewQueue($offset: Int!, $limit: Int!) {
+  researchReviewQueue(offset: $offset, limit: $limit) {
     id
     pageId
     number
+    title
+    authorId
+    authorName
+    editSummary
     createdAt
   }
 }
@@ -145,6 +207,7 @@ query ResearchPendingRevision($pageId: ID!, $revisionId: ID!) {
     summary
     editSummary
     documentJson
+    coverMediaId
   }
   researchRevisionReviewHistory(pageId: $pageId, revisionId: $revisionId) {
     id
@@ -308,15 +371,16 @@ query ResearchPageSubscribed($targetId: ID!) {
   researchTargetSubscribed(targetId: $targetId, targetType: PAGE)
 }
 
-query ResearchInteractions($targetId: ID!) {
+query ResearchInteractions($targetId: ID!, $page: Int!) {
   commentsForTarget(
     interactionTargetId: $targetId
-    pagination: { page: 1, limit: 20 }
+    pagination: { page: $page, limit: 20 }
   ) {
     total
     items {
       id
       authorId
+      authorUsername
       body
       createdAt
       isDeleted
@@ -328,6 +392,26 @@ query ResearchInteractions($targetId: ID!) {
     upvotes
     downvotes
     viewerReaction
+  }
+}
+
+query ResearchReplies($targetId: ID!, $parentId: ID!, $page: Int!) {
+  commentsForTarget(
+    interactionTargetId: $targetId
+    parentId: $parentId
+    pagination: { page: $page, limit: 20 }
+  ) {
+    total
+    totalPages
+    items {
+      id
+      authorId
+      authorUsername
+      body
+      createdAt
+      isDeleted
+      parentId
+    }
   }
 }
 

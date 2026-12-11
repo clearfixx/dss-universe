@@ -188,6 +188,41 @@ export class PrismaPrivateConversations implements PrivateConversationsStore {
     }));
   }
 
+  async get(viewerId: string, conversationId: string) {
+    const state = await this.prisma.privateConversationState.findUnique({
+      where: { conversationId_userId: { conversationId, userId: viewerId } },
+      include: { conversation: true },
+    });
+    if (
+      !state ||
+      state.conversation.lastSequence <= state.deletedThroughSequence
+    )
+      throw new NotFoundException('Conversation not found.');
+    const conversation = state.conversation;
+    const unread = await this.prisma.privateMessage.count({
+      where: {
+        conversationId,
+        sequence: {
+          gt: Math.max(state.lastReadSequence, state.deletedThroughSequence),
+        },
+        senderId: { not: viewerId },
+        purgedAt: null,
+      },
+    });
+    return {
+      id: conversation.id,
+      otherUserId:
+        conversation.participantLowId === viewerId
+          ? conversation.participantHighId
+          : conversation.participantLowId,
+      updatedAt: conversation.updatedAt,
+      lastSequence: conversation.lastSequence,
+      lastReadSequence: state.lastReadSequence,
+      muted: state.muted,
+      unread,
+    };
+  }
+
   async messages(
     viewerId: string,
     conversationId: string,

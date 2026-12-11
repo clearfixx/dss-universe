@@ -1,8 +1,12 @@
 "use client";
 
-import { createEmptyEditorDocument, type EditorDocument } from "@dss/editor";
+import {
+  createEmptyEditorDocument,
+  validateEditorDocument,
+  type EditorDocument,
+} from "@dss/editor";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -20,12 +24,21 @@ import {
 
 type Draft = NonNullable<ResearchOwnDraftQuery["researchOwnDraft"]>;
 
-function parseDocument(value?: string): EditorDocument {
-  if (!value) return createEmptyEditorDocument("WIKI");
+function parseDocument(
+  value: string | undefined,
+  existing: boolean,
+): { document: EditorDocument; invalid: boolean } {
+  if (!existing)
+    return { document: createEmptyEditorDocument("WIKI"), invalid: false };
+  if (!value)
+    return { document: createEmptyEditorDocument("WIKI"), invalid: true };
   try {
-    return JSON.parse(value) as EditorDocument;
+    const parsed: unknown = JSON.parse(value);
+    if (!validateEditorDocument(parsed).valid)
+      throw new Error("Invalid editor document");
+    return { document: parsed as EditorDocument, invalid: false };
   } catch {
-    return createEmptyEditorDocument("WIKI");
+    return { document: createEmptyEditorDocument("WIKI"), invalid: true };
   }
 }
 
@@ -42,17 +55,21 @@ export function ResearchEditor({
   const [tagNames, setTagNames] = useState((draft?.tagNames ?? []).join(", "));
   const [coverMediaId, setCoverMediaId] = useState(draft?.coverMediaId ?? null);
   const [slug, setSlug] = useState(draft?.proposedSlug ?? "");
-  const [document, setDocument] = useState(() =>
-    parseDocument(draft?.documentJson),
+  const [{ document: initialDocument, invalid: invalidDocument }] = useState(
+    () => parseDocument(draft?.documentJson, Boolean(draft)),
   );
+  const [document, setDocument] = useState(initialDocument);
   const [version, setVersion] = useState(draft?.version ?? 0);
   const [editSummary, setEditSummary] = useState("");
   const [dirty, setDirty] = useState(false);
+  const changeVersion = useRef(0);
+  const lastAutosaveVersion = useRef(-1);
   const [uploading, setUploading] = useState(false);
   const [coverUploading, setCoverUploading] = useState(false);
   const coverUploads = useEditorUploads(
     ({ mediaId }) => {
       setCoverMediaId(mediaId);
+      changeVersion.current += 1;
       setDirty(true);
     },
     setCoverUploading,
@@ -62,52 +79,117 @@ export function ResearchEditor({
   const [pending, startTransition] = useTransition();
   const pageId = draft?.pageId;
 
-  const save = () =>
-    startTransition(async () => {
-      try {
-        const common = {
-          title: title.trim(),
-          summary: summary.trim(),
-          tagNames: tagNames
-            .split(",")
-            .map((name) => name.trim())
-            .filter(Boolean),
-          coverMediaId,
-          proposedSlug: slug.trim(),
-          documentJson: JSON.stringify(document),
-        };
-        if (!common.title || !common.proposedSlug)
-          throw new Error("Вкажіть заголовок і адресу статті.");
-        if (uploading || coverUploading)
-          throw new Error("Дочекайтеся завершення завантаження файлів.");
-        if (pageId) {
-          const receipt = await saveResearchDraft({
-            ...common,
-            pageId,
-            expectedVersion: version,
-          });
-          if (!receipt) throw new Error("Чернетку не збережено.");
-          setVersion(receipt.version);
-          setDirty(false);
-          setMessage(`Збережено версію ${receipt.version}.`);
-          router.refresh();
-        } else {
-          const receipt = await createResearchDraft(common);
-          if (!receipt) throw new Error("Чернетку не створено.");
-          router.replace(`/research/drafts/${receipt.pageId}`);
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
+
+  const save = useCallback(
+    () =>
+      startTransition(async () => {
+        try {
+          const savingVersion = changeVersion.current;
+          if (invalidDocument)
+            throw new Error(
+              "Чернетка має пошкоджений формат. Збереження заблоковано, щоб не втратити її вміст.",
+            );
+          const common = {
+            title: title.trim(),
+            summary: summary.trim(),
+            tagNames: tagNames
+              .split(",")
+              .map((name) => name.trim())
+              .filter(Boolean),
+            coverMediaId,
+            proposedSlug: slug.trim(),
+            documentJson: JSON.stringify(document),
+          };
+          if (!common.title || !common.proposedSlug)
+            throw new Error("Вкажіть заголовок і адресу статті.");
+          if (uploading || coverUploading)
+            throw new Error("Дочекайтеся завершення завантаження файлів.");
+          if (pageId) {
+            const receipt = await saveResearchDraft({
+              ...common,
+              pageId,
+              expectedVersion: version,
+            });
+            if (!receipt) throw new Error("Чернетку не збережено.");
+            setVersion(receipt.version);
+            if (savingVersion === changeVersion.current) setDirty(false);
+            setMessage(`Збережено версію ${receipt.version}.`);
+            router.refresh();
+          } else {
+            const receipt = await createResearchDraft(common);
+            if (!receipt) throw new Error("Чернетку не створено.");
+            router.replace(`/research/drafts/${receipt.pageId}`);
+          }
+        } catch (error) {
+          setMessage(
+            error instanceof Error
+              ? error.message
+              : "Не вдалося зберегти чернетку.",
+          );
         }
-      } catch (error) {
-        setMessage(
-          error instanceof Error
-            ? error.message
-            : "Не вдалося зберегти чернетку.",
-        );
-      }
-    });
+      }),
+    [
+      title,
+      summary,
+      tagNames,
+      coverMediaId,
+      slug,
+      document,
+      uploading,
+      coverUploading,
+      pageId,
+      version,
+      invalidDocument,
+      router,
+    ],
+  );
+
+  useEffect(() => {
+    if (
+      !pageId ||
+      !dirty ||
+      pending ||
+      uploading ||
+      coverUploading ||
+      invalidDocument ||
+      !title.trim() ||
+      !slug.trim() ||
+      lastAutosaveVersion.current === changeVersion.current
+    )
+      return;
+    const timer = window.setTimeout(() => {
+      lastAutosaveVersion.current = changeVersion.current;
+      save();
+    }, 2500);
+    return () => window.clearTimeout(timer);
+  }, [
+    pageId,
+    dirty,
+    pending,
+    uploading,
+    coverUploading,
+    invalidDocument,
+    title,
+    slug,
+    save,
+  ]);
 
   const submit = (selfPublish: boolean) =>
     startTransition(async () => {
       try {
+        if (invalidDocument)
+          throw new Error(
+            "Чернетка має пошкоджений формат. Подання заблоковано.",
+          );
         if (!pageId) throw new Error("Спочатку створіть чернетку.");
         if (dirty) throw new Error("Спочатку збережіть останні зміни.");
         if (uploading || coverUploading)
@@ -130,24 +212,27 @@ export function ResearchEditor({
       }
     });
 
-  const changed = () => setDirty(true);
+  const changed = () => {
+    changeVersion.current += 1;
+    setDirty(true);
+  };
   return (
     <div className="mx-auto max-w-5xl space-y-6">
       <header>
-        <p className="text-xs uppercase tracking-[0.2em] text-cyan-300">
+        <p className="text-xs uppercase tracking-[0.2em] text-link">
           Research Lab · редактор
         </p>
         <h1 className="mt-2 text-3xl font-semibold">
           {draft ? "Редагування чернетки" : "Нова стаття"}
         </h1>
-        <p className="mt-2 text-sm text-slate-400">
+        <p className="mt-2 text-sm text-muted-foreground">
           Правки зберігаються за версією. Після подання текст розглядає
           Guardian.
         </p>
       </header>
       <section
         aria-label="Стаття"
-        className="space-y-5 rounded-2xl border border-white/10 bg-slate-950/60 p-5 sm:p-7"
+        className="space-y-5 rounded-2xl border border-border bg-card p-5 sm:p-7"
       >
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="space-y-2 text-sm">
@@ -229,19 +314,37 @@ export function ResearchEditor({
             onDismiss={coverUploads.remove}
           />
         </div>
-        <DssEditor
-          profile="WIKI"
-          permissions={["MEDIA_UPLOAD", "CONTENT_GATE_CONFIGURE"]}
-          initialDocument={document}
-          onDocumentChange={(next) => {
-            setDocument(next);
-            changed();
-          }}
-          onUploadingChange={setUploading}
-          ariaLabel="Редактор Research Lab"
-        />
+        {invalidDocument ? (
+          <div
+            role="alert"
+            className="space-y-3 rounded-xl border border-destructive/40 p-4 text-destructive"
+          >
+            <p>
+              Не вдалося прочитати збережений документ. Редагування й збереження
+              заблоковано. Скопіюйте початкові дані для відновлення.
+            </p>
+            <Textarea
+              readOnly
+              value={draft?.documentJson ?? ""}
+              rows={8}
+              aria-label="Початкові дані пошкодженої чернетки"
+            />
+          </div>
+        ) : (
+          <DssEditor
+            profile="WIKI"
+            permissions={["MEDIA_UPLOAD", "CONTENT_GATE_CONFIGURE"]}
+            initialDocument={document}
+            onDocumentChange={(next) => {
+              setDocument(next);
+              changed();
+            }}
+            onUploadingChange={setUploading}
+            ariaLabel="Редактор Research Lab"
+          />
+        )}
       </section>
-      <div className="space-y-4 rounded-2xl border border-white/10 p-5">
+      <div className="space-y-4 rounded-2xl border border-border p-5">
         {draft ? (
           <label className="block space-y-2 text-sm">
             Підсумок змін
@@ -255,14 +358,20 @@ export function ResearchEditor({
         <div className="flex flex-wrap gap-3">
           <Button
             onClick={save}
-            disabled={pending || uploading || coverUploading}
+            disabled={pending || uploading || coverUploading || invalidDocument}
           >
             {pending ? "Зачекайте…" : "Зберегти чернетку"}
           </Button>
           {draft ? (
             <Button
               onClick={() => submit(false)}
-              disabled={pending || uploading || coverUploading || dirty}
+              disabled={
+                pending ||
+                uploading ||
+                coverUploading ||
+                dirty ||
+                invalidDocument
+              }
               variant="outline"
             >
               Надіслати на перевірку
@@ -271,14 +380,20 @@ export function ResearchEditor({
           {draft && canSelfPublish ? (
             <Button
               onClick={() => submit(true)}
-              disabled={pending || uploading || coverUploading || dirty}
+              disabled={
+                pending ||
+                uploading ||
+                coverUploading ||
+                dirty ||
+                invalidDocument
+              }
               variant="outline"
             >
               Опублікувати власну правку
             </Button>
           ) : null}
         </div>
-        <p className="text-sm text-slate-400" role="status">
+        <p className="text-sm text-muted-foreground" role="status">
           {message ??
             (dirty
               ? "Є незбережені зміни."

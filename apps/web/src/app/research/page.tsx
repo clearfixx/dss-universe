@@ -9,6 +9,8 @@ import { loadSessionViewer } from "@/features/auth/session-data";
 import {
   loadResearchCatalog,
   loadResearchSearch,
+  RESEARCH_CATALOG_PAGE_SIZE,
+  RESEARCH_SEARCH_PAGE_SIZE,
 } from "@/features/research/research-data";
 
 export const metadata: Metadata = {
@@ -17,18 +19,25 @@ export const metadata: Metadata = {
 };
 
 type Props = {
-  searchParams: Promise<{ q?: string; page?: string; after?: string }>;
+  searchParams: Promise<{
+    q?: string;
+    page?: string;
+    after?: string;
+    category?: string;
+    tag?: string;
+    technology?: string;
+  }>;
 };
 
 export default async function ResearchCatalogPage({ searchParams }: Props) {
-  const { q, page, after } = await searchParams;
+  const { q, page, after, category, tag, technology } = await searchParams;
   const term = q?.trim() ?? "";
   const currentPage = Math.max(1, Number.parseInt(page ?? "1", 10) || 1);
   const [viewer, result] = await Promise.all([
     loadSessionViewer(),
     term
       ? loadResearchSearch(term, currentPage).catch(() => null)
-      : loadResearchCatalog(after).catch(() => null),
+      : loadResearchCatalog(after, category, tag, technology).catch(() => null),
   ]);
   const search = term
     ? (result as Awaited<ReturnType<typeof loadResearchSearch>>)
@@ -36,8 +45,22 @@ export default async function ResearchCatalogPage({ searchParams }: Props) {
   const catalog = !term
     ? (result as Awaited<ReturnType<typeof loadResearchCatalog>>)
     : null;
-  const items = term ? (search?.items ?? []) : (catalog?.researchSitemap ?? []);
-  const nextAfter = catalog?.researchSitemap.at(-1)?.id;
+  const items = term ? (search?.items ?? []) : (catalog?.researchCatalog ?? []);
+  const nextAfter = catalog?.researchCatalog.at(-1)?.id;
+  const nextFilters = new URLSearchParams();
+  if (category) nextFilters.set("category", category);
+  if (tag) nextFilters.set("tag", tag);
+  if (technology) nextFilters.set("technology", technology);
+  if (nextAfter) nextFilters.set("after", nextAfter);
+  const facetHref = (name: "category" | "tag" | "technology", id?: string) => {
+    const filters = new URLSearchParams();
+    if (category) filters.set("category", category);
+    if (tag) filters.set("tag", tag);
+    if (technology) filters.set("technology", technology);
+    if (id) filters.set(name, id);
+    else filters.delete(name);
+    return `/research${filters.size ? `?${filters.toString()}` : ""}`;
+  };
 
   return (
     <DssApplicationShell
@@ -94,13 +117,129 @@ export default async function ResearchCatalogPage({ searchParams }: Props) {
 
         {!term && catalog?.researchCategories.length ? (
           <section aria-label="Категорії" className="flex flex-wrap gap-2">
-            {catalog.researchCategories.map((category) => (
-              <span
-                key={category.id}
-                className="rounded-full border border-white/10 px-3 py-1 text-sm text-slate-300"
+            <Link
+              href={facetHref("category")}
+              aria-current={!category ? "page" : undefined}
+              className="rounded-full border border-border px-3 py-1 text-sm text-link hover:bg-secondary"
+            >
+              Усі
+            </Link>
+            {catalog.researchCategories.map((entry) => (
+              <Link
+                key={entry.id}
+                href={facetHref("category", entry.id)}
+                aria-current={category === entry.id ? "page" : undefined}
+                className="rounded-full border border-border px-3 py-1 text-sm text-link hover:bg-secondary"
               >
-                {category.name}
-              </span>
+                {entry.name}
+              </Link>
+            ))}
+          </section>
+        ) : null}
+
+        {!term && catalog?.researchTags.length ? (
+          <section aria-label="Теги" className="flex flex-wrap gap-2">
+            <h2 className="w-full text-sm font-semibold">Теги</h2>
+            <Link
+              href={facetHref("tag")}
+              aria-current={!tag ? "page" : undefined}
+              className="rounded-full border border-border px-3 py-1 text-sm text-link hover:bg-secondary"
+            >
+              Усі
+            </Link>
+            {catalog.researchTags.map((entry) => (
+              <Link
+                key={entry.id}
+                href={facetHref("tag", entry.id)}
+                aria-current={tag === entry.id ? "page" : undefined}
+                className="rounded-full border border-border px-3 py-1 text-sm text-link hover:bg-secondary"
+              >
+                #{entry.name}
+              </Link>
+            ))}
+          </section>
+        ) : null}
+
+        {!term && catalog?.researchTechnologies.length ? (
+          <section aria-label="Технології" className="flex flex-wrap gap-2">
+            <h2 className="w-full text-sm font-semibold">Технології</h2>
+            <Link
+              href={facetHref("technology")}
+              aria-current={!technology ? "page" : undefined}
+              className="rounded-full border border-border px-3 py-1 text-sm text-link hover:bg-secondary"
+            >
+              Усі
+            </Link>
+            {catalog.researchTechnologies.map((entry) => (
+              <Link
+                key={entry.id}
+                href={facetHref("technology", entry.id)}
+                aria-current={technology === entry.id ? "page" : undefined}
+                className="rounded-full border border-border px-3 py-1 text-sm text-link hover:bg-secondary"
+              >
+                {entry.name}
+              </Link>
+            ))}
+          </section>
+        ) : null}
+
+        {!term &&
+        catalog &&
+        (catalog.researchManuals.length ||
+          catalog.researchCollections.length) ? (
+          <section
+            aria-label="Структура Wiki"
+            className="grid gap-4 md:grid-cols-2"
+          >
+            {catalog.researchManuals.map((manual) => (
+              <div
+                key={manual.id}
+                className="rounded-xl border border-border bg-card p-5"
+              >
+                <h2 className="font-semibold">{manual.title}</h2>
+                {manual.description ? (
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    {manual.description}
+                  </p>
+                ) : null}
+                <ol className="mt-3 space-y-2">
+                  {manual.chapters.map((chapter) => (
+                    <li key={chapter.page.id}>
+                      <Link
+                        className="text-sm text-link hover:underline"
+                        href={`/research/${encodeURIComponent(manual.language)}/${encodeURIComponent(chapter.page.slug)}`}
+                      >
+                        {chapter.page.title || "Сторінка"}
+                      </Link>
+                    </li>
+                  ))}
+                </ol>
+              </div>
+            ))}
+            {catalog.researchCollections.map((collection) => (
+              <div
+                key={collection.id}
+                className="rounded-xl border border-border bg-card p-5"
+              >
+                <h2 className="font-semibold">{collection.title}</h2>
+                {collection.description ? (
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    {collection.description}
+                  </p>
+                ) : null}
+                <ul className="mt-3 space-y-2">
+                  {collection.items.map((item) => (
+                    <li key={item.page.id}>
+                      <Link
+                        className="text-sm text-link hover:underline"
+                        href={`/research/${encodeURIComponent(collection.language)}/${encodeURIComponent(item.page.slug)}`}
+                      >
+                        {item.page.title || "Сторінка"}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             ))}
           </section>
         ) : null}
@@ -151,7 +290,9 @@ export default async function ResearchCatalogPage({ searchParams }: Props) {
                 : "Опублікованих статей поки немає."}
             </p>
           )}
-          {term && search && currentPage * 20 < search.total ? (
+          {term &&
+          search &&
+          currentPage * RESEARCH_SEARCH_PAGE_SIZE < search.total ? (
             <Link
               href={`/research?q=${encodeURIComponent(term)}&page=${currentPage + 1}`}
               className="mt-5 inline-block text-cyan-300 hover:underline"
@@ -159,9 +300,9 @@ export default async function ResearchCatalogPage({ searchParams }: Props) {
               Наступна сторінка
             </Link>
           ) : null}
-          {!term && items.length === 50 && nextAfter ? (
+          {!term && items.length === RESEARCH_CATALOG_PAGE_SIZE && nextAfter ? (
             <Link
-              href={`/research?after=${encodeURIComponent(nextAfter)}`}
+              href={`/research?${nextFilters.toString()}`}
               className="mt-5 inline-block text-cyan-300 hover:underline"
             >
               Далі

@@ -397,6 +397,10 @@ export class ResearchLabDelivery
         language: true,
         slug: true,
         state: true,
+        allowComments: true,
+        allowRating: true,
+        allowIndexing: true,
+        visibility: true,
         publicationGeneration: true,
         primaryCategory: {
           select: {
@@ -469,6 +473,12 @@ export class ResearchLabDelivery
       language: page.language,
       slug: page.slug,
       state: page.state,
+      allowComments: page.allowComments,
+      allowRating: page.allowRating,
+      indexable:
+        page.state === 'ACTIVE' &&
+        page.visibility === 'PUBLIC' &&
+        page.allowIndexing,
       generation: page.publicationGeneration,
       revisionId: revision.id,
       title: revision.title,
@@ -549,6 +559,62 @@ export class ResearchLabDelivery
         return entries;
       },
       { isolationLevel: 'RepeatableRead' },
+    );
+  }
+
+  async catalog(
+    viewerId: string | null,
+    after: string | undefined,
+    limit: number,
+    categoryId?: string,
+    tagId?: string,
+    technologyId?: string,
+  ) {
+    const scope = await this.scope(viewerId);
+    const pages = await this.prisma.researchPage.findMany({
+      where: {
+        AND: [
+          scope.where,
+          {
+            state: 'ACTIVE',
+            lastPublishedAt: { not: null },
+            id: after ? { gt: after } : undefined,
+            ...(categoryId
+              ? {
+                  OR: [
+                    { primaryCategoryId: categoryId },
+                    { categories: { some: { categoryId } } },
+                  ],
+                }
+              : {}),
+            tags: tagId ? { some: { tagId } } : undefined,
+            technologies: technologyId ? { some: { technologyId } } : undefined,
+          },
+        ],
+      },
+      orderBy: { id: 'asc' },
+      take: limit,
+      select: {
+        id: true,
+        language: true,
+        slug: true,
+        lastPublishedAt: true,
+        publishedRevision: { select: { title: true, summary: true } },
+      },
+    });
+    return pages.flatMap((page) =>
+      page.publishedRevision && page.lastPublishedAt
+        ? [
+            {
+              id: page.id,
+              language: page.language,
+              slug: page.slug,
+              title: page.publishedRevision.title,
+              description: page.publishedRevision.summary,
+              updatedAt: page.lastPublishedAt,
+            },
+          ]
+        : [],
     );
   }
   async related(viewerId: string | null, pageId: string, limit: number) {

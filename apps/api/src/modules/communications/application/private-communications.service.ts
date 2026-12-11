@@ -130,6 +130,11 @@ export class PrivateCommunicationsService {
     };
   }
 
+  get(viewerId: string, conversationId: string) {
+    requireId(conversationId);
+    return this.store.get(viewerId, conversationId);
+  }
+
   async messages(
     viewerId: string,
     conversationId: string,
