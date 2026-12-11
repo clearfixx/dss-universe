@@ -264,10 +264,23 @@ export class ResearchLabReadResolver {
     @Args('after', { type: () => ID, nullable: true })
     after: string | undefined,
     @Args('limit', { type: () => Int, defaultValue: 50 }) limit: number,
+    @Args('categoryId', { type: () => ID, nullable: true })
+    categoryId: string | undefined,
+    @Args('tagId', { type: () => ID, nullable: true })
+    tagId: string | undefined,
+    @Args('technologyId', { type: () => ID, nullable: true })
+    technologyId: string | undefined,
   ) {
     if (limit < 1 || limit > 100)
       throw new BadRequestException('Invalid catalog page size.');
-    return this.delivery.catalog(ctx.req.user?.id ?? null, after, limit);
+    return this.delivery.catalog(
+      ctx.req.user?.id ?? null,
+      after,
+      limit,
+      categoryId,
+      tagId,
+      technologyId,
+    );
   }
   @Query(() => [ResearchRelatedPage])
   researchRelatedPages(

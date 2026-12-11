@@ -35,8 +35,20 @@ fragment ResearchPageFields on ResearchPublishedPage {
   }
 }
 
-query ResearchCatalog($after: ID, $limit: Int!) {
-  researchCatalog(after: $after, limit: $limit) {
+query ResearchCatalog(
+  $after: ID
+  $categoryId: ID
+  $tagId: ID
+  $technologyId: ID
+  $limit: Int!
+) {
+  researchCatalog(
+    after: $after
+    categoryId: $categoryId
+    tagId: $tagId
+    technologyId: $technologyId
+    limit: $limit
+  ) {
     id
     language
     slug
@@ -49,6 +61,44 @@ query ResearchCatalog($after: ID, $limit: Int!) {
     name
     slug
     parentId
+  }
+  researchTags {
+    id
+    name
+    slug
+  }
+  researchTechnologies {
+    id
+    name
+    slug
+  }
+  researchManuals {
+    id
+    language
+    title
+    description
+    chapters {
+      position
+      page {
+        id
+        slug
+        title
+      }
+    }
+  }
+  researchCollections {
+    id
+    language
+    title
+    description
+    items {
+      position
+      page {
+        id
+        slug
+        title
+      }
+    }
   }
 }
 

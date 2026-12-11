@@ -566,14 +566,31 @@ export class ResearchLabDelivery
     viewerId: string | null,
     after: string | undefined,
     limit: number,
+    categoryId?: string,
+    tagId?: string,
+    technologyId?: string,
   ) {
     const scope = await this.scope(viewerId);
     const pages = await this.prisma.researchPage.findMany({
       where: {
-        ...scope.where,
-        state: 'ACTIVE',
-        lastPublishedAt: { not: null },
-        id: after ? { gt: after } : undefined,
+        AND: [
+          scope.where,
+          {
+            state: 'ACTIVE',
+            lastPublishedAt: { not: null },
+            id: after ? { gt: after } : undefined,
+            ...(categoryId
+              ? {
+                  OR: [
+                    { primaryCategoryId: categoryId },
+                    { categories: { some: { categoryId } } },
+                  ],
+                }
+              : {}),
+            tags: tagId ? { some: { tagId } } : undefined,
+            technologies: technologyId ? { some: { technologyId } } : undefined,
+          },
+        ],
       },
       orderBy: { id: 'asc' },
       take: limit,

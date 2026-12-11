@@ -2098,6 +2098,54 @@ describe('Research Lab public delivery (GraphQL)', () => {
     expect(ownRows(catalogData.researchSitemap)).toEqual(
       visible.filter((id) => id !== rows[1].id).map((id) => ({ id })),
     );
+    const categories = await request(app.getHttpServer())
+      .post('/api/graphql')
+      .send({
+        query:
+          'query($categoryId:ID!,$missingId:ID!){matching:researchCatalog(categoryId:$categoryId,limit:100){id} missing:researchCatalog(categoryId:$missingId,limit:100){id}}',
+        variables: { categoryId: category.id, missingId: randomUUID() },
+      })
+      .expect(200);
+    expect(payload(categories).errors).toBeUndefined();
+    expect(payload(categories).data.matching).toEqual(
+      visible.map((id) => ({ id })),
+    );
+    expect(payload(categories).data.missing).toEqual([]);
+    const facetTag = await db.researchTag.create({
+      data: { slug: 'cursor-' + author, name: 'Cursor' },
+    });
+    const facetTechnology = await db.researchTechnology.create({
+      data: { slug: 'cursor-' + author, name: 'Cursor' },
+    });
+    await db.researchPageTag.createMany({
+      data: [rows[0], rows[1]].map((row) => ({
+        pageId: row.id,
+        tagId: facetTag.id,
+      })),
+    });
+    await db.researchPageTechnology.createMany({
+      data: [rows[0], rows[1]].map((row) => ({
+        pageId: row.id,
+        technologyId: facetTechnology.id,
+      })),
+    });
+    const facets = await request(app.getHttpServer())
+      .post('/api/graphql')
+      .send({
+        query:
+          'query($tagId:ID!,$technologyId:ID!,$missingId:ID!){tagged:researchCatalog(tagId:$tagId,limit:100){id} technology:researchCatalog(technologyId:$technologyId,limit:100){id} combined:researchCatalog(tagId:$tagId,technologyId:$technologyId,limit:100){id} missing:researchCatalog(tagId:$missingId,limit:100){id}}',
+        variables: {
+          tagId: facetTag.id,
+          technologyId: facetTechnology.id,
+          missingId: randomUUID(),
+        },
+      })
+      .expect(200);
+    expect(payload(facets).errors).toBeUndefined();
+    for (const key of ['tagged', 'technology', 'combined']) {
+      expect(payload(facets).data[key]).toEqual([{ id: rows[1].id }]);
+    }
+    expect(payload(facets).data.missing).toEqual([]);
     const noindexSearch = await request(app.getHttpServer())
       .post('/api/graphql')
       .send({
