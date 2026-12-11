@@ -74,6 +74,7 @@ import { HealthModule } from '@api/health';
 import { AppController } from './app.controller';
 import { StaticPagesIntegrationModule } from './composition/static-pages/static-pages-integration.module';
 import { StaticPagesModule } from './modules/static-pages';
+import { LocalizationModule } from './modules/localization/localization.module';
 import { ModerationBansIntegrationModule } from './composition/moderation-bans/moderation-bans-integration.module';
 import { IdentityCompositionModule } from './composition/identity/identity-composition.module';
 import { UsersProfileIntegrationModule } from './composition/users-profiles/users-profile-integration.module';
@@ -139,6 +140,7 @@ import { CommunicationsModule } from './modules/communications/communications.mo
     ModerationBansIntegrationModule,
     StaticPagesIntegrationModule,
     StaticPagesModule,
+    LocalizationModule,
     UsersProfileIntegrationModule,
     AccessGroupIntegrationModule,
     AdminUserAccountsModule,

@@ -551,15 +551,22 @@ test("Design Studio: Color Lab edits Navbar and Sidebar independently", async ({
   await expect(page.getByLabel("Page background value", { exact: true })).toHaveValue("#1f1f28");
   await page.getByLabel("Navbar value", { exact: true }).fill("#303050");
   await page.getByLabel("Navbar value", { exact: true }).blur();
-  await page.getByRole("button", { name: "Full preview" }).click();
+  const fullPreview = page.getByRole("button", { name: "Full preview" });
+  await hydrated(fullPreview);
+  await fullPreview.click();
   const hub = page.frameLocator(FRAME);
   await expect(hub.getByTestId("hub-sidebar")).toBeVisible({ timeout: COLD_ROUTE_MS });
   await expect.poll(() => colourOf(hub.locator("header").first())).toBe("rgb(48, 48, 80)");
   expect(await colourOf(hub.getByTestId("hub-sidebar")), "Sidebar is untouched by a Navbar edit").toBe("rgb(22, 22, 29)");
-  await page.getByRole("button", { name: "Exit preview mode" }).click();
+  const exitPreview = page.getByRole("button", { name: "Exit preview mode" });
+  await hydrated(exitPreview);
+  await exitPreview.click();
+  // Wait for the mode to actually end before editing again; a click on a button that is still in preview is lost.
+  await expect(page.getByRole("button", { name: "Full preview" })).toHaveAttribute("aria-pressed", "false", { timeout: COLD_ROUTE_MS });
   await page.getByLabel("Sidebar value", { exact: true }).fill("#050510");
   await page.getByLabel("Sidebar value", { exact: true }).blur();
-  await page.getByRole("button", { name: "Full preview" }).click();
+  await hydrated(fullPreview);
+  await fullPreview.click();
   await expect.poll(() => colourOf(page.frameLocator(FRAME).getByTestId("hub-sidebar"))).toBe("rgb(5, 5, 16)");
   expect(await colourOf(page.frameLocator(FRAME).locator("header").first()), "Navbar is untouched by a Sidebar edit").toBe("rgb(48, 48, 80)");
 });

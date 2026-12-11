@@ -3940,3 +3940,108 @@ model CommunityEvent {
   @@index([startsAt])
   @@map("community_events")
 }
+
+enum LocalizationKeyOrigin {
+  SYSTEM
+  CUSTOM
+}
+
+/// Registry of interface languages. `uk` always exists, is active and primary;
+/// the database enforces these invariants (see the migration).
+model LocalizationLanguage {
+  id             String   @id @default(uuid())
+  /// Canonical code (`uk`, `en-US`), News-compatible subset.
+  code           String   @unique
+  /// Lower-cased code: uniqueness does not depend on case.
+  normalizedCode String   @unique
+  name           String
+  isActive       Boolean  @default(false)
+  isPrimary      Boolean  @default(false)
+  createdById    String?
+  updatedById    String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  translations LocalizationTranslation[]
+
+  @@map("localization_languages")
+}
+
+/// Interface message key. System keys mirror the bundled Ukrainian catalog;
+/// custom keys are created in Command Deck.
+model LocalizationKey {
+  id               String                @id @default(uuid())
+  key              String                @unique
+  namespace        String
+  origin           LocalizationKeyOrigin
+  /// Ukrainian source text (system or edited).
+  sourceUk         String
+  /// Fingerprint of `sourceUk`; translations store the value they were checked against.
+  sourceHash       String
+  /// Increments on every change of `sourceUk`.
+  sourceVersion    Int                   @default(1)
+  context          String?
+  /// Fingerprint of the bundled text last applied by synchronization (system keys).
+  systemSourceHash String?
+  /// Set when a system key is no longer in the bundled catalog. Never deleted automatically.
+  retiredAt        DateTime?
+  createdById      String?
+  updatedById      String?
+  createdAt        DateTime              @default(now())
+  updatedAt        DateTime              @updatedAt
+
+  translations LocalizationTranslation[]
+
+  @@index([namespace])
+  @@index([origin, retiredAt])
+  @@map("localization_keys")
+}
+
+model LocalizationTranslation {
+  id            String   @id @default(uuid())
+  keyId         String
+  languageId    String
+  value         String
+  /// Fingerprint of the source text the value was validated against.
+  sourceHash    String
+  sourceVersion Int
+  updatedById   String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  key      LocalizationKey      @relation(fields: [keyId], references: [id], onDelete: Cascade)
+  language LocalizationLanguage @relation(fields: [languageId], references: [id], onDelete: Restrict)
+
+  @@unique([keyId, languageId])
+  @@index([languageId])
+  @@map("localization_translations")
+}
+
+/// Singleton that versions the published catalog. Every change visible to the
+/// public catalog increments `version` in the same transaction.
+model LocalizationCatalogState {
+  id        Int      @id @default(1)
+  version   Int      @default(1)
+  updatedAt DateTime @updatedAt
+
+  @@map("localization_catalog_state")
+}
+
+/// Append-only history of interface translation values. Codes are stored as
+/// plain strings so history survives deletion of the key or language.
+model LocalizationTranslationHistory {
+  id            String   @id @default(uuid())
+  keyCode       String
+  languageCode  String
+  /// CREATED | UPDATED | REMOVED | KEY_REMOVED
+  action        String
+  previousValue String?
+  newValue      String?
+  sourceVersion Int
+  actorId       String
+  auditRecordId String?
+  createdAt     DateTime @default(now())
+
+  @@index([keyCode, languageCode, createdAt])
+  @@map("localization_translation_history")
+}

@@ -26,14 +26,19 @@ import "server-only";
 import { cookies } from "next/headers";
 import { getRequestConfig } from "next-intl/server";
 
-import { buildCatalog, type FlatMessages } from "./catalog";
+import {
+  buildCatalog,
+  DEFAULT_LOCALE,
+  LOCALE_COOKIE,
+  resolveLocale,
+  SYSTEM_MESSAGES_UK,
+  type FlatMessages,
+} from "@dss/localization";
 import { loadActiveLocales, loadPublishedMessages } from "./catalog-source";
-import fallbackMessages from "./messages/uk.json";
-import { DEFAULT_LOCALE, LOCALE_COOKIE, resolveLocale } from "./locales";
 
 export const DISPLAY_TIME_ZONE = "UTC";
 
-const FALLBACK: FlatMessages = fallbackMessages;
+const FALLBACK: FlatMessages = SYSTEM_MESSAGES_UK;
 
 async function readPublished(locale: string): Promise<unknown> {
   try {

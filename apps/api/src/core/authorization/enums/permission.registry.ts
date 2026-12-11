@@ -205,6 +205,28 @@ export const PERMISSIONS = {
     label: 'Manage static pages',
     description: 'Allows creating, editing and publishing static pages.',
   },
+  LocalizationLanguagesManage: {
+    key: 'localization.languages.manage',
+    label: 'Manage interface languages',
+    description: 'Allows adding interface languages and changing their status.',
+  },
+  LocalizationKeysManage: {
+    key: 'localization.keys.manage',
+    label: 'Manage localization keys',
+    description:
+      'Allows reading and changing localization keys and running system key synchronization.',
+  },
+  LocalizationHistoryRead: {
+    key: 'localization.history.read',
+    label: 'Read translation history',
+    description:
+      'Allows reading previous and new values of interface translations.',
+  },
+  LocalizationTranslationsManage: {
+    key: 'localization.translations.manage',
+    label: 'Manage translations',
+    description: 'Allows saving and removing interface translations.',
+  },
   ModerationBansManage: {
     key: 'moderation.bans.manage',
     label: 'Manage permanent bans',

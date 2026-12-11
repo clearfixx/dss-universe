@@ -45,7 +45,10 @@ type ArgumentKind =
   | "plural"
   | "selectordinal";
 
-const MAX_TRANSLATION_LENGTH = 2000;
+export const MAX_TRANSLATION_LENGTH = 2000;
+
+/** Upper bound for a Ukrainian source message, shared by every layer. */
+export const MAX_SOURCE_LENGTH = 2000;
 
 const PARSE_OPTIONS = {
   ignoreTag: false,
@@ -112,6 +115,12 @@ function analyze(text: string): {
 
 /** Checks that a source (system) message is valid ICU without markup. */
 export function validateSourceMessage(source: string): ValidationResult {
+  if (source.trim().length === 0) {
+    return { ok: false, reason: "source must not be blank" };
+  }
+  if (source.length > MAX_SOURCE_LENGTH) {
+    return { ok: false, reason: "source is too long" };
+  }
   try {
     const { problems } = analyze(source);
     return problems.length === 0

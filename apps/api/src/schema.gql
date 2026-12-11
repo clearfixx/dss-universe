@@ -178,6 +178,90 @@ type AdminAuditRecord {
   reason: String
 }
 
+type AdminLocalizationCoverage {
+  fresh: Int!
+  missing: Int!
+  stale: Int!
+  totalKeys: Int!
+}
+
+"""Read-only consequences of deleting a language."""
+type AdminLocalizationDeletionPreview {
+  blockers: [String!]!
+  canDelete: Boolean!
+  code: String!
+  dependencies: [AdminLocalizationDependency!]!
+  isActive: Boolean!
+  isPrimary: Boolean!
+  name: String!
+  translationCount: Int!
+}
+
+type AdminLocalizationDependency {
+  category: String!
+  count: Int!
+  model: String!
+}
+
+"""Restricted history of one translation value."""
+type AdminLocalizationHistoryEntry {
+  action: String!
+  actorId: String!
+  auditRecordId: String
+  createdAt: DateTime!
+  id: ID!
+  keyCode: String!
+  languageCode: String!
+  newValue: String
+  previousValue: String
+  sourceVersion: Int!
+}
+
+type AdminLocalizationKey {
+  context: String
+  id: ID!
+  key: String!
+  namespace: String!
+  origin: String!
+  retiredAt: DateTime
+  selectedStatus: String
+  sourceUk: String!
+  sourceVersion: Int!
+  translations: [AdminLocalizationTranslation!]!
+  updatedAt: DateTime!
+}
+
+type AdminLocalizationKeyDeletion {
+  translationsRemoved: Int!
+}
+
+type AdminLocalizationKeyPage {
+  items: [AdminLocalizationKey!]!
+  page: Int!
+  pageSize: Int!
+  total: Int!
+}
+
+type AdminLocalizationLanguage {
+  code: String!
+  coverage: AdminLocalizationCoverage!
+  id: ID!
+  isActive: Boolean!
+  isPrimary: Boolean!
+  name: String!
+  updatedAt: DateTime!
+}
+
+type AdminLocalizationTranslation {
+  invalid: Boolean!
+  locale: String!
+  sourceVersion: Int!
+  status: String!
+  updatedAt: DateTime!
+  updatedById: String
+  value: String!
+}
+
 type AdminStaticPage {
   description: String!
   documentJson: String!
@@ -736,6 +820,17 @@ input CreateForumTopicInput {
   kind: ForumTopicKind! = DISCUSSION
   tagIds: [ID!]
   title: String!
+}
+
+input CreateKeyInput {
+  context: String
+  key: String!
+  sourceUk: String!
+}
+
+input CreateLanguageInput {
+  code: String!
+  name: String!
 }
 
 input CreateModerationAnnotationInput {
@@ -1948,6 +2043,16 @@ input IssueModerationWarningInput {
   subjectId: ID!
 }
 
+input KeyFilterInput {
+  locale: String
+  namespace: String
+  origin: String
+  page: Int
+  pageSize: Int
+  search: String
+  status: String
+}
+
 type LeaderboardEntry {
   avatarUrl: String
   communityPoints: Int!
@@ -2039,6 +2144,24 @@ type LevelTransitionHistory {
   page: Int!
   total: Int!
   totalPages: Int!
+}
+
+type LocalizationActiveLocale {
+  code: String!
+  isPrimary: Boolean!
+  name: String!
+}
+
+"""Published interface messages for one active language."""
+type LocalizationCatalog {
+  locale: String!
+  messages: [LocalizationMessage!]!
+  version: Int!
+}
+
+type LocalizationMessage {
+  key: String!
+  value: String!
 }
 
 input LoginInput {
@@ -2380,6 +2503,8 @@ type Mutation {
   createForumReply(input: CreateForumReplyInput!): ForumPost!
   createForumTag(forumId: ID!, input: ForumTagInput!): ForumTag!
   createForumTopic(input: CreateForumTopicInput!): ForumTopicCreated!
+  createLocalizationKey(input: CreateKeyInput!): AdminLocalizationKey!
+  createLocalizationLanguage(input: CreateLanguageInput!): AdminLocalizationLanguage!
   createModerationAnnotation(input: CreateModerationAnnotationInput!): ModerationAnnotation!
   createNewsCategory(input: NewsCategoryInput!): ManagedNewsCategory!
   createNewsDraft(input: CreateNewsDraftInput!): NewsEditorialArticle!
@@ -2400,6 +2525,7 @@ type Mutation {
   Erases the stored IP address and User-Agent of a post (forum.network.delete; reason required; audited).
   """
   deleteForumPostNetwork(postId: ID!, reason: String!): Boolean!
+  deleteLocalizationKey(key: String!): AdminLocalizationKeyDeletion!
 
   """Author deletes their own reply where the section grants "delete own"."""
   deleteOwnForumPost(postId: ID!): ForumPostModerationResult!
@@ -2480,6 +2606,7 @@ type Mutation {
   removeBookmark(interactionTargetId: ID!): BookmarkMutationPayload!
   removeComment(commentId: ID!, reason: String): Comment!
   removeForumStaffNote(noteId: ID!): Boolean!
+  removeLocalizationTranslation(key: String!, locale: String!): Boolean!
   removeNewsPin(articleId: ID!): RemoveNewsPinResult!
   removeProfileWallPost(postId: ID!, reason: String): ProfileWallPost!
   removeResearchNavigationNode(input: ResearchRemoveNavigationInput!): Boolean!
@@ -2527,6 +2654,7 @@ type Mutation {
   Command Deck "Зберегти зміни": updates categories and forums (fields, order, switches, role matrices) in one transaction.
   """
   saveForumSettings(input: SaveForumSettingsInput!): [ForumCategory!]!
+  saveLocalizationTranslation(input: SaveTranslationInput!): Boolean!
   saveNewsDraft(input: SaveNewsDraftInput!): NewsEditorialArticle!
   saveResearchDraft(input: ResearchSaveDraftInput!): ResearchDraftReceipt!
   saveStaticPage(expectedRevision: Int!, id: ID!, input: StaticPageInput!): AdminStaticPage!
@@ -2549,6 +2677,7 @@ type Mutation {
   setForumTopicPinned(pinned: Boolean!, topicId: ID!): ForumTopic!
   setForumTopicTags(tagIds: [ID!]!, topicId: ID!): ForumTopic!
   setForumTrashRetention(days: Int!): ForumTrashRetention!
+  setLocalizationLanguageActive(active: Boolean!, code: String!): AdminLocalizationLanguage!
   setNewsArticleAuthor(articleId: ID!, authorId: ID!): NewsEditorialArticle!
   setNewsPin(input: SetNewsPinInput!): ManagedNewsPin!
   setPrivateConversationMuted(conversationId: ID!, muted: Boolean!): Boolean!
@@ -2598,6 +2727,9 @@ type Mutation {
   updateForumSignature(text: String!): ForumOwnSignature!
   updateForumTag(input: ForumTagInput!, tagId: ID!): ForumTag!
   updateLevelDefinition(input: UpdateLevelDefinitionInput!): LevelDefinition!
+  updateLocalizationKeyContext(context: String, key: String!): AdminLocalizationKey!
+  updateLocalizationKeySource(key: String!, sourceUk: String!): AdminLocalizationKey!
+  updateLocalizationLanguageName(code: String!, name: String!): AdminLocalizationLanguage!
   updateModerationSanctionPolicy(input: ModerationSanctionPolicyInput!): ModerationSanctionPolicy!
   updateNewsCategory(id: ID!, input: NewsCategoryInput!): ManagedNewsCategory!
   updateNewsSettings(input: UpdateNewsSettingsInput!): NewsSettings!
@@ -3201,6 +3333,9 @@ type Query {
   achievementsAdmin: [Achievement!]!
   activeAccountBan(subjectId: ID!): AccountBan
   adminCommandDeckAccess: Boolean!
+  adminLocalizationKeys(filter: KeyFilterInput): AdminLocalizationKeyPage!
+  adminLocalizationLanguageDeletionPreview(code: String!): AdminLocalizationDeletionPreview!
+  adminLocalizationLanguages: [AdminLocalizationLanguage!]!
   adminPlatformAppearance: PlatformAppearance!
   adminStaticPage(id: ID!): AdminStaticPage!
   adminStaticPages: [AdminStaticPage!]!
@@ -3329,6 +3464,9 @@ type Query {
   levelDefinitions: [LevelDefinition!]!
   levelHistory(pagination: LevelHistoryPageInput, userId: ID!): LevelTransitionHistory!
   levelProgress(userId: ID!): LevelProgress!
+  localizationActiveLocales: [LocalizationActiveLocale!]!
+  localizationCatalog(locale: String!): LocalizationCatalog!
+  localizationTranslationHistory(key: String!, locale: String!): [AdminLocalizationHistoryEntry!]!
   managedNewsCategories: [ManagedNewsCategory!]!
   mediaAccessUrl(mediaId: ID!, variantName: String!): MediaAccess!
   mediaLibrary(input: MediaLibraryInput): MediaLibraryConnection!
@@ -4174,6 +4312,12 @@ input SaveNewsDraftInput {
   templateDataJson: String
   title: String!
   visibility: NewsVisibility!
+}
+
+input SaveTranslationInput {
+  key: String!
+  locale: String!
+  value: String!
 }
 
 input ScheduleNewsInput {
