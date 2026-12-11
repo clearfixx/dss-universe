@@ -39,7 +39,7 @@ Deferred requirements must not be marked as implemented.
 ### 2. Sources to read first
 
 - `docs/development/LOCALIZATION_COMMAND_DECK_SPEC.md`
-- `docs/development/LOCALIZATION_CATALOG_CONTRACT.md`
+- `docs/development/LOCALIZATION_WEB_CATALOG_FOUNDATION.md`
 - `docs/development/LOCALIZATION_REGISTRY_API.md`
 - `docs/development/LOCALIZATION_LOC02_TRACEABILITY.md`
 - `docs/development/LOC_02J_FALLBACK_EXPERIMENT.md`
@@ -361,7 +361,7 @@ In particular, do not replace `pnpm run typecheck` with a partial `tsc` run that
 Prepare a traceability matrix for every requirement of this specification:
 
 | Requirement | Implementation | Evidence | Status |
-|---|---|---|---|
+| ----------- | -------------- | -------- | ------ |
 
 Do not mark partly done or unverified requirements as Done.
 

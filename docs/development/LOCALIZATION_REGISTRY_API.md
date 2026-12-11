@@ -7,7 +7,7 @@ owner review. Traceability: [LOCALIZATION_LOC02_TRACEABILITY.md](LOCALIZATION_LO
 ## Sources
 
 - Owner spec: [LOCALIZATION_COMMAND_DECK_SPEC.md](LOCALIZATION_COMMAND_DECK_SPEC.md)
-- Catalog contract: [LOCALIZATION_CATALOG_CONTRACT.md](LOCALIZATION_CATALOG_CONTRACT.md)
+- Catalog contract: [LOCALIZATION_WEB_CATALOG_FOUNDATION.md](LOCALIZATION_WEB_CATALOG_FOUNDATION.md)
 - Owner decisions: [COMMAND_DECK_OWNER_DECISIONS.md](COMMAND_DECK_OWNER_DECISIONS.md)
 
 ## Components
@@ -138,6 +138,12 @@ Earlier migration `20261210100000_localization_remediation`:
 
 - `publishedCatalog` reads the language, catalog version and messages in one
   REPEATABLE READ transaction, so the version matches the messages returned.
+- For `uk`, the catalog contains every live SYSTEM and CUSTOM key: a fresh valid override, otherwise
+  the valid `sourceUk`. Retired and deleted keys are omitted. Other locales contain only fresh valid
+  translations. The response shape is `{ locale, version, messages }` without admin metadata.
+  Full rules: [LOCALIZATION_CATALOG_CONTRACT.md](LOCALIZATION_CATALOG_CONTRACT.md).
+- Every change to the effective `uk` catalog bumps the version. Reads do not. No uk translation rows
+  are created automatically.
 
 ## Verification
 

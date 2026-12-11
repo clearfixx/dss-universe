@@ -12,17 +12,18 @@ Format each message with the **standard next-intl translator** of **its actual l
 
 ## Components
 
-| Component | File | Role |
-|---|---|---|
-| Message tree | `apps/web/src/i18n/message-tree.ts` | Nests flat keys without throwing. Collisions are skipped deterministically. |
-| Locale-aware translator | `apps/web/src/i18n/dss-translator.ts` | One `createTranslator` per source locale. `t(key, values)` routes each key to its source translator. |
-| Server runtime | `apps/web/src/i18n/dss-runtime.server.ts` | `getDssRuntime()` (per request, React `cache`), `getDssTranslations(namespace?)`. |
-| Client provider and hook | `apps/web/src/i18n/dss-intl-provider.tsx` | `DssIntlProvider` (payload from the server), `useDssTranslations(namespace?)`. |
-| Layout | `apps/web/src/app/layout.tsx` | `html lang` = interface locale; provider wraps the app. |
+| Component                | File                                      | Role                                                                                                 |
+| ------------------------ | ----------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| Message tree             | `apps/web/src/i18n/message-tree.ts`       | Nests flat keys without throwing. Collisions are skipped deterministically.                          |
+| Locale-aware translator  | `apps/web/src/i18n/dss-translator.ts`     | One `createTranslator` per source locale. `t(key, values)` routes each key to its source translator. |
+| Server runtime           | `apps/web/src/i18n/dss-runtime.server.ts` | `getDssRuntime()` (per request, React `cache`), `getDssTranslations(namespace?)`.                    |
+| Client provider and hook | `apps/web/src/i18n/dss-intl-provider.tsx` | `DssIntlProvider` (payload from the server), `useDssTranslations(namespace?)`.                       |
+| Layout                   | `apps/web/src/app/layout.tsx`             | `html lang` = interface locale; provider wraps the app.                                              |
 
 ## Payload
 
 `buildDssPayload` returns `{ locale, timeZone, partitions, sources }`:
+
 - `partitions[sourceLocale]` contains only the keys whose text comes from that locale, nested. **Each key appears once**, so the catalog is not duplicated between locales.
 - `sources[flatKey]` gives the source locale of each message.
 - `timeZone` is `UTC` (display time zone is an owner decision; not personal).

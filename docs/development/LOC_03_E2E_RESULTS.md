@@ -1,54 +1,138 @@
-# LOC-03 end-to-end run (browser, real Web and real API)
+# LOC-03 end-to-end results (browser, real Web and real API)
 
-Date: 2026-12-11. Environment: Nest API (production build, `node dist/src/main.js`) on
-127.0.0.1:3101; Next.js production build on 127.0.0.1:3102 and 127.0.0.1:3103 (two
-independent processes); Redis 127.0.0.1:6390; PostgreSQL test database `dss_loc_test`
-on 127.0.0.1:5635 (disposable, separate from the other agents' databases).
+Дата: 2026-12-11. Документ оновлено у remediation (PR #387).
 
-Data was prepared by `tools/agent-helpers/loc-03-e2e/seed-e2e.cjs`. The helper refuses
-any database other than `dss_loc_test` on 127.0.0.1:5635.
+## Середовище
 
-**Deviation to know about:** the helper activates English with a direct SQL write. The API
-correctly refuses non-Ukrainian activation (`NON_UK_ACTIVATION_BLOCKED_MESSAGE`). The write
-exists only to exercise the runtime in a disposable database. No production path was changed.
+- Nest API (production build, `node dist/src/main.js`) на 127.0.0.1:3101.
+- Next.js production build: 127.0.0.1:3102 (LOC-03, з `DSS_E2E_FIXTURES=1` для фікстури) і
+  127.0.0.1:3103 (друга незалежна копія); 127.0.0.1:3104 (LOC-03 без фікстури, для перевірки
+  production gate); 127.0.0.1:3105 (`origin/main`, лише для порівняння продуктивності).
+- Redis 127.0.0.1:6390; PostgreSQL тестова база `dss_loc_test` на 127.0.0.1:5635 (одноразова,
+  окрема від баз інших агентів).
+- Node 26.13.0, pnpm 11.9.0, Next.js 16.4.6, Windows 11.
 
-Fixture route `/i18n-fixture` returns 404 unless the server runs with `DSS_E2E_FIXTURES=1`.
-It is not linked from the product UI and is not in the Navbar.
+Дані готує `tools/agent-helpers/loc-03-e2e/seed-e2e.cjs`. Хелпер відмовляється працювати з будь-якою
+базою, крім `dss_loc_test` на 127.0.0.1:5635. Пароль тестового користувача генерується під час
+запуску (`LOC03_E2E_USER_PASSWORD`) і не зберігається в репозиторії.
 
-## Scenarios and results
+**Відхилення, які треба знати:** хелпер вмикає англійську прямим SQL-записом. API правильно
+блокує активацію не-uk мов (`NON_UK_ACTIVATION_BLOCKED_MESSAGE`). Запис існує лише для
+перевірки runtime в одноразовій базі. Production-шлях не змінено.
 
-| # | Scenario | Expected | Observed |
-|---|---|---|---|
-| 1 | Guest, no cookie | interface `uk`, `html lang="uk"` | as expected |
-| 2 | Guest chooses English (server action) | `lang="en"`, en message in English, uk fallback with uk rules | `lang="en"`; `Role: Administrator`; `Total 1,234` (en grouping); `Новин: 3 матеріали` (uk plural rule, not the en `матеріалу`) |
-| 3 | Client ICU argument change (count 3 to 11) | re-format without reload | `Новин: 11 матеріалів` |
-| 4 | Choose inactive `de` | rejected, cookie unchanged | `error:not-active`; page stays `en` |
-| 5 | API down: reload with cookie `en` | page renders, no crash | 200; `en` served from the stale snapshot (within 300 s) |
-| 6 | API down: choose `uk` | rejected as unavailable, cookie unchanged | `error:unavailable`; page stays `en` |
-| 7 | API back: choose `uk` | accepted | `lang="uk"` |
-| 8 | Translation changed in DB, no web rebuild | visible after TTL, not before | immediately after change the old text; after about 65 s `Role: Chief administrator` |
-| 9 | English deactivated in DB; choose `en` | rejected at once (authoritative read) | `error:not-active` |
-| 10 | Reload with cookie `en` after deactivation | fallback to `uk` | `lang="uk"`, `serverLocale="uk"` |
-| 11 | Reactivate English; choose `en` on instance 3102 | cookie honoured by instance 3103 | 3103 shows `lang="en"` and the same English text |
-| 12 | Two independent Web processes | same data after TTL | both show `Role: Chief administrator` |
-| 13 | Hydration | no console errors | no error entries in the browser console during these runs |
+## Автоматизований браузерний набір
 
-## Not covered by this run
+Команди (з `apps/web`):
 
-- **Authenticated user.** Only guest sessions were driven in the browser. The locale choice reads
-  only the cookie and does not depend on the session, so the code path is the same. This is
-  not a verified browser result.
-- **Performance comparison with `main`.** Not measured. The fixture does not exist on `main`,
-  and no matched load test was run. No performance claim is made.
-- **Production activation gate** was not re-run here. It is covered by the API tests from LOC-02
-  (`localization-http-authorization.e2e-spec.ts`, `localization-finalization.e2e-spec.ts`).
-- **Language-switcher UI in the Navbar.** Not added, as required. The fixture form is the only
-  caller of the action.
+```powershell
+$env:LOC03_E2E_DATABASE_URL = "postgresql://dss_test:dss_test@127.0.0.1:5635/dss_loc_test?schema=public"
+$env:LOC03_GATE_URL = "http://127.0.0.1:3104"
+pnpm exec playwright test -c playwright.loc03.config.ts --workers=1
+```
 
-## Known gaps observed during the run
+Файли: `apps/web/playwright.loc03.config.ts`, `apps/web/e2e/loc03/*.spec.ts`. Глобальний setup
+скидає дані перед кожним запуском.
 
-- A custom key without a published Ukrainian translation (`news.role`, `news.total` in this
-  dataset) is shown as its key name under the `uk` interface. The Ukrainian catalog holds only
-  explicitly published Ukrainian translations. See the open decision in the traceability matrix.
-- Formatting with the source locale is correct (scenario 2). The previous defect is closed
-  for messages that have a source locale in the payload.
+Результат останнього прогону: **11 з 11 пройшли** (2.7 хв).
+
+| Файл          | Сценарій                                                                                                                       | Результат |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------ | --------- |
+| guest         | гість без cookie: `lang="uk"`, українські тексти, `Роль: Адміністратор` (ключ джерела, не назва ключа)                         | пройшов   |
+| guest         | вибір English: маршрут збережено, `lang="en"`, англійський текст, uk-правило множини, cookie `dss_locale` HttpOnly             | пройшов   |
+| guest         | перезавантаження зберігає English                                                                                              | пройшов   |
+| guest         | зміна ICU-аргументу на клієнті (11, 21) без перезавантаження                                                                   | пройшов   |
+| guest         | неактивна `de`: `error:not-active`, сторінка і cookie незмінні                                                                 | пройшов   |
+| guest         | SSR і гідрація: немає помилок hydration у консолі                                                                              | пройшов   |
+| authenticated | вхід через форму, вибір English, сесія жива (`/settings` без редиректу на `/login`), cookie після навігації і перезавантаження | пройшов   |
+| authenticated | відхилена `de` не скидає сесію і поточну локаль                                                                                | пройшов   |
+| live          | після TTL (70 с) зміна опублікованого англійського тексту в API видна без збірки                                               | пройшов   |
+| live          | деактивація English: вибір відхилено одразу (авторитетне читання), після TTL — fallback на `uk`                                | пройшов   |
+| gate          | `/i18n-fixture` без `DSS_E2E_FIXTURES=1` повертає 404                                                                          | пройшов   |
+
+## Ручний сценарій (попередній прогін, без змін)
+
+| #   | Сценарій                                         | Очікувано                                                        | Факт                                                       |
+| --- | ------------------------------------------------ | ---------------------------------------------------------------- | ---------------------------------------------------------- |
+| 1   | Гість без cookie                                 | `uk`, `html lang="uk"`                                           | так                                                        |
+| 2   | Вибір English                                    | `lang="en"`, англійські повідомлення, uk-fallback з uk-правилами | `Role: Administrator`, `Total 1,234`, `Новин: 3 матеріали` |
+| 3   | Зміна ICU-аргументу (3 → 11)                     | переформатування без перезавантаження                            | `Новин: 11 матеріалів`                                     |
+| 4   | Вибір неактивної `de`                            | відхилено, cookie незмінний                                      | `error:not-active`                                         |
+| 5   | API недоступний, перезавантаження з cookie `en`  | сторінка відрендерилась                                          | 200; `en` зі stale-снімка (до 300 с)                       |
+| 6   | API недоступний, вибір `uk`                      | відхилено як unavailable                                         | `error:unavailable`                                        |
+| 7   | API повернувся, вибір `uk`                       | прийнято                                                         | `lang="uk"`                                                |
+| 8   | Переклад змінено в БД без збірки                 | видно після TTL, до TTL — ні                                     | до TTL старий текст; після ~65 с новий                     |
+| 9   | English деактивовано; вибір `en`                 | відхилено одразу                                                 | `error:not-active`                                         |
+| 10  | Перезавантаження з cookie `en` після деактивації | fallback на `uk`                                                 | `lang="uk"`                                                |
+| 11  | Вибір English на 3102, cookie на 3103            | 3103 поважає cookie                                              | `lang="en"`, той самий текст                               |
+| 12  | Два незалежні Web-процеси                        | однакові дані після TTL                                          | обидва показують новий текст                               |
+| 13  | Гідрація                                         | без помилок у консолі                                            | без помилок                                                |
+
+## Закрита прогалина попереднього прогону
+
+У попередньому прогоні `news.role` і `news.total` у `uk`-інтерфейсі показували назву ключа. Тепер
+uk-каталог містить `sourceUk` для всіх неретайрених CUSTOM-ключів (див.
+[LOCALIZATION_CATALOG_CONTRACT.md](LOCALIZATION_CATALOG_CONTRACT.md)). Це перевіряє API-тест
+`localization-uk-catalog.e2e-spec.ts` і браузерний тест `guest.spec.ts` (перший тест).
+
+## Продуктивність: LOC-03 проти `origin/main`
+
+Метод і скрипт: `tools/agent-helpers/loc-03-perf/measure.cjs`. Для кожного білду: один процес
+Next.js, один запит «холодного» SSR, 20 (або 5 у режимі відмови API) наступних запитів
+«теплого» SSR. GraphQL-виклики рахуються за рядками `"url":"/api/graphql"` у логу API. Порівняння
+на тих самих маршрутах і тому самому API (`127.0.0.1:3101`, однакові змінні збірки). Фікстура не
+використовувалась.
+
+Обмеження методу: одна машина, одна серія, без статистичного аналізу. «Холодний» запит — перший
+на процесі, тому для другого маршруту в тому самому процесі кеш каталогу вже може бути теплим.
+Числа описують порядок величин, а не точні значення.
+
+Результати (мс; HTML у байтах; GraphQL — кількість викликів API):
+
+| Маршрут     | Білд   | cold мс | warm медіана | warm p95 | HTML байт | GraphQL cold | GraphQL на 20 warm |
+| ----------- | ------ | ------- | ------------ | -------- | --------- | ------------ | ------------------ |
+| `/`         | LOC-03 | 399     | 12           | 27       | 37201     | 2            | 0                  |
+| `/`         | main   | 295     | 12           | 19       | 36332     | 0            | 0                  |
+| `/news`     | LOC-03 | 213     | 41           | 93       | 40039     | 4            | 40                 |
+| `/news`     | main   | 307     | 49           | 121      | 39106     | 2            | 40                 |
+| `/research` | LOC-03 | 158     | 64           | 119      | 30749     | 3            | 60                 |
+| `/research` | main   | 298     | 45           | 191      | 30143     | 3            | 60                 |
+
+Висновки з цих чисел:
+
+- Стаціонарна поведінка: GraphQL-викликів на запит однакова (2 на `/news`, 3 на `/research`). LOC-03
+  не додає повторних читань каталогу в межах TTL 60 с.
+- Холодний старт LOC-03 додає 2 виклики каталогу (активні локалі і uk-каталог), які кешуються.
+- Розмір HTML LOC-03 більший на 0.8–2.5 %: payload з повідомленнями. Це очікувано.
+- Різниця часу відповіді в межах шуму цього прогону; статистичного висновку про швидшість чи
+  повільність не робимо.
+
+### Поведінка при недоступному API
+
+API зупинено, обидва Web перезапущено. 5 запитів на маршрут.
+
+| Маршрут | Білд   | Статус | cold мс | warm медіана | HTML байт | GraphQL |
+| ------- | ------ | ------ | ------- | ------------ | --------- | ------- |
+| `/`     | LOC-03 | 200    | 854     | 46           | 36816     | 0       |
+| `/`     | main   | 200    | 489     | 30           | 36332     | 0       |
+| `/news` | LOC-03 | 200    | 289     | 49           | 38255     | 0       |
+| `/news` | main   | 200    | 280     | 40           | 38040     | 0       |
+
+LOC-03 віддає сторінку з українськими текстами і логує `[i18n] active locales unavailable` та
+`[i18n] catalog uk unavailable` (без тексту перекладу). **Відома проблема:** лог повторюється на
+кожен SSR-запит, поки API недоступний (у прогоні по 12 рядків на 5 запитів). Це шум у логах, не
+відмова. Зафіксовано як відкритий пункт для LOC-06 (обмеження частоти логування).
+
+## Не покрито цим прогоном
+
+- Порівняння продуктивності на тих самих маршрутах зроблено, але обмежено (див. метод). Це не
+  навантажувальний тест.
+- Production-шлях активації мови через адмін-інтерфейс не перевірявся в браузері: API його
+  блокує для не-uk мов, і тест використовує SQL лише в одноразовій базі.
+- Language-switcher у Navbar не додавався (за вимогою). Формочка фікстури — єдиний викликач
+  server action.
+
+## Відомі прогалини
+
+- Під час відмови API лог повторюється на кожен запит (див. вище).
+- `SWC`: стандартна екстракція next-intl відкладена до LOC-06 (див.
+  [LOC_03H_SWC_EXTRACTION.md](LOC_03H_SWC_EXTRACTION.md)).

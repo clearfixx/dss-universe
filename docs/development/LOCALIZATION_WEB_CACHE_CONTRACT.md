@@ -4,21 +4,21 @@ Scope: `apps/web/src/i18n/` (LOC-03D, LOC-03E, LOC-03G). Public contract only; n
 
 ## Failure classes
 
-| Kind | Source | Cache effect | Stale allowed |
-|---|---|---|---|
-| `unavailable` | network error, timeout, aborted request, service down, any non-NOT_FOUND GraphQL error | entry kept | yes, within `maxStaleMs` (300 s) |
-| `not-found` | GraphQL error with `extensions.code = NOT_FOUND` (locale not active) | entry deleted | **no** |
-| `malformed` | response that fails validation (wrong locale, bad version, bad shape, duplicate keys, non-list active locales) | nothing written | yes, within `maxStaleMs`, only as a transient failure |
-| `budget` | caller's remaining budget is zero or ran out while waiting | none; no network call started when already 0 | n/a |
+| Kind          | Source                                                                                                         | Cache effect                                 | Stale allowed                                         |
+| ------------- | -------------------------------------------------------------------------------------------------------------- | -------------------------------------------- | ----------------------------------------------------- |
+| `unavailable` | network error, timeout, aborted request, service down, any non-NOT_FOUND GraphQL error                         | entry kept                                   | yes, within `maxStaleMs` (300 s)                      |
+| `not-found`   | GraphQL error with `extensions.code = NOT_FOUND` (locale not active)                                           | entry deleted                                | **no**                                                |
+| `malformed`   | response that fails validation (wrong locale, bad version, bad shape, duplicate keys, non-list active locales) | nothing written                              | yes, within `maxStaleMs`, only as a transient failure |
+| `budget`      | caller's remaining budget is zero or ran out while waiting                                                     | none; no network call started when already 0 | n/a                                                   |
 
 Confirmed deactivation: a fresh `activeLocales` read that does not contain a locale removes that locale's entry and every in-flight read for it (`retainOnly`). A stale active list is reported as `confirmed: false`.
 
 ## Time budget
 
-| Value | Setting | Meaning |
-|---|---|---|
+| Value            | Setting | Meaning                                                     |
+| ---------------- | ------- | ----------------------------------------------------------- |
 | Per HTTP request | 2000 ms | Hard timeout of one shared request (`AbortSignal.timeout`). |
-| Per page render | 3000 ms | Budget of one caller (one page render). |
+| Per page render  | 3000 ms | Budget of one caller (one page render).                     |
 
 - A caller waits at most its own remaining budget, then receives `budget`.
 - A shared in-flight read is **not** cancelled because one caller ran out of budget. It runs until its own 2 s timeout, and other callers still get its result.
@@ -26,6 +26,7 @@ Confirmed deactivation: a fresh `activeLocales` read that does not contain a loc
 - Active locales and catalogs share the same mechanism. Sequential reads (active list, then catalogs) consume the same budget.
 
 Verified against a real HTTP server that never answers (`localization-http.spec.ts`):
+
 - a caller with a 400 ms budget leaves after about 400 ms;
 - the HTTP request is still open at that point and is closed by its own timeout (about 1.5 s);
 - the server detects the client disconnect on the response `close` event (not on the request body read).
@@ -41,6 +42,7 @@ Each message's source locale is kept in `resolveMessages(...).sources` and used 
 ## Validation before caching
 
 A response is written to the cache only after:
+
 - `locale` equals the requested canonical locale;
 - `version` is a safe positive integer;
 - `messages` is a list of objects with string `key` and `value`;
@@ -63,6 +65,7 @@ Malformed active-locale rows are skipped one by one; `uk` is always included.
 ## Locale change
 
 `setLocale` (server action) reads the active list **authoritatively**:
+
 - If the API cannot confirm the list, the cookie is not written and the result is `unavailable`.
 - If the locale is not in the confirmed list, the cookie is not written and the result is `not-active`.
 - On success the cookie `dss_locale` is written (HttpOnly, SameSite=Lax, path `/`) and the visitor is redirected to a validated same-origin path.
@@ -80,3 +83,12 @@ Rendering reads the cookie again and resolves it against the (possibly stale, ma
 ## Not verified here
 
 - Measured performance of cold and warm loads against `main` (see the traceability matrix).
+
+## Measured behaviour (LOC-03 remediation)
+
+- Steady state: no extra GraphQL calls per request inside the 60 s TTL. Cold start adds two catalog
+  reads (active locales and the uk catalog), which are then cached.
+- API unavailable: pages render with Ukrainian text (HTTP 200). Each affected request logs
+  `[i18n] ... unavailable` without translation text. The log repeats on every request while the API
+  is down. This is noise to be limited in LOC-06; it does not change the page.
+- Numbers and method: `LOC_03_E2E_RESULTS.md`, section Performance.
