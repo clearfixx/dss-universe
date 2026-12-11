@@ -59,6 +59,10 @@ export interface PrivateConversationsStore {
     before: ConversationCursor | null,
     limit: number,
   ): Promise<readonly PrivateConversationView[]>;
+  get(
+    viewerId: string,
+    conversationId: string,
+  ): Promise<PrivateConversationView>;
   messages(
     viewerId: string,
     conversationId: string,

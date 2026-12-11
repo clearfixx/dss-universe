@@ -6,7 +6,7 @@
  * Boundary: No other participant's hidden history or raw Media URL is returned.
  * ===============================================================
  */
-import { UseGuards } from '@nestjs/common';
+import { Inject, UseGuards } from '@nestjs/common';
 import {
   Args,
   Field,
@@ -14,11 +14,17 @@ import {
   Int,
   Mutation,
   ObjectType,
+  Parent,
   Query,
+  ResolveField,
   registerEnumType,
   Resolver,
 } from '@nestjs/graphql';
 import { AuthUser, JwtAuthGuard, type AuthenticatedUser } from '@api/core/auth';
+import {
+  PROFILE_DISPLAY_READER,
+  type ProfileDisplayReader,
+} from '@api/modules/users';
 import {
   Permission,
   PermissionsGuard,
@@ -61,6 +67,7 @@ class PrivateMessageModel {
 class PrivateConversationModel {
   @Field(() => ID) id!: string;
   @Field(() => ID) otherUserId!: string;
+  @Field() otherUsername!: string;
   @Field(() => Date) updatedAt!: Date;
   @Field(() => Int) lastSequence!: number;
   @Field(() => Int) lastReadSequence!: number;
@@ -93,10 +100,22 @@ class PrivateMessageReportDetailModel {
   @Field(() => Date) createdAt!: Date;
 }
 
-@Resolver()
+@Resolver(() => PrivateConversationModel)
 @UseGuards(JwtAuthGuard)
 export class PrivateCommunicationsResolver {
-  constructor(private readonly communications: PrivateCommunicationsService) {}
+  constructor(
+    private readonly communications: PrivateCommunicationsService,
+    @Inject(PROFILE_DISPLAY_READER)
+    private readonly profiles: ProfileDisplayReader,
+  ) {}
+
+  @ResolveField(() => String)
+  async otherUsername(@Parent() conversation: PrivateConversationModel) {
+    return (
+      (await this.profiles.findUsername(conversation.otherUserId)) ??
+      'Видалений учасник'
+    );
+  }
 
   @Query(() => PrivateMessageReportDetailModel)
   @UseGuards(JwtAuthGuard, PermissionsGuard)
@@ -136,6 +155,14 @@ export class PrivateCommunicationsResolver {
     @Args('limit', { type: () => Int, defaultValue: 20 }) limit: number,
   ) {
     return this.communications.list(viewer.id, after, limit);
+  }
+
+  @Query(() => PrivateConversationModel)
+  privateConversation(
+    @AuthUser() viewer: AuthenticatedUser,
+    @Args('conversationId', { type: () => ID }) conversationId: string,
+  ) {
+    return this.communications.get(viewer.id, conversationId);
   }
 
   @Query(() => PrivateMessagePageModel)
