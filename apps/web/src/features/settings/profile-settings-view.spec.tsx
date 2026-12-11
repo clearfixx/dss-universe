@@ -87,6 +87,7 @@ const settings: ProfileSettingsQuery = {
     },
   ],
   viewerNotificationPreferences: {
+    emailLocale: "uk",
     inAppCategories: ["MENTIONS"],
     emailEnabled: true,
     emailCategories: ["MENTIONS"],

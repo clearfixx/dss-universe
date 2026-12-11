@@ -41,7 +41,6 @@ export class ResearchLabSearch implements ResearchSearchSource {
 
             where: {
               state: 'ACTIVE',
-              allowIndexing: true,
               lastPublishedAt: { not: null },
               AND: cursor
                 ? [

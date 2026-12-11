@@ -21,6 +21,9 @@
      before they existed (Sidebar -> shell-surface, Navbar -> card) so a scope that does not set them is unchanged. */
   --color-surface-sidebar: var(--dss-surface-sidebar, var(--shell-surface, var(--background)));
   --color-surface-navbar: var(--dss-surface-navbar, var(--card));
+  /* Subtle surface of the active navigation item (Navbar, Sidebar); metadata text one step below muted text. */
+  --color-nav-active: var(--dss-nav-active, var(--muted));
+  --color-metadata: var(--dss-text-metadata, var(--muted-foreground));
   --color-card-footer: var(--dss-card-footer, color-mix(in oklab, var(--muted) 50%, transparent));
 
   --color-popover: var(--popover);
@@ -69,6 +72,10 @@
 }
 
 :root {
+  --dss-button-secondary-bg: var(--secondary);
+  --dss-button-secondary-fg: var(--secondary-foreground);
+  --dss-button-secondary-border: transparent;
+  --dss-button-secondary-hover: color-mix(in oklch, var(--secondary), var(--foreground) 5%);
   --radius: 0.875rem;
 
   /* Stacking scale shared by every scope; portal content sits outside scopes. */
@@ -170,6 +177,15 @@ body {
    Portal content must receive the same scope when rendered outside the preview. */
 [data-dss-design="v1"],
 [data-dss-design="kanagawa"] {
+  --dss-surface-sidebar: var(--shell-surface);
+  --dss-surface-navbar: var(--card);
+  --dss-nav-active: var(--muted);
+  --dss-text-metadata: var(--muted-foreground);
+  --dss-scrollbar: var(--muted);
+  --dss-button-secondary-bg: var(--secondary);
+  --dss-button-secondary-fg: var(--secondary-foreground);
+  --dss-button-secondary-border: transparent;
+  --dss-button-secondary-hover: color-mix(in oklch, var(--secondary), var(--foreground) 5%);
   --radius: 0.25rem;
   --dss-link: var(--accent);
   --dss-dialog-footer: var(--popover);
@@ -260,7 +276,9 @@ body {
 /* Primitive utilities own their defaults and states. No unlayered slot
    overrides: caller className, disabled states and invalid states must win. */
 
-/* DFR Palette Lab only. Do not activate at the application root. */
+/* Kanagawa Violet Elevation v1.0 (docs/design/KANAGAWA_VIOLET_ELEVATION.md). Opt-in design scope; do not activate at
+   the application root. Surfaces differ by colour: Sidebar < Page < Navbar < Card. Do not darken or lighten them
+   locally. */
 [data-dss-design="kanagawa"] {
   --radius: 6px;
   --dss-radius-xs: 3px;
@@ -270,24 +288,24 @@ body {
   --dss-radius-menu: 6px;
   --dss-radius-badge: 3px;
   --dss-radius-large: 14px;
-  --background: #1b1a22;
-  --foreground: #e6e1df;
-  --card: #22212b;
+  --background: hsl(240deg 12.68% 13.92%);
+  --foreground: #dcd7ba;
+  --card: hsl(246deg 10.2% 19.22%);
   --card-foreground: var(--foreground);
-  --popover: #2c2b37;
+  --popover: #34333f;
   --popover-foreground: var(--foreground);
   --primary: #957fb8;
-  --primary-foreground: #121219;
-  --secondary: #292832;
+  --primary-foreground: #16161d;
+  --secondary: #363545;
   --secondary-foreground: var(--foreground);
-  --muted: #34313f;
-  --muted-foreground: #a6a3ad;
+  --muted: #353441;
+  --muted-foreground: #aea8bf;
   --accent: #b5a2d4;
   --accent-foreground: #121219;
   --destructive: #ed8490;
   --destructive-foreground: #121219;
-  --border: #2d2c36;
-  --input: #36343f;
+  --border: #3a3946;
+  --input: #4a4857;
   --ring: #b5a2d4;
   --brand-cyan: #7fb4ca;
   --success: #98bb6c;
@@ -296,10 +314,19 @@ body {
   --success-soft: #b3d08c;
   --warning-soft: #eed3a1;
   --info-soft: #a1c9d9;
-  --shell-surface: #17161d;
+  --dss-surface-sidebar: hsl(240deg 13.73% 10%);
+  --dss-surface-navbar: hsl(246deg 12% 16.5%);
+  --shell-surface: var(--dss-surface-sidebar);
   --shell-divider: var(--border);
-  --dss-field: #292832;
-  --dss-menu-active: var(--muted);
+  --dss-field: #26252f;
+  --dss-menu-active: #3e3c4c;
+  --dss-nav-active: #24232e;
+  --dss-text-metadata: #9591a5;
+  --dss-button-secondary-bg: transparent;
+  --dss-button-secondary-fg: #c8c093;
+  --dss-button-secondary-border: #514d60;
+  --dss-button-secondary-hover: color-mix(in oklab, var(--dss-button-secondary-fg) 10%, var(--dss-button-secondary-bg));
+  --dss-scrollbar: #45434f;
   --dss-choice-outline: #78768a;
   --dss-control-xs: 28px;
   --dss-control-sm: 32px;
@@ -321,6 +348,11 @@ body {
   :where([data-dss-design="kanagawa"]) {
     color-scheme: dark;
   }
+  /* Thin, quiet scrollbars for the scope and everything inside it. Utilities still win. */
+  :where([data-dss-design="kanagawa"], [data-dss-design="kanagawa"] *) {
+    scrollbar-width: thin;
+    scrollbar-color: var(--dss-scrollbar) transparent;
+  }
 }
 
 /* Scope the refinements to the real primitive slots. Utility classes remain
@@ -333,7 +365,8 @@ body {
   :where([data-dss-design="kanagawa"]) [data-slot="button"] { gap: 8px; border-radius: var(--radius); }
   :where([data-dss-design="kanagawa"]) [data-slot="button"][data-variant="default"]:not(:disabled):hover { background: var(--accent); }
   :where([data-dss-design="kanagawa"]) [data-slot="button"][data-variant="outline"] { background: var(--dss-field); border-color: var(--input); }
-  :where([data-dss-design="kanagawa"]) [data-slot="button"]:is([data-variant="outline"], [data-variant="secondary"], [data-variant="ghost"]):not(:disabled):hover { background: var(--muted); }
+  :where([data-dss-design="kanagawa"]) [data-slot="button"]:is([data-variant="outline"], [data-variant="ghost"]):not(:disabled):hover { background: var(--muted); }
+  /* Secondary: transparent with a thin quiet border (Violet Elevation). Outline keeps its field look on purpose. */
   :where([data-dss-design="kanagawa"]) [data-slot="button"]:disabled {
     background: var(--muted);
     color: var(--muted-foreground);
@@ -371,6 +404,8 @@ body {
     border-width: 0 2px 2px 0;
     transform: translateY(-1px) rotate(45deg);
   }
+  :where([data-dss-design="kanagawa"]) [data-slot="checkbox"]:indeterminate { background: var(--primary); border-color: var(--primary); }
+  :where([data-dss-design="kanagawa"]) [data-slot="checkbox"]:indeterminate::before { content: ""; width: 10px; height: 2px; background: var(--primary-foreground); }
   :where([data-dss-design="kanagawa"]) [data-slot="radio"]:checked::before {
     content: "";
     width: 10px;
@@ -388,6 +423,12 @@ body {
   }
 }
 
+
+/* Metadata is 4.06:1 on the popover surface, so popover surfaces use the muted foreground for it. */
+[data-dss-design="kanagawa"] .bg-popover,
+[data-dss-design="kanagawa"].bg-popover {
+  --dss-text-metadata: var(--muted-foreground);
+}
 
 /* DFR: data and feedback surfaces are opt-in; legacy consumers stay unchanged. */
 :where([data-dss-design="kanagawa"]) [data-slot="card-footer"] {
@@ -419,46 +460,46 @@ body {
 
 
 /* DFR overlay refinement: explicit presence animations, scoped to Kanagawa. */
-:where([data-dss-design="kanagawa"]):is([data-slot="dropdown-menu-content"], [data-slot="dropdown-menu-sub-content"]) {
+:where([data-dss-design="kanagawa"]):is(:is([data-slot="dropdown-menu-content"], [data-slot="context-menu-content"]), :is([data-slot="dropdown-menu-sub-content"], [data-slot="context-menu-sub-content"])) {
   width: max-content;
   min-width: min(max(180px, var(--radix-dropdown-menu-trigger-width, 0px)), 320px, var(--radix-dropdown-menu-content-available-width, 90vw), 90vw);
   max-width: min(320px, var(--radix-dropdown-menu-content-available-width, 90vw));
   padding: 8px;
 }
-:where([data-dss-design="kanagawa"]) :is([data-slot="dropdown-menu-item"], [data-slot="dropdown-menu-checkbox-item"], [data-slot="dropdown-menu-radio-item"], [data-slot="dropdown-menu-sub-trigger"]) {
+:where([data-dss-design="kanagawa"]) :is(:is([data-slot="dropdown-menu-item"], [data-slot="context-menu-item"]), :is([data-slot="dropdown-menu-checkbox-item"], [data-slot="context-menu-checkbox-item"]), :is([data-slot="dropdown-menu-radio-item"], [data-slot="context-menu-radio-item"]), :is([data-slot="dropdown-menu-sub-trigger"], [data-slot="context-menu-sub-trigger"])) {
   min-height: 36px;
   padding: 8px 12px;
   gap: 8px;
 }
-:where([data-dss-design="kanagawa"]) :is([data-slot="dropdown-menu-checkbox-item"], [data-slot="dropdown-menu-radio-item"]) { padding-right: 36px; }
-:where([data-dss-design="kanagawa"]) [data-inset="true"]:is([data-slot="dropdown-menu-item"], [data-slot="dropdown-menu-checkbox-item"], [data-slot="dropdown-menu-radio-item"], [data-slot="dropdown-menu-sub-trigger"], [data-slot="dropdown-menu-label"]) { padding-left: 28px; }
-:where([data-dss-design="kanagawa"]) [data-slot="dropdown-menu-label"] { padding: 6px 12px; }
-:where([data-dss-design="kanagawa"]) [data-slot="dropdown-menu-separator"] { margin: 4px 0; }
+:where([data-dss-design="kanagawa"]) :is(:is([data-slot="dropdown-menu-checkbox-item"], [data-slot="context-menu-checkbox-item"]), :is([data-slot="dropdown-menu-radio-item"], [data-slot="context-menu-radio-item"])) { padding-right: 36px; }
+:where([data-dss-design="kanagawa"]) [data-inset="true"]:is(:is([data-slot="dropdown-menu-item"], [data-slot="context-menu-item"]), :is([data-slot="dropdown-menu-checkbox-item"], [data-slot="context-menu-checkbox-item"]), :is([data-slot="dropdown-menu-radio-item"], [data-slot="context-menu-radio-item"]), :is([data-slot="dropdown-menu-sub-trigger"], [data-slot="context-menu-sub-trigger"]), :is([data-slot="dropdown-menu-label"], [data-slot="context-menu-label"])) { padding-left: 28px; }
+:where([data-dss-design="kanagawa"]) :is([data-slot="dropdown-menu-label"], [data-slot="context-menu-label"]) { padding: 6px 12px; }
+:where([data-dss-design="kanagawa"]) :is([data-slot="dropdown-menu-separator"], [data-slot="context-menu-separator"]) { margin: 4px 0; }
 @keyframes dss-overlay-enter { from { opacity: 0; transform: translate(var(--dss-motion-x, 0px), var(--dss-motion-y, 4px)); } to { opacity: 1; transform: translate(0, 0); } }
 @keyframes dss-overlay-exit { from { opacity: 1; transform: translate(0, 0); } to { opacity: 0; transform: translate(var(--dss-motion-x, 0px), var(--dss-motion-y, 4px)); } }
 @keyframes dss-backdrop-enter { from { opacity: 0; } to { opacity: 1; } }
 @keyframes dss-backdrop-exit { from { opacity: 1; } to { opacity: 0; } }
-:where([data-dss-design="kanagawa"]):is([data-slot="tooltip-content"], [data-slot="popover-content"], [data-slot="dropdown-menu-content"], [data-slot="dropdown-menu-sub-content"], [data-slot="select-content"], [data-slot="dialog-content"], [data-slot="alert-dialog-content"], [data-slot="sheet-content"])[data-state="open"],
+:where([data-dss-design="kanagawa"]):is([data-slot="tooltip-content"], [data-slot="popover-content"], :is([data-slot="dropdown-menu-content"], [data-slot="context-menu-content"]), :is([data-slot="dropdown-menu-sub-content"], [data-slot="context-menu-sub-content"]), [data-slot="select-content"], [data-slot="dialog-content"], [data-slot="alert-dialog-content"], [data-slot="sheet-content"])[data-state="open"],
 :where([data-dss-design="kanagawa"])[data-slot="tooltip-content"]:is([data-state="delayed-open"], [data-state="instant-open"]) { animation: dss-overlay-enter 180ms cubic-bezier(.2,.8,.2,1) both; }
-:where([data-dss-design="kanagawa"]):is([data-slot="tooltip-content"], [data-slot="popover-content"], [data-slot="dropdown-menu-content"], [data-slot="dropdown-menu-sub-content"], [data-slot="select-content"], [data-slot="dialog-content"], [data-slot="alert-dialog-content"], [data-slot="sheet-content"])[data-state="closed"] { animation: dss-overlay-exit 140ms ease-in both; }
+:where([data-dss-design="kanagawa"]):is([data-slot="tooltip-content"], [data-slot="popover-content"], :is([data-slot="dropdown-menu-content"], [data-slot="context-menu-content"]), :is([data-slot="dropdown-menu-sub-content"], [data-slot="context-menu-sub-content"]), [data-slot="select-content"], [data-slot="dialog-content"], [data-slot="alert-dialog-content"], [data-slot="sheet-content"])[data-state="closed"] { animation: dss-overlay-exit 140ms ease-in both; }
 :where([data-dss-design="kanagawa"])[data-side="bottom"] { --dss-motion-y: -4px; }
 :where([data-dss-design="kanagawa"])[data-side="left"] { --dss-motion-x: 4px; --dss-motion-y: 0px; }
 :where([data-dss-design="kanagawa"])[data-side="right"] { --dss-motion-x: -4px; --dss-motion-y: 0px; }
 :where([data-dss-design="kanagawa"]):is([data-slot="dialog-overlay"], [data-slot="alert-dialog-overlay"], [data-slot="sheet-overlay"])[data-state="open"] { animation: dss-backdrop-enter 180ms ease-out both; }
 :where([data-dss-design="kanagawa"]):is([data-slot="dialog-overlay"], [data-slot="alert-dialog-overlay"], [data-slot="sheet-overlay"])[data-state="closed"] { animation: dss-backdrop-exit 140ms ease-in both; }
 @media (prefers-reduced-motion: reduce) {
-  :where([data-dss-design="kanagawa"]):is([data-slot="tooltip-content"], [data-slot="popover-content"], [data-slot="dropdown-menu-content"], [data-slot="dropdown-menu-sub-content"], [data-slot="select-content"], [data-slot="dialog-content"], [data-slot="alert-dialog-content"], [data-slot="sheet-content"], [data-slot="dialog-overlay"], [data-slot="alert-dialog-overlay"], [data-slot="sheet-overlay"]) { animation: none !important; transition: none !important; }
+  :where([data-dss-design="kanagawa"]):is([data-slot="tooltip-content"], [data-slot="popover-content"], :is([data-slot="dropdown-menu-content"], [data-slot="context-menu-content"]), :is([data-slot="dropdown-menu-sub-content"], [data-slot="context-menu-sub-content"]), [data-slot="select-content"], [data-slot="dialog-content"], [data-slot="alert-dialog-content"], [data-slot="sheet-content"], [data-slot="dialog-overlay"], [data-slot="alert-dialog-overlay"], [data-slot="sheet-overlay"]) { animation: none !important; transition: none !important; }
 }
 
 
 /* The expanded personal hub is a composed surface, not a compact menu. */
-:where([data-dss-design="kanagawa"])[data-slot="dropdown-menu-content"][data-shell-personal-menu] {
+:where([data-dss-design="kanagawa"]):is([data-slot="dropdown-menu-content"], [data-slot="context-menu-content"])[data-shell-personal-menu] {
   width: 20rem;
   min-width: 0;
   max-width: min(20rem, calc(100vw - 16px), var(--radix-dropdown-menu-content-available-width, 100vw));
   padding: 0;
 }
-:where([data-dss-design="kanagawa"])[data-shell-personal-menu] [data-slot="dropdown-menu-item"] {
+:where([data-dss-design="kanagawa"])[data-shell-personal-menu] :is([data-slot="dropdown-menu-item"], [data-slot="context-menu-item"]) {
   padding-inline: 8px;
   min-width: 0;
 }

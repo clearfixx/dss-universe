@@ -12,7 +12,7 @@ export function ShellMobileNavigation({ open, setOpen, onRestoreFocus, pathname,
             event.preventDefault();
             onRestoreFocus();
           }}
-          className="border-[color:var(--shell-divider)] bg-[color:var(--shell-surface)] p-0"
+          className="border-[color:var(--shell-divider)] bg-surface-sidebar p-0"
         >
           <SheetHeader className="border-b border-[color:var(--shell-divider)] px-5 py-4">
             <SheetTitle className="text-left text-sm text-foreground">

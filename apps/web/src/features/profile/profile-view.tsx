@@ -170,7 +170,10 @@ export function ProfileView({
   const showAbout = activeTab === "overview" || activeTab === "about";
 
   return (
-    <DesignScope revision="kanagawa" className="mx-auto max-w-[1560px] min-w-0 space-y-4">
+    <DesignScope
+      revision="kanagawa"
+      className="mx-auto max-w-[1560px] min-w-0 space-y-4"
+    >
       <section className="overflow-hidden rounded-card border border-border bg-card">
         <div
           className="relative min-h-44 overflow-hidden border-b border-border bg-muted bg-cover bg-center sm:min-h-52"
@@ -179,8 +182,7 @@ export function ProfileView({
               ? { backgroundImage: `url("${profile.coverUrl}")` }
               : undefined
           }
-        >
-        </div>
+        ></div>
 
         <div className="relative px-5 pb-5 sm:px-7">
           <div className="-mt-16 flex flex-col gap-5 lg:flex-row lg:items-end">
@@ -263,9 +265,19 @@ export function ProfileView({
                   {profile.isFollowedByViewer ? "Відстежується" : "Підписатися"}
                 </Button>
               )}
-              <Button variant="outline" disabled title="Phase 15">
-                <MessageSquare /> Повідомлення
-              </Button>
+              {!isOwner ? (
+                <Button asChild variant="outline">
+                  <Link
+                    href={
+                      isGuest
+                        ? `/login?returnTo=${encodeURIComponent(`/messages/new?search=${encodeURIComponent(profile.username)}&recipientId=${encodeURIComponent(profile.id)}`)}`
+                        : `/messages/new?search=${encodeURIComponent(profile.username)}&recipientId=${encodeURIComponent(profile.id)}`
+                    }
+                  >
+                    <MessageSquare /> Повідомлення
+                  </Link>
+                </Button>
+              ) : null}
             </div>
           </div>
 
@@ -289,7 +301,10 @@ export function ProfileView({
         </div>
       </section>
 
-      <nav aria-label="Розділи профілю" className="flex gap-1 overflow-x-auto rounded-card border border-border bg-card p-1.5">
+      <nav
+        aria-label="Розділи профілю"
+        className="flex gap-1 overflow-x-auto rounded-card border border-border bg-card p-1.5"
+      >
         {tabs.map(({ id, label, icon: Icon }) => (
           <button
             key={id}
@@ -307,7 +322,9 @@ export function ProfileView({
       </nav>
 
       <div className="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,260px)_minmax(0,1fr)_minmax(0,280px)]">
-        <div className={cn("min-w-0 space-y-4", !showAbout && "hidden xl:block")}>
+        <div
+          className={cn("min-w-0 space-y-4", !showAbout && "hidden xl:block")}
+        >
           <AboutCard profile={profile} />
           <SocialLinksCard profile={profile} />
           <ForumProfileRoles roles={forumRoles} />
@@ -337,7 +354,9 @@ export function ProfileView({
           <ProgressHistoryCard gamification={gamification} />
           {!isOwner && !isGuest ? <ReputationCard profile={profile} /> : null}
           <ContributionCard profile={profile} wall={wall} activity={activity} />
-          {activeTab === "overview" ? <ActivityFeed activity={activity} compact /> : null}
+          {activeTab === "overview" ? (
+            <ActivityFeed activity={activity} compact />
+          ) : null}
         </div>
       </div>
     </DesignScope>
@@ -369,7 +388,12 @@ function ProfileMetric({
         <p className="text-xs uppercase tracking-wide text-muted-foreground">
           {label}
         </p>
-        <p className={cn("font-semibold", muted && "text-sm text-muted-foreground")}>
+        <p
+          className={cn(
+            "font-semibold",
+            muted && "text-sm text-muted-foreground",
+          )}
+        >
           {value}
         </p>
       </div>
@@ -650,7 +674,9 @@ function ContributionCard({
           value={(activity?.total ?? 0).toLocaleString("uk-UA")}
           icon={Activity}
         />
-        <p className="text-xs sm:col-span-2 xl:col-span-1 2xl:col-span-2 text-xs text-muted-foreground">ID: {profile.id}</p>
+        <p className="text-xs sm:col-span-2 xl:col-span-1 2xl:col-span-2 text-xs text-muted-foreground">
+          ID: {profile.id}
+        </p>
       </CardContent>
     </Card>
   );
@@ -890,15 +916,14 @@ function ProgressHistoryCard({ gamification }: { gamification: Gamification }) {
             </span>
             <div className="min-w-0">
               <p className="text-sm text-foreground">{entry.reason}</p>
-              <p className="mt-1 text-xs text-muted-foreground">{entry.ruleKey}</p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                {entry.ruleKey}
+              </p>
             </div>
           </div>
         ))}
         {reputation.slice(0, 3).map((entry) => (
-          <div
-            key={entry.id}
-            className="border-t border-border pt-3 text-sm"
-          >
+          <div key={entry.id} className="border-t border-border pt-3 text-sm">
             <p className="text-foreground">
               <span
                 className={

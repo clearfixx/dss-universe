@@ -1,4 +1,4 @@
-import { BadRequestException, UseGuards } from '@nestjs/common';
+import { BadRequestException, Inject, UseGuards } from '@nestjs/common';
 import {
   Args,
   Context,
@@ -14,6 +14,10 @@ import type { AuthenticatedUser } from '@api/core/auth';
 import { OptionalViewerJwtGuard } from '@api/core/auth/guards/optional-viewer-jwt.guard';
 import { ResearchLabDelivery } from './infrastructure/research-lab-delivery';
 import { ResearchInternalLinkKind } from './domain/types/research-lab.type';
+import {
+  RESEARCH_LAB_AUTHORITY_DECISIONS,
+  type ResearchLabAuthorityDecisions,
+} from './contracts/research-lab-authority.contract';
 
 type RequestContext = { req: { user?: AuthenticatedUser } };
 @ObjectType()
@@ -75,6 +79,9 @@ class ResearchPublishedPage {
   @Field() language!: string;
   @Field() slug!: string;
   @Field() state!: string;
+  @Field() allowComments!: boolean;
+  @Field() allowRating!: boolean;
+  @Field() indexable!: boolean;
   @Field(() => Int) generation!: number;
   @Field(() => ID) revisionId!: string;
   @Field() title!: string;
@@ -160,10 +167,33 @@ class ResearchPublicIndexEntry {
   @Field() description!: string;
   @Field() updatedAt!: Date;
 }
+@ObjectType()
+class ResearchViewerCapabilities {
+  @Field() canReview!: boolean;
+  @Field() canModerate!: boolean;
+  @Field() canOrganize!: boolean;
+}
 @Resolver()
 @UseGuards(OptionalViewerJwtGuard)
 export class ResearchLabReadResolver {
-  constructor(private readonly delivery: ResearchLabDelivery) {}
+  constructor(
+    private readonly delivery: ResearchLabDelivery,
+    @Inject(RESEARCH_LAB_AUTHORITY_DECISIONS)
+    private readonly authority: ResearchLabAuthorityDecisions,
+  ) {}
+  @Query(() => ResearchViewerCapabilities)
+  async researchViewerCapabilities(@Context() ctx: RequestContext) {
+    const id = ctx.req.user?.id;
+    if (!id)
+      return { canReview: false, canModerate: false, canOrganize: false };
+    const at = new Date();
+    const [facts, canModerate, canOrganize] = await Promise.all([
+      this.authority.viewerFacts(id, at),
+      this.authority.canModerate(id, at),
+      this.authority.canOrganize(id, at),
+    ]);
+    return { canReview: facts.guardian, canModerate, canOrganize };
+  }
   @Query(() => [ResearchCategoryEntry])
   researchCategories() {
     return this.delivery.categories();
@@ -227,6 +257,30 @@ export class ResearchLabReadResolver {
     if (limit < 1 || limit > 100)
       throw new BadRequestException('Invalid sitemap page size.');
     return this.delivery.publicIndex({ after, limit });
+  }
+  @Query(() => [ResearchPublicIndexEntry])
+  researchCatalog(
+    @Context() ctx: RequestContext,
+    @Args('after', { type: () => ID, nullable: true })
+    after: string | undefined,
+    @Args('limit', { type: () => Int, defaultValue: 50 }) limit: number,
+    @Args('categoryId', { type: () => ID, nullable: true })
+    categoryId: string | undefined,
+    @Args('tagId', { type: () => ID, nullable: true })
+    tagId: string | undefined,
+    @Args('technologyId', { type: () => ID, nullable: true })
+    technologyId: string | undefined,
+  ) {
+    if (limit < 1 || limit > 100)
+      throw new BadRequestException('Invalid catalog page size.');
+    return this.delivery.catalog(
+      ctx.req.user?.id ?? null,
+      after,
+      limit,
+      categoryId,
+      tagId,
+      technologyId,
+    );
   }
   @Query(() => [ResearchRelatedPage])
   researchRelatedPages(

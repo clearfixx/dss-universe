@@ -7,9 +7,13 @@ Operational inspection, queue recovery and review inbox replay are documented
 in [the Phase 11 runbook](../../../../../docs/development/PHASE_11_RESEARCH_LAB_OPERATIONS.md).
 
 Research Lab exposes GraphQL operations for drafts, Guardian review, publication,
-rollback, page delivery, revision history and comparison. Hiding a page requires
-the Research Lab moderation permission. Tombstoned pages are inaccessible to all
-viewers under the current owner model.
+rollback, page delivery, revision history and comparison. A Guardian can archive
+or restore a page through `changePageState`. The separate `ResearchLabModerate`
+permission controls audience, interaction settings and tombstone removal; it is
+not implied by Guardian. `ResearchLabOrganize` controls categories and curated
+navigation. The seeded owner has moderation, while an admin has organization
+without moderation. Tombstoned pages are inaccessible to all viewers under the
+current owner model.
 
 Guardians can configure each page's trusted edit groups through
 `setResearchTrustedEditors`. Group keys control who can propose revisions on

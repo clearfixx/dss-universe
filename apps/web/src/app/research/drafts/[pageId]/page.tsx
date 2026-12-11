@@ -4,7 +4,7 @@ import { DssApplicationShell } from "@/components/shell/session-application-shel
 import { loadSessionViewer } from "@/features/auth/session-data";
 import {
   loadResearchOwnDraft,
-  loadResearchReviewQueue,
+  loadResearchViewerCapabilities,
 } from "@/features/research/research-data";
 import { ResearchEditor } from "@/features/research/research-editor";
 
@@ -18,9 +18,7 @@ export default async function ResearchDraftPage({ params }: Props) {
     );
   const draft = await loadResearchOwnDraft(pageId);
   if (!draft) notFound();
-  const canSelfPublish = await loadResearchReviewQueue()
-    .then(() => true)
-    .catch(() => false);
+  const canSelfPublish = (await loadResearchViewerCapabilities()).canReview;
   return (
     <DssApplicationShell>
       <ResearchEditor draft={draft} canSelfPublish={canSelfPublish} />

@@ -286,3 +286,102 @@ Canonical import for new code: `import { AvatarGroup } from "@/components/ui/ava
 Prototype workspace inside Command Deck: see `DESIGN_STUDIO.md` (architecture, registry, isolated preview, scopes, viewports, lifecycle, how to add a prototype) and `PROTOTYPE_SPEC_TEMPLATE.md`. Prototypes compose shared components only; production code does not depend on the Studio.
 
 **C-01 residual checks (closed in DS-Studio-01).** With real pointer in Chromium (Playwright, `tools/agent-helpers/design-system/c01-residual-checks.mjs`): `destructive-solid` active is lighter than hover in all scopes (legacy L 0.672 → 0.692, v1 0.736 → 0.752, Kanagawa 0.749 → 0.760) with dark text; tinted `destructive` hover is /20 in all three scopes (v1 included), text stays `destructive-soft`, and it has no separate active fill (only the 1px press offset). Forced-colors (Chromium emulation only, not Windows High Contrast): buttons fall back to system ButtonFace/ButtonText and stay readable; real Windows High Contrast palettes remain open for DS-D Visual Acceptance. The script is reproducible: it installs and removes its own temporary harness routes, refuses to start if either route directory already exists, never deletes files it did not create, and its lifecycle is covered by `node --test tools/agent-helpers/design-system/temp-routes.test.mjs`. AvatarGroup at 4× device scale shows a single clean 2px ring; the standalone Avatar inner border is not visible as a second outline.
+
+## Kanagawa Violet Elevation v1.0
+The final colour specification of the Kanagawa scope (surfaces, text, buttons, states, rules): [KANAGAWA_VIOLET_ELEVATION.md](KANAGAWA_VIOLET_ELEVATION.md). Base surfaces must not be overridden locally.
+
+## DF-02 — UI Kit and component recipes
+
+Builds on packages A, B and DS-B Final (above) and keeps Kanagawa Violet Elevation v1.0 unchanged. Recipes own look and states; `apps/web/src/components/ui` owns markup, behaviour and accessibility; pages own composition only.
+
+### Component matrix
+
+"Before" is `main` at `9746fece`. Tests are Vitest specs in `components/ui` unless noted.
+
+| Group | Component | Before | Now | Style source | States | Remaining |
+|---|---|---|---|---|---|---|
+| Actions | Button | recipe; secondary restyled by a Kanagawa CSS rule; no loading | `loading`; secondary read from `--dss-button-secondary-*` in the recipe | `button.ts` | hover, active, focus, disabled, loading, expanded | — |
+| Actions | IconButton | `icon-*` sizes only | component with required `aria-label` | `button.ts` | as Button | — |
+| Actions | ButtonGroup | missing | not created: no consumer needs it | — | — | add with the first real use |
+| Forms | Input, Textarea | recipe | read-only look | `field.ts` | focus, invalid, disabled, read-only | border below 3:1 |
+| Forms | Field | missing | label + hint + error wiring | `field.ts` (`fieldLayoutSlots`) | invalid | one control per Field |
+| Forms | Select, NativeSelect, Switch, Label | recipe | unchanged | `field.ts`, `choice.ts` | open, checked, disabled, invalid | — |
+| Forms | Checkbox | recipe | `indeterminate`, with its Kanagawa mark | `choice.ts`, `globals.css` | checked, indeterminate, disabled, invalid | — |
+| Forms | RadioGroup | single native Radio | fieldset group | `field.ts`, `choice.ts` | checked, disabled, invalid | — |
+| Data | Card, Badge, Tag, Avatar, AvatarGroup, Separator, Accordion | present | unchanged | their recipes | hover, open | — |
+| Data | Table | recipe | `TableEmpty` row | `table.ts` | hover, selected, empty | sorting/selection belong to callers |
+| Data | Typography | none | `typographyVariants` roles | `typography.ts` | — | existing pages not migrated (DF-04) |
+| Navigation | Tabs, DropdownMenu | recipe | unchanged | `tabs.ts`, `menu.ts` | selected, open, disabled | — |
+| Navigation | ContextMenu | missing | content, item, label, separator | `menu.ts` | open, focus, destructive | no consumer yet; no sub-menus |
+| Navigation | Breadcrumbs | only in the shell | `ui/breadcrumbs` | `navigation.ts` | current | shell not migrated (DF-03) |
+| Navigation | Pagination | inside News | `ui/pagination`; News re-exports it | `navigation.ts` | current, disabled | Ukrainian default labels |
+| Overlays | Dialog, AlertDialog, Sheet | three title styles | one title/description style (`overlaySlots`) | `surface.ts`, `sheet.ts` | open, focus trap, Escape | — |
+| Overlays | Popover, Tooltip | recipe | unchanged | `surface.ts` | open | — |
+| Feedback | Alert | colour variants | optional `icon` | `feedback.ts` | five tones | icon is opt-in |
+| Feedback | Toast | colour tones | tone icon | `feedback.ts` | dismiss | no queue or placement |
+| Feedback | Loader | Spinner only | named `Loader` | `feedback.ts` | busy | — |
+| Feedback | Skeleton, Progress, EmptyState, ErrorState | recipe | unchanged | `feedback.ts` | — | — |
+
+### Requirement matrix (DF-02A–F)
+
+Status: **had** — met on `main` before DF-02; **new** — done in DF-02; **partial** — see the note. Evidence names a spec in `apps/web/src/components/ui` unless stated; "kit" is `design-ui-kit.spec.tsx`, "e2e" is the UI Kit test in `e2e/design-studio.spec.ts`. A name here means that spec exercises the behaviour, not that every state of it was checked.
+
+| Req. | Requirement | Status | Evidence | Note |
+|---|---|---|---|---|
+| A | Button variants, sizes, disabled, icons | had | button; kit "Controls" | secondary and outline are separate variants |
+| A | Loading, icon-only button | new | df02-components; e2e | |
+| A | Secondary: transparent, sand text, thin border | had, moved to tokens | e2e computed colours; button | |
+| A | ButtonGroup | not done | — | no consumer |
+| B | Input, Textarea, Select, Switch, Label, Checkbox | had | field-recipe, fields, choice-fields, choice-recipe | |
+| B | RadioGroup, helper and error messages, indeterminate | new | df02-components; e2e | |
+| B | Read-only | new | field-recipe; catalogue | |
+| B | Focus-visible and invalid | had | field-recipe; e2e (focus outline, aria-invalid) | |
+| B | No overly contrasting borders | had | — | control border stays below 3:1 |
+| C | Card, Badge, Tag, Avatar, AvatarGroup, Table, Separator, Accordion | had | surface-recipe, badge-recipe, avatar-group, tabs-table-recipe, sheet-accordion-recipe, data-display | Avatar and Separator have no spec of their own |
+| C | Empty table, typography roles | new | df02-components; e2e contrast | pages not migrated (DF-04) |
+| D | Tabs, DropdownMenu | had | tabs-table-recipe, menu-feedback-recipe; kit | |
+| D | Pagination: pages, select, manual entry, validation, disabled | had (News), now shared | features/news/news-pagination; kit | keyboard relies on native controls |
+| D | Breadcrumbs, ContextMenu | new | df02-components; e2e (Shift+F10, arrows, activation, Escape, focus return) | no production consumer yet |
+| E | Dialog, AlertDialog, Sheet, Popover, Tooltip | had | design-scope, surface-recipe; kit | |
+| E | One title style | new | sheet-accordion-recipe | AlertDialog and Dialog titles have no dedicated assertion |
+| E | z-index, Escape, focus return, portal scope | had | design-scope; application-shell e2e; e2e (Sheet, ContextMenu) | two layer tokens: raised, overlay |
+| E | Scoped portal container for Color Lab Compare | not done | — | analysed below |
+| F | Alert, Toast, Skeleton, Progress, Empty, Error | had | feedback, menu-feedback-recipe; kit | |
+| F | Loader, status icons (not colour alone) | new | df02-components | icons on Alert are opt-in |
+| F | Reduced motion | partial | choice recipe, globals.css media rule | not verified per component |
+| Catalogue | Real components only; every file in `components/ui` listed and imported | new | config/design-system-boundaries | |
+| Catalogue | Variants, sizes, live states, surfaces, purpose, usage, limits | partial | kit; e2e | states are shown for the main components, not for each one; e2e exercises the new components, not only their import; the surface switch affects the catalogue stage only |
+| Tokens | No theme name or literal colour in recipes and components | new check | config/design-system-boundaries | `design-scope.tsx` is the one place that names themes |
+| Isolation | Nested v1 inside Kanagawa takes its own surface and secondary tokens | new | e2e; design-scope | portals follow the scope through context |
+| Accessibility | WCAG 2.2 AA | partial | e2e paragraph contrast on three surfaces and nested popovers | no screen reader or full audit |
+
+### Theme Engine readiness
+A theme is a set of values for the tokens in `tokens/semantic-tokens.ts` under a scope selector. DF-02 added the surface, metadata, scrollbar and secondary-button names to that typed contract. Recipes and shared components name no theme and no colour (enforced by a spec). Not ready yet: Kanagawa still styles some slots by CSS rules in `globals.css` (checkbox, radio, menu and surface parts), which a new theme would have to repeat or those rules would have to move into recipes. The Theme Engine itself is not part of DF-02.
+
+### Contracts fixed after visual acceptance
+- **Button:** `loading` and `asChild` exclude each other (a type error). A child element such as a link cannot be disabled, so no ARIA-only "disabled" is set on it. A loading button is natively disabled: neither mouse nor keyboard activates it.
+- **Checkbox:** a passed `indeterminate` controls the mixed state; it is written back after every render and change, because the browser clears the DOM property on click.
+- **ContextMenu:** opens with Shift+F10, focuses the first item, and returns focus to the trigger. Verified in Chromium only; macOS keyboards have no Shift+F10, which is one more reason every action needs a visible path.
+- **Metadata on popover surfaces:** `--dss-text-metadata` (#9591A5) is 4.06:1 on #34333F. Inside popover surfaces (`.bg-popover`) Kanagawa maps it to `--muted-foreground` (5.41:1). The global token, the surface and the palette are unchanged. The e2e test requires 4.5:1 for each paragraph of the catalogue stage against the backgrounds actually painted behind it; it is not a WCAG audit.
+
+### Visible production changes
+- Dialog titles get normal line height (`leading-snug`) instead of `leading-none`; AlertDialog titles use `--foreground`.
+- Read-only inputs and textareas now have the muted fill.
+- Kanagawa metadata text on popover surfaces (menus, popovers, dialogs, sheets) uses the muted foreground.
+- Kanagawa secondary buttons look the same as before; legacy and v1 too. Only the place of the definition moved.
+
+### Rules
+- **New component:** a recipe file per family, semantic tokens only, a thin component in `components/ui`, a spec, a catalogue entry (`components/design/component-catalog-data.ts`).
+- **Extending:** add a variant or prop only with a real consumer; callers may pass layout classes, not new colours for base surfaces.
+- **Variants:** primary is the one main action; secondary is a quieter named action; outline is a field-like control; ghost is for toolbars; destructive for removal.
+- **Accessibility:** icon-only actions need a name; state is never colour alone; context-menu actions must also be reachable another way.
+
+### Known limits
+- The UI Kit palette option is still labelled "Kanagawa Hybrid · Balanced" although it renders Violet Elevation (next UI Kit change).
+- Control borders stay below 3:1; reduced motion is not verified per component; ButtonGroup waits for a consumer; Theme Engine, portal containers (separate decision), App Shell (DF-03) and module migration (DF-04) are outside DF-02.
+- Overlays are portalled to `body`; in Color Lab Compare they take the palette of the last active pane. A scoped portal container is possible (a context read by every `*Content`), but changes the portal contract of production overlays and needs a separate decision.
+- `components/states/async-states.tsx` still hard-codes colours; it serves the media library, which this package does not touch (DF-04).
+- Accessibility was checked by unit and browser tests of behaviour; no screen reader and no full WCAG 2.2 AA audit.
+
+### Boundaries
+DF-02 is this component layer and its catalogue. DF-03 is the App Shell (Navbar, Sidebar, Toolbar, shell breadcrumbs). DF-04 migrates modules to these components.

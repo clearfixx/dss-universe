@@ -7,19 +7,42 @@ import {
   ResearchCatalogDocument,
   ResearchDiffDocument,
   ResearchHistoryDocument,
+  ResearchInternalLinksDocument,
   ResearchOwnDraftDocument,
   ResearchOwnDraftsDocument,
   ResearchInteractionsDocument,
   ResearchInteractionSettingsDocument,
   ResearchPageByIdDocument,
   ResearchPageByRouteDocument,
+  ResearchPageContributorsDocument,
   ResearchPageSubscribedDocument,
   ResearchPendingRevisionDocument,
   ResearchRelatedPagesDocument,
+  ResearchRepliesDocument,
   ResearchReviewQueueDocument,
   ResearchSearchDocument,
+  ResearchSitemapDocument,
+  ResearchViewerCapabilitiesDocument,
 } from "@/gql/graphql";
 import { getClient } from "@/lib/apollo/rsc-client";
+
+export const RESEARCH_CATALOG_PAGE_SIZE = 50;
+export const RESEARCH_SEARCH_PAGE_SIZE = 20;
+
+export const loadResearchViewerCapabilities = cache(async () => {
+  const result = await getClient().query({
+    query: ResearchViewerCapabilitiesDocument,
+    context: await authContext(),
+    fetchPolicy: "no-cache",
+  });
+  return (
+    result.data?.researchViewerCapabilities ?? {
+      canReview: false,
+      canModerate: false,
+      canOrganize: false,
+    }
+  );
+});
 
 async function authContext() {
   const token = (await cookies()).get("dss_access_token")?.value;
@@ -32,10 +55,21 @@ async function requiredContext() {
   return context;
 }
 
-export async function loadResearchCatalog(after?: string) {
+export async function loadResearchCatalog(
+  after?: string,
+  categoryId?: string,
+  tagId?: string,
+  technologyId?: string,
+) {
   const result = await getClient().query({
     query: ResearchCatalogDocument,
-    variables: { after, limit: 50, language: "uk" },
+    variables: {
+      after,
+      categoryId,
+      tagId,
+      technologyId,
+      limit: RESEARCH_CATALOG_PAGE_SIZE,
+    },
     context: await authContext(),
     fetchPolicy: "no-cache",
   });
@@ -43,10 +77,20 @@ export async function loadResearchCatalog(after?: string) {
   return result.data;
 }
 
+export async function loadResearchSitemap(after?: string) {
+  const result = await getClient().query({
+    query: ResearchSitemapDocument,
+    variables: { after, limit: RESEARCH_CATALOG_PAGE_SIZE },
+    fetchPolicy: "no-cache",
+  });
+  if (!result.data) throw new Error("RESEARCH_SITEMAP_UNAVAILABLE");
+  return result.data.researchSitemap;
+}
+
 export async function loadResearchSearch(term: string, page: number) {
   const result = await getClient().query({
     query: ResearchSearchDocument,
-    variables: { term, page, pageSize: 20 },
+    variables: { term, page, pageSize: RESEARCH_SEARCH_PAGE_SIZE },
     context: await authContext(),
     fetchPolicy: "no-cache",
   });
@@ -85,14 +129,57 @@ export async function loadResearchRelated(pageId: string) {
   return result.data?.researchRelatedPages ?? [];
 }
 
-export async function loadResearchInteractions(targetId: string) {
+export async function loadResearchInternalLinks(pageId: string) {
+  const result = await getClient().query({
+    query: ResearchInternalLinksDocument,
+    variables: { pageId },
+    context: await authContext(),
+    fetchPolicy: "no-cache",
+  });
+  return result.data?.researchInternalLinks ?? [];
+}
+
+export const RESEARCH_CONTRIBUTOR_PAGE_SIZE = 10;
+
+export async function loadResearchPageContributors(
+  pageId: string,
+  page: number,
+) {
+  const result = await getClient().query({
+    query: ResearchPageContributorsDocument,
+    variables: {
+      pageId,
+      offset: (page - 1) * RESEARCH_CONTRIBUTOR_PAGE_SIZE,
+      limit: RESEARCH_CONTRIBUTOR_PAGE_SIZE,
+    },
+    context: await authContext(),
+    fetchPolicy: "no-cache",
+  });
+  return result.data?.researchPageContributors ?? null;
+}
+
+export async function loadResearchInteractions(targetId: string, page = 1) {
   const result = await getClient().query({
     query: ResearchInteractionsDocument,
-    variables: { targetId },
+    variables: { targetId, page },
     context: await authContext(),
     fetchPolicy: "no-cache",
   });
   return result.data;
+}
+
+export async function loadResearchReplies(
+  targetId: string,
+  parentId: string,
+  page = 1,
+) {
+  const result = await getClient().query({
+    query: ResearchRepliesDocument,
+    variables: { targetId, parentId, page },
+    context: await authContext(),
+    fetchPolicy: "no-cache",
+  });
+  return result.data?.commentsForTarget ?? null;
 }
 
 export async function loadResearchOwnDrafts() {
@@ -114,9 +201,12 @@ export async function loadResearchOwnDraft(pageId: string) {
   return result.data?.researchOwnDraft ?? null;
 }
 
-export async function loadResearchReviewQueue() {
+export const RESEARCH_REVIEW_PAGE_SIZE = 50;
+
+export async function loadResearchReviewQueue(offset = 0) {
   const result = await getClient().query({
     query: ResearchReviewQueueDocument,
+    variables: { offset, limit: RESEARCH_REVIEW_PAGE_SIZE },
     context: await requiredContext(),
     fetchPolicy: "no-cache",
   });

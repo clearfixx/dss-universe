@@ -138,7 +138,7 @@ function CommunityHubOverview({ scenario }: PrototypeProps) {
       : { left: ["activity", "ranking"], right: ["trending", "help", "pinned", "online"] };
 
   return (
-    <div className="relative flex h-dvh flex-col overflow-hidden bg-background text-foreground [color-scheme:dark] [scrollbar-color:var(--muted)_transparent] [scrollbar-width:thin]" data-scenario={scenario} data-module={moduleId}>
+    <div className="relative flex h-dvh flex-col overflow-hidden bg-background text-foreground [color-scheme:dark] [scrollbar-color:var(--dss-scrollbar,var(--muted))_transparent] [scrollbar-width:thin]" data-scenario={scenario} data-module={moduleId}>
       <Navbar
         viewer={viewer} activeModule={moduleId} actions={actions} searchOpen={searchOpen} onSearchToggle={() => setSearchOpen((open) => !open)}
         search={search} onSearch={setSearch} searchRef={searchRef}

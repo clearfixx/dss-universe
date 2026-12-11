@@ -285,7 +285,8 @@ export const PERMISSIONS = {
   ResearchLabModerate: {
     key: 'research-lab.moderate',
     label: 'Moderate Research Lab',
-    description: 'Allows hiding Research Lab pages.',
+    description:
+      'Allows changing Research Lab audience and interaction settings, and tombstoning pages.',
   },
   ResearchLabOrganize: {
     key: 'research-lab.organize',

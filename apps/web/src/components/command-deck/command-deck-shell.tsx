@@ -158,7 +158,7 @@ export function CommandDeckShell({
 
   return (
     <DesignScope revision="kanagawa" className="min-h-screen bg-background text-foreground">
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r border-border bg-[var(--shell-surface)] lg:flex">
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r border-border bg-surface-sidebar lg:flex">
         <div className="px-5 pt-5 pb-4">
           <DeckLogo />
         </div>
@@ -168,7 +168,7 @@ export function CommandDeckShell({
       </aside>
 
       <div className="lg:pl-60">
-        <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-border bg-[var(--shell-surface)] px-4 sm:px-6">
+        <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-border bg-surface-navbar px-4 sm:px-6">
           <button
             type="button"
             aria-label="Відкрити меню Command Deck"
@@ -298,7 +298,7 @@ export function CommandDeckShell({
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetContent
           side="left"
-          className="w-72 border-border bg-[var(--shell-surface)] p-0 text-foreground"
+          className="w-72 border-border bg-surface-sidebar p-0 text-foreground"
         >
           <SheetTitle className="sr-only">Меню Command Deck</SheetTitle>
           <div className="px-5 pt-5 pb-4">

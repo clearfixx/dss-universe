@@ -1,8 +1,8 @@
 /**
  * Colour Lab token registry and the four built-in palettes.
  *
- * Preset A is copied from `[data-dss-design="kanagawa"]` in apps/web/src/app/globals.css (a spec test compares
- * them). Preset B is read from the owner's HTML Preview 03; tokens the HTML has no equivalent for are inherited from A
+ * Preset D is the approved Kanagawa Violet Elevation v1.0 and equals `[data-dss-design="kanagawa"]` in globals.css (a
+ * spec test compares them). Preset A is the Kanagawa that preceded it, kept for history. It was copied from `[data-dss-design="kanagawa"]` in apps/web/src/app/globals.css. Preset B is read from the owner's HTML Preview 03; tokens the HTML has no equivalent for are inherited from A
  * and listed in `INHERITED_FROM_A` instead of being passed off as original. Preset C is the owner's starting hypothesis.
  */
 
@@ -29,6 +29,12 @@ export const TOKENS: readonly TokenDef[] = [
   { id: "dss-surface-navbar", group: "surfaces", label: "Navbar", description: "Top navigation bar surface. Independent of Sidebar; falls back to Card." },
   { id: "shell-surface", group: "surfaces", label: "App shell (legacy)", description: "Original single shell surface (Kanagawa extension). Production shell still reads it; Sidebar falls back to it." },
   { id: "card", group: "surfaces", label: "Card", description: "In-page content surface (Card, Panel)." },
+  { id: "dss-nav-active", group: "states", label: "Active navigation", description: "Quiet surface of the current Navbar / Sidebar item." },
+  { id: "dss-text-metadata", group: "typography", label: "Metadata text", description: "Counts, dates and other metadata, one step below muted text." },
+  { id: "dss-button-secondary-bg", group: "primary", label: "Secondary button surface", description: "Fill of the secondary button (transparent in Violet Elevation)." },
+  { id: "dss-button-secondary-fg", group: "primary", label: "Secondary button text", description: "Text of the secondary button." },
+  { id: "dss-button-secondary-border", group: "borders", label: "Secondary button border", description: "Thin border of the secondary button." },
+  { id: "dss-scrollbar", group: "borders", label: "Scrollbar thumb", description: "Thin scrollbar thumb." },
   { id: "popover", group: "surfaces", label: "Raised / popover", description: "Menus, popovers, dialogs: the highest surface." },
   { id: "secondary", group: "surfaces", label: "Secondary", description: "Secondary buttons and chips." },
   { id: "muted", group: "surfaces", label: "Muted / hover", description: "Hover rows, tiles, tab lists." },
@@ -87,20 +93,18 @@ export const HTML_ORIGINAL: PaletteValues = data["html-original"];
 export const KANAGAWA_REFINED: PaletteValues = data["kanagawa-refined"];
 
 /**
- * Preset D: Current Kanagawa with only the four surfaces approved after the interactive design test replaced
- * (Sidebar < Page < Navbar "Violet Elevation" < Card). The values are the approved hsl() colours converted to hex
- * (hsl(240 13.73% 10%), hsl(240 12.68% 13.92%), hsl(246 12% 16.5%), hsl(246 10.2% 19.22%)); a spec test checks the
- * conversion. Every other token is identical to preset A.
+ * Preset D: Kanagawa Violet Elevation v1.0, the final palette of the Kanagawa design scope. The four surfaces are the
+ * approved hsl() colours converted to hex; a spec test compares the preset with globals.css.
  */
 export const KANAGAWA_VIOLET_ELEVATION: PaletteValues = data["kanagawa-violet-elevation"];
 
 export type Palette = Readonly<{ id: string; name: string; builtin: boolean; values: PaletteValues }>;
 
 export const BUILTIN_PALETTES: readonly Palette[] = [
-  { id: "kanagawa-current", name: "A — Current Kanagawa", builtin: true, values: KANAGAWA_CURRENT },
+  { id: "kanagawa-current", name: "A — Kanagawa before v1.0", builtin: true, values: KANAGAWA_CURRENT },
   { id: "html-original", name: "B — HTML Original", builtin: true, values: HTML_ORIGINAL },
   { id: "kanagawa-refined", name: "C — Kanagawa Refined", builtin: true, values: KANAGAWA_REFINED },
-  { id: "kanagawa-violet-elevation", name: "D — Kanagawa Violet Elevation", builtin: true, values: KANAGAWA_VIOLET_ELEVATION },
+  { id: "kanagawa-violet-elevation", name: "D — Kanagawa Violet Elevation v1.0", builtin: true, values: KANAGAWA_VIOLET_ELEVATION },
 ];
 
 /** Inline style that applies a palette to one subtree. Custom properties only: typography is never touched. */

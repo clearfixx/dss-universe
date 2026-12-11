@@ -12,10 +12,22 @@
  * ===============================================================
  */
 
-import { UseGuards } from '@nestjs/common';
-import { Args, ID, Mutation, Query, Resolver } from '@nestjs/graphql';
+import { Inject, UseGuards } from '@nestjs/common';
+import {
+  Args,
+  ID,
+  Mutation,
+  Parent,
+  Query,
+  ResolveField,
+  Resolver,
+} from '@nestjs/graphql';
 
 import { AuthUser, JwtAuthGuard, type AuthenticatedUser } from '@api/core/auth';
+import {
+  PROFILE_DISPLAY_READER,
+  type ProfileDisplayReader,
+} from '@api/modules/users';
 
 import { CommentsService } from '../../../application/services/comments.service';
 import type {
@@ -36,7 +48,19 @@ import {
 @Resolver(() => CommentModel)
 @UseGuards(JwtAuthGuard)
 export class CommentsResolver {
-  constructor(private readonly comments: CommentsService) {}
+  constructor(
+    private readonly comments: CommentsService,
+    @Inject(PROFILE_DISPLAY_READER)
+    private readonly profiles: ProfileDisplayReader,
+  ) {}
+
+  @ResolveField(() => String)
+  async authorUsername(@Parent() comment: CommentModel): Promise<string> {
+    return (
+      (await this.profiles.findUsername(comment.authorId)) ??
+      'Видалений учасник'
+    );
+  }
 
   @Mutation(() => CommentModel)
   async createComment(

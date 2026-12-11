@@ -25,6 +25,12 @@ export function ResearchRollback({
     startTransition(async () => {
       try {
         if (!reason.trim()) throw new Error("Вкажіть причину відкату.");
+        if (
+          !window.confirm(
+            "Повернути цю ревізію? Дія створить новий запис в історії.",
+          )
+        )
+          return;
         const receipt = await rollbackResearchPage({
           pageId,
           revisionId,

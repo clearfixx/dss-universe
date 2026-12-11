@@ -15,15 +15,28 @@ import {
 import {
   loadResearchInteractions,
   loadResearchInteractionSettings,
+  loadResearchInternalLinks,
   loadResearchAudience,
   loadResearchPage,
+  loadResearchPageContributors,
   loadResearchRelated,
+  loadResearchReplies,
   loadResearchSubscribed,
+  loadResearchViewerCapabilities,
+  RESEARCH_CONTRIBUTOR_PAGE_SIZE,
 } from "@/features/research/research-data";
 import { ResearchInteractions } from "@/features/research/research-interactions";
 import { ResearchSettings } from "@/features/research/research-settings";
 
-type Props = { params: Promise<{ language: string; slug: string }> };
+type Props = {
+  params: Promise<{ language: string; slug: string }>;
+  searchParams: Promise<{
+    commentsPage?: string;
+    thread?: string;
+    replyPage?: string;
+    contributorPage?: string;
+  }>;
+};
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { language, slug } = await params;
@@ -36,6 +49,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return {
     title: `${page.title} | Research Lab`,
     description: page.summary || undefined,
+    robots: { index: page.indexable, follow: page.indexable },
     alternates: { canonical: url },
     openGraph: {
       title: page.title,
@@ -46,22 +60,68 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
-export default async function ResearchArticlePage({ params }: Props) {
+export default async function ResearchArticlePage({
+  params,
+  searchParams,
+}: Props) {
   const { language, slug } = await params;
+  const query = await searchParams;
+  const commentsPage = Math.max(
+    1,
+    Number.parseInt(query.commentsPage ?? "1", 10) || 1,
+  );
+  const replyPage = Math.max(
+    1,
+    Number.parseInt(query.replyPage ?? "1", 10) || 1,
+  );
+  const contributorPage = Math.max(
+    1,
+    Number.parseInt(query.contributorPage ?? "1", 10) || 1,
+  );
   const page = await loadResearchPage(language, slug);
   if (!page) notFound();
   const viewer = await loadSessionViewer();
-  const [related, subscribed, interactions, settings, interactionSettings] =
-    await Promise.all([
-      loadResearchRelated(page.id).catch(() => []),
-      viewer ? loadResearchSubscribed(page.id).catch(() => false) : false,
-      loadResearchInteractions(page.interactionTargetId).catch(() => null),
-      viewer ? loadResearchAudience(page.id).catch(() => null) : null,
-      viewer
-        ? loadResearchInteractionSettings(page.id).catch(() => null)
-        : null,
-    ]);
+  const capabilities = viewer ? await loadResearchViewerCapabilities() : null;
+  const [
+    related,
+    subscribed,
+    interactions,
+    replies,
+    settings,
+    interactionSettings,
+    internalLinks,
+    contributors,
+  ] = await Promise.all([
+    loadResearchRelated(page.id).catch(() => []),
+    viewer ? loadResearchSubscribed(page.id).catch(() => false) : false,
+    loadResearchInteractions(page.interactionTargetId, commentsPage).catch(
+      () => null,
+    ),
+    viewer && query.thread
+      ? loadResearchReplies(
+          page.interactionTargetId,
+          query.thread,
+          replyPage,
+        ).catch(() => null)
+      : null,
+    capabilities?.canModerate
+      ? loadResearchAudience(page.id).catch(() => null)
+      : null,
+    capabilities?.canModerate
+      ? loadResearchInteractionSettings(page.id).catch(() => null)
+      : null,
+    loadResearchInternalLinks(page.id).catch(() => []),
+    loadResearchPageContributors(page.id, contributorPage).catch(() => null),
+  ]);
   const canonical = `/research/${encodeURIComponent(page.language)}/${encodeURIComponent(page.slug)}`;
+  const contributorHref = (targetPage: number) => {
+    const params = new URLSearchParams();
+    if (query.commentsPage) params.set("commentsPage", query.commentsPage);
+    if (query.thread) params.set("thread", query.thread);
+    if (query.replyPage) params.set("replyPage", query.replyPage);
+    if (targetPage > 1) params.set("contributorPage", String(targetPage));
+    return `${canonical}${params.size ? `?${params.toString()}` : ""}#contributors`;
+  };
   const beginEdit = async () => {
     "use server";
     await startResearchDraft(page.id);
@@ -171,12 +231,99 @@ export default async function ResearchArticlePage({ params }: Props) {
             </ul>
           </section>
         ) : null}
+        {internalLinks.length ? (
+          <section aria-label="Внутрішні посилання" className="space-y-3">
+            <h2 className="text-xl font-semibold">Посилання в Research Lab</h2>
+            <ul className="grid gap-2 sm:grid-cols-2">
+              {internalLinks.map((link) => (
+                <li key={link.id}>
+                  <Link
+                    className="block rounded-xl border border-border p-4 text-link hover:bg-secondary"
+                    href={`/research/${encodeURIComponent(link.target.language)}/${encodeURIComponent(link.target.slug)}`}
+                  >
+                    <span className="block text-xs text-muted-foreground">
+                      {link.type === "PREREQUISITE"
+                        ? "Передумова"
+                        : link.type === "CONTEXTUAL"
+                          ? "У контексті"
+                          : link.type === "SEE_ALSO"
+                            ? "Дивіться також"
+                            : "Пов’язана сторінка"}
+                    </span>
+                    <span className="font-medium">{link.target.title}</span>
+                    {link.anchorText !== link.target.title ? (
+                      <span className="mt-1 block text-sm text-muted-foreground">
+                        {link.anchorText}
+                      </span>
+                    ) : null}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
+        {contributors?.total ? (
+          <section
+            id="contributors"
+            aria-label="Учасники правок"
+            className="space-y-3"
+          >
+            <h2 className="text-xl font-semibold">Учасники правок</h2>
+            <ul className="grid gap-2 sm:grid-cols-2">
+              {contributors.items.map((contributor) => (
+                <li
+                  key={contributor.contributorId}
+                  className="rounded-xl border border-border p-4"
+                >
+                  <span className="font-medium">
+                    {contributor.profile?.displayName ||
+                      contributor.profile?.username ||
+                      "Учасник"}
+                  </span>
+                  <span className="ml-2 text-sm text-muted-foreground">
+                    Прийнятих правок: {contributor.acceptedRevisionCount}
+                  </span>
+                </li>
+              ))}
+            </ul>
+            {contributors.total > RESEARCH_CONTRIBUTOR_PAGE_SIZE ? (
+              <nav
+                aria-label="Сторінки учасників"
+                className="flex gap-4 text-sm"
+              >
+                {contributorPage > 1 ? (
+                  <Link
+                    className="text-link hover:underline"
+                    href={contributorHref(contributorPage - 1)}
+                  >
+                    Попередні
+                  </Link>
+                ) : null}
+                {contributorPage * RESEARCH_CONTRIBUTOR_PAGE_SIZE <
+                contributors.total ? (
+                  <Link
+                    className="text-link hover:underline"
+                    href={contributorHref(contributorPage + 1)}
+                  >
+                    Наступні
+                  </Link>
+                ) : null}
+              </nav>
+            ) : null}
+          </section>
+        ) : null}
         {interactions ? (
           <ResearchInteractions
             targetId={page.interactionTargetId}
             path={canonical}
             viewer={Boolean(viewer)}
+            allowComments={page.allowComments}
+            allowRating={page.allowRating}
             initial={interactions}
+            commentsPage={commentsPage}
+            selectedThread={query.thread ?? null}
+            replies={replies}
+            replyPage={replyPage}
           />
         ) : null}
         {settings ? (

@@ -29,7 +29,11 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { DesignScope } from "@/components/ui/design-scope";
-import { Label, NativeSelect, Switch as NativeSwitch } from "@/components/ui/choice-fields";
+import {
+  Label,
+  NativeSelect,
+  Switch as NativeSwitch,
+} from "@/components/ui/choice-fields";
 import { Alert, AlertDescription } from "@/components/ui/feedback";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -99,19 +103,24 @@ export function ProfileSettingsView({
   } = settings;
 
   return (
-    <DesignScope revision="kanagawa" className="mx-auto max-w-6xl min-w-0 space-y-6">
+    <DesignScope
+      revision="kanagawa"
+      className="mx-auto max-w-6xl min-w-0 space-y-6"
+    >
       <header className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
-          <Badge variant="secondary">
-            Account Settings
-          </Badge>
-          <h1 className="mt-3 font-heading text-3xl font-semibold">Налаштування профілю</h1>
+          <Badge variant="secondary">Account Settings</Badge>
+          <h1 className="mt-3 font-heading text-3xl font-semibold">
+            Налаштування профілю
+          </h1>
           <p className="mt-2 text-muted-foreground">
             Керуйте публічною інформацією, приватністю, сповіщеннями та сесіями.
           </p>
         </div>
         <Button asChild variant="outline">
-          <Link href={`/profile/${encodeURIComponent(viewer.username)}`}>Переглянути профіль</Link>
+          <Link href={`/profile/${encodeURIComponent(viewer.username)}`}>
+            Переглянути профіль
+          </Link>
         </Button>
       </header>
 
@@ -127,10 +136,19 @@ export function ProfileSettingsView({
                 {completion.completedCount}/{completion.totalCount}
               </span>
             </div>
-            <div className="mt-3 h-2 overflow-hidden rounded-full bg-muted" role="progressbar" aria-label="Заповнення профілю" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, Math.max(0, completion.percentage))}>
+            <div
+              className="mt-3 h-2 overflow-hidden rounded-full bg-muted"
+              role="progressbar"
+              aria-label="Заповнення профілю"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={Math.min(100, Math.max(0, completion.percentage))}
+            >
               <div
                 className="h-full rounded-full bg-primary"
-                style={{ width: `${Math.min(100, Math.max(0, completion.percentage))}%` }}
+                style={{
+                  width: `${Math.min(100, Math.max(0, completion.percentage))}%`,
+                }}
               />
             </div>
             <p className="mt-2 text-xs text-muted-foreground">
@@ -282,44 +300,71 @@ export function ProfileSettingsView({
           </SettingsCard>
         ) : null}
 
-        <SettingsCard
-          icon={Bell}
-          title="Сповіщення"
-          description="Виберіть події та частоту отримання сповіщень."
-        >
-          <form action={updateNotificationSettings} className="space-y-4">
-            <div className="grid gap-2 sm:grid-cols-2">
-              {notificationCategories.map((category) => (
-                <Switch
-                  key={category.value}
-                  name="categories"
-                  value={category.value}
-                  label={category.label}
-                  checked={notifications.inAppCategories.includes(
-                    category.value,
-                  )}
-                />
-              ))}
-            </div>
-            <Switch
-              name="emailEnabled"
-              label="Email-сповіщення"
-              checked={notifications.emailEnabled}
-            />
-            <Field label="Частота email-дайджесту">
-              <NativeSelect
-                name="digestFrequency"
-                defaultValue={notifications.digestFrequency}
-                className="h-9 w-full"
-              >
-                <option value="OFF">Вимкнено</option>
-                <option value="DAILY">Щодня</option>
-                <option value="WEEKLY">Щотижня</option>
-              </NativeSelect>
-            </Field>
-            <Button type="submit">Зберегти сповіщення</Button>
-          </form>
-        </SettingsCard>
+        <div id="notifications" className="scroll-mt-24">
+          <SettingsCard
+            icon={Bell}
+            title="Сповіщення"
+            description="Виберіть події та частоту отримання сповіщень."
+          >
+            <form action={updateNotificationSettings} className="space-y-4">
+              <p className="text-sm font-medium">У застосунку</p>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {notificationCategories.map((category) => (
+                  <Switch
+                    key={category.value}
+                    name="categories"
+                    value={category.value}
+                    label={category.label}
+                    checked={notifications.inAppCategories.includes(
+                      category.value,
+                    )}
+                  />
+                ))}
+              </div>
+              <Switch
+                name="emailEnabled"
+                label="Email-сповіщення"
+                checked={notifications.emailEnabled}
+              />
+              <p className="text-sm font-medium">Категорії email</p>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {notificationCategories.map((category) => (
+                  <Switch
+                    key={`email-${category.value}`}
+                    name="emailCategories"
+                    value={category.value}
+                    label={category.label}
+                    checked={notifications.emailCategories.includes(
+                      category.value,
+                    )}
+                  />
+                ))}
+              </div>
+              <Field label="Мова email">
+                <NativeSelect
+                  name="emailLocale"
+                  defaultValue={notifications.emailLocale}
+                  className="h-9 w-full"
+                >
+                  <option value="uk">Українська</option>
+                  <option value="en">English</option>
+                </NativeSelect>
+              </Field>
+              <Field label="Частота email-дайджесту">
+                <NativeSelect
+                  name="digestFrequency"
+                  defaultValue={notifications.digestFrequency}
+                  className="h-9 w-full"
+                >
+                  <option value="OFF">Вимкнено</option>
+                  <option value="DAILY">Щодня</option>
+                  <option value="WEEKLY">Щотижня</option>
+                </NativeSelect>
+              </Field>
+              <Button type="submit">Зберегти сповіщення</Button>
+            </form>
+          </SettingsCard>
+        </div>
 
         <SettingsCard
           icon={Laptop}
@@ -345,9 +390,7 @@ export function ProfileSettingsView({
                   </p>
                 </div>
                 {session.current ? (
-                  <Badge variant="success">
-                    Поточна
-                  </Badge>
+                  <Badge variant="success">Поточна</Badge>
                 ) : (
                   <form action={revokeSession.bind(null, session.id)}>
                     <Button type="submit" size="sm" variant="outline">
@@ -357,7 +400,11 @@ export function ProfileSettingsView({
                 )}
               </div>
             ))}
-            {sessions.length === 0 ? <Alert><AlertDescription>Активних сесій немає.</AlertDescription></Alert> : null}
+            {sessions.length === 0 ? (
+              <Alert>
+                <AlertDescription>Активних сесій немає.</AlertDescription>
+              </Alert>
+            ) : null}
             <form action={revokeOtherSessions}>
               <Button type="submit" variant="outline">
                 Завершити всі інші
@@ -382,7 +429,11 @@ export function ProfileSettingsView({
               >
                 <Input
                   name="mediaId"
-                  aria-label={kind === "avatar" ? "Media ID аватара" : "Media ID обкладинки"}
+                  aria-label={
+                    kind === "avatar"
+                      ? "Media ID аватара"
+                      : "Media ID обкладинки"
+                  }
                   placeholder={`Media ID для ${kind}`}
                   className="min-w-0 flex-1"
                   required
@@ -430,10 +481,20 @@ export function ProfileSettingsView({
             </div>
             <form action={changeViewerEmail} className="space-y-3">
               <Field label="Новий email">
-                <Input name="email" type="email" autoComplete="email" required />
+                <Input
+                  name="email"
+                  type="email"
+                  autoComplete="email"
+                  required
+                />
               </Field>
               <Field label="Поточний пароль">
-                <Input name="currentPassword" type="password" autoComplete="current-password" required />
+                <Input
+                  name="currentPassword"
+                  type="password"
+                  autoComplete="current-password"
+                  required
+                />
               </Field>
               <Button type="submit" variant="outline">
                 Змінити email
@@ -444,7 +505,12 @@ export function ProfileSettingsView({
               className="space-y-3 border-t border-border pt-5"
             >
               <Field label="Поточний пароль">
-                <Input name="currentPassword" type="password" autoComplete="current-password" required />
+                <Input
+                  name="currentPassword"
+                  type="password"
+                  autoComplete="current-password"
+                  required
+                />
               </Field>
               <Field label="Новий пароль">
                 <Input
@@ -536,11 +602,7 @@ function Switch({
 }) {
   return (
     <label className="flex min-h-10 items-center gap-3 rounded-md border border-border px-3 py-2 text-sm text-foreground">
-      <NativeSwitch
-        name={name}
-        value={value}
-        defaultChecked={checked}
-      />
+      <NativeSwitch name={name} value={value} defaultChecked={checked} />
       {label}
     </label>
   );

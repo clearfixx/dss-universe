@@ -14,8 +14,10 @@ export const buttonVariants = cva(
         default: "bg-primary text-primary-foreground hover:bg-primary/80",
         outline:
           "border-border bg-background hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:border-input dark:bg-input/30 dark:hover:bg-input/50",
+        // Look comes from the --dss-button-secondary-* tokens of the design scope (filled in legacy/v1,
+        // transparent with a thin border in Kanagawa). Outline is a different meaning and keeps its own look.
         secondary:
-          "bg-secondary text-secondary-foreground hover:bg-[color-mix(in_oklch,var(--secondary),var(--foreground)_5%)] aria-expanded:bg-secondary aria-expanded:text-secondary-foreground",
+          "border-(--dss-button-secondary-border) bg-(--dss-button-secondary-bg) text-(--dss-button-secondary-fg) hover:bg-(--dss-button-secondary-hover) aria-expanded:bg-(--dss-button-secondary-hover)",
         ghost:
           "hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:hover:bg-muted/50",
         destructive:

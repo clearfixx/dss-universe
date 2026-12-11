@@ -1,15 +1,12 @@
 "use client";
 
 import { MessagesSquare } from "lucide-react";
+import Link from "next/link";
 import { Button } from "@/components/ui/button";
 
 import { ShellNotificationsLink } from "./shell-notifications-link";
 
-/**
- * Header icons with real counters only. The bell counts unread mention
- * notifications and opens them. Direct messages have no API yet, so that icon
- * stays disabled without a count.
- */
+/** Header entry points for private conversations and the unified inbox. */
 export function ShellHeaderActions({
   unreadNotifications,
 }: {
@@ -17,14 +14,10 @@ export function ShellHeaderActions({
 }) {
   return (
     <div className="flex items-center gap-1">
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon"
-        disabled
-        aria-label="Повідомлення: скоро"
-      >
-        <MessagesSquare aria-hidden="true" />
+      <Button asChild variant="ghost" size="icon">
+        <Link href="/messages" aria-label="Приватні повідомлення">
+          <MessagesSquare aria-hidden="true" />
+        </Link>
       </Button>
       <ShellNotificationsLink unread={unreadNotifications} />
     </div>

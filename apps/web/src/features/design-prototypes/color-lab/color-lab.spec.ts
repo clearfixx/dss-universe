@@ -39,16 +39,24 @@ describe("colour maths", () => {
 });
 
 describe("palettes", () => {
-  it("preset A is exactly the Kanagawa scope in globals.css", () => {
+  it("preset D is exactly the Kanagawa scope in globals.css", () => {
     const css = readFileSync(join(process.cwd(), "src/app/globals.css"), "utf8");
-    const block = css.slice(css.indexOf("/* DFR Palette Lab only."), css.indexOf("/* Controls lab: scoped component defaults"));
+    const block = css.slice(css.indexOf("/* Kanagawa Violet Elevation v1.0"), css.indexOf("/* Controls lab: scoped component defaults"));
     const declared = new Map([...block.matchAll(/--([a-z0-9-]+):\s*([^;]+);/g)].map((match) => [match[1]!, match[2]!.trim()] as const));
+    const normalise = (value: string): string => {
+      const hsl = /^hsl\(([\d.]+)deg ([\d.]+)% ([\d.]+)%\)$/.exec(value);
+      if (hsl) {
+        const [r, g, b] = hslToRgb(Number(hsl[1]), Number(hsl[2]), Number(hsl[3]));
+        return toHex({ r: r!, g: g!, b: b!, a: 1 });
+      }
+      return value === "transparent" ? "#00000000" : value;
+    };
     for (const token of TOKENS) {
       const expected = declared.get(token.id);
-      // Only tokens declared in this block are compared; derived ones are declared elsewhere in the scope.
-      if (expected !== undefined) expect(KANAGAWA_CURRENT[token.id], token.id).toBe(expected);
+      // Tokens declared outside this block (shared v1/Kanagawa block) are not compared here.
+      if (expected !== undefined) expect(normalise(KANAGAWA_VIOLET_ELEVATION[token.id]!), token.id).toBe(normalise(expected));
     }
-    for (const id of ["background", "card", "popover", "primary", "border", "input", "ring", "shell-surface", "dss-field"]) expect(declared.has(id), id).toBe(true);
+    for (const id of ["background", "foreground", "card", "popover", "border", "input", "dss-surface-sidebar", "dss-surface-navbar", "dss-nav-active", "dss-text-metadata", "dss-button-secondary-fg"]) expect(declared.has(id), id).toBe(true);
   });
   it("covers every token in every built-in palette with valid values", () => {
     for (const palette of BUILTIN_PALETTES) for (const token of TOKENS) expect(palette.values[token.id], `${palette.id}.${token.id}`).toBeTruthy();
@@ -136,12 +144,15 @@ describe("preset D — Kanagawa Violet Elevation", () => {
 
   it("is the fourth built-in preset and leaves A, B and C untouched", () => {
     expect(BUILTIN_PALETTES.map((palette) => palette.id)).toEqual(["kanagawa-current", "html-original", "kanagawa-refined", "kanagawa-violet-elevation"]);
-    expect(BUILTIN_PALETTES[3]!.name).toBe("D — Kanagawa Violet Elevation");
+    expect(BUILTIN_PALETTES[3]!.name).toBe("D — Kanagawa Violet Elevation v1.0");
     expect(KANAGAWA_CURRENT.background).toBe("#1b1a22");
     expect(KANAGAWA_CURRENT.card).toBe("#22212b");
   });
-  it("differs from Current Kanagawa in exactly the four approved surfaces", () => {
-    expect(changedIds(KANAGAWA_VIOLET_ELEVATION, KANAGAWA_CURRENT).sort()).toEqual(["background", "card", "dss-surface-navbar", "dss-surface-sidebar"]);
+  it("holds the approved typography and button colours", () => {
+    expect(KANAGAWA_VIOLET_ELEVATION).toMatchObject({ foreground: "#dcd7ba", "muted-foreground": "#aea8bf", primary: "#957fb8", "primary-foreground": "#16161d", "dss-button-secondary-fg": "#c8c093", "dss-button-secondary-border": "#514d60", "dss-button-secondary-bg": "#00000000" });
+  });
+  it("passes AA for every text pair, including metadata, and never fails text by auto-correction", () => {
+    expect(evaluatePairs(KANAGAWA_VIOLET_ELEVATION).filter((result) => result.pair.kind === "text" && result.problem).map((result) => result.pair.id)).toEqual([]);
   });
   it("holds the approved hsl values (conversion error under half a colour step)", () => {
     for (const [id, hsl] of Object.entries(approved)) {
@@ -160,7 +171,7 @@ describe("preset D — Kanagawa Violet Elevation", () => {
     const edited = { ...KANAGAWA_VIOLET_ELEVATION, "dss-surface-navbar": "#101010" };
     expect(toHex(resolveToken(edited, "dss-surface-sidebar")!)).toBe("#16161d");
     expect(toHex(resolveToken(edited, "dss-surface-navbar")!)).toBe("#101010");
-    expect(KANAGAWA_VIOLET_ELEVATION["shell-surface"]).toBe(KANAGAWA_CURRENT["shell-surface"]);
+    expect(KANAGAWA_CURRENT["shell-surface"]).toBe("#17161d");
   });
   it("older presets fall back so that Sidebar follows the legacy shell surface and Navbar follows Card", () => {
     expect(KANAGAWA_CURRENT["dss-surface-sidebar"]).toBe("var(--shell-surface)");

@@ -497,6 +497,7 @@ input ChangePasswordInput {
 
 type Comment {
   authorId: ID!
+  authorUsername: String!
   body: String
   createdAt: String!
   deletedAt: String
@@ -3217,6 +3218,7 @@ type PrivateConversation {
   lastSequence: Int!
   muted: Boolean!
   otherUserId: ID!
+  otherUsername: String!
   unread: Int!
   updatedAt: DateTime!
 }
@@ -3513,6 +3515,7 @@ type Query {
   pollOptionVoters(limit: Int! = 20, optionId: ID!, page: Int! = 1, pollId: ID!): PollVoterPage!
   presenceSummary: PresenceSummary!
   previewEditorDocument(input: PreviewEditorDocumentInput!): EditorDocumentPreview!
+  privateConversation(conversationId: ID!): PrivateConversation!
   privateConversations(after: String, limit: Int! = 20): PrivateConversationPage!
   privateMessageReport(reportId: ID!): PrivateMessageReportDetail!
   privateMessages(beforeSequence: Int, conversationId: ID!, limit: Int! = 20): PrivateMessagePage!
@@ -3523,6 +3526,7 @@ type Query {
   reactionSummary(interactionTargetId: ID!): ReactionSummary!
   reputationHistory(pagination: ReputationPageInput, userId: ID!): ReputationHistory!
   reputationPolicy: ReputationPolicy!
+  researchCatalog(after: ID, categoryId: ID, limit: Int! = 50, tagId: ID, technologyId: ID): [ResearchPublicIndexEntry!]!
   researchCategories: [ResearchCategoryEntry!]!
   researchCollections: [ResearchCollectionEntry!]!
   researchEditPolicy(pageId: ID!): ResearchEditPolicy!
@@ -3548,6 +3552,7 @@ type Query {
   researchTags: [ResearchTagEntry!]!
   researchTargetSubscribed(targetId: ID!, targetType: ResearchSubscriptionTargetType!): Boolean!
   researchTechnologies: [ResearchTechnologyEntry!]!
+  researchViewerCapabilities: ResearchViewerCapabilities!
   search(page: Int! = 1, pageSize: Int! = 20, source: SharedSearchSource! = NEWS, term: String!): SearchPage!
   staticPage(slug: String!): StaticPage
   user(id: ID!): User!
@@ -3991,6 +3996,7 @@ enum ResearchPageAudience {
 }
 
 type ResearchPendingRevision {
+  coverMediaId: ID
   documentJson: String!
   editSummary: String!
   id: ID!
@@ -4010,11 +4016,14 @@ type ResearchPublicIndexEntry {
 }
 
 type ResearchPublishedPage {
+  allowComments: Boolean!
+  allowRating: Boolean!
   categories: [ResearchCategoryEntry!]!
   coverMediaId: ID
   documentJson: String!
   generation: Int!
   id: ID!
+  indexable: Boolean!
   interactionTargetId: ID!
   language: String!
   primaryCategory: ResearchCategoryEntry
@@ -4053,10 +4062,14 @@ input ResearchReplaceInternalLinksInput {
 }
 
 type ResearchReviewItem {
+  authorId: ID!
+  authorName: String!
   createdAt: DateTime!
+  editSummary: String!
   id: ID!
   number: Int!
   pageId: ID!
+  title: String!
 }
 
 type ResearchReviewNotification {
@@ -4162,6 +4175,12 @@ input ResearchUpdateCategoryInput {
   parentId: ID
   slug: String
   sortOrder: Int
+}
+
+type ResearchViewerCapabilities {
+  canModerate: Boolean!
+  canOrganize: Boolean!
+  canReview: Boolean!
 }
 
 input ResetPasswordInput {

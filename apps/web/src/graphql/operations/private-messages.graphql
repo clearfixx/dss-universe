@@ -1,0 +1,82 @@
+query PrivateConversations($after: String, $limit: Int!) {
+  privateConversations(after: $after, limit: $limit) {
+    items {
+      id
+      otherUserId
+      otherUsername
+      lastSequence
+      lastReadSequence
+      unread
+      muted
+      updatedAt
+    }
+    nextCursor
+  }
+}
+
+query PrivateConversation($conversationId: ID!) {
+  privateConversation(conversationId: $conversationId) {
+    id
+    otherUserId
+    otherUsername
+    lastSequence
+    lastReadSequence
+    unread
+    muted
+    updatedAt
+  }
+}
+
+query MessageRecipients($search: String!) {
+  members(input: { search: $search, limit: 12, page: 1 }) {
+    items {
+      id
+      username
+      displayName
+    }
+  }
+}
+
+query PrivateMessages($conversationId: ID!, $beforeSequence: Int, $limit: Int!) {
+  privateMessages(conversationId: $conversationId, beforeSequence: $beforeSequence, limit: $limit) {
+    items {
+      id
+      conversationId
+      senderId
+      sequence
+      body
+      createdAt
+      attachments {
+        mediaId
+        filename
+        mimeType
+        size
+      }
+    }
+    nextBeforeSequence
+  }
+}
+
+mutation SendPrivateMessage($recipientId: ID!, $body: String!, $mediaIds: [ID!]!) {
+  sendPrivateMessage(recipientId: $recipientId, body: $body, mediaIds: $mediaIds) {
+    id
+    conversationId
+    sequence
+  }
+}
+
+mutation MarkPrivateConversationRead($conversationId: ID!, $throughSequence: Int!) {
+  markPrivateConversationRead(conversationId: $conversationId, throughSequence: $throughSequence)
+}
+
+mutation SetPrivateConversationMuted($conversationId: ID!, $muted: Boolean!) {
+  setPrivateConversationMuted(conversationId: $conversationId, muted: $muted)
+}
+
+mutation HidePrivateConversation($conversationId: ID!) {
+  hidePrivateConversation(conversationId: $conversationId)
+}
+
+mutation ReportPrivateMessage($messageId: ID!, $category: PrivateMessageReportCategory!, $reason: String!) {
+  reportPrivateMessage(messageId: $messageId, category: $category, reason: $reason)
+}

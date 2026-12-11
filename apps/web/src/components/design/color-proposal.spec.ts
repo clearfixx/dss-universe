@@ -52,6 +52,14 @@ function parse(value: string): Rgba {
   if (six) return [...[0, 2, 4].map((i) => parseInt(six[1].slice(i, i + 2), 16)), 1] as Rgba;
   const rgba = v.match(/^rgba?\(\s*([\d.]+)[ ,]+([\d.]+)[ ,]+([\d.]+)(?:[ ,/]+([\d.]+))?\s*\)$/);
   if (rgba) return [bounded(+rgba[1], 255, v), bounded(+rgba[2], 255, v), bounded(+rgba[3], 255, v), rgba[4] === undefined ? 1 : bounded(+rgba[4], 1, v)];
+  // hsl(240deg 12.68% 13.92%) — how the approved Violet Elevation surfaces are declared.
+  const hsl = v.match(/^hsl\(\s*([\d.]+)deg\s+([\d.]+)%\s+([\d.]+)%\s*\)$/);
+  if (hsl) {
+    const h = bounded(+hsl[1], 360, v), sat = bounded(+hsl[2], 100, v) / 100, light = bounded(+hsl[3], 100, v) / 100;
+    const c = (1 - Math.abs(2 * light - 1)) * sat, x = c * (1 - Math.abs(((h / 60) % 2) - 1)), m = light - c / 2;
+    const [r, g, b] = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
+    return [(r + m) * 255, (g + m) * 255, (b + m) * 255, 1];
+  }
   throw new Error(`Unrecognised colour: ${value}`);
 }
 const over = (fg: string | Rgba, bg: string | Rgba, alpha = 1): Rgba => {

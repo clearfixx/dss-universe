@@ -40,7 +40,7 @@ function ModuleMenuItem({ id, label, active, onSelect }: { id: ModuleId; label: 
   );
 }
 
-const activeClass = "bg-muted text-foreground";
+const activeClass = "bg-nav-active text-foreground";
 
 export function Navbar({
   viewer, activeModule, actions, searchOpen, onSearchToggle, search, onSearch, searchRef, renderSidebar,
