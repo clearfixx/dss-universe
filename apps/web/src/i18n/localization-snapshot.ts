@@ -42,12 +42,7 @@ export type SnapshotIssue =
   | "invalid-version"
   | "duplicate-key";
 
-export class MalformedSnapshotError extends Error {
-  constructor(readonly issue: SnapshotIssue) {
-    super(`Localization snapshot rejected: ${issue}`);
-    this.name = "MalformedSnapshotError";
-  }
-}
+import { LocalizationMalformedError } from "./localization-errors";
 
 export type ValidatedSnapshot = {
   snapshot: CatalogSnapshot;
@@ -77,12 +72,12 @@ export function validateCatalogSnapshot(
   raw: unknown,
   requestedLocale: string,
 ): ValidatedSnapshot {
-  if (!isRecord(raw)) throw new MalformedSnapshotError("malformed");
+  if (!isRecord(raw)) throw new LocalizationMalformedError("malformed");
 
   const expected = normalizeLocaleCode(requestedLocale);
   const locale = normalizeLocaleCode(raw.locale);
   if (expected === null || locale === null || locale !== expected) {
-    throw new MalformedSnapshotError("wrong-locale");
+    throw new LocalizationMalformedError("wrong-locale");
   }
 
   const version = raw.version;
@@ -91,11 +86,11 @@ export function validateCatalogSnapshot(
     !Number.isSafeInteger(version) ||
     version < 1
   ) {
-    throw new MalformedSnapshotError("invalid-version");
+    throw new LocalizationMalformedError("invalid-version");
   }
 
   if (!Array.isArray(raw.messages))
-    throw new MalformedSnapshotError("malformed");
+    throw new LocalizationMalformedError("malformed");
 
   const messages: FlatMessages = Object.create(null) as FlatMessages;
   let skipped = 0;
@@ -115,7 +110,7 @@ export function validateCatalogSnapshot(
     }
     if (Object.prototype.hasOwnProperty.call(messages, key)) {
       // Ambiguous catalog: refuse the whole snapshot rather than pick one.
-      throw new MalformedSnapshotError("duplicate-key");
+      throw new LocalizationMalformedError("duplicate-key");
     }
     messages[key] = value;
   }

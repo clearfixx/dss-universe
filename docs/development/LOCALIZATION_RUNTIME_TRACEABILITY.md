@@ -1,52 +1,76 @@
-# LOC-03 traceability (PR #387, continuation)
+# LOC-03 traceability (PR #387, finalization)
 
 Spec: [LOCALIZATION_RUNTIME_INTEGRATION_SPEC.md](LOCALIZATION_RUNTIME_INTEGRATION_SPEC.md).
 
-Rule: Done means implemented and verified by a test or a recorded run. Partly
-done or unverified is not Done. Deferred items are not marked as implemented.
+Rules: **Done** = implemented and verified by a test or a recorded run. **E2E** = verified in the
+browser against the real Web and the real API (see [LOC_03_E2E_RESULTS.md](LOC_03_E2E_RESULTS.md)).
+A unit or stub test alone is not marked E2E. Anything not verified is not marked Done.
 
-## Continuation review items
+## Owner review items (LOC-03 Finalization)
 
 | # | Requirement | Implementation | Evidence | Status |
 |---|---|---|---|---|
-| R1 | Typed catalog snapshot (locale, version, messages) stored atomically | `localization-snapshot.ts`: `CatalogSnapshot`; `localization-gateway.ts` writes snapshot as one value per locale | `localization-snapshot.spec.ts`, `localization-gateway.spec.ts` | Done for the web cache. Old signature removed |
-| R2 | Published Ukrainian fallback order: selected, published uk, bundled | `resolveMessages` | `resolveMessages priority` tests (3) | Done |
-| R2 | Actual message locale kept until formatting | `resolveMessages(...).sources` | Test asserts `sources` | Done as data. Not yet used for formatting (see R5) |
-| R2 | Direct fallback to uk is production policy; regional fallback not active | Only direct path is wired in `request.ts` | Code review | Done |
-| R3 | Response validation before caching: locale, version, structure, safe keys, duplicates, malformed | `validateCatalogSnapshot`; cache writes only after validation | Validation tests (7); "never caches a malformed response" | Done |
-| R3 | ICU validation kept in runtime | Bundled keys: `validateTranslation`; others: ICU syntax, no markup | Tests: invalid ICU and markup skipped | Done. Custom keys cannot be checked against their source on web |
-| R4 | Timeout applied per request and as a total budget for sequential reads | `createBudget`, `signalFor` = min(2 s, remaining); total 3 s per render | Budget test; live HTTP test caps total at 400 ms | Done |
-| R4 | Real cancellation against a slow HTTP server | `localization-http.spec.ts` with `createServer` that never answers | Server observes the aborted connection | Done |
-| R4 | API outage does not block SSR for long | Worst case ~3 s, then Ukrainian fallback | Budget tests; `request.spec.ts` fallback tests | Partly: not measured under real SSR |
-| R5 | Lint: exact cause of "outside base path" and no false "passed" | `src/graphql` holds only `.graphql` files; ESLint ignores them. `pnpm lint` (`eslint .`) covers `src/i18n` | `pnpm lint` exit 0; explicit `eslint src/i18n` exit 0; `eslint src/graphql` reports all files ignored | Done. `.graphql` files are not linted by design |
-| E | Cache per locale, consistent version and messages | `LocalizationGateway` entries keyed by canonical locale | "isolates locales" test | Done |
-| E | Bounded TTL | `ttlMs` 60 s | "re-reads after the TTL" | Done |
-| E | Controlled invalidation | `invalidate(locale?)`, `retainOnly` | Invalidation test; disabled-locale test | Done (process-local) |
-| E | Bounded stale use when API is down | `maxStaleMs` 300 s; malformed responses never cached | Stale tests | Done |
-| E | Stampede protection | In-flight de-duplication | "deduplicates concurrent reads" | Done |
-| E | No leakage between locales; no session dependency | Per-locale keys; public queries only | Isolation test; queries have no auth | Done |
-| E | Change visible without web rebuild | Read from API at TTL expiry | Contract doc | Done with TTL delay (max 60 s per instance) |
-| E | Document propagation and invalidation policy | `LOCALIZATION_WEB_CACHE_CONTRACT.md` | Document | Done |
-| E | Several Web instances | Not tested | None | Not verified |
-| F | Render all valid published keys (not only bundled) | `resolveMessages` takes the union of bundled and published keys | Custom-key tests (2) | Done |
-| F | Locale in root layout, NextIntlClientProvider, html lang | `src/app/layout.tsx` (existing) reads `getLocale`/`getMessages` from `request.ts` | Code review; not browser-verified | Partly |
-| F | Formatting in the message own locale | Not implemented: next-intl formats with one locale per request. A uk fallback inside an en page uses en plural rules (LOC-03A defect) | LOC-03A experiment | Not done. Known defect |
-| G | Locale selection: canonicalize, active check, safe cookie, reject invalid, no open redirect | `locale-selection.ts`; server action `setLocale` in `locale-action.ts` (validates via active locales, writes HttpOnly cookie, safe return path) | `locale-selection.spec.ts` (8), `locale-action.spec.ts` (4) | Done as server action. Not browser-verified |
-| G | Guest and authenticated user, redirect loops, flicker, hydration | Cookie is read on every request; action redirects to the same path. Not browser-tested | None | Not verified |
-| H | SWC extraction experiment, install script, limits, LOC-06 recommendation | `tools/agent-helpers/loc-03h-swc-extraction/`; `LOC_03H_SWC_EXTRACTION.md` | Two byte-identical runs; fixtures cover Server, Client, dynamic, missing | Done as experiment. No automatic extraction integrated |
-| Live API integration | Real public API queries | Tests use a GraphQL stub server over HTTP, not the Nest API | `localization-http.spec.ts` | Partly: stub, not the live API |
-| Browser E2E | Locale switch, fallback, SSR | Not written | None | Not started |
-| SSR and hydration | Server/Client consistency | Not verified | None | Not started |
-| Performance | Main vs LOC-03, cold and warm, requests, payload size | Not measured | None | Not started |
-| Activation gate | No non-uk activation, no production bypass | Server-side block unchanged; no demo languages in seed | LOC-02 tests | Done (inherited, not re-verified in web) |
-| Full CI and Required Merge Gate on final HEAD | Pending | CI on PR #387 | Pending | Pending |
+| 1 | Locale-aware formatting: adapter over standard next-intl translators | `dss-translator.ts` (one `createTranslator` per source locale), `dss-runtime.server.ts`, `dss-intl-provider.tsx` | `dss-translator.spec.ts`, `runtime.spec.tsx`, E2E scenario 2, 3 | Done, E2E |
+| 1 | Active interface locale and `html lang` stay `en` | `layout.tsx` uses the payload locale | E2E scenario 2 | Done, E2E |
+| 1 | English messages use English rules; uk fallback uses uk rules | per-source translator routing | E2E scenario 2 (`Новин: 3 матеріали` in an en page) | Done, E2E |
+| 1 | Server and Client Components behave the same | same payload, same translator code | `runtime.spec.tsx` hydration test; E2E client probe | Done (unit and browser) |
+| 1 | Client ICU argument change re-formats | `useDssTranslations` with state | E2E scenario 3 | Done, E2E |
+| 1 | SSR and hydration consistent | server markup equals hydrated markup | `runtime.spec.tsx`; no console errors in E2E | Done (unit), browser check without errors |
+| 1 | UTC preserved | `DISPLAY_TIME_ZONE = UTC` in payload | `dss-translator.spec.ts` | Done |
+| 1 | No duplication of large catalogs | payload partitions by source; each key once | `dss-translator.spec.ts` (partition test) | Done |
+| 1 | No own ICU engine | next-intl `createTranslator` only | code review | Done |
+| 2 | Failure classes: unavailable, timeout, service down, NOT_FOUND, deactivation, malformed | `localization-errors.ts`; `transport` maps GraphQL `NOT_FOUND` (Apollo 4 `errors` field) | `localization-gateway.spec.ts` (failure classification), `localization-http.spec.ts` | Done |
+| 2 | Stale never used after confirmed NOT_FOUND or deactivation | entry deleted on NOT_FOUND; `retainOnly` on confirmed active list | gateway tests; E2E scenario 10 | Done, E2E |
+| 2 | Active locales freshness for `setLocale` | authoritative read: no shared read, no stale | `localization-gateway.spec.ts`; E2E scenario 4, 9 | Done, E2E |
+| 2 | API unavailable: cookie not changed on unconfirmed state | `applyLocaleChoice` returns `unavailable`; cookie written only on confirmed list | `locale-choice.spec.ts`; E2E scenario 6 | Done, E2E |
+| 3 | Inflight invalidation race (catalog, invalidate, retainOnly) | generation tokens per locale and global epoch; in-flight entries dropped | `localization-gateway.spec.ts` ("inflight invalidation"), deterministic controlled transport | Done |
+| 4 | Budget applied per caller on join; exhausted budget starts no network call | `callerWait`; `budget` error without request | gateway tests ("per-caller budget") | Done |
+| 4 | Active locales deduplicated | shared `activeInflight` | gateway test "shares one active-locales read" | Done |
+| 4 | Shared request not cancelled by one caller's budget | shared request timeout = `requestTimeoutMs` only | live HTTP test "leaves at its own budget" (server closes at 1.5 s, not at caller's 400 ms) | Done |
+| 4 | Real total time verified | caller leaves at its budget; HTTP closed by its own timeout | `localization-http.spec.ts` | Done |
+| 5 | Namespace collisions (prefix) do not break SSR | `nestMessagesSafely` replaces `unflattenMessages` in the runtime; skips colliding keys deterministically | `message-tree.spec.ts`, `dss-translator.spec.ts` | Done |
+| 5 | Duplicate keys across catalogs of different versions | per-key priority resolution, then safe nesting | `dss-translator.spec.ts` | Done |
+| 5 | Malformed active-locale rows | invalid codes skipped; non-list payload is `malformed` and not cached; `uk` always included | gateway tests ("malformed active-locales", "drops invalid active codes") | Done |
+| 5 | Partly invalid messages | invalid messages skipped and counted; snapshot kept | `localization-snapshot.spec.ts` | Done |
+| 5 | Priority order kept; no regional fallback | `resolveMessages` unchanged | `localization-snapshot.spec.ts` | Done |
+| 6 | DI helper not exported as server action | `locale-choice.ts` (pure); `locale-action.ts` exports only `setLocale` | file layout; `locale-choice.spec.ts` | Done |
+| 6 | Safe return path with encoded paths and normalization | decode up to 3 times; `URL` origin check; backslash and control characters refused | `locale-choice.spec.ts` (encoded `%2F%2F`, `%5C`, malformed encoding) | Done |
+| 6 | Failure is not hidden from future UI | `setLocale` returns the result; redirect only on success | E2E scenario 4, 6 (`error:*` shown) | Done, E2E |
+| 6 | Isolated test component; production Navbar not changed | `/i18n-fixture`, 404 unless `DSS_E2E_FIXTURES=1`; Navbar untouched | `git diff` of Navbar: none | Done |
+| 7 | SWC experiment accepted as Windows evidence only | `LOC_03H_SWC_EXTRACTION.md` says so | document | Done as scoped |
+| 7 | next-intl standard extraction and other platforms | **not done**: only Windows was run; standard extraction not reviewed | — | Not done |
+| 7 | Manual catalog as source of truth; no automatic production generation | recorded in `LOC_03H_SWC_EXTRACTION.md` | document | Done |
+| 8 | Live GraphQL integration with real API | real Nest API (`dist/src/main.js`) with test DB; browser drives `/api/graphql` | E2E scenarios 1–12 | Done, E2E |
+| 8 | Browser E2E with real ICU messages | fixture page with plural, select, number | E2E results | Done, E2E |
+| 8 | Guest scenarios | yes | E2E | Done, E2E |
+| 8 | Authenticated user scenarios | **not done** in the browser; the cookie path is session-independent | — | Not verified |
+| 8 | Server/Client Components | yes | E2E | Done, E2E |
+| 8 | SSR/hydration | server and client markup equal (unit); no console errors in the browser | `runtime.spec.tsx`; E2E scenario 13 | Partly: no explicit hydration-mismatch probe in the browser |
+| 8 | Locale-aware plural formatting | yes | E2E 2, 3 | Done, E2E |
+| 8 | Cookie-based selection | yes | E2E 2, 4, 6, 7, 11 | Done, E2E |
+| 8 | API outage and recovery | yes | E2E 5, 6, 7 | Done, E2E |
+| 8 | Translation update without rebuild | yes, after TTL | E2E 8 | Done, E2E |
+| 8 | Cache TTL and invalidation | TTL 60 s observed; `invalidate()` process-local, not triggered externally | E2E 8; cache contract | Done, E2E (TTL); invalidation tested in unit only |
+| 8 | Deactivation scenarios | yes | E2E 9, 10 | Done, E2E |
+| 8 | Two independent Web instances | yes (two processes on 3102 and 3103) | E2E 11, 12 | Done, E2E |
+| 8 | Performance comparison with `main` | **not done** | — | Not done. No performance claim |
+| 8 | Production activation gate | unchanged; API refuses non-uk activation; test DB enabled English by SQL only | API tests from LOC-02; E2E note | Done (inherited); not re-run in this package |
+| 9 | Full CI and Required Merge Gate on final HEAD | **pending** after push | — | Pending |
+
+## Open decisions for the owner
+
+1. **Custom keys without a Ukrainian translation.** The Ukrainian catalog contains only explicitly
+   published Ukrainian translations. The source text `sourceUk` of a custom key is not part of it.
+   As a result such a key is shown as its key name under the `uk` interface (E2E run, `news.role`).
+   Options: (a) require a published `uk` value for every custom key, (b) add `sourceUk` to the
+   `uk` catalog in the API. Option (b) changes the public contract and is not made here.
+2. **Per-message formatting for keys with no source in a page.** Not applicable now: all messages
+   carry a source locale.
+3. **Performance baseline.** Owner to decide how `main` is measured (separate build of `main`,
+   same fixture, same machine).
 
 ## Known gaps
 
-- Per-message formatting locale (F): fallback text formatted with the page locale. Options for the owner: restrict fallback to formatting-free keys, or pre-format on the server.
-- No UI control calls `setLocale` yet; the Language Switcher stays out of production Navbar per the spec.
-
-- Web instances are not tested together; each caches independently.
-- The live API is not exercised by a web test; the stub is a contract stand-in.
-- Browser E2E, SSR/hydration and performance are open; their results must not be
-  inferred from unit tests.
+- Several Web instances share no cache. Each converges after its TTL (60 s).
+- `invalidate()` is process-local and not triggered by any external event.
+- SWC experiment: Windows only.

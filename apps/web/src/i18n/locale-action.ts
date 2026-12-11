@@ -6,15 +6,12 @@
  * 📄 File: apps/web/src/i18n/locale-action.ts
  *
  * 🎯 Purpose:
- * Server action that stores the visitor's interface locale in the dss_locale
- * cookie. Used by guests and authenticated users alike.
+ * The only exports of this file are server actions callable from the client.
  *
  * ⚠️ Important:
- * • The input is canonicalized and checked against the active locales on the server.
- * • An inactive or invalid value is rejected; the cookie is not written.
- * • The cookie is HttpOnly. The render reads it again through request.ts, which
- *   also falls back to uk if the chosen locale was deactivated later.
- * • The return path is validated by safeReturnPath.
+ * • The active list is read authoritatively (no shared read, no stale data).
+ * • On success the visitor is redirected to the validated return path.
+ * • On failure the result is returned, so a future UI can show it.
  *
  * 🚀 Build. Share. Grow.
  * ===============================================================
@@ -26,50 +23,27 @@ import { redirect } from "next/navigation";
 
 import { createPageLocalization } from "./catalog-source";
 import {
-  canonicalizeSelection,
-  localeCookieOptions,
+  applyLocaleChoice,
   safeReturnPath,
-  type SelectionResult,
-} from "./locale-selection";
+  type LocaleChoiceResult,
+} from "./locale-choice";
 
-export type LocaleChangeResult = SelectionResult;
-
-/** Pure part of the action, with its dependencies injected for tests. */
-export async function applyLocaleChoice(
-  input: unknown,
-  activeLocales: () => Promise<string[]>,
-  writeCookie: (
-    name: string,
-    value: string,
-    options: ReturnType<typeof localeCookieOptions>,
-  ) => void,
-  secure: boolean,
-): Promise<LocaleChangeResult> {
-  let active: string[];
-  try {
-    active = await activeLocales();
-  } catch {
-    return { ok: false, reason: "not-active" };
-  }
-  const result = canonicalizeSelection(input, active);
-  if (!result.ok) return result;
-  const options = localeCookieOptions(secure);
-  writeCookie(options.name, result.locale, options);
-  return result;
-}
-
-export async function setLocale(formData: FormData): Promise<void> {
+export async function setLocale(
+  _previous: LocaleChoiceResult | null,
+  formData: FormData,
+): Promise<LocaleChoiceResult> {
   const page = createPageLocalization();
   const store = await cookies();
   const result = await applyLocaleChoice(
     formData.get("locale"),
-    () => page.activeLocales(),
+    () => page.activeLocalesAuthoritative(),
     (name, value, options) => {
       store.set(name, value, options);
     },
     process.env.NODE_ENV === "production",
   );
-  // On rejection the visitor stays on the same page with the previous locale.
-  void result;
-  redirect(safeReturnPath(formData.get("returnTo")));
+  if (result.ok) {
+    redirect(safeReturnPath(formData.get("returnTo")));
+  }
+  return result;
 }

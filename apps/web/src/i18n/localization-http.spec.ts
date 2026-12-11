@@ -26,11 +26,17 @@ function listen(server: Server): Promise<string> {
 
 // Slow server: accepts the request and never answers. Counts aborted requests.
 let aborted = 0;
-const slow = createServer((req) => {
-  req.on("close", () => {
-    aborted += 1;
+const abortLog: { at: number; url: string }[] = [];
+const slow = createServer((req, res) => {
+  // A response that is never written: "close" before writableFinished means the
+  // client disconnected (cancelled). req "close" is NOT used: it fires when the
+  // request body has been read, which is not a cancellation.
+  res.on("close", () => {
+    if (!res.writableFinished) {
+      aborted += 1;
+      abortLog.push({ at: Date.now(), url: req.url ?? "" });
+    }
   });
-  readBody(req);
 });
 
 // GraphQL server answering the public localization contract.
@@ -104,11 +110,7 @@ afterAll(() => {
   graphql.close();
 });
 
-function gatewayFor(
-  uri: string,
-  requestTimeoutMs: number,
-  totalBudgetMs: number,
-) {
+function gatewayFor(uri: string, requestTimeoutMs: number) {
   const client = new ApolloClient({
     cache: new InMemoryCache(),
     link: new HttpLink({ uri, fetch }),
@@ -116,7 +118,6 @@ function gatewayFor(
   return new LocalizationGateway({
     transport: createApolloTransport(() => client),
     requestTimeoutMs,
-    totalBudgetMs,
     ttlMs: 60_000,
     maxStaleMs: 0,
   });
@@ -133,42 +134,49 @@ async function waitFor(check: () => boolean, ms: number) {
 describe("live HTTP: cancellation and budget", () => {
   it("cancels the real HTTP request when the per-request timeout fires", async () => {
     const before = aborted;
-    const gw = gatewayFor(slowUrl, 300, 5000);
+    const gw = gatewayFor(slowUrl, 300);
     const started = Date.now();
-    await expect(gw.activeLocales(gw.newBudget())).rejects.toBeDefined();
+    await expect(gw.activeLocales(gw.newBudget(5000))).rejects.toBeDefined();
     const elapsed = Date.now() - started;
     expect(elapsed).toBeGreaterThanOrEqual(250);
     expect(elapsed).toBeLessThan(1500);
     expect(await waitFor(() => aborted > before, 1000)).toBe(true);
   });
 
-  it("caps the whole budget, so a slow read cannot exceed the remaining time", async () => {
-    const gw = gatewayFor(slowUrl, 2000, 400);
-    const budget = gw.newBudget();
+  it("a caller leaves at its own budget while the shared HTTP request runs to its own timeout", async () => {
+    const before = aborted;
+    const gw = gatewayFor(slowUrl, 1500);
     const started = Date.now();
-    await expect(gw.catalog("uk", budget)).rejects.toBeDefined();
-    expect(Date.now() - started).toBeLessThan(1200);
+    await expect(gw.catalog("uk", gw.newBudget(400))).rejects.toBeDefined();
+    const callerElapsed = Date.now() - started;
+    expect(callerElapsed).toBeGreaterThanOrEqual(350);
+    expect(callerElapsed).toBeLessThan(900);
+    // The shared request is cancelled only by its own timeout, not by the caller budget.
+    expect(aborted).toBe(before);
+    expect(await waitFor(() => aborted > before, 3000)).toBe(true);
   });
 });
 
 describe("live HTTP: contract responses", () => {
   it("reads active locales and a validated catalog through the real transport", async () => {
-    const gw = gatewayFor(graphqlUrl, 2000, 3000);
-    const budget = gw.newBudget();
-    expect(await gw.activeLocales(budget)).toEqual(["uk"]);
+    const gw = gatewayFor(graphqlUrl, 2000);
+    const budget = gw.newBudget(3000);
+    expect((await gw.activeLocales(budget)).codes).toEqual(["uk"]);
     const snapshot = await gw.catalog("uk", budget);
     expect(snapshot).toMatchObject({ locale: "uk", version: 7 });
     expect(snapshot.messages["locale.default.badge"]).toBe("Основна");
   });
 
   it("propagates NOT_FOUND for a disabled locale so the caller can fall back", async () => {
-    const gw = gatewayFor(graphqlUrl, 2000, 3000);
-    await expect(gw.catalog("de", gw.newBudget())).rejects.toBeDefined();
+    const gw = gatewayFor(graphqlUrl, 2000);
+    await expect(gw.catalog("de", gw.newBudget(3000))).rejects.toMatchObject({
+      kind: "not-found",
+    });
   });
 
   it("rejects a response that claims a different locale", async () => {
-    const gw = gatewayFor(graphqlUrl, 2000, 3000);
-    await expect(gw.catalog("fr", gw.newBudget())).rejects.toThrow(
+    const gw = gatewayFor(graphqlUrl, 2000);
+    await expect(gw.catalog("fr", gw.newBudget(3000))).rejects.toThrow(
       /wrong-locale/,
     );
   });

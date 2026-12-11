@@ -1,68 +1,82 @@
-# Localization web runtime: budget, fallback, cache and invalidation
+# Localization web runtime: budget, failure classes, cache and invalidation
 
-Scope: `apps/web/src/i18n/` (LOC-03D and LOC-03E). Public contract only; no session data.
+Scope: `apps/web/src/i18n/` (LOC-03D, LOC-03E, LOC-03G). Public contract only; no session data.
+
+## Failure classes
+
+| Kind | Source | Cache effect | Stale allowed |
+|---|---|---|---|
+| `unavailable` | network error, timeout, aborted request, service down, any non-NOT_FOUND GraphQL error | entry kept | yes, within `maxStaleMs` (300 s) |
+| `not-found` | GraphQL error with `extensions.code = NOT_FOUND` (locale not active) | entry deleted | **no** |
+| `malformed` | response that fails validation (wrong locale, bad version, bad shape, duplicate keys, non-list active locales) | nothing written | yes, within `maxStaleMs`, only as a transient failure |
+| `budget` | caller's remaining budget is zero or ran out while waiting | none; no network call started when already 0 | n/a |
+
+Confirmed deactivation: a fresh `activeLocales` read that does not contain a locale removes that locale's entry and every in-flight read for it (`retainOnly`). A stale active list is reported as `confirmed: false`.
 
 ## Time budget
 
 | Value | Setting | Meaning |
 |---|---|---|
-| Per request | 2000 ms | Each read gets `min(2000 ms, remaining budget)` |
-| Per page render | 3000 ms | All localization reads of one render share this budget |
+| Per HTTP request | 2000 ms | Hard timeout of one shared request (`AbortSignal.timeout`). |
+| Per page render | 3000 ms | Budget of one caller (one page render). |
 
-Reads run in order: active locales first, then the selected and Ukrainian catalogs
-in parallel. The budget caps the sequential total, so a slow API can delay a page by at
-most about 3 s before the Ukrainian fallback is used.
+- A caller waits at most its own remaining budget, then receives `budget`.
+- A shared in-flight read is **not** cancelled because one caller ran out of budget. It runs until its own 2 s timeout, and other callers still get its result.
+- A caller with no budget starts no network operation.
+- Active locales and catalogs share the same mechanism. Sequential reads (active list, then catalogs) consume the same budget.
 
 Verified against a real HTTP server that never answers (`localization-http.spec.ts`):
-the request is aborted at the timeout and the server observes the closed connection.
+- a caller with a 400 ms budget leaves after about 400 ms;
+- the HTTP request is still open at that point and is closed by its own timeout (about 1.5 s);
+- the server detects the client disconnect on the response `close` event (not on the request body read).
 
 ## Fallback order
 
 1. Valid published translation in the selected locale.
 2. Valid published Ukrainian translation.
-3. Bundled Ukrainian source.
+3. Bundled Ukrainian source (system keys only).
 
-The actual locale of each message is kept in `resolveMessages(...).sources`. Formatting
-uses it in LOC-03F; the runtime does not yet use it for rendering. Direct fallback to `uk`
-is the production policy. Regional fallback through the base language is not active.
+Each message's source locale is kept in `resolveMessages(...).sources` and used for formatting (see [LOCALIZATION_LOCALE_AWARE_FORMATTING.md](LOCALIZATION_LOCALE_AWARE_FORMATTING.md)). Regional fallback through the base language is not active. Keys without any valid text are omitted.
 
 ## Validation before caching
 
 A response is written to the cache only after:
-
 - `locale` equals the requested canonical locale;
 - `version` is a safe positive integer;
-- `messages` is an array of objects with string `key` and `value`;
-- `key` passes `isValidMessageKey`;
-- a bundled key's value passes `validateTranslation` against its source; other values pass
-  the ICU syntax check (no markup);
+- `messages` is a list of objects with string `key` and `value`;
+- each `key` passes `isValidMessageKey`;
+- a bundled key's value passes `validateTranslation` against its source; other values pass the ICU syntax check (no markup);
 - no duplicate keys (the whole snapshot is rejected).
 
-Structural failures reject the snapshot. Single unsafe or invalid messages are skipped and counted.
-Translation text is never logged; the log line carries the locale and the error name only.
+Single unsafe messages are skipped and counted. Keys that cannot be nested (one key is a prefix of another, such as `a` and `a.b`) are skipped deterministically in `nestMessagesSafely`: the shorter key is kept. Nesting never throws, so a bad catalog cannot break server rendering.
+
+Malformed active-locale rows are skipped one by one; `uk` is always included.
 
 ## Cache
 
-- Per process, in memory. Keys are canonical locale codes (`uk`, `en-US`, ...).
-- Each locale has its own entry. No entry is shared across locales.
-- Public data only. No session, no user identifier.
-- Concurrent reads of one locale share one request (stampede protection).
-- Fresh: `ttlMs` = 60 s.
-- On API failure an expired entry is served for at most `maxStaleMs` = 300 s. After that the
-  read fails and the fallback applies.
-- An entry of a locale that is no longer active is removed (`retainOnly`).
-- Explicit invalidation: `invalidate(locale)` or `invalidate()`. It is process-local.
+- Per process, in memory, keyed by canonical locale code. Each locale has its own entry.
+- Fresh for `ttlMs` = 60 s. Active locales have the same TTL.
+- Concurrent callers share one read (stampede protection), for catalogs and active locales alike.
+- **Generation tokens:** a read that starts before `invalidate()` or `retainOnly()` writes nothing back, so it cannot restore a removed or invalidated catalog. The caller still receives its answer.
+- Authoritative active-locale read (`activeLocales(budget, { authoritative: true })`): always a new request, never joins a shared read, never uses stale data. Used by the locale change action.
+
+## Locale change
+
+`setLocale` (server action) reads the active list **authoritatively**:
+- If the API cannot confirm the list, the cookie is not written and the result is `unavailable`.
+- If the locale is not in the confirmed list, the cookie is not written and the result is `not-active`.
+- On success the cookie `dss_locale` is written (HttpOnly, SameSite=Lax, path `/`) and the visitor is redirected to a validated same-origin path.
+- Failures are returned to the caller, not hidden. The fixture form shows them.
+
+Rendering reads the cookie again and resolves it against the (possibly stale, marked) active list. A deactivated locale therefore falls back to `uk` within `ttlMs`.
 
 ## Propagation of a changed translation
 
-- Each Web instance sees a change within at most 60 s after its next read
-  (TTL). Instant invalidation is **not** implemented: there is no push channel
-  between the API and Web instances.
-- With several instances, each one converges independently; they may show the old text for up
-  to 60 s at the same time.
-- A deactivated language stops being served after the active-locales cache refresh (60 s).
+- Each Web instance sees a change within at most `ttlMs` (60 s) after the API write. No push channel exists.
+- Two instances converge independently. For up to 60 s they may show different text.
+- Deactivation is visible in rendering after at most 60 s. The locale change action is immediate, because it is authoritative.
+- In-process invalidation (`invalidate`) is available to code but not triggered by any external event yet.
 
-## Not verified
+## Not verified here
 
-- Behaviour with several real Web instances behind a load balancer.
-- Measured cold and warm load times and their effect on SSR (performance is not measured yet).
+- Measured performance of cold and warm loads against `main` (see the traceability matrix).

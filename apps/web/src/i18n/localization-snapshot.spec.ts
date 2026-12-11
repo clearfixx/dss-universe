@@ -1,8 +1,9 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 
+import { LocalizationMalformedError as MalformedSnapshotError } from "./localization-errors";
+
 import {
-  MalformedSnapshotError,
   resolveMessages,
   validateCatalogSnapshot,
 } from "./localization-snapshot";
