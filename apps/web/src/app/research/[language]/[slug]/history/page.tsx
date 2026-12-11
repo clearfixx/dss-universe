@@ -6,9 +6,10 @@ import { loadSessionViewer } from "@/features/auth/session-data";
 import {
   loadResearchHistory,
   loadResearchPage,
-  loadResearchReviewQueue,
+  loadResearchViewerCapabilities,
 } from "@/features/research/research-data";
 import { ResearchRollback } from "@/features/research/research-rollback";
+import { researchReviewLabel } from "@/features/research/research-labels";
 
 type Props = { params: Promise<{ language: string; slug: string }> };
 
@@ -21,9 +22,9 @@ export default async function ResearchHistoryPage({ params }: Props) {
   if (!page) notFound();
   const [history, canRollback] = await Promise.all([
     loadResearchHistory(page.id),
-    loadResearchReviewQueue()
-      .then(() => true)
-      .catch(() => false),
+    loadResearchViewerCapabilities().then(
+      (capabilities) => capabilities.canReview,
+    ),
   ]);
   return (
     <DssApplicationShell>
@@ -54,7 +55,9 @@ export default async function ResearchHistoryPage({ params }: Props) {
                     )}
                   </p>
                   <p className="text-xs text-slate-500">
-                    {item.publicationDecision ?? item.state}
+                    {researchReviewLabel(
+                      item.publicationDecision ?? item.state,
+                    )}
                   </p>
                 </div>
                 {item.id !== page.revisionId ? (

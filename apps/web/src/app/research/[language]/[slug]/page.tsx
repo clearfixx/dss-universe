@@ -18,12 +18,21 @@ import {
   loadResearchAudience,
   loadResearchPage,
   loadResearchRelated,
+  loadResearchReplies,
   loadResearchSubscribed,
+  loadResearchViewerCapabilities,
 } from "@/features/research/research-data";
 import { ResearchInteractions } from "@/features/research/research-interactions";
 import { ResearchSettings } from "@/features/research/research-settings";
 
-type Props = { params: Promise<{ language: string; slug: string }> };
+type Props = {
+  params: Promise<{ language: string; slug: string }>;
+  searchParams: Promise<{
+    commentsPage?: string;
+    thread?: string;
+    replyPage?: string;
+  }>;
+};
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { language, slug } = await params;
@@ -36,6 +45,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return {
     title: `${page.title} | Research Lab`,
     description: page.summary || undefined,
+    robots: { index: page.indexable, follow: page.indexable },
     alternates: { canonical: url },
     openGraph: {
       title: page.title,
@@ -46,21 +56,51 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
-export default async function ResearchArticlePage({ params }: Props) {
+export default async function ResearchArticlePage({
+  params,
+  searchParams,
+}: Props) {
   const { language, slug } = await params;
+  const query = await searchParams;
+  const commentsPage = Math.max(
+    1,
+    Number.parseInt(query.commentsPage ?? "1", 10) || 1,
+  );
+  const replyPage = Math.max(
+    1,
+    Number.parseInt(query.replyPage ?? "1", 10) || 1,
+  );
   const page = await loadResearchPage(language, slug);
   if (!page) notFound();
   const viewer = await loadSessionViewer();
-  const [related, subscribed, interactions, settings, interactionSettings] =
-    await Promise.all([
-      loadResearchRelated(page.id).catch(() => []),
-      viewer ? loadResearchSubscribed(page.id).catch(() => false) : false,
-      loadResearchInteractions(page.interactionTargetId).catch(() => null),
-      viewer ? loadResearchAudience(page.id).catch(() => null) : null,
-      viewer
-        ? loadResearchInteractionSettings(page.id).catch(() => null)
-        : null,
-    ]);
+  const capabilities = viewer ? await loadResearchViewerCapabilities() : null;
+  const [
+    related,
+    subscribed,
+    interactions,
+    replies,
+    settings,
+    interactionSettings,
+  ] = await Promise.all([
+    loadResearchRelated(page.id).catch(() => []),
+    viewer ? loadResearchSubscribed(page.id).catch(() => false) : false,
+    loadResearchInteractions(page.interactionTargetId, commentsPage).catch(
+      () => null,
+    ),
+    viewer && query.thread
+      ? loadResearchReplies(
+          page.interactionTargetId,
+          query.thread,
+          replyPage,
+        ).catch(() => null)
+      : null,
+    capabilities?.canModerate
+      ? loadResearchAudience(page.id).catch(() => null)
+      : null,
+    capabilities?.canModerate
+      ? loadResearchInteractionSettings(page.id).catch(() => null)
+      : null,
+  ]);
   const canonical = `/research/${encodeURIComponent(page.language)}/${encodeURIComponent(page.slug)}`;
   const beginEdit = async () => {
     "use server";
@@ -176,7 +216,13 @@ export default async function ResearchArticlePage({ params }: Props) {
             targetId={page.interactionTargetId}
             path={canonical}
             viewer={Boolean(viewer)}
+            allowComments={page.allowComments}
+            allowRating={page.allowRating}
             initial={interactions}
+            commentsPage={commentsPage}
+            selectedThread={query.thread ?? null}
+            replies={replies}
+            replyPage={replyPage}
           />
         ) : null}
         {settings ? (

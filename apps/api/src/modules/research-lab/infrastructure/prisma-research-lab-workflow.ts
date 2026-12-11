@@ -968,12 +968,29 @@ export class ResearchLabService {
         summary: true,
         editSummary: true,
         document: true,
+        coverMediaId: true,
       },
     });
     if (!revision) return null;
     const { document, ...metadata } = revision;
     const view = await this.delivery.project(JSON.stringify(document), actorId);
     return { ...metadata, documentJson: view.documentJson };
+  }
+
+  async reviewFile(
+    actorId: string,
+    pageId: string,
+    revisionId: string,
+    mediaId: string,
+  ) {
+    const revision = await this.reviewRevision(actorId, pageId, revisionId);
+    if (!revision) return null;
+    const visibleIds = collectEditorMediaIds(
+      JSON.parse(revision.documentJson) as EditorDocument,
+    );
+    if (revision.coverMediaId !== mediaId && !visibleIds.includes(mediaId))
+      return null;
+    return this.media.openRevision(revisionId, mediaId);
   }
 
   async reviewHistory(
@@ -1021,7 +1038,16 @@ export class ResearchLabService {
       where: await this.reviewScope(actorId),
       skip: offset,
       take: limit,
-      select: { id: true, pageId: true, number: true, createdAt: true },
+      select: {
+        id: true,
+        pageId: true,
+        number: true,
+        title: true,
+        authorId: true,
+        author: { select: { username: true, displayName: true } },
+        editSummary: true,
+        createdAt: true,
+      },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
     });
   }

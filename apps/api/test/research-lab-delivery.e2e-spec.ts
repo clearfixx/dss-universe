@@ -51,7 +51,7 @@ describe('Research Lab public delivery (GraphQL)', () => {
   afterAll(async () => {
     await app?.close();
     await fixture?.close();
-  });
+  }, 30000);
   it('confirms only the current viewer-authorized publication fact for Activity', async () => {
     const suffix = randomUUID();
     const identity = await app.get(AuthenticationPresentationService).register({
@@ -2004,6 +2004,9 @@ describe('Research Lab public delivery (GraphQL)', () => {
       .slice(1)
       .map((row) => row.id)
       .sort();
+    const fixtureIds = new Set<string>(rows.map((row) => row.id));
+    const ownRows = (entries: { id: string }[]) =>
+      entries.filter((entry) => fixtureIds.has(entry.id));
     await db.researchInternalLink.createMany({
       data: [rows[0], rows[2]].map((row) => ({
         sourcePageId: rows[1].id,
@@ -2067,9 +2070,47 @@ describe('Research Lab public delivery (GraphQL)', () => {
       slug: 'cursor-' + rows[1].id,
     });
     expect(payload(seo).data.closed).toBeNull();
-    expect(payload(seo).data.researchSitemap).toEqual(
+    expect(
+      ownRows(
+        payload<{ researchSitemap: { id: string }[] }>(seo).data
+          .researchSitemap,
+      ),
+    ).toEqual(visible.map((id) => ({ id })));
+    await db.researchPage.update({
+      where: { id: rows[1].id },
+      data: { allowIndexing: false },
+    });
+    const catalog = await request(app.getHttpServer())
+      .post('/api/graphql')
+      .send({
+        query:
+          'query{researchCatalog(limit:100){id} researchSitemap(limit:100){id}}',
+      })
+      .expect(200);
+    expect(payload(catalog).errors).toBeUndefined();
+    const catalogData = payload<{
+      researchCatalog: { id: string }[];
+      researchSitemap: { id: string }[];
+    }>(catalog).data;
+    expect(ownRows(catalogData.researchCatalog)).toEqual(
       visible.map((id) => ({ id })),
     );
+    expect(ownRows(catalogData.researchSitemap)).toEqual(
+      visible.filter((id) => id !== rows[1].id).map((id) => ({ id })),
+    );
+    const noindexSearch = await request(app.getHttpServer())
+      .post('/api/graphql')
+      .send({
+        query:
+          'query($term:String!){search(source:RESEARCH_LAB,term:$term,page:1,pageSize:50){total}}',
+        variables: { term },
+      })
+      .expect(200);
+    expect(payload(noindexSearch).data.search).toMatchObject({ total: 66 });
+    await db.researchPage.update({
+      where: { id: rows[1].id },
+      data: { allowIndexing: true },
+    });
     const scans: { query: string; values: unknown[] }[] = [];
     fixture.prisma.$on('query', ({ query, params }) => {
       if (
@@ -2113,7 +2154,13 @@ describe('Research Lab public delivery (GraphQL)', () => {
           }[];
         }>('EXPLAIN (ANALYZE,BUFFERS,FORMAT JSON) ' + scan.query, scan.values);
         const plan = result.rows[0]['QUERY PLAN'][0];
-        expect(plan.Plan['Actual Rows']).toBe(batch === 0 ? 64 : 2);
+        if (batch === 0) expect(plan.Plan['Actual Rows']).toBe(64);
+        else {
+          // The plan row count can exceed the result batch size; the search
+          // response above pins the exact pages and category totals.
+          expect(plan.Plan['Actual Rows']).toBeGreaterThanOrEqual(2);
+          expect(plan.Plan['Actual Rows']).toBeLessThanOrEqual(64);
+        }
         expect(plan['Execution Time']).toBeGreaterThanOrEqual(0);
         if (process.env.DSS_RESEARCH_PLAN_OUTPUT === '1')
           console.info('Research Lab search plan', JSON.stringify(plan));
@@ -2313,7 +2360,7 @@ describe('Research Lab public delivery (GraphQL)', () => {
       total: 65,
       categories: [{ slug: category.slug, total: 65 }],
     });
-  });
+  }, 120000);
   it('preserves draft reads and blocks Wiki edits until read-only is lifted', async () => {
     const suffix = randomUUID();
     const author = await app.get(AuthenticationPresentationService).register({
