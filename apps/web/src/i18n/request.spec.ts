@@ -3,10 +3,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({
   cookie: undefined as string | undefined,
-  activeLocales: ["uk"] as readonly string[],
-  published: {} as unknown,
+  activeLocales: ["uk"] as string[],
+  // locale -> snapshot, or "fail" to simulate an unavailable catalog
+  catalogs: {} as Record<string, unknown>,
   activeFails: false,
-  publishedFails: false,
 }));
 
 vi.mock("next/headers", () => ({
@@ -19,14 +19,19 @@ vi.mock("next/headers", () => ({
 }));
 
 vi.mock("./catalog-source", () => ({
-  loadActiveLocales: async () => {
-    if (state.activeFails) throw new Error("registry down");
-    return state.activeLocales;
-  },
-  loadPublishedMessages: async () => {
-    if (state.publishedFails) throw new Error("catalog down");
-    return state.published;
-  },
+  createPageLocalization: () => ({
+    activeLocales: async () => {
+      if (state.activeFails) throw new Error("registry down");
+      return state.activeLocales;
+    },
+    catalog: async (locale: string) => {
+      const value = state.catalogs[locale];
+      if (value === undefined || value === "fail") {
+        throw new Error("catalog down");
+      }
+      return value;
+    },
+  }),
 }));
 
 vi.mock("next-intl/server", () => ({
@@ -47,12 +52,21 @@ async function load(): Promise<Config> {
   )()) as Config;
 }
 
+const UK_BADGE = "Основна";
+
+function snapshot(locale: string, badge: string) {
+  return {
+    locale,
+    version: 1,
+    messages: { "locale.default.badge": badge },
+  };
+}
+
 afterEach(() => {
   state.cookie = undefined;
   state.activeLocales = ["uk"];
-  state.published = {};
+  state.catalogs = {};
   state.activeFails = false;
-  state.publishedFails = false;
   vi.restoreAllMocks();
 });
 
@@ -61,18 +75,34 @@ describe("request configuration", () => {
     const config = await load();
     expect(config.locale).toBe("uk");
     expect(config.messages).toMatchObject({
-      locale: { default: { badge: "Основна" } },
+      locale: { default: { badge: UK_BADGE } },
     });
   });
 
-  it("uses an active locale from the cookie", async () => {
+  it("prefers the selected locale's published value", async () => {
     state.cookie = "en";
     state.activeLocales = ["uk", "en"];
-    state.published = { "locale.default.badge": "Default" };
+    state.catalogs = {
+      en: snapshot("en", "Default"),
+      uk: snapshot("uk", "Основна (опубліковано)"),
+    };
     const config = await load();
     expect(config.locale).toBe("en");
     expect(config.messages).toMatchObject({
       locale: { default: { badge: "Default" } },
+    });
+  });
+
+  it("uses the published Ukrainian value when the selected locale has none", async () => {
+    state.cookie = "en";
+    state.activeLocales = ["uk", "en"];
+    state.catalogs = {
+      en: { locale: "en", version: 1, messages: {} },
+      uk: snapshot("uk", "Основна (опубліковано)"),
+    };
+    const config = await load();
+    expect(config.messages).toMatchObject({
+      locale: { default: { badge: "Основна (опубліковано)" } },
     });
   });
 
@@ -88,14 +118,14 @@ describe("request configuration", () => {
     expect((await load()).locale).toBe("uk");
   });
 
-  it("uses the Ukrainian fallback when the catalog read fails", async () => {
+  it("uses the Ukrainian fallback when the selected catalog read fails", async () => {
     state.cookie = "en";
     state.activeLocales = ["uk", "en"];
-    state.publishedFails = true;
+    state.catalogs = { en: "fail", uk: "fail" };
     const config = await load();
     expect(config.locale).toBe("en");
     expect(config.messages).toMatchObject({
-      locale: { default: { badge: "Основна" } },
+      locale: { default: { badge: UK_BADGE } },
     });
   });
 
@@ -105,16 +135,15 @@ describe("request configuration", () => {
     expect((await load()).locale).toBe("uk");
   });
 
-  it("uses the Ukrainian text for an invalid published translation and logs keys only", async () => {
+  it("logs the error name only, never translation text", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
-    state.published = { "locale.default.badge": "Основна {" };
-    const config = await load();
-    expect(config.messages).toMatchObject({
-      locale: { default: { badge: "Основна" } },
-    });
-    expect(warn).toHaveBeenCalledTimes(1);
-    expect(JSON.stringify(warn.mock.calls)).toContain("locale.default.badge");
-    expect(JSON.stringify(warn.mock.calls)).not.toContain("Основна {");
+    state.cookie = "en";
+    state.activeLocales = ["uk", "en"];
+    state.catalogs = { en: "fail", uk: snapshot("uk", "Секретний текст") };
+    await load();
+    const logged = JSON.stringify(warn.mock.calls);
+    expect(logged).toContain("[i18n]");
+    expect(logged).not.toContain("Секретний текст");
   });
 
   it("pins the display time zone for SSR/hydration consistency", async () => {
