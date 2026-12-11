@@ -86,6 +86,15 @@ export function createDssTranslator(payload: DssPayload): {
         locale,
         messages,
         timeZone: payload.timeZone,
+        // Missing key handler: render the key itself and log only the error code.
+        // The message text is never logged.
+        getMessageFallback: ({ namespace, key }) =>
+          namespace === undefined ? key : `${namespace}.${key}`,
+        onError: (error) => {
+          console.warn(
+            `[i18n] message error: ${String((error as { code?: unknown }).code ?? "unknown")}`,
+          );
+        },
       }) as unknown as (key: string, values?: DssValues) => string,
     );
   }

@@ -106,30 +106,35 @@ describe('Localization registry (e2e)', () => {
     });
   });
 
-  it('hides a translation made against an old source and restores it when the source returns', async () => {
+  it('uses the registry source when the override is stale, and the override again when the source returns', async () => {
     const original = await prisma.localizationKey.findUniqueOrThrow({
       where: { key: BADGE },
     });
-    await prisma.localizationKey.update({
-      where: { key: BADGE },
-      data: {
-        sourceUk: 'Змінено',
-        sourceHash: 'deadbeef'.repeat(8),
-      },
-    });
-    expect(
-      (await catalog.publishedCatalog('uk')).messages.map((m) => m.key),
-    ).not.toContain(BADGE);
-    await prisma.localizationKey.update({
-      where: { key: BADGE },
-      data: {
-        sourceUk: original.sourceUk,
-        sourceHash: original.sourceHash,
-      },
-    });
-    expect(
-      (await catalog.publishedCatalog('uk')).messages.map((m) => m.key),
-    ).toContain(BADGE);
+    const staleHash = `stale-${RUN}`;
+    try {
+      await prisma.localizationKey.update({
+        where: { key: BADGE },
+        data: { sourceUk: 'Змінено', sourceHash: staleHash },
+      });
+      // Stale override: the uk catalog keeps the key and serves the registry source.
+      const stale = (await catalog.publishedCatalog('uk')).messages.find(
+        (m) => m.key === BADGE,
+      );
+      expect(stale?.value).toBe('Змінено');
+    } finally {
+      // Always restore the system key, even when an assertion above fails.
+      await prisma.localizationKey.update({
+        where: { key: BADGE },
+        data: {
+          sourceUk: original.sourceUk,
+          sourceHash: original.sourceHash,
+        },
+      });
+    }
+    const restored = (await catalog.publishedCatalog('uk')).messages.find(
+      (m) => m.key === BADGE,
+    );
+    expect(restored?.value).toBe('Основна мова');
   });
 
   it('accepts and reads translations of a disabled language, but does not publish them', async () => {

@@ -8,6 +8,7 @@
  *   node seed-e2e.cjs seed                    # keys, uk + en translations, en inactive
  *   node seed-e2e.cjs en-active true|false    # deactivate / activate English (test DB only)
  *   node seed-e2e.cjs set-en-role "<text>"    # change a published English value (no rebuild needed)
+ *   node seed-e2e.cjs seed-user               # test user (password from LOC03_E2E_USER_PASSWORD)
  *
  * English activation is a direct SQL write because the API correctly blocks it.
  * It exists only to exercise the runtime against a disposable database.
@@ -91,6 +92,23 @@ async function main() {
       await upsertTranslation(client, "news.role", en.id, arg);
       await bumpVersion(client);
       console.log("en news.role updated");
+      return;
+    }
+
+    if (command === "seed-user") {
+      // Test user for the authenticated browser scenario. Password comes from the
+      // environment (LOC03_E2E_USER_PASSWORD) and is never written to the repository.
+      const password = process.env.LOC03_E2E_USER_PASSWORD;
+      if (!password || password.length < 12) throw new Error("LOC03_E2E_USER_PASSWORD (12+ chars) is required");
+      const bcrypt = require(path.join(__dirname, "../../../apps/api/node_modules/bcrypt"));
+      const hash = await bcrypt.hash(password, 10);
+      await client.query(
+        `insert into users (id, email, username, "passwordHash", "displayName", "emailVerifiedAt", "createdAt", "updatedAt")
+         values (gen_random_uuid(), 'loc03.e2e@test.invalid', 'loc03e2e', $1, 'LOC-03 E2E', now(), now(), now())
+         on conflict (email) do update set "passwordHash" = excluded."passwordHash"`,
+        [hash],
+      );
+      console.log("seeded test user");
       return;
     }
 
