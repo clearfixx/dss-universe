@@ -64,3 +64,31 @@ Seed evidence (item 6), against a fresh database `dss_loc_seed`:
 | LOC-09 locale-aware fallback in production | Not implemented | Approve the fallback rules after the experiment |
 | LOC-10 SWC extraction check | Not performed | Schedule the extraction check before automatic key extraction |
 | Optimistic concurrency on edits | Not implemented; last write wins | Confirm whether the Command Deck needs version tokens |
+
+## Owner decisions (approved, PR #379 review)
+
+| ID | Decision | Consequence for LOC-03 |
+|---|---|---|
+| REG-01 | Physical deletion of languages stays blocked | No delete API; unchanged |
+| REG-02 | No FK from News or Research to the localization registry. Localization Interface and Content Language have separate responsibilities | Content language is not derived from the registry |
+| REG-03 | Admin Session Boundary is a separate system-wide package | LOC-03 does not implement it; production keeps default-deny |
+| REG-04 | The real locale-aware formatting experiment moves to the start of LOC-03 | Tracked as LOC-03A; LOC-02J does not count as formatting evidence |
+| REG-05 | SWC extraction must be verified in LOC-03 before any other language is activated | Tracked as LOC-03H |
+| REG-06 | Optimistic concurrency is required before productive administrative editing | Not implemented in LOC-02; required before Command Deck editing |
+| REG-07 | The current owner-only permissions matrix is accepted | Matrix above stands |
+| REG-08 | Regional fallback through the base language is researched in LOC-03; final policy needs owner approval | Not activated as production policy |
+
+Rule from the owner: deferred requirements must not be marked as implemented.
+
+## Residual LOC-02 requirements carried into LOC-03
+
+| Requirement | Carried to | Status at transfer |
+|---|---|---|
+| Formatting experiment with real next-intl translators | LOC-03A | Not done |
+| SWC extraction verification | LOC-03H (REG-05) | Not done |
+| Regional fallback policy comparison | LOC-03B (REG-08) | Not done |
+| Optimistic concurrency before administrative editing | REG-06, before Command Deck editing | Not done |
+| Language physical deletion | REG-01, stays blocked | Blocked by decision |
+| Admin Session Boundary | REG-03, separate package | Not done in this repository |
+| Locale-aware production fallback (LOC-09) | LOC-03B, owner approval required | Not done |
+| Activation criteria for other languages (LOC-10) | LOC-03H and Activation Gate | Not done |
