@@ -17,10 +17,18 @@ $binding = $container[0].NetworkSettings.Ports.'5432/tcp'[0]
 if (-not $binding -or $binding.HostIp -ne '127.0.0.1' -or $binding.HostPort -notmatch '^[0-9]{1,5}$') {
   throw 'The disposable database does not have an expected loopback port binding.'
 }
+$redisContainer = docker inspect dss-claude-redis-test | ConvertFrom-Json
+if (-not $redisContainer -or $redisContainer[0].State.Running -ne $true) {
+  throw 'Disposable Redis container is unavailable.'
+}
+$redisBinding = $redisContainer[0].NetworkSettings.Ports.'6379/tcp'[0]
+if (-not $redisBinding -or $redisBinding.HostIp -ne '127.0.0.1' -or $redisBinding.HostPort -notmatch '^[0-9]{1,5}$') {
+  throw 'The disposable Redis does not have an expected loopback port binding.'
+}
 $previousDatabaseUrl = $env:DATABASE_URL
 $previousRedisPort = $env:REDIS_PORT
 $env:DATABASE_URL = "postgresql://dss_test:$password@127.0.0.1:$($binding.HostPort)/dss_test"
-$env:REDIS_PORT = '6381'
+$env:REDIS_PORT = $redisBinding.HostPort
 try {
   Push-Location apps/api
   try {
