@@ -1,6 +1,6 @@
 import * as React from "react";
 
-import { tableSlots } from "@dss/design-system";
+import { tableEmptyCell, tableSlots } from "@dss/design-system";
 
 import { cn } from "@/lib/utils";
 
@@ -45,4 +45,13 @@ function TableCaption({ className, ...props }: React.ComponentProps<"caption">) 
   return <caption data-slot="table-caption" className={cn(tableSlots.caption, className)} {...props} />;
 }
 
-export { Table, TableHeader, TableBody, TableFooter, TableRow, TableHead, TableCell, TableCaption };
+/** Empty table: keeps the header and says why there are no rows. */
+function TableEmpty({ colSpan, className, ...props }: React.ComponentProps<"td"> & { colSpan: number }) {
+  return (
+    <tr data-slot="table-empty">
+      <td colSpan={colSpan} className={cn(tableEmptyCell, className)} {...props} />
+    </tr>
+  );
+}
+
+export { TableEmpty, Table, TableHeader, TableBody, TableFooter, TableRow, TableHead, TableCell, TableCaption };

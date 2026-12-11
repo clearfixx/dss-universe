@@ -43,3 +43,9 @@ export const backdropVariants = cva(
     defaultVariants: { motion: "none" },
   },
 );
+
+/** Title and description of Dialog, AlertDialog and Sheet. */
+export const overlaySlots = {
+  title: "font-heading text-base leading-snug font-medium text-foreground",
+  description: "text-sm text-muted-foreground",
+} as const;

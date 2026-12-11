@@ -31,6 +31,9 @@ export const feedbackSlots = {
   skeleton: "rounded-md bg-muted motion-safe:animate-pulse",
   loadingState: "space-y-3",
   spinner: "size-4 shrink-0 motion-safe:animate-spin",
+  loader: "flex items-center gap-2 text-sm text-muted-foreground",
+  alertWithIcon: "flex items-start gap-3",
+  alertIcon: "mt-0.5 size-4 shrink-0",
   errorState: "flex flex-col items-start gap-3 rounded-card border border-border bg-card p-4 text-sm",
   progress:
     "block h-2 w-full overflow-hidden rounded-full bg-muted accent-primary [&::-webkit-progress-bar]:bg-muted [&::-webkit-progress-value]:bg-primary [&::-moz-progress-bar]:bg-primary",
@@ -45,5 +48,6 @@ export const toastSlots = {
     warning: "text-warning-soft",
     destructive: "text-destructive-soft",
   },
+  icon: "mt-0.5 size-4 shrink-0",
   dismiss: "shrink-0 rounded-md p-1 text-muted-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring",
 } as const;

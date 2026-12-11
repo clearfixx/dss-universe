@@ -3,7 +3,7 @@
 import type { ComponentProps } from "react";
 import { AlertDialog as Primitive } from "radix-ui";
 
-import { backdropVariants, surfaceVariants } from "@dss/design-system";
+import { backdropVariants, overlaySlots, surfaceVariants } from "@dss/design-system";
 
 import { cn } from "@/lib/utils";
 import { useDesignScope } from "./design-scope";
@@ -29,9 +29,9 @@ export function AlertDialogContent({ className, ...props }: ComponentProps<typeo
 }
 
 export function AlertDialogTitle({ className, ...props }: ComponentProps<typeof Primitive.Title>) {
-  return <Primitive.Title className={cn("font-heading text-base font-medium", className)} {...props} />;
+  return <Primitive.Title className={cn(overlaySlots.title, className)} {...props} />;
 }
 
 export function AlertDialogDescription({ className, ...props }: ComponentProps<typeof Primitive.Description>) {
-  return <Primitive.Description className={cn("text-sm text-muted-foreground", className)} {...props} />;
+  return <Primitive.Description className={cn(overlaySlots.description, className)} {...props} />;
 }

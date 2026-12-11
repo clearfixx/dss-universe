@@ -14,3 +14,6 @@ export const tableSlots = {
   cell: "px-3 py-2 align-middle",
   caption: "mt-3 text-xs text-muted-foreground",
 } as const;
+
+/** The one row shown when a table has no data. */
+export const tableEmptyCell = "px-3 py-8 text-center text-sm text-muted-foreground";

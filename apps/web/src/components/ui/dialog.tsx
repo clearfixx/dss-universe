@@ -3,7 +3,7 @@
 import * as React from "react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 
-import { backdropVariants, surfaceVariants } from "@dss/design-system";
+import { backdropVariants, surfaceVariants, overlaySlots } from "@dss/design-system";
 
 import { cn } from "@/lib/utils";
 import { useDesignScope } from "./design-scope";
@@ -137,7 +137,7 @@ function DialogTitle({
     <DialogPrimitive.Title
       data-slot="dialog-title"
       className={cn(
-        "font-heading text-base leading-none font-medium",
+        overlaySlots.title,
         className,
       )}
       {...props}
@@ -153,7 +153,8 @@ function DialogDescription({
     <DialogPrimitive.Description
       data-slot="dialog-description"
       className={cn(
-        "text-sm text-muted-foreground *:[a]:underline *:[a]:underline-offset-3 *:[a]:hover:text-foreground",
+        overlaySlots.description,
+        "*:[a]:underline *:[a]:underline-offset-3 *:[a]:hover:text-foreground",
         className,
       )}
       {...props}

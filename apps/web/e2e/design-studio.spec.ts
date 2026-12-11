@@ -595,3 +595,156 @@ test("Design Studio: Color Lab Compare renders both panes under identical condit
   expect(chrome.scheme).toBe("dark");
   expect(chrome.colour).not.toMatch(/^auto/);
 });
+
+// The UI Kit shares this file because both need the one API stub port.
+const style = (locator: Locator, property: string) => locator.evaluate((element, name) => getComputedStyle(element).getPropertyValue(name), property);
+
+test("UI Kit catalog: secondary look, field wiring, context menu keyboard and portal scope", async ({ page, baseURL }) => {
+  test.setTimeout(120_000);
+  await page.context().addCookies([{ name: "dss_access_token", value: e2eAccessToken(ADMIN_SUBJECT), url: baseURL! }]);
+  await page.goto("/command-deck/design/ui-kit");
+  const stage = page.getByTestId("catalog-stage");
+  await expect(stage).toBeVisible({ timeout: 60_000 });
+
+  const secondary = stage.getByRole("button", { name: "Stop saving" });
+  await expect.poll(() => style(secondary, "background-color")).toBe("rgba(0, 0, 0, 0)");
+  expect(await style(secondary, "color")).toBe("rgb(200, 192, 147)");
+  expect(await style(secondary, "border-top-color")).toBe("rgb(81, 77, 96)");
+
+  const save = stage.getByRole("button", { name: "Save draft" });
+  await expect(async () => {
+    await save.click();
+    await expect(save).toBeDisabled({ timeout: 1_000 });
+  }).toPass({ timeout: 60_000 });
+  await save.evaluate((button) => button.addEventListener("click", () => { button.dataset.activated = "yes"; }));
+  await save.click({ force: true });
+  await save.focus();
+  await expect(save).not.toBeFocused();
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Space");
+  expect(await save.getAttribute("data-activated")).toBeNull();
+  await secondary.click();
+
+  const name = stage.getByRole("textbox", { name: "Station name" });
+  await name.fill("ab");
+  await expect(name).toHaveAttribute("aria-invalid", "true");
+  await expect(name).toHaveAccessibleDescription("3 characters or more. The name is too short.");
+  await name.focus();
+  expect(await style(name, "outline-style")).toBe("solid");
+
+  const all = stage.getByRole("checkbox", { name: "All channels" });
+  await expect(all).toBeChecked({ indeterminate: true });
+  expect(await style(all, "background-color")).toBe("rgb(149, 127, 184)");
+  // Indeterminate survives real clicks: mixed -> checked -> unchecked -> mixed.
+  await all.click();
+  await expect(all).toBeChecked({ indeterminate: false });
+  await all.click();
+  await expect(all).not.toBeChecked();
+  await stage.getByRole("checkbox", { name: "Mail" }).click();
+  await expect(all).toBeChecked({ indeterminate: true });
+
+  // The new components are rendered and respond, not merely imported.
+  await stage.getByRole("radio", { name: "Weekly" }).check();
+  await expect(stage.getByRole("radio", { name: "Daily" })).not.toBeChecked();
+  await expect(stage.getByRole("button", { name: "Edit demo" })).toBeVisible();
+  await expect(stage.getByRole("navigation", { name: "Catalog example path" }).getByRole("link", { name: "Command Deck" })).toBeVisible();
+  await expect(stage.getByRole("cell", { name: "No services yet." })).toBeVisible();
+  await expect(stage.getByRole("status").filter({ hasText: "Loading example data" })).toBeVisible();
+  await expect(stage.getByText("Storage is almost full")).toBeVisible();
+  await stage.getByRole("button", { name: "Dismiss warning sample" }).click();
+  await expect(stage.getByText("warning toast sample")).toHaveCount(0);
+  const pages = page.locator("#navigation [data-slot=pagination]");
+  await expect(pages.getByRole("button", { name: /2/ }).first()).toBeVisible();
+
+  // WCAG 2.2 AA: each paragraph against what is really painted behind it, nested surfaces included.
+  const contrast = (where: string) => stage.evaluate((root, label) => {
+    const context = document.createElement("canvas").getContext("2d", { willReadFrequently: true })!;
+    const pixel = (layers: string[]) => {
+      context.clearRect(0, 0, 1, 1);
+      for (const layer of layers) { context.fillStyle = layer; context.fillRect(0, 0, 1, 1); }
+      const channels = [...context.getImageData(0, 0, 1, 1).data].slice(0, 3).map((value) => value / 255);
+      return channels.map((value) => (value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4)).reduce((sum, value, index) => sum + value * [0.2126, 0.7152, 0.0722][index], 0);
+    };
+    return [...root.querySelectorAll("p")].map((node) => {
+      const backgrounds: string[] = [];
+      for (let element: Element | null = node; element; element = element.parentElement) backgrounds.unshift(getComputedStyle(element).backgroundColor);
+      const behind = pixel(backgrounds);
+      const text = pixel([...backgrounds, getComputedStyle(node).color]);
+      return { text: `${label}: ${node.textContent}`, ratio: (Math.max(text, behind) + 0.05) / (Math.min(text, behind) + 0.05) };
+    });
+  }, where);
+
+  // A popover surface nested in the card stage, and one portalled outside every scope.
+  await stage.evaluate((root) => {
+    const inner = document.createElement("div");
+    inner.id = "nested-popover";
+    inner.className = "bg-popover";
+    inner.innerHTML = "<p class='text-xs text-metadata'>Nested metadata</p>";
+    root.append(inner);
+  });
+  const portalled = await page.evaluate(() => {
+    const host = document.createElement("div");
+    host.dataset.dssDesign = "kanagawa";
+    host.className = "bg-popover";
+    host.innerHTML = "<p class='text-metadata'>Portal</p>";
+    document.body.append(host);
+    const result = [getComputedStyle(host.firstElementChild!).color, getComputedStyle(host).backgroundColor];
+    host.remove();
+    return result;
+  });
+  expect(portalled).toEqual(["rgb(174, 168, 191)", "rgb(52, 51, 63)"]);
+
+  for (const surface of ["Page", "Popover", "Card"]) {
+    await page.getByRole("combobox", { name: "Demo surface" }).click();
+    await page.getByRole("option", { name: surface }).click();
+    const measured = await contrast(surface);
+    expect(measured.length).toBeGreaterThan(5);
+    expect(measured.filter(({ ratio }) => ratio < 4.5)).toEqual([]);
+  }
+  await stage.locator("#nested-popover").evaluate((node) => node.remove());
+
+  // A v1 scope nested in Kanagawa takes its own surface tokens, not the parent palette.
+  const nested = await stage.evaluate((root) => {
+    const scope = document.createElement("div");
+    scope.dataset.dssDesign = "v1";
+    root.append(scope);
+    const read = (element: Element, name: string) => getComputedStyle(element).getPropertyValue(name).trim();
+    const result = ["--dss-surface-sidebar", "--dss-surface-navbar", "--dss-text-metadata", "--dss-button-secondary-fg"].map((name) => read(scope, name) !== read(root, name));
+    scope.remove();
+    return result;
+  });
+  expect(nested).toEqual([true, true, true, true]);
+
+  await stage.getByRole("button", { name: "Sheet left" }).click();
+  await expect(page.getByRole("dialog", { name: "Sheet from the left" })).toHaveAttribute("data-dss-design", "kanagawa");
+  await page.keyboard.press("Escape");
+  await expect(stage.getByRole("button", { name: "Sheet left" })).toBeFocused();
+
+  // Phone width: nothing in the catalogue may be wider than the screen.
+  await page.setViewportSize({ width: 375, height: 812 });
+  const wide = () => page.locator("#catalog").evaluate((root) => [...root.querySelectorAll("*")].filter((node) => node.getBoundingClientRect().right > window.innerWidth + 1).map((node) => node.tagName + " " + node.getAttribute("class")?.slice(0, 80)).slice(0, 5));
+  await expect.poll(wide).toEqual([]);
+  await stage.screenshot({ path: test.info().outputPath("catalog-375.png") });
+  await page.setViewportSize({ width: 1280, height: 720 });
+
+  const trigger = stage.getByRole("button", { name: "Right-click or press Shift+F10" });
+  await trigger.focus();
+  await page.keyboard.press("Shift+F10");
+  await expect(page.getByRole("menu")).toBeVisible();
+  // Opened from the keyboard, the first item takes focus by itself.
+  await expect(page.getByRole("menuitem", { name: "Rename" })).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(page.getByRole("menuitem", { name: "Remove" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("menu")).toHaveCount(0);
+  await expect(stage.getByRole("status").filter({ hasText: "Removed (local demo)" })).toBeVisible();
+  await expect(trigger).toBeFocused();
+  await trigger.click({ button: "right" });
+  const menu = page.getByRole("menu");
+  await expect(menu).toHaveAttribute("data-dss-design", "kanagawa");
+  await page.keyboard.press("ArrowDown");
+  await expect(page.getByRole("menuitem", { name: "Rename" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+});

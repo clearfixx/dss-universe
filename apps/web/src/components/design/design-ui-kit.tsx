@@ -8,6 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Separator } from "@/components/ui/separator";
 
 import { AvatarGroupSamples } from "./avatar-group-samples";
+import { ComponentCatalog } from "./component-catalog";
 import { ColorProposalSamples } from "./color-proposal-samples";
 import { FieldBorderSamples } from "./field-border-samples";
 import { FoundationSamples } from "./foundation-samples";
@@ -23,6 +24,7 @@ const sections = [
   ["navigation", "Navigation"],
   ["feedback", "Feedback"],
   ["patterns", "Patterns"],
+  ["catalog", "Component catalog"],
   ["colour", "Colour proposal"],
 ] as const;
 
@@ -76,6 +78,7 @@ export function DesignUiKit() {
               <CardContent><Separator /><p className="mt-4 text-sm text-muted-foreground">Use the examples above as implementation references, not as templates for domain logic.</p></CardContent>
             </Card>
           </Section>
+          <Section id="catalog" title="Component catalog"><ComponentCatalog /></Section>
           <Section id="colour" title="Colour proposal"><div className="space-y-6"><ColorProposalSamples /><FieldBorderSamples /></div></Section>
         </div>
       </div>
