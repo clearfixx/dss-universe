@@ -15,12 +15,15 @@ import {
 import {
   loadResearchInteractions,
   loadResearchInteractionSettings,
+  loadResearchInternalLinks,
   loadResearchAudience,
   loadResearchPage,
+  loadResearchPageContributors,
   loadResearchRelated,
   loadResearchReplies,
   loadResearchSubscribed,
   loadResearchViewerCapabilities,
+  RESEARCH_CONTRIBUTOR_PAGE_SIZE,
 } from "@/features/research/research-data";
 import { ResearchInteractions } from "@/features/research/research-interactions";
 import { ResearchSettings } from "@/features/research/research-settings";
@@ -31,6 +34,7 @@ type Props = {
     commentsPage?: string;
     thread?: string;
     replyPage?: string;
+    contributorPage?: string;
   }>;
 };
 
@@ -70,6 +74,10 @@ export default async function ResearchArticlePage({
     1,
     Number.parseInt(query.replyPage ?? "1", 10) || 1,
   );
+  const contributorPage = Math.max(
+    1,
+    Number.parseInt(query.contributorPage ?? "1", 10) || 1,
+  );
   const page = await loadResearchPage(language, slug);
   if (!page) notFound();
   const viewer = await loadSessionViewer();
@@ -81,6 +89,8 @@ export default async function ResearchArticlePage({
     replies,
     settings,
     interactionSettings,
+    internalLinks,
+    contributors,
   ] = await Promise.all([
     loadResearchRelated(page.id).catch(() => []),
     viewer ? loadResearchSubscribed(page.id).catch(() => false) : false,
@@ -100,8 +110,18 @@ export default async function ResearchArticlePage({
     capabilities?.canModerate
       ? loadResearchInteractionSettings(page.id).catch(() => null)
       : null,
+    loadResearchInternalLinks(page.id).catch(() => []),
+    loadResearchPageContributors(page.id, contributorPage).catch(() => null),
   ]);
   const canonical = `/research/${encodeURIComponent(page.language)}/${encodeURIComponent(page.slug)}`;
+  const contributorHref = (targetPage: number) => {
+    const params = new URLSearchParams();
+    if (query.commentsPage) params.set("commentsPage", query.commentsPage);
+    if (query.thread) params.set("thread", query.thread);
+    if (query.replyPage) params.set("replyPage", query.replyPage);
+    if (targetPage > 1) params.set("contributorPage", String(targetPage));
+    return `${canonical}${params.size ? `?${params.toString()}` : ""}#contributors`;
+  };
   const beginEdit = async () => {
     "use server";
     await startResearchDraft(page.id);
@@ -209,6 +229,87 @@ export default async function ResearchArticlePage({
                 </li>
               ))}
             </ul>
+          </section>
+        ) : null}
+        {internalLinks.length ? (
+          <section aria-label="Внутрішні посилання" className="space-y-3">
+            <h2 className="text-xl font-semibold">Посилання в Research Lab</h2>
+            <ul className="grid gap-2 sm:grid-cols-2">
+              {internalLinks.map((link) => (
+                <li key={link.id}>
+                  <Link
+                    className="block rounded-xl border border-border p-4 text-link hover:bg-secondary"
+                    href={`/research/${encodeURIComponent(link.target.language)}/${encodeURIComponent(link.target.slug)}`}
+                  >
+                    <span className="block text-xs text-muted-foreground">
+                      {link.type === "PREREQUISITE"
+                        ? "Передумова"
+                        : link.type === "CONTEXTUAL"
+                          ? "У контексті"
+                          : link.type === "SEE_ALSO"
+                            ? "Дивіться також"
+                            : "Пов’язана сторінка"}
+                    </span>
+                    <span className="font-medium">{link.target.title}</span>
+                    {link.anchorText !== link.target.title ? (
+                      <span className="mt-1 block text-sm text-muted-foreground">
+                        {link.anchorText}
+                      </span>
+                    ) : null}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
+        {contributors?.total ? (
+          <section
+            id="contributors"
+            aria-label="Учасники правок"
+            className="space-y-3"
+          >
+            <h2 className="text-xl font-semibold">Учасники правок</h2>
+            <ul className="grid gap-2 sm:grid-cols-2">
+              {contributors.items.map((contributor) => (
+                <li
+                  key={contributor.contributorId}
+                  className="rounded-xl border border-border p-4"
+                >
+                  <span className="font-medium">
+                    {contributor.profile?.displayName ||
+                      contributor.profile?.username ||
+                      "Учасник"}
+                  </span>
+                  <span className="ml-2 text-sm text-muted-foreground">
+                    Прийнятих правок: {contributor.acceptedRevisionCount}
+                  </span>
+                </li>
+              ))}
+            </ul>
+            {contributors.total > RESEARCH_CONTRIBUTOR_PAGE_SIZE ? (
+              <nav
+                aria-label="Сторінки учасників"
+                className="flex gap-4 text-sm"
+              >
+                {contributorPage > 1 ? (
+                  <Link
+                    className="text-link hover:underline"
+                    href={contributorHref(contributorPage - 1)}
+                  >
+                    Попередні
+                  </Link>
+                ) : null}
+                {contributorPage * RESEARCH_CONTRIBUTOR_PAGE_SIZE <
+                contributors.total ? (
+                  <Link
+                    className="text-link hover:underline"
+                    href={contributorHref(contributorPage + 1)}
+                  >
+                    Наступні
+                  </Link>
+                ) : null}
+              </nav>
+            ) : null}
           </section>
         ) : null}
         {interactions ? (
