@@ -28,9 +28,11 @@ done or unverified is not Done. Deferred items are not marked as implemented.
 | E | Change visible without web rebuild | Read from API at TTL expiry | Contract doc | Done with TTL delay (max 60 s per instance) |
 | E | Document propagation and invalidation policy | `LOCALIZATION_WEB_CACHE_CONTRACT.md` | Document | Done |
 | E | Several Web instances | Not tested | None | Not verified |
-| F | Locale-aware runtime: root layout, Client Components, NextIntlClientProvider, SSR/hydration | Not implemented (per-message formatting not wired) | None | Not started |
-| G | Locale selection: canonicalize, active check, safe cookie, reject invalid, no open redirect | `locale-selection.ts` (pure contract) | `locale-selection.spec.ts` (8 tests) | Done as contract. Server action and UI not implemented |
-| G | Guest and authenticated user, redirect loops, flicker, hydration | Not implemented | None | Not started |
+| F | Render all valid published keys (not only bundled) | `resolveMessages` takes the union of bundled and published keys | Custom-key tests (2) | Done |
+| F | Locale in root layout, NextIntlClientProvider, html lang | `src/app/layout.tsx` (existing) reads `getLocale`/`getMessages` from `request.ts` | Code review; not browser-verified | Partly |
+| F | Formatting in the message own locale | Not implemented: next-intl formats with one locale per request. A uk fallback inside an en page uses en plural rules (LOC-03A defect) | LOC-03A experiment | Not done. Known defect |
+| G | Locale selection: canonicalize, active check, safe cookie, reject invalid, no open redirect | `locale-selection.ts`; server action `setLocale` in `locale-action.ts` (validates via active locales, writes HttpOnly cookie, safe return path) | `locale-selection.spec.ts` (8), `locale-action.spec.ts` (4) | Done as server action. Not browser-verified |
+| G | Guest and authenticated user, redirect loops, flicker, hydration | Cookie is read on every request; action redirects to the same path. Not browser-tested | None | Not verified |
 | H | SWC extraction experiment, install script, limits, LOC-06 recommendation | `tools/agent-helpers/loc-03h-swc-extraction/`; `LOC_03H_SWC_EXTRACTION.md` | Two byte-identical runs; fixtures cover Server, Client, dynamic, missing | Done as experiment. No automatic extraction integrated |
 | Live API integration | Real public API queries | Tests use a GraphQL stub server over HTTP, not the Nest API | `localization-http.spec.ts` | Partly: stub, not the live API |
 | Browser E2E | Locale switch, fallback, SSR | Not written | None | Not started |
@@ -40,6 +42,9 @@ done or unverified is not Done. Deferred items are not marked as implemented.
 | Full CI and Required Merge Gate on final HEAD | Pending | CI on PR #387 | Pending | Pending |
 
 ## Known gaps
+
+- Per-message formatting locale (F): fallback text formatted with the page locale. Options for the owner: restrict fallback to formatting-free keys, or pre-format on the server.
+- No UI control calls `setLocale` yet; the Language Switcher stays out of production Navbar per the spec.
 
 - Web instances are not tested together; each caches independently.
 - The live API is not exercised by a web test; the stub is a contract stand-in.

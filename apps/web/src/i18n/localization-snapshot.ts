@@ -135,8 +135,10 @@ export type ResolvedMessages = {
  * Priority per key (LOC-03 spec, section 2):
  *   1. valid published translation in the selected locale,
  *   2. valid published Ukrainian translation,
- *   3. bundled Ukrainian source.
- * Only keys of the bundled registry are rendered; unknown keys are ignored.
+ *   3. bundled Ukrainian source (only for keys of the bundled registry).
+ * The key set is the union of bundled keys and published keys, so custom keys
+ * are rendered too. A published key without any Ukrainian or bundled text is
+ * still served from its selected or published Ukrainian layer.
  * The actual locale of every message is kept in `sources`.
  */
 export function resolveMessages(
@@ -152,14 +154,19 @@ export function resolveMessages(
   if (selected && selected.locale !== DEFAULT_LOCALE) layers.push(selected);
   if (ukrainian) layers.push(ukrainian);
 
-  for (const key of Object.keys(SYSTEM_MESSAGES_UK)) {
+  const keys = new Set<string>(Object.keys(SYSTEM_MESSAGES_UK));
+  for (const layer of layers) {
+    for (const key of Object.keys(layer.messages)) keys.add(key);
+  }
+
+  for (const key of keys) {
     const layer = layers.find((candidate) =>
       Object.prototype.hasOwnProperty.call(candidate.messages, key),
     );
     if (layer) {
       messages[key] = layer.messages[key];
       sources[key] = layer.locale;
-    } else {
+    } else if (Object.prototype.hasOwnProperty.call(SYSTEM_MESSAGES_UK, key)) {
       messages[key] = SYSTEM_MESSAGES_UK[key];
       sources[key] = DEFAULT_LOCALE;
     }

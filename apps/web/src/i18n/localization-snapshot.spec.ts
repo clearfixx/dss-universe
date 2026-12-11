@@ -131,3 +131,36 @@ describe("resolveMessages priority", () => {
     expect(sources[BADGE]).toBe("uk");
   });
 });
+
+describe("resolveMessages custom keys", () => {
+  it("renders a published custom key that has no bundled source", () => {
+    const uk = {
+      locale: "uk",
+      version: 2,
+      messages: Object.assign(Object.create(null), {
+        "custom.banner": "Банер",
+      }),
+    };
+    const { messages, sources } = resolveMessages(null, uk);
+    expect(messages["custom.banner"]).toBe("Банер");
+    expect(sources["custom.banner"]).toBe("uk");
+  });
+
+  it("prefers the selected locale value for a custom key", () => {
+    const en = {
+      locale: "en",
+      version: 1,
+      messages: Object.assign(Object.create(null), {
+        "custom.banner": "Banner",
+      }),
+    };
+    const uk = {
+      locale: "uk",
+      version: 2,
+      messages: Object.assign(Object.create(null), {
+        "custom.banner": "Банер",
+      }),
+    };
+    expect(resolveMessages(en, uk).messages["custom.banner"]).toBe("Banner");
+  });
+});
