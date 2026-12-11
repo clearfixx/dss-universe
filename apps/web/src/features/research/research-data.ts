@@ -7,12 +7,14 @@ import {
   ResearchCatalogDocument,
   ResearchDiffDocument,
   ResearchHistoryDocument,
+  ResearchInternalLinksDocument,
   ResearchOwnDraftDocument,
   ResearchOwnDraftsDocument,
   ResearchInteractionsDocument,
   ResearchInteractionSettingsDocument,
   ResearchPageByIdDocument,
   ResearchPageByRouteDocument,
+  ResearchPageContributorsDocument,
   ResearchPageSubscribedDocument,
   ResearchPendingRevisionDocument,
   ResearchRelatedPagesDocument,
@@ -125,6 +127,35 @@ export async function loadResearchRelated(pageId: string) {
     fetchPolicy: "no-cache",
   });
   return result.data?.researchRelatedPages ?? [];
+}
+
+export async function loadResearchInternalLinks(pageId: string) {
+  const result = await getClient().query({
+    query: ResearchInternalLinksDocument,
+    variables: { pageId },
+    context: await authContext(),
+    fetchPolicy: "no-cache",
+  });
+  return result.data?.researchInternalLinks ?? [];
+}
+
+export const RESEARCH_CONTRIBUTOR_PAGE_SIZE = 10;
+
+export async function loadResearchPageContributors(
+  pageId: string,
+  page: number,
+) {
+  const result = await getClient().query({
+    query: ResearchPageContributorsDocument,
+    variables: {
+      pageId,
+      offset: (page - 1) * RESEARCH_CONTRIBUTOR_PAGE_SIZE,
+      limit: RESEARCH_CONTRIBUTOR_PAGE_SIZE,
+    },
+    context: await authContext(),
+    fetchPolicy: "no-cache",
+  });
+  return result.data?.researchPageContributors ?? null;
 }
 
 export async function loadResearchInteractions(targetId: string, page = 1) {

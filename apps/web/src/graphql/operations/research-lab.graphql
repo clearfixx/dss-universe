@@ -160,6 +160,34 @@ query ResearchRelatedPages($pageId: ID!) {
   }
 }
 
+query ResearchInternalLinks($pageId: ID!) {
+  researchInternalLinks(pageId: $pageId) {
+    id
+    type
+    anchorText
+    target {
+      id
+      language
+      slug
+      title
+    }
+  }
+}
+
+query ResearchPageContributors($pageId: ID!, $offset: Int!, $limit: Int!) {
+  researchPageContributors(pageId: $pageId, offset: $offset, limit: $limit) {
+    total
+    items {
+      contributorId
+      acceptedRevisionCount
+      profile {
+        displayName
+        username
+      }
+    }
+  }
+}
+
 query ResearchOwnDrafts {
   researchOwnDrafts(limit: 50) {
     id
