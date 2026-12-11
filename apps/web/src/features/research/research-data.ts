@@ -8,6 +8,7 @@ import {
   ResearchDiffDocument,
   ResearchHistoryDocument,
   ResearchInternalLinksDocument,
+  ResearchNavigationEntriesDocument,
   ResearchOwnDraftDocument,
   ResearchOwnDraftsDocument,
   ResearchInteractionsDocument,
@@ -75,6 +76,16 @@ export async function loadResearchCatalog(
   });
   if (!result.data) throw new Error("RESEARCH_CATALOG_UNAVAILABLE");
   return result.data;
+}
+
+export async function loadResearchNavigation(language: string) {
+  const result = await getClient().query({
+    query: ResearchNavigationEntriesDocument,
+    variables: { language },
+    context: await authContext(),
+    fetchPolicy: "no-cache",
+  });
+  return result.data?.researchNavigationEntries ?? [];
 }
 
 export async function loadResearchSitemap(after?: string) {

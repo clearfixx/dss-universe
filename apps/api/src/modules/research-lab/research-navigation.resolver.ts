@@ -101,14 +101,39 @@ class ResearchRemoveNavigationInput {
 export class ResearchNavigationReadResolver {
   constructor(private readonly delivery: ResearchLabDelivery) {}
 
+  private validateLanguage(language: string): void {
+    if (!/^[a-z]{2}(?:-[A-Z]{2})?$/.test(language))
+      throw new BadRequestException('Invalid navigation language.');
+  }
+
   @Query(() => [ResearchNavigationEntry])
   researchNavigation(
     @Context() context: { req: { user?: AuthenticatedUser } },
     @Args('language') language: string,
   ) {
-    if (!/^[a-z]{2}(?:-[A-Z]{2})?$/.test(language))
-      throw new BadRequestException('Invalid navigation language.');
+    this.validateLanguage(language);
     return this.delivery.navigation(context.req.user?.id ?? null, language);
+  }
+
+  @Query(() => [ResearchNavigationEntry])
+  async researchNavigationEntries(
+    @Context() context: { req: { user?: AuthenticatedUser } },
+    @Args('language') language: string,
+  ) {
+    this.validateLanguage(language);
+    const nodes = await this.delivery.navigation(
+      context.req.user?.id ?? null,
+      language,
+    );
+    const entries: typeof nodes = [];
+    const append = (children: typeof nodes): void => {
+      for (const node of children) {
+        entries.push(node);
+        append(node.children);
+      }
+    };
+    append(nodes);
+    return entries;
   }
 }
 
