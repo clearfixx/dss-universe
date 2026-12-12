@@ -24,7 +24,7 @@
 | Симуляція без GraphQL-мутацій                             | Done                                    | браузерний тест перевіряє нуль GraphQL-мутацій (крім `touchPresence` оболонки)                         |
 | Горизонтальне переповнення                                | Done (0 px)                             | 9 знімків Revision 02: 6 desktop, 2 mobile, оболонка                                                   |
 | Unit, lint, typecheck                                     | Done                                    | 98 з 98 unit, lint і typecheck пройшли на Revision 02                                                  |
-| Browser smoke CI-командою на Revision 02                  | **Не завершено**                        | dev-сервер Next у `apps/web` займає порт; потрібен прогін після зупинки                              |
+| Browser smoke CI-командою на Revision 02                  | Done: 47 passed, 1 skipped (існуючий skip) |
 | Візуальне приймання власником Revision 02                 | **Відкрито**                            | прототип не Approved                                                                                   |
 | Визначення моделі доступу owner-only чи явне надання      | **Відкрито (рішення 1)**                | §6 архітектури                                                                                         |
 | Видалення мови (LOC-09)                                   | Не відкрито (за планом)                 | —                                                                                                      |

@@ -151,7 +151,7 @@ custom-key-create, retired-system-key, change-history, unsaved-changes, loading,
 | Typecheck web | пройшов |
 | Unit: `design-prototypes` (7 файлів) | 98 з 98 пройшли |
 | Horizontal overflow, Revision 02 (6 desktop, 2 mobile, оболонка) | 0 px на всіх знімках |
-| Browser smoke CI-командою (`test:e2e --workers=2`) | **не запущено**: dev-сервер Next у `apps/web` займає порт і блокує другий запуск. Потрібен прогін після зупинки dev-сервера |
+| Browser smoke CI-командою (`test:e2e --retries=0 --workers=2`), Revision 02 | пройшов: 47 passed, 1 skipped (існуючий skip) |
 | Візуальне приймання власником | **очікує** |
 | Firefox, Safari, touch, Windows High Contrast | **не перевірено** |
 | Скріншоти desktop (6 екранів + оболонка Command Deck) і mobile (Огляд, Переклади) | зняті: [revision-02](./localization-center/revision-02/) |
