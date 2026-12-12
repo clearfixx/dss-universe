@@ -15,7 +15,7 @@
 | LOC-04C: інформаційна архітектура і альтернатива     | Done                         | §4 архітектури                                                                                    |
 | LOC-04D: прототип у Design Studio                    | Done (чернетка)              | `features/design-prototypes/localization-center`, `docs/design/prototypes/LOCALIZATION_CENTER.md` |
 | 23 сценарії прототипу (вимога 20 + стани)            | Done                         | `model.ts` (`SCENARIO_SETUPS`), `metadata.ts`                                                     |
-| Симуляція без мутацій і без API                      | Done                         | браузерний тест перевіряє нуль мутацій і нуль presence                                            |
+| Симуляція без GraphQL-мутацій                      | Done                         | браузерний тест перевіряє нуль GraphQL-мутацій (крім touchPresence оболонки)                                            |
 | Перевірка переповнення 390 / 1440                    | Done (0 px)                  | вимірювання, 12 екранів                                                                           |
 | Unit, lint, typecheck, browser smoke                 | Done                         | див. розділ 14 специфікації                                                                       |
 | Візуальне прийняття власником                        | **Відкрито**                 | прототип не Approved                                                                              |
