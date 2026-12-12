@@ -22,6 +22,8 @@ On a dedicated `dss_rl_ui_*` PostgreSQL database and Redis queue, the API, web a
 
 The repository Playwright smoke suite covers desktop catalog/search, a 375 px viewport without horizontal overflow, and guest redirects for private routes. It passed 3/3. The full-flow helper is a local acceptance harness and requires the three services and disposable database; CI runs the browser smoke suite and API E2E separately.
 
+On 2026-12-11, the full-flow harness passed again against current `main` with `run-full-flow.ps1`: it built the local package and Prisma Client, migrated and seeded a new disposable database, ran API/Web/Worker with disposable Redis, and removed the database afterward. The browser verified attachment processing, exact published file bytes, and the 404 response for a guest after access was restricted.
+
 ## Local quality evidence
 
 - Web unit tests: 313/313; Research Lab delivery API E2E: 16/16; shell navigation tests: 13/13; architecture tests: 142/142.
