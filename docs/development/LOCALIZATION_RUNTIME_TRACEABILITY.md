@@ -83,3 +83,15 @@ A unit or stub test alone is not marked E2E. Anything not verified is not marked
 - Several Web instances share no cache. Each converges after its TTL (60 s).
 - `invalidate()` is process-local and not triggered by any external event.
 - SWC experiment: Windows only.
+
+## Final CI remediation (2026-12-12)
+
+| Вимога | Статус | Доказ |
+| --- | --- | --- |
+| LOC-03 suite не потрапляє до стандартного Web smoke | Done | `playwright.config.ts` `testIgnore: **/loc03/**`; `--list`: 47 без LOC-03, 11 у LOC-03, перетину немає |
+| Окремий script для acceptance | Done | `apps/web` `test:e2e:loc03` |
+| LOC-03 у CI | **Not in CI** | Потребує ізольованої БД і серверів; локальний прогін 10/11 + повтор 11/11 |
+| Standard next-intl extraction | Deferred to LOC-06 | `LOC_03H_SWC_EXTRACTION.md` |
+| Cross-platform extraction | Not verified | `LOC_03H_SWC_EXTRACTION.md` |
+| Log rate limiting при API outage | Technical debt | `LOC_03_E2E_RESULTS.md` |
+| Production non-uk activation gate | In force | API `NON_UK_ACTIVATION_BLOCKED_MESSAGE` |
