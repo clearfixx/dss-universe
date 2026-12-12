@@ -137,6 +137,22 @@ describe("freshness, filters and coverage", () => {
     expect(en.total).toBe(KEYS.filter((key) => !key.retiredAt).length);
     expect(en.fresh + en.stale + en.missing).toBe(en.total);
   });
+
+  it("treats the primary uk as the source: effective coverage is complete without overrides", () => {
+    const uk = coverageOf(KEYS, "uk");
+    const live = KEYS.filter((key) => !key.retiredAt).length;
+    expect(uk.isSource).toBe(true);
+    expect(uk.effective).toBe(live);
+    expect(uk.effectivePercent).toBe(100);
+    expect(uk.missing).toBe(0);
+  });
+
+  it("separates effective (published) from editorial coverage for non-primary locales", () => {
+    const en = coverageOf(KEYS, "en");
+    expect(en.isSource).toBe(false);
+    expect(en.effective).toBe(en.fresh);
+    expect(en.effectivePercent).toBe(en.percent);
+  });
 });
 
 describe("languages and keys", () => {

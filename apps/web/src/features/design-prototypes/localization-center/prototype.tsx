@@ -8,7 +8,13 @@
  * this prototype.
  */
 import { useMemo, useState, type ReactNode } from "react";
-import { Lock } from "lucide-react";
+import {
+  CircleCheck,
+  KeyRound,
+  Languages,
+  Lock,
+  TriangleAlert,
+} from "lucide-react";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/feedback";
 import { Badge } from "@/components/ui/badge";
@@ -656,11 +662,18 @@ function LocalizationCenterScreen({ scenario }: { scenario: string }) {
                         </Badge>
                       </TableCell>
                       <TableCell>
-                        <div className="flex min-w-32 items-center gap-2">
-                          <Bar percent={coverage.percent} />
-                          <span className="text-sm tabular-nums">
-                            {coverage.percent}%
-                          </span>
+                        <div className="min-w-40 space-y-1">
+                          <div className="flex items-center gap-2">
+                            <Bar percent={coverage.effectivePercent} />
+                            <span className="text-sm tabular-nums">
+                              {coverage.effectivePercent}%
+                            </span>
+                          </div>
+                          <p className="text-xs text-muted-foreground">
+                            {coverage.isSource
+                              ? "Мова джерела"
+                              : `Опубліковано ${coverage.effective} з ${coverage.total}`}
+                          </p>
                         </div>
                       </TableCell>
                       <TableCell>
@@ -725,6 +738,7 @@ function LocalizationCenterScreen({ scenario }: { scenario: string }) {
         </TabsContent>
 
         <TabsContent value="translations">
+          <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_24rem] xl:items-start">
           <TranslationsWorkspace
             filter={filter}
             setFilter={(next) => {
@@ -741,6 +755,7 @@ function LocalizationCenterScreen({ scenario }: { scenario: string }) {
             keys={keys}
             empty={scenarioEmpty}
           />
+          <aside className="min-w-0 xl:sticky xl:top-4">
           {selectedKeyRecord ? (
             <EditorPanel
               record={selectedKeyRecord}
@@ -771,6 +786,8 @@ function LocalizationCenterScreen({ scenario }: { scenario: string }) {
               Оберіть ключ у списку, щоб відкрити редактор.
             </p>
           )}
+          </aside>
+          </div>
         </TabsContent>
 
         <TabsContent value="registry">
@@ -1146,10 +1163,16 @@ function Shell({
   );
 }
 
-function Bar({ percent }: { percent: number }) {
+function Bar({
+  percent,
+  className = "w-24",
+}: {
+  percent: number;
+  className?: string;
+}) {
   return (
     <div
-      className="h-2 w-24 overflow-hidden rounded-full bg-muted"
+      className={`h-2 overflow-hidden rounded-full bg-muted ${className}`}
       role="presentation"
     >
       <div
@@ -1164,7 +1187,6 @@ function Overview({
   languages,
   keys,
   history,
-  version,
   empty,
 }: {
   languages: LanguageRecord[];
@@ -1184,52 +1206,86 @@ function Overview({
     );
   }
   const live = keys.filter((key) => !key.retiredAt);
+  const system = live.filter((key) => key.origin === "SYSTEM").length;
+  const custom = live.length - system;
   const active = languages.filter((language) => language.isActive).length;
-  const stats = [
-    { label: "Мов", value: languages.length },
-    { label: "Активних", value: active },
-    { label: "Ключів", value: live.length },
-    { label: "Версія каталогу", value: version },
-  ];
+  // Editorial totals cover translated languages only: the source language needs no translation work.
+  const editorial = languages
+    .filter((language) => !language.isPrimary)
+    .map((language) => coverageOf(keys, language.code));
+  const translationSlots = editorial.reduce((sum, item) => sum + item.total, 0);
+  const freshTotal = editorial.reduce((sum, item) => sum + item.fresh, 0);
+  const staleTotal = editorial.reduce((sum, item) => sum + item.stale, 0);
+  const missingTotal = editorial.reduce((sum, item) => sum + item.missing, 0);
+  const freshPercent =
+    translationSlots === 0 ? 0 : Math.round((freshTotal / translationSlots) * 100);
+
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {stats.map((stat) => (
-          <Card key={stat.label}>
-            <CardContent className="p-4">
-              <p className="text-sm text-muted-foreground">{stat.label}</p>
-              <p className="text-2xl font-semibold tabular-nums">
-                {stat.value}
-              </p>
-            </CardContent>
-          </Card>
-        ))}
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+        <StatCard
+          icon={<Languages className="size-5" aria-hidden />}
+          tone="info"
+          label="Мов"
+          value={languages.length}
+          hint={`Активних: ${active}`}
+        />
+        <StatCard
+          icon={<KeyRound className="size-5" aria-hidden />}
+          tone="neutral"
+          label="Всього ключів"
+          value={live.length}
+          hint={`SYSTEM ${system} · CUSTOM ${custom}`}
+        />
+        <StatCard
+          icon={<CircleCheck className="size-5" aria-hidden />}
+          tone="success"
+          label="Актуальні переклади"
+          value={`${freshPercent}%`}
+          hint={`${freshTotal} з ${translationSlots}`}
+          bar={freshPercent}
+        />
+        <StatCard
+          icon={<TriangleAlert className="size-5" aria-hidden />}
+          tone="warning"
+          label="Потребують уваги"
+          value={staleTotal + missingTotal}
+          hint={`Застарілих ${staleTotal} · відсутніх ${missingTotal}`}
+        />
       </div>
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle>Покриття за мовами</CardTitle>
-            <CardDescription>
-              Частка актуальних перекладів серед живих ключів.
-            </CardDescription>
+      <div className="grid gap-4 xl:grid-cols-3">
+        <Card className="xl:col-span-2">
+          <CardHeader className="flex-row items-start justify-between gap-3 space-y-0">
+            <div className="space-y-1">
+              <CardTitle>Прогрес перекладів по мовах</CardTitle>
+              <CardDescription>
+                Опубліковано — що бачать відвідувачі. Українська — мова джерела.
+              </CardDescription>
+            </div>
           </CardHeader>
-          <CardContent className="space-y-3">
+          <CardContent className="space-y-4">
             {languages.map((language) => {
               const coverage = coverageOf(keys, language.code);
               return (
-                <div key={language.code} className="space-y-1">
-                  <div className="flex justify-between text-sm">
-                    <span>
-                      {language.code} · {language.name}
-                    </span>
-                    <span className="tabular-nums">
-                      {coverage.fresh}/{coverage.total}
-                    </span>
+                <div
+                  key={language.code}
+                  className="grid items-center gap-3 sm:grid-cols-[10rem_1fr_4.5rem_6rem]"
+                >
+                  <div className="flex items-center gap-2 text-sm">
+                    <Badge variant="secondary" className="font-mono">
+                      {language.code}
+                    </Badge>
+                    <span className="truncate">{language.name}</span>
                   </div>
-                  <Bar percent={coverage.percent} />
-                  <p className="text-xs text-muted-foreground">
-                    Застарілих: {coverage.stale} · відсутніх: {coverage.missing}
-                  </p>
+                  <Bar percent={coverage.effectivePercent} className="w-full" />
+                  <span className="text-right text-sm font-medium tabular-nums">
+                    {coverage.effectivePercent}%
+                  </span>
+                  <span className="text-right text-xs text-muted-foreground tabular-nums">
+                    {coverage.isSource
+                      ? "джерело"
+                      : `${coverage.effective} / ${coverage.total}`}
+                  </span>
                 </div>
               );
             })}
@@ -1239,20 +1295,25 @@ function Overview({
           <CardHeader>
             <CardTitle>Останні зміни</CardTitle>
             <CardDescription>
-              Повна історія доступна у вкладці «Історія змін».
+              Повна історія — у вкладці «Історія змін».
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <ul className="space-y-2 text-sm">
+            <ul className="divide-y divide-border text-sm">
               {history.slice(0, 5).map((entry) => (
-                <li
-                  key={entry.id}
-                  className="flex flex-wrap justify-between gap-2"
-                >
-                  <span className="font-mono">{entry.keyCode}</span>
-                  <span className="text-muted-foreground">
-                    {entry.actor} · {entry.createdAt}
-                  </span>
+                <li key={entry.id} className="space-y-1 py-2 first:pt-0 last:pb-0">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="truncate font-mono text-xs">{entry.keyCode}</span>
+                    <Badge variant="secondary" className="font-mono">
+                      {entry.languageCode}
+                    </Badge>
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+                    <span>{ACTION_LABEL[entry.action]}</span>
+                    <span>
+                      {entry.actor} · {entry.createdAt}
+                    </span>
+                  </div>
                 </li>
               ))}
             </ul>
@@ -1260,6 +1321,52 @@ function Overview({
         </Card>
       </div>
     </div>
+  );
+}
+
+const ACTION_LABEL: Record<HistoryEntry["action"], string> = {
+  SAVE: "Збережено переклад",
+  REMOVE: "Видалено переклад",
+  CREATE_KEY: "Створено ключ",
+  UPDATE_SOURCE: "Оновлено джерело",
+  DENIED: "Відмова в доступі",
+};
+
+function StatCard({
+  icon,
+  tone,
+  label,
+  value,
+  hint,
+  bar,
+}: {
+  icon: ReactNode;
+  tone: "info" | "neutral" | "success" | "warning";
+  label: string;
+  value: number | string;
+  hint: string;
+  bar?: number;
+}) {
+  const toneClass = {
+    info: "bg-primary/15 text-primary",
+    neutral: "bg-muted text-muted-foreground",
+    success: "bg-success-soft text-success",
+    warning: "bg-warning-soft text-warning",
+  }[tone];
+  return (
+    <Card>
+      <CardContent className="space-y-3 p-4">
+        <div className="flex items-center gap-3">
+          <span className={`flex size-9 items-center justify-center rounded-md ${toneClass}`}>
+            {icon}
+          </span>
+          <p className="text-sm text-muted-foreground">{label}</p>
+        </div>
+        <p className="text-2xl font-semibold tabular-nums">{value}</p>
+        {bar !== undefined ? <Bar percent={bar} className="w-full" /> : null}
+        <p className="text-xs text-muted-foreground tabular-nums">{hint}</p>
+      </CardContent>
+    </Card>
   );
 }
 
@@ -1278,7 +1385,9 @@ function FilterSelect({
     <Field label={label}>
       <Select value={value} onValueChange={onChange}>
         <SelectTrigger className="w-full sm:w-44">
-          <SelectValue />
+          <SelectValue>
+            {items.find((item) => item.value === value)?.label ?? value}
+          </SelectValue>
         </SelectTrigger>
         <SelectContent>
           {items.map((item) => (
@@ -1316,169 +1425,188 @@ function TranslationsWorkspace(props: {
     selectedKey,
     empty,
   } = props;
+  // Translated languages get their own column; the primary language is the source column.
+  const translated = languages.filter((language) => !language.isPrimary);
+  const columns = 2 + translated.length + 1;
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-end gap-3">
-        <FilterSelect
-          label="Мова"
-          value={filter.locale}
-          onChange={(value) => setFilter({ ...filter, locale: value })}
-          items={languages
-            .filter((language) => !language.isPrimary)
-            .map((language) => ({
+    <Card className="min-w-0">
+      <CardHeader className="space-y-3">
+        <div className="space-y-1">
+          <CardTitle>Переклади</CardTitle>
+          <CardDescription>
+            Пошук, фільтри та редагування. Оберіть ключ, щоб відкрити редактор праворуч.
+          </CardDescription>
+        </div>
+        <div className="flex flex-wrap items-end gap-2">
+          <Field label="Пошук" className="min-w-56 flex-1">
+            <Input
+              type="search"
+              value={filter.search}
+              onChange={(event) =>
+                setFilter({ ...filter, search: event.target.value })
+              }
+              placeholder="Ключ або текст"
+            />
+          </Field>
+          <FilterSelect
+            label="Мова"
+            value={filter.locale}
+            onChange={(value) => setFilter({ ...filter, locale: value })}
+            items={translated.map((language) => ({
               value: language.code,
               label: `${language.code} · ${language.name}`,
             }))}
-        />
-        <Field label="Пошук" className="min-w-56 flex-1">
-          <Input
-            type="search"
-            value={filter.search}
-            onChange={(event) =>
-              setFilter({ ...filter, search: event.target.value })
-            }
-            placeholder="Ключ, український текст або переклад"
           />
-        </Field>
-        <FilterSelect
-          label="Простір"
-          value={filter.namespace}
-          onChange={(value) => setFilter({ ...filter, namespace: value })}
-          items={[
-            { value: "ALL", label: "Усі" },
-            ...namespaces.map((ns) => ({ value: ns, label: ns })),
-          ]}
-        />
-        <FilterSelect
-          label="Походження"
-          value={filter.origin}
-          onChange={(value) =>
-            setFilter({
-              ...filter,
-              origin: value as TranslationFilter["origin"],
-            })
-          }
-          items={[
-            { value: "ALL", label: "SYSTEM і CUSTOM" },
-            { value: "SYSTEM", label: "Лише SYSTEM" },
-            { value: "CUSTOM", label: "Лише CUSTOM" },
-          ]}
-        />
-        <FilterSelect
-          label="Статус"
-          value={filter.status}
-          onChange={(value) =>
-            setFilter({
-              ...filter,
-              status: value as TranslationFilter["status"],
-            })
-          }
-          items={[
-            { value: "ALL", label: "Будь-який" },
-            { value: "FRESH", label: "Актуальний" },
-            { value: "STALE", label: "Застарілий" },
-            { value: "MISSING", label: "Відсутній" },
-          ]}
-        />
-      </div>
-      <p className="text-sm text-muted-foreground" aria-live="polite">
-        Знайдено:{" "}
-        {empty || paged.items.length === 0
-          ? 0
-          : `${(paged.page - 1) * PAGE_SIZE + 1}–${(paged.page - 1) * PAGE_SIZE + paged.items.length}`}{" "}
-        · сторінка {paged.page} з {paged.pages}
-      </p>
-      {empty ? (
-        <EmptyState>
-          <EmptyStateTitle>Ключів ще немає</EmptyStateTitle>
-          <EmptyStateDescription>
-            Створіть кастомний ключ у реєстрі або дочекайтесь синхронізації
-            системних ключів.
-          </EmptyStateDescription>
-        </EmptyState>
-      ) : (
-        <div className="relative overflow-x-auto rounded-lg border border-border">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Ключ</TableHead>
-                <TableHead>Український текст</TableHead>
-                <TableHead>Переклад ({filter.locale})</TableHead>
-                <TableHead>Статус</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {paged.items.length === 0 ? (
-                <TableEmpty colSpan={4}>
-                  Немає ключів за цими фільтрами.
-                </TableEmpty>
-              ) : null}
-              {paged.items.map((key) => {
-                const status = translationStatus(key, filter.locale);
-                const value = key.translations[filter.locale]?.value;
-                return (
-                  <TableRow
-                    key={key.key}
-                    data-selected={selectedKey === key.key ? "true" : undefined}
-                    aria-selected={selectedKey === key.key}
-                  >
-                    <TableCell>
-                      <button
-                        type="button"
-                        className="text-left font-mono text-sm underline-offset-2 hover:underline"
-                        onClick={() => onSelect(key.key)}
-                      >
-                        {key.key}
-                      </button>
-                      <span className="block text-xs text-muted-foreground">
-                        {key.origin === "SYSTEM" ? "Системний" : "Кастомний"}
-                        {key.retiredAt ? " · retired" : ""}
-                      </span>
-                    </TableCell>
-                    <TableCell className="max-w-xs truncate">
-                      {key.sourceUk}
-                    </TableCell>
-                    <TableCell className="max-w-xs truncate">
-                      {value ?? (
-                        <span className="text-muted-foreground">
-                          немає перекладу
-                        </span>
-                      )}
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant={STATUS_VARIANT[status]}>
-                        {STATUS_LABEL[status]}
-                      </Badge>
-                    </TableCell>
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
+          <FilterSelect
+            label="Простір"
+            value={filter.namespace}
+            onChange={(value) => setFilter({ ...filter, namespace: value })}
+            items={[
+              { value: "ALL", label: "Усі" },
+              ...namespaces.map((ns) => ({ value: ns, label: ns })),
+            ]}
+          />
+          <FilterSelect
+            label="Походження"
+            value={filter.origin}
+            onChange={(value) =>
+              setFilter({
+                ...filter,
+                origin: value as TranslationFilter["origin"],
+              })
+            }
+            items={[
+              { value: "ALL", label: "Усі" },
+              { value: "SYSTEM", label: "SYSTEM" },
+              { value: "CUSTOM", label: "CUSTOM" },
+            ]}
+          />
+          <FilterSelect
+            label="Статус"
+            value={filter.status}
+            onChange={(value) =>
+              setFilter({
+                ...filter,
+                status: value as TranslationFilter["status"],
+              })
+            }
+            items={[
+              { value: "ALL", label: "Будь-який" },
+              { value: "FRESH", label: "Актуальний" },
+              { value: "STALE", label: "Застарілий" },
+              { value: "MISSING", label: "Відсутній" },
+            ]}
+          />
         </div>
-      )}
-      <nav
-        aria-label="Пагінація"
-        className="flex items-center justify-end gap-2"
-      >
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={paged.page <= 1}
-          onClick={() => onPage(paged.page - 1)}
-        >
-          Назад
-        </Button>
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={paged.page >= paged.pages}
-          onClick={() => onPage(paged.page + 1)}
-        >
-          Далі
-        </Button>
-      </nav>
-    </div>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        {empty ? (
+          <EmptyState>
+            <EmptyStateTitle>Ключів ще немає</EmptyStateTitle>
+            <EmptyStateDescription>
+              Створіть кастомний ключ у реєстрі або дочекайтесь синхронізації
+              системних ключів.
+            </EmptyStateDescription>
+          </EmptyState>
+        ) : (
+          <div className="relative overflow-x-auto rounded-md border border-border">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Ключ</TableHead>
+                  <TableHead>Українська · джерело</TableHead>
+                  {translated.map((language) => (
+                    <TableHead key={language.code}>
+                      {language.name}
+                    </TableHead>
+                  ))}
+                  <TableHead>Статус ({filter.locale})</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {paged.items.length === 0 ? (
+                  <TableEmpty colSpan={columns}>
+                    Немає ключів за цими фільтрами.
+                  </TableEmpty>
+                ) : null}
+                {paged.items.map((key) => {
+                  const status = translationStatus(key, filter.locale);
+                  return (
+                    <TableRow
+                      key={key.key}
+                      data-selected={selectedKey === key.key ? "true" : undefined}
+                      aria-selected={selectedKey === key.key}
+                    >
+                      <TableCell className="min-w-0">
+                        <button
+                          type="button"
+                          className="block max-w-full truncate text-left font-mono text-sm underline-offset-2 hover:underline"
+                          onClick={() => onSelect(key.key)}
+                        >
+                          {key.key}
+                        </button>
+                        <span className="block text-xs text-muted-foreground">
+                          {key.origin === "SYSTEM" ? "Системний" : "Кастомний"} · rev{" "}
+                          {key.revision}
+                          {key.retiredAt ? " · retired" : ""}
+                        </span>
+                      </TableCell>
+                      <TableCell className="max-w-48 truncate">
+                        {key.sourceUk}
+                      </TableCell>
+                      {translated.map((language) => {
+                        const value = key.translations[language.code]?.value;
+                        return (
+                          <TableCell
+                            key={language.code}
+                            className="max-w-40 truncate"
+                          >
+                            {value ?? (
+                              <span className="text-muted-foreground">—</span>
+                            )}
+                          </TableCell>
+                        );
+                      })}
+                      <TableCell>
+                        <Badge variant={STATUS_VARIANT[status]}>
+                          {STATUS_LABEL[status]}
+                        </Badge>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          </div>
+        )}
+        <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+          <p className="text-muted-foreground" aria-live="polite">
+            {empty || paged.items.length === 0
+              ? "Немає записів"
+              : `${(paged.page - 1) * PAGE_SIZE + 1}–${(paged.page - 1) * PAGE_SIZE + paged.items.length}`}{" "}
+            · сторінка {paged.page} з {paged.pages} · по {PAGE_SIZE} на сторінці
+          </p>
+          <nav aria-label="Пагінація" className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={paged.page <= 1}
+              onClick={() => onPage(paged.page - 1)}
+            >
+              Назад
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={paged.page >= paged.pages}
+              onClick={() => onPage(paged.page + 1)}
+            >
+              Далі
+            </Button>
+          </nav>
+        </div>
+      </CardContent>
+    </Card>
   );
 }
 

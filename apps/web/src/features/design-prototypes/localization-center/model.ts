@@ -281,11 +281,18 @@ export function pageOf<T>(
 
 export type LanguageCoverage = Readonly<{
   code: LocaleCode;
+  /** The primary language is the source: its served text is sourceUk, so no translation work is needed. */
+  isSource: boolean;
   total: number;
+  /** Editorial state: fresh overrides. For the source language every live key counts as fresh. */
   fresh: number;
   stale: number;
   missing: number;
+  /** Editorial share: fresh / total. */
   percent: number;
+  /** Effective state: keys the public catalog serves for this locale. */
+  effective: number;
+  effectivePercent: number;
 }>;
 
 export function coverageOf(
@@ -293,6 +300,21 @@ export function coverageOf(
   locale: LocaleCode,
 ): LanguageCoverage {
   const live = keys.filter((key) => !key.retiredAt);
+  const total = live.length;
+  if (locale === PRIMARY_LOCALE) {
+    // The public uk catalog serves a fresh override or else sourceUk, so every live key is effective.
+    return {
+      code: locale,
+      isSource: true,
+      total,
+      fresh: total,
+      stale: 0,
+      missing: 0,
+      percent: total === 0 ? 0 : 100,
+      effective: total,
+      effectivePercent: total === 0 ? 0 : 100,
+    };
+  }
   let fresh = 0;
   let stale = 0;
   let missing = 0;
@@ -302,14 +324,18 @@ export function coverageOf(
     else if (status === "STALE") stale += 1;
     else missing += 1;
   }
-  const total = live.length;
+  // Non-primary locales publish only fresh valid translations; stale and missing fall back to uk.
+  const percent = total === 0 ? 0 : Math.round((fresh / total) * 100);
   return {
     code: locale,
+    isSource: false,
     total,
     fresh,
     stale,
     missing,
-    percent: total === 0 ? 0 : Math.round((fresh / total) * 100),
+    percent,
+    effective: fresh,
+    effectivePercent: percent,
   };
 }
 
