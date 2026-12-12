@@ -1,4 +1,4 @@
-import { expect, test, type Locator } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 
 import { ADMIN_SUBJECT, e2eAccessToken, NO_ACCESS_SUBJECT, startStudioApiStub, type StudioApiStub } from "./helpers/studio-api-stub";
 
@@ -6,6 +6,8 @@ const COLD_ROUTE_MS = 30_000;
 /** React marks an element when it is hydrated; clicking earlier would be lost on a server-rendered, not yet interactive page. */
 const hydrated = (locator: Locator) =>
   expect.poll(() => locator.evaluate((element) => Object.keys(element).some((key) => key.startsWith("__reactProps"))), { timeout: COLD_ROUTE_MS }).toBe(true);
+/** Lets React run the effects of a hydrated tree; a request an effect starts is reported before this resolves. */
+const effectsFlushed = (page: Page) => page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
 const PREVIEW = "/command-deck/design/prototypes/workspace-smoke/preview";
 test.describe.configure({ mode: "serial" }); // one worker owns the API stub
 let api: StudioApiStub;
@@ -77,11 +79,12 @@ test("Design Studio: catalog, viewer, scope, viewport, overlay, scenarios and re
   // Standalone preview opens with the chosen scope and scenario and has no Studio chrome.
   const standalone = page.getByRole("link", { name: /Open standalone preview/ });
   await expect(standalone).toHaveAttribute("href", `${PREVIEW}?scope=kanagawa&scenario=default`);
-  await page.waitForLoadState("networkidle");
   await page.goto(`${PREVIEW}?scope=kanagawa&scenario=empty`);
   await expect(page.getByText("No items yet")).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Command Deck" })).toHaveCount(0);
-  await page.waitForLoadState("networkidle");
+  // The presence beacon would fire from an effect on mount, so wait for the mounted document, not for a quiet network.
+  await hydrated(page.getByRole("button", { name: "Open dialog" }));
+  await effectsFlushed(page);
 
   // The preview sends no presence (framed or standalone), and nothing the Studio does mutates data. The only
   // mutation the API sees is the Command Deck pages' own presence beacon, never one from the preview.
