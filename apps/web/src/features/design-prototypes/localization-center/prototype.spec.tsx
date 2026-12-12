@@ -11,7 +11,7 @@ describe("Localization Center prototype", () => {
       const { unmount } = render(<Prototype scenario={id} />);
       // Open dialogs mark the page aria-hidden, so the heading is checked by selector, not by role.
       expect(
-        screen.getByText("Центр локалізації", { selector: "h1" }),
+        screen.getByText("Локалізація", { selector: "h1" }),
       ).toBeInTheDocument();
       unmount();
     }

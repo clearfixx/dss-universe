@@ -343,3 +343,40 @@ function key(
     translations,
   };
 }
+
+/**
+ * Demo usage locations shown in the editor. Prototype data only: the registry does not expose usages yet.
+ */
+export const USAGE_DEMO: Readonly<Record<string, readonly string[]>> = {
+  "auth.login.submit": ["components/auth/LoginForm.tsx"],
+  "auth.login.title": ["app/(auth)/login/page.tsx"],
+  "nav.news": ["components/Header/Navigation.tsx", "layouts/Sidebar.tsx"],
+  "nav.community": ["components/Header/Navigation.tsx"],
+  "news.count": ["features/news/NewsList.tsx"],
+  "news.role": ["features/news/NewsCard.tsx"],
+};
+
+export const ACTIVITY_PERIODS = [7, 14, 30] as const;
+
+export type ActivityDay = Readonly<{
+  label: string;
+  manual: number;
+  review: number;
+}>;
+
+/**
+ * Deterministic demo series for the activity chart. Prototype data only, labelled as demo in the UI.
+ * AI translation is not connected, so no AI series is produced.
+ */
+export function activityDemo(days: number): ActivityDay[] {
+  const out: ActivityDay[] = [];
+  for (let index = 0; index < days; index += 1) {
+    const seed = (index * 37 + days * 11) % 97;
+    out.push({
+      label: String(index + 1),
+      manual: 40 + ((seed * 7) % 160),
+      review: 10 + ((seed * 5) % 60),
+    });
+  }
+  return out;
+}

@@ -9,12 +9,21 @@
  */
 import { useMemo, useState, type ReactNode } from "react";
 import {
+  Bot,
   CircleCheck,
+  Clock,
   KeyRound,
   Languages,
   Lock,
-  TriangleAlert,
+  Sparkles,
+  SlidersHorizontal,
 } from "lucide-react";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/feedback";
 import { Badge } from "@/components/ui/badge";
@@ -65,7 +74,15 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 
 import type { PrototypeProps } from "../types";
-import { CATALOG_VERSION, HISTORY, KEYS, LANGUAGES } from "./fixtures";
+import {
+  ACTIVITY_PERIODS,
+  activityDemo,
+  CATALOG_VERSION,
+  HISTORY,
+  KEYS,
+  LANGUAGES,
+  USAGE_DEMO,
+} from "./fixtures";
 import {
   PAGE_SIZE,
   activationDecision,
@@ -212,10 +229,6 @@ function LocalizationCenterScreen({ scenario }: { scenario: string }) {
   const [newKeyContext, setNewKeyContext] = useState("");
   const [sourceDraft, setSourceDraft] = useState("");
 
-  const locales = useMemo(
-    () => languages.map((language) => language.code),
-    [languages],
-  );
   const selectedKeyRecord = keys.find((key) => key.key === editKey) ?? null;
   const currentValue =
     selectedKeyRecord?.translations[filter.locale]?.value ?? "";
@@ -537,7 +550,7 @@ function LocalizationCenterScreen({ scenario }: { scenario: string }) {
 
   if (mode === "denied") {
     return (
-      <Shell title="Центр локалізації">
+      <Shell title="Локалізація">
         <Card className="mx-auto max-w-lg" role="alert">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
@@ -556,7 +569,7 @@ function LocalizationCenterScreen({ scenario }: { scenario: string }) {
 
   if (mode === "error") {
     return (
-      <Shell title="Центр локалізації">
+      <Shell title="Локалізація">
         <ErrorState role="alert">
           <p className="font-medium">
             Не вдалося завантажити реєстр локалізації
@@ -578,7 +591,7 @@ function LocalizationCenterScreen({ scenario }: { scenario: string }) {
 
   if (mode === "loading") {
     return (
-      <Shell title="Центр локалізації">
+      <Shell title="Локалізація">
         <LoadingState
           aria-label="Завантаження реєстру локалізації"
           className="space-y-2"
@@ -593,8 +606,67 @@ function LocalizationCenterScreen({ scenario }: { scenario: string }) {
 
   /* ------------------------------------------------------------- render */
 
+  const workspace = (
+    <TooltipProvider delayDuration={150}>
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,71fr)_minmax(0,29fr)] xl:items-start">
+        <TranslationsWorkspace
+          filter={filter}
+          setFilter={(next) => {
+            setFilter(next);
+            setPage(1);
+          }}
+          languages={languages}
+          namespaces={namespaces}
+          paged={paged}
+          onPage={setPage}
+          onSelect={requestKey}
+          selectedKey={editKey}
+          empty={scenarioEmpty}
+          history={history}
+        />
+        <aside className="min-w-0 xl:sticky xl:top-4">
+          {selectedKeyRecord ? (
+            <EditorPanel
+              record={selectedKeyRecord}
+              locale={filter.locale}
+              languages={languages}
+              onLocale={(code) => setFilter({ ...filter, locale: code })}
+              usage={USAGE_DEMO[selectedKeyRecord.key] ?? []}
+              draft={draft}
+              onDraft={(value) => {
+                setDraft(value);
+                setSaveMessage(null);
+              }}
+              currentValue={currentValue}
+              isDirty={isDirty}
+              draftValid={draftValid}
+              draftError={draftError}
+              icuArgs={icu.ok ? icu.args : []}
+              conflict={conflict}
+              saveMessage={saveMessage}
+              onSave={save}
+              onReset={() => setDraft(currentValue)}
+              onRemove={() => setDialog("remove-translation")}
+              onReloadStored={reloadStoredVersion}
+              onKeepMine={keepMyVersion}
+              onSimulateOther={simulateOtherAdmin}
+              loadedRevision={loadedRevision}
+              storedRevision={selectedKeyRecord.revision}
+            />
+          ) : (
+            <Card>
+              <CardContent className="p-4 text-sm text-muted-foreground">
+                Оберіть ключ у таблиці, щоб відкрити редактор.
+              </CardContent>
+            </Card>
+          )}
+        </aside>
+      </div>
+    </TooltipProvider>
+  );
+
   return (
-    <Shell title="Центр локалізації" version={version}>
+    <Shell title="Локалізація" version={version}>
       {notice ? (
         <Alert variant="info" className="mb-4" role="status">
           <AlertDescription>{notice}</AlertDescription>
@@ -611,13 +683,7 @@ function LocalizationCenterScreen({ scenario }: { scenario: string }) {
         </TabsList>
 
         <TabsContent value="overview">
-          <Overview
-            languages={languages}
-            keys={keys}
-            history={history}
-            version={version}
-            empty={scenarioEmpty}
-          />
+          <Overview languages={languages} keys={keys} empty={scenarioEmpty} workspace={workspace} />
         </TabsContent>
 
         <TabsContent value="languages">
@@ -737,58 +803,7 @@ function LocalizationCenterScreen({ scenario }: { scenario: string }) {
           </div>
         </TabsContent>
 
-        <TabsContent value="translations">
-          <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_24rem] xl:items-start">
-          <TranslationsWorkspace
-            filter={filter}
-            setFilter={(next) => {
-              setFilter(next);
-              setPage(1);
-            }}
-            locales={locales}
-            languages={languages}
-            namespaces={namespaces}
-            paged={paged}
-            onPage={setPage}
-            onSelect={requestKey}
-            selectedKey={editKey}
-            keys={keys}
-            empty={scenarioEmpty}
-          />
-          <aside className="min-w-0 xl:sticky xl:top-4">
-          {selectedKeyRecord ? (
-            <EditorPanel
-              record={selectedKeyRecord}
-              locale={filter.locale}
-              draft={draft}
-              onDraft={(value) => {
-                setDraft(value);
-                setSaveMessage(null);
-              }}
-              currentValue={currentValue}
-              isDirty={isDirty}
-              draftValid={draftValid}
-              draftError={draftError}
-              icuArgs={icu.ok ? icu.args : []}
-              conflict={conflict}
-              saveMessage={saveMessage}
-              onSave={save}
-              onReset={() => setDraft(currentValue)}
-              onRemove={() => setDialog("remove-translation")}
-              onReloadStored={reloadStoredVersion}
-              onKeepMine={keepMyVersion}
-              onSimulateOther={simulateOtherAdmin}
-              loadedRevision={loadedRevision}
-              storedRevision={selectedKeyRecord.revision}
-            />
-          ) : (
-            <p className="mt-4 text-sm text-muted-foreground">
-              Оберіть ключ у списку, щоб відкрити редактор.
-            </p>
-          )}
-          </aside>
-          </div>
-        </TabsContent>
+        <TabsContent value="translations">{workspace}</TabsContent>
 
         <TabsContent value="registry">
           <RegistryTab
@@ -1140,15 +1155,15 @@ function Shell({
   children: ReactNode;
 }) {
   return (
-    <section
-      className="mx-auto w-full max-w-6xl space-y-4 p-4 sm:p-6"
-      aria-label={title}
-    >
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold">{title}</h1>
+    <section className="mx-auto w-full space-y-4 p-4 sm:p-6" aria-label={title}>
+      <header className="flex flex-wrap items-end justify-between gap-3 border-b border-border pb-4">
+        <div className="min-w-0 space-y-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
+            <Badge variant="secondary">AI Assisted</Badge>
+          </div>
           <p className="text-sm text-muted-foreground">
-            Керування мовами інтерфейсу, перекладами та реєстром ключів.
+            Керуйте мовами інтерфейсу, перекладами та реєстром ключів платформи.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -1183,17 +1198,97 @@ function Bar({
   );
 }
 
+const LANGUAGE_COLOR: Record<string, string> = {
+  uk: "var(--brand-cyan)",
+  en: "var(--success)",
+  de: "var(--warning)",
+  fr: "var(--accent)",
+  es: "var(--destructive)",
+  pl: "var(--primary)",
+  it: "var(--muted-foreground)",
+};
+
+/** National flags are required next to language names. Simple, flat SVG, no shadows or gradients. */
+function Flag({ code }: { code: string }) {
+  const box = "h-4 w-6 shrink-0 overflow-hidden rounded-[2px] ring-1 ring-border";
+  switch (code) {
+    case "uk":
+      return (
+        <svg viewBox="0 0 60 40" className={box} aria-hidden="true" focusable="false">
+          <rect width="60" height="20" fill="#0057b7" />
+          <rect y="20" width="60" height="20" fill="#ffd700" />
+        </svg>
+      );
+    case "en":
+      return (
+        <svg viewBox="0 0 60 30" className={box} aria-hidden="true" focusable="false">
+          <rect width="60" height="30" fill="#012169" />
+          <path d="M0 0 60 30M60 0 0 30" stroke="#fff" strokeWidth="6" />
+          <path d="M0 0 60 30M60 0 0 30" stroke="#c8102e" strokeWidth="2" />
+          <path d="M30 0v30M0 15h60" stroke="#fff" strokeWidth="10" />
+          <path d="M30 0v30M0 15h60" stroke="#c8102e" strokeWidth="6" />
+        </svg>
+      );
+    case "de":
+      return (
+        <svg viewBox="0 0 50 30" className={box} aria-hidden="true" focusable="false">
+          <rect width="50" height="10" fill="#000000" />
+          <rect y="10" width="50" height="10" fill="#dd0000" />
+          <rect y="20" width="50" height="10" fill="#ffce00" />
+        </svg>
+      );
+    case "fr":
+      return (
+        <svg viewBox="0 0 30 20" className={box} aria-hidden="true" focusable="false">
+          <rect width="10" height="20" fill="#002395" />
+          <rect x="10" width="10" height="20" fill="#ffffff" />
+          <rect x="20" width="10" height="20" fill="#ed2939" />
+        </svg>
+      );
+    case "es":
+      return (
+        <svg viewBox="0 0 30 20" className={box} aria-hidden="true" focusable="false">
+          <rect width="30" height="20" fill="#aa151b" />
+          <rect y="5" width="30" height="10" fill="#f1bf00" />
+        </svg>
+      );
+    case "pl":
+      return (
+        <svg viewBox="0 0 30 20" className={box} aria-hidden="true" focusable="false">
+          <rect width="30" height="10" fill="#ffffff" />
+          <rect y="10" width="30" height="10" fill="#dc143c" />
+        </svg>
+      );
+    case "it":
+      return (
+        <svg viewBox="0 0 30 20" className={box} aria-hidden="true" focusable="false">
+          <rect width="10" height="20" fill="#009246" />
+          <rect x="10" width="10" height="20" fill="#ffffff" />
+          <rect x="20" width="10" height="20" fill="#ce2b37" />
+        </svg>
+      );
+    default:
+      return (
+        <span
+          className="flex h-4 min-w-6 items-center justify-center rounded-[2px] bg-muted px-1 font-mono text-[10px] uppercase ring-1 ring-border"
+          aria-hidden="true"
+        >
+          {code}
+        </span>
+      );
+  }
+}
+
 function Overview({
   languages,
   keys,
-  history,
   empty,
+  workspace,
 }: {
   languages: LanguageRecord[];
   keys: KeyRecord[];
-  history: HistoryEntry[];
-  version: number;
   empty: boolean;
+  workspace: ReactNode;
 }) {
   if (empty) {
     return (
@@ -1216,121 +1311,234 @@ function Overview({
   const translationSlots = editorial.reduce((sum, item) => sum + item.total, 0);
   const freshTotal = editorial.reduce((sum, item) => sum + item.fresh, 0);
   const staleTotal = editorial.reduce((sum, item) => sum + item.stale, 0);
-  const missingTotal = editorial.reduce((sum, item) => sum + item.missing, 0);
-  const freshPercent =
+  const translatedPercent =
     translationSlots === 0 ? 0 : Math.round((freshTotal / translationSlots) * 100);
 
   return (
-    <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-        <StatCard
-          icon={<Languages className="size-5" aria-hidden />}
-          tone="info"
-          label="Мов"
-          value={languages.length}
-          hint={`Активних: ${active}`}
-        />
-        <StatCard
-          icon={<KeyRound className="size-5" aria-hidden />}
-          tone="neutral"
-          label="Всього ключів"
-          value={live.length}
-          hint={`SYSTEM ${system} · CUSTOM ${custom}`}
-        />
-        <StatCard
-          icon={<CircleCheck className="size-5" aria-hidden />}
-          tone="success"
-          label="Актуальні переклади"
-          value={`${freshPercent}%`}
-          hint={`${freshTotal} з ${translationSlots}`}
-          bar={freshPercent}
-        />
-        <StatCard
-          icon={<TriangleAlert className="size-5" aria-hidden />}
-          tone="warning"
-          label="Потребують уваги"
-          value={staleTotal + missingTotal}
-          hint={`Застарілих ${staleTotal} · відсутніх ${missingTotal}`}
-        />
+    <TooltipProvider delayDuration={150}>
+      <div className="space-y-4">
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
+          <StatCard
+            icon={<Languages className="size-5" aria-hidden />}
+            tone="info"
+            label="Мови"
+            value={languages.length}
+            hint={`Активних: ${active}`}
+          />
+          <StatCard
+            icon={<KeyRound className="size-5" aria-hidden />}
+            tone="neutral"
+            label="Всього ключів"
+            value={live.length}
+            hint={`SYSTEM ${system} · CUSTOM ${custom}`}
+          />
+          <StatCard
+            icon={<CircleCheck className="size-5" aria-hidden />}
+            tone="success"
+            label="Перекладено"
+            value={`${translatedPercent}%`}
+            hint={`${freshTotal} з ${translationSlots} актуальних`}
+            bar={translatedPercent}
+          />
+          <AiQueueCard />
+          <StatCard
+            icon={<Clock className="size-5" aria-hidden />}
+            tone="warning"
+            label="На перевірці"
+            value={staleTotal}
+            hint="Застарілі переклади"
+          />
+        </div>
+        <div className="grid gap-4 xl:grid-cols-[minmax(0,41fr)_minmax(0,29fr)_minmax(0,28fr)]">
+          <LanguageProgress languages={languages} keys={keys} />
+          <ActivityChart />
+          <AiTranslationCard />
+        </div>
+        {workspace}
       </div>
-      <div className="grid gap-4 xl:grid-cols-3">
-        <Card className="xl:col-span-2">
-          <CardHeader className="flex-row items-start justify-between gap-3 space-y-0">
-            <div className="space-y-1">
-              <CardTitle>Прогрес перекладів по мовах</CardTitle>
-              <CardDescription>
-                Опубліковано — що бачать відвідувачі. Українська — мова джерела.
-              </CardDescription>
-            </div>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            {languages.map((language) => {
-              const coverage = coverageOf(keys, language.code);
-              return (
-                <div
-                  key={language.code}
-                  className="grid items-center gap-3 sm:grid-cols-[10rem_1fr_4.5rem_6rem]"
-                >
-                  <div className="flex items-center gap-2 text-sm">
-                    <Badge variant="secondary" className="font-mono">
-                      {language.code}
-                    </Badge>
-                    <span className="truncate">{language.name}</span>
-                  </div>
-                  <Bar percent={coverage.effectivePercent} className="w-full" />
-                  <span className="text-right text-sm font-medium tabular-nums">
-                    {coverage.effectivePercent}%
-                  </span>
-                  <span className="text-right text-xs text-muted-foreground tabular-nums">
-                    {coverage.isSource
-                      ? "джерело"
-                      : `${coverage.effective} / ${coverage.total}`}
-                  </span>
-                </div>
-              );
-            })}
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle>Останні зміни</CardTitle>
-            <CardDescription>
-              Повна історія — у вкладці «Історія змін».
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <ul className="divide-y divide-border text-sm">
-              {history.slice(0, 5).map((entry) => (
-                <li key={entry.id} className="space-y-1 py-2 first:pt-0 last:pb-0">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="truncate font-mono text-xs">{entry.keyCode}</span>
-                    <Badge variant="secondary" className="font-mono">
-                      {entry.languageCode}
-                    </Badge>
-                  </div>
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-                    <span>{ACTION_LABEL[entry.action]}</span>
-                    <span>
-                      {entry.actor} · {entry.createdAt}
-                    </span>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          </CardContent>
-        </Card>
-      </div>
-    </div>
+    </TooltipProvider>
   );
 }
 
-const ACTION_LABEL: Record<HistoryEntry["action"], string> = {
-  SAVE: "Збережено переклад",
-  REMOVE: "Видалено переклад",
-  CREATE_KEY: "Створено ключ",
-  UPDATE_SOURCE: "Оновлено джерело",
-  DENIED: "Відмова в доступі",
-};
+function LanguageProgress({
+  languages,
+  keys,
+}: {
+  languages: LanguageRecord[];
+  keys: KeyRecord[];
+}) {
+  return (
+    <Card className="flex min-w-0 flex-col xl:h-[22rem]">
+      <CardHeader className="space-y-1">
+        <CardTitle>Прогрес перекладів по мовах</CardTitle>
+        <CardDescription>
+          Опубліковано — що бачать відвідувачі. Українська — мова джерела.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="min-h-0 flex-1 space-y-4 overflow-y-auto">
+        {languages.map((language) => {
+          const coverage = coverageOf(keys, language.code);
+          return (
+            <div
+              key={language.code}
+              className="grid grid-cols-[minmax(0,10rem)_minmax(0,1fr)_3.5rem_5rem] items-center gap-3"
+            >
+              <div className="flex min-w-0 items-center gap-2 text-sm">
+                <Flag code={language.code} />
+                <span className="truncate">{language.name}</span>
+                <span className="font-mono text-xs text-muted-foreground">
+                  {language.code}
+                </span>
+              </div>
+              <div className="h-2 min-w-0 overflow-hidden rounded-full bg-muted">
+                <div
+                  className="h-full rounded-full"
+                  style={{
+                    width: `${coverage.effectivePercent}%`,
+                    backgroundColor: LANGUAGE_COLOR[language.code] ?? "var(--muted-foreground)",
+                  }}
+                />
+              </div>
+              <span className="text-right text-sm font-medium tabular-nums">
+                {coverage.effectivePercent}%
+              </span>
+              <span className="text-right text-xs text-muted-foreground tabular-nums">
+                {coverage.isSource
+                  ? "джерело"
+                  : `${coverage.effective} / ${coverage.total}`}
+              </span>
+            </div>
+          );
+        })}
+      </CardContent>
+    </Card>
+  );
+}
+
+function ActivityChart() {
+  const [days, setDays] = useState<number>(14);
+  const series = useMemo(() => activityDemo(days), [days]);
+  const peak = Math.max(1, ...series.map((day) => day.manual + day.review));
+  return (
+    <Card className="flex min-w-0 flex-col xl:h-[22rem]">
+      <CardHeader className="space-y-3">
+        <div className="space-y-1">
+          <CardTitle>Активність перекладів</CardTitle>
+          <CardDescription>Демо-дані прототипу, не реальна активність.</CardDescription>
+        </div>
+        <FilterSelect
+          label="Період"
+          value={String(days)}
+          onChange={(value) => setDays(Number(value))}
+          items={ACTIVITY_PERIODS.map((count) => ({
+            value: String(count),
+            label: `Останні ${count} днів`,
+          }))}
+        />
+      </CardHeader>
+      <CardContent className="flex min-h-0 flex-1 flex-col gap-3">
+        <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+          <li className="flex items-center gap-1.5">
+            <span className="size-2 rounded-full" style={{ background: "var(--primary)" }} />
+            Ручні переклади
+          </li>
+          <li className="flex items-center gap-1.5">
+            <span className="size-2 rounded-full border border-dashed border-muted-foreground" />
+            AI-переклади (скоро)
+          </li>
+          <li className="flex items-center gap-1.5">
+            <span className="size-2 rounded-full" style={{ background: "var(--warning)" }} />
+            На перевірці
+          </li>
+        </ul>
+        <div className="grid grid-cols-[2.25rem_minmax(0,1fr)] gap-2">
+          <div className="flex h-40 flex-col justify-between text-right text-[10px] text-muted-foreground tabular-nums">
+            <span>{peak}</span>
+            <span>{Math.round(peak / 2)}</span>
+            <span>0</span>
+          </div>
+          <div className="flex h-40 min-w-0 items-end gap-[3px] border-b border-l border-border pl-1">
+            {series.map((day) => (
+              <div
+                key={day.label}
+                className="flex h-full min-w-0 flex-1 items-end justify-center gap-[2px]"
+                title={`День ${day.label}: ручні ${day.manual}, на перевірці ${day.review}`}
+              >
+                <span
+                  className="w-1/2 max-w-2 rounded-t-[2px]"
+                  style={{ height: `${(day.manual / peak) * 100}%`, background: "var(--primary)" }}
+                />
+                <span
+                  className="w-1/2 max-w-2 rounded-t-[2px]"
+                  style={{ height: `${(day.review / peak) * 100}%`, background: "var(--warning)" }}
+                />
+              </div>
+            ))}
+          </div>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+function AiTranslationCard() {
+  return (
+    <Card className="flex min-w-0 flex-col xl:h-[22rem]">
+      <CardHeader className="flex-row items-start justify-between gap-3 space-y-0">
+        <div className="flex min-w-0 items-start gap-3">
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-primary/15 text-primary">
+            <Sparkles className="size-5" aria-hidden />
+          </span>
+          <div className="min-w-0 space-y-1">
+            <CardTitle>AI Translation</CardTitle>
+            <CardDescription>Автоматичний переклад нових і змінених ключів.</CardDescription>
+          </div>
+        </div>
+        <Badge variant="info">DSS Intelligence</Badge>
+      </CardHeader>
+      <CardContent className="flex min-h-0 flex-1 flex-col justify-between gap-4">
+        <div className="space-y-2 text-sm">
+          <p className="flex items-center gap-2">
+            Стан: <Badge variant="secondary">У розробці</Badge>
+          </p>
+          <p className="text-muted-foreground">
+            Функція не підключена до сервера. Переклад не запускається, черга не формується.
+          </p>
+        </div>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <span className="inline-flex w-fit">
+              <Button disabled>Почати</Button>
+            </span>
+          </TooltipTrigger>
+          <TooltipContent>Скоро</TooltipContent>
+        </Tooltip>
+      </CardContent>
+    </Card>
+  );
+}
+
+function AiQueueCard() {
+  return (
+    <Card className="min-w-0">
+      <CardContent className="flex items-start gap-3 p-4">
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
+          <Bot className="size-5" aria-hidden />
+        </span>
+        <div className="min-w-0 flex-1 space-y-1.5">
+          <p className="text-sm text-muted-foreground">У черзі (AI)</p>
+          <p className="text-2xl font-semibold leading-none tabular-nums text-muted-foreground">—</p>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <p className="w-fit text-xs text-muted-foreground">AI-переклад: скоро</p>
+            </TooltipTrigger>
+            <TooltipContent>Скоро</TooltipContent>
+          </Tooltip>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
 
 function StatCard({
   icon,
@@ -1348,23 +1556,23 @@ function StatCard({
   bar?: number;
 }) {
   const toneClass = {
-    info: "bg-primary/15 text-primary",
+    info: "bg-primary/10 text-primary",
     neutral: "bg-muted text-muted-foreground",
-    success: "bg-success-soft text-success",
-    warning: "bg-warning-soft text-warning",
+    success: "bg-muted text-success",
+    warning: "bg-muted text-warning",
   }[tone];
   return (
-    <Card>
-      <CardContent className="space-y-3 p-4">
-        <div className="flex items-center gap-3">
-          <span className={`flex size-9 items-center justify-center rounded-md ${toneClass}`}>
-            {icon}
-          </span>
+    <Card className="min-w-0">
+      <CardContent className="flex items-start gap-3 p-4">
+        <span className={`flex size-9 shrink-0 items-center justify-center rounded-md ${toneClass}`}>
+          {icon}
+        </span>
+        <div className="min-w-0 flex-1 space-y-1.5">
           <p className="text-sm text-muted-foreground">{label}</p>
+          <p className="text-2xl font-semibold leading-none tabular-nums">{value}</p>
+          {bar !== undefined ? <Bar percent={bar} className="w-full" /> : null}
+          <p className="truncate text-xs text-muted-foreground tabular-nums">{hint}</p>
         </div>
-        <p className="text-2xl font-semibold tabular-nums">{value}</p>
-        {bar !== undefined ? <Bar percent={bar} className="w-full" /> : null}
-        <p className="text-xs text-muted-foreground tabular-nums">{hint}</p>
       </CardContent>
     </Card>
   );
@@ -1375,24 +1583,37 @@ function FilterSelect({
   value,
   onChange,
   items,
+  className,
 }: {
   label: string;
   value: string;
   onChange: (value: string) => void;
-  items: { value: string; label: string }[];
+  items: { value: string; label: string; icon?: ReactNode }[];
+  className?: string;
 }) {
+  const selected = items.find((item) => item.value === value);
   return (
-    <Field label={label}>
+    <Field label={label} className={className}>
       <Select value={value} onValueChange={onChange}>
-        <SelectTrigger className="w-full sm:w-44">
+        <SelectTrigger className="w-full min-w-0">
           <SelectValue>
-            {items.find((item) => item.value === value)?.label ?? value}
+            {selected ? (
+              <span className="flex min-w-0 items-center gap-2">
+                {selected.icon}
+                <span className="truncate">{selected.label}</span>
+              </span>
+            ) : (
+              value
+            )}
           </SelectValue>
         </SelectTrigger>
         <SelectContent>
           {items.map((item) => (
             <SelectItem key={item.value} value={item.value}>
-              {item.label}
+              <span className="flex items-center gap-2">
+                {item.icon}
+                {item.label}
+              </span>
             </SelectItem>
           ))}
         </SelectContent>
@@ -1401,18 +1622,29 @@ function FilterSelect({
   );
 }
 
+/** Latest change time per key, from the history entries (newest wins). */
+function lastChangeByKey(history: readonly HistoryEntry[]): Map<string, string> {
+  const map = new Map<string, string>();
+  for (const entry of history) {
+    const current = map.get(entry.keyCode);
+    if (current === undefined || entry.createdAt > current) {
+      map.set(entry.keyCode, entry.createdAt);
+    }
+  }
+  return map;
+}
+
 function TranslationsWorkspace(props: {
   filter: TranslationFilter;
   setFilter: (next: TranslationFilter) => void;
-  locales: string[];
   languages: LanguageRecord[];
   namespaces: string[];
   paged: { items: KeyRecord[]; page: number; pages: number };
   onPage: (page: number) => void;
   onSelect: (key: string) => void;
   selectedKey: string | null;
-  keys: KeyRecord[];
   empty: boolean;
+  history: readonly HistoryEntry[];
 }) {
   const {
     filter,
@@ -1424,27 +1656,32 @@ function TranslationsWorkspace(props: {
     onSelect,
     selectedKey,
     empty,
+    history,
   } = props;
   // Translated languages get their own column; the primary language is the source column.
   const translated = languages.filter((language) => !language.isPrimary);
-  const columns = 2 + translated.length + 1;
+  const languageItems = translated.map((language) => ({
+    value: language.code,
+    label: `${language.code} · ${language.name}`,
+    icon: <Flag code={language.code} />,
+  }));
+  const lastChange = useMemo(() => lastChangeByKey(history), [history]);
+  const columns = 4 + translated.length;
   return (
     <Card className="min-w-0">
       <CardHeader className="space-y-3">
         <div className="space-y-1">
           <CardTitle>Переклади</CardTitle>
           <CardDescription>
-            Пошук, фільтри та редагування. Оберіть ключ, щоб відкрити редактор праворуч.
+            Оберіть рядок, щоб відкрити редактор праворуч без переходу на іншу сторінку.
           </CardDescription>
         </div>
-        <div className="flex flex-wrap items-end gap-2">
-          <Field label="Пошук" className="min-w-56 flex-1">
+        <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_10rem_10rem_10rem_10rem_2.25rem] xl:items-end">
+          <Field label="Пошук">
             <Input
               type="search"
               value={filter.search}
-              onChange={(event) =>
-                setFilter({ ...filter, search: event.target.value })
-              }
+              onChange={(event) => setFilter({ ...filter, search: event.target.value })}
               placeholder="Ключ або текст"
             />
           </Field>
@@ -1452,10 +1689,7 @@ function TranslationsWorkspace(props: {
             label="Мова"
             value={filter.locale}
             onChange={(value) => setFilter({ ...filter, locale: value })}
-            items={translated.map((language) => ({
-              value: language.code,
-              label: `${language.code} · ${language.name}`,
-            }))}
+            items={languageItems}
           />
           <FilterSelect
             label="Простір"
@@ -1470,10 +1704,7 @@ function TranslationsWorkspace(props: {
             label="Походження"
             value={filter.origin}
             onChange={(value) =>
-              setFilter({
-                ...filter,
-                origin: value as TranslationFilter["origin"],
-              })
+              setFilter({ ...filter, origin: value as TranslationFilter["origin"] })
             }
             items={[
               { value: "ALL", label: "Усі" },
@@ -1485,10 +1716,7 @@ function TranslationsWorkspace(props: {
             label="Статус"
             value={filter.status}
             onChange={(value) =>
-              setFilter({
-                ...filter,
-                status: value as TranslationFilter["status"],
-              })
+              setFilter({ ...filter, status: value as TranslationFilter["status"] })
             }
             items={[
               { value: "ALL", label: "Будь-який" },
@@ -1497,6 +1725,16 @@ function TranslationsWorkspace(props: {
               { value: "MISSING", label: "Відсутній" },
             ]}
           />
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <span className="inline-flex">
+                <Button variant="outline" size="icon" disabled aria-label="Налаштування таблиці">
+                  <SlidersHorizontal className="size-4" aria-hidden />
+                </Button>
+              </span>
+            </TooltipTrigger>
+            <TooltipContent>Скоро</TooltipContent>
+          </Tooltip>
         </div>
       </CardHeader>
       <CardContent className="space-y-3">
@@ -1504,8 +1742,7 @@ function TranslationsWorkspace(props: {
           <EmptyState>
             <EmptyStateTitle>Ключів ще немає</EmptyStateTitle>
             <EmptyStateDescription>
-              Створіть кастомний ключ у реєстрі або дочекайтесь синхронізації
-              системних ключів.
+              Створіть кастомний ключ у реєстрі або дочекайтесь синхронізації системних ключів.
             </EmptyStateDescription>
           </EmptyState>
         ) : (
@@ -1517,17 +1754,19 @@ function TranslationsWorkspace(props: {
                   <TableHead>Українська · джерело</TableHead>
                   {translated.map((language) => (
                     <TableHead key={language.code}>
-                      {language.name}
+                      <span className="inline-flex items-center gap-2">
+                        <Flag code={language.code} />
+                        {language.name}
+                      </span>
                     </TableHead>
                   ))}
                   <TableHead>Статус ({filter.locale})</TableHead>
+                  <TableHead>Оновлено</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {paged.items.length === 0 ? (
-                  <TableEmpty colSpan={columns}>
-                    Немає ключів за цими фільтрами.
-                  </TableEmpty>
+                  <TableEmpty colSpan={columns}>Немає ключів за цими фільтрами.</TableEmpty>
                 ) : null}
                 {paged.items.map((key) => {
                   const status = translationStatus(key, filter.locale);
@@ -1546,31 +1785,24 @@ function TranslationsWorkspace(props: {
                           {key.key}
                         </button>
                         <span className="block text-xs text-muted-foreground">
-                          {key.origin === "SYSTEM" ? "Системний" : "Кастомний"} · rev{" "}
-                          {key.revision}
+                          {key.origin === "SYSTEM" ? "Системний" : "Кастомний"} · rev {key.revision}
                           {key.retiredAt ? " · retired" : ""}
                         </span>
                       </TableCell>
-                      <TableCell className="max-w-48 truncate">
-                        {key.sourceUk}
-                      </TableCell>
+                      <TableCell className="max-w-48 truncate">{key.sourceUk}</TableCell>
                       {translated.map((language) => {
                         const value = key.translations[language.code]?.value;
                         return (
-                          <TableCell
-                            key={language.code}
-                            className="max-w-40 truncate"
-                          >
-                            {value ?? (
-                              <span className="text-muted-foreground">—</span>
-                            )}
+                          <TableCell key={language.code} className="max-w-40 truncate">
+                            {value ?? <span className="text-muted-foreground">—</span>}
                           </TableCell>
                         );
                       })}
                       <TableCell>
-                        <Badge variant={STATUS_VARIANT[status]}>
-                          {STATUS_LABEL[status]}
-                        </Badge>
+                        <Badge variant={STATUS_VARIANT[status]}>{STATUS_LABEL[status]}</Badge>
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap text-xs tabular-nums text-muted-foreground">
+                        {lastChange.get(key.key) ?? "—"}
                       </TableCell>
                     </TableRow>
                   );
@@ -1587,12 +1819,7 @@ function TranslationsWorkspace(props: {
             · сторінка {paged.page} з {paged.pages} · по {PAGE_SIZE} на сторінці
           </p>
           <nav aria-label="Пагінація" className="flex items-center gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={paged.page <= 1}
-              onClick={() => onPage(paged.page - 1)}
-            >
+            <Button variant="outline" size="sm" disabled={paged.page <= 1} onClick={() => onPage(paged.page - 1)}>
               Назад
             </Button>
             <Button
@@ -1613,6 +1840,9 @@ function TranslationsWorkspace(props: {
 function EditorPanel(props: {
   record: KeyRecord;
   locale: string;
+  languages: LanguageRecord[];
+  onLocale: (code: string) => void;
+  usage: readonly string[];
   draft: string;
   onDraft: (value: string) => void;
   currentValue: string;
@@ -1634,6 +1864,9 @@ function EditorPanel(props: {
   const {
     record,
     locale,
+    languages,
+    onLocale,
+    usage,
     draft,
     onDraft,
     isDirty,
@@ -1650,31 +1883,44 @@ function EditorPanel(props: {
     onSimulateOther,
   } = props;
   const status = translationStatus(record, locale);
-  const preview = draftValid
-    ? previewMessage(draft, SAMPLE_VALUES, locale)
-    : null;
-  const statusText = record.translations[locale]
-    ? STATUS_LABEL[status]
-    : "Відсутній";
+  const preview = draftValid ? previewMessage(draft, SAMPLE_VALUES, locale) : null;
+  const statusText = record.translations[locale] ? STATUS_LABEL[status] : "Відсутній";
+  const languageItems = languages
+    .filter((language) => !language.isPrimary)
+    .map((language) => ({
+      value: language.code,
+      label: `${language.code} · ${language.name}`,
+      icon: <Flag code={language.code} />,
+    }));
 
   return (
-    <Card className="mt-4">
-      <CardHeader>
-        <CardTitle className="font-mono text-base">{record.key}</CardTitle>
-        <CardDescription>
-          {record.context ?? "Контекст не вказано"} · джерело версія{" "}
-          {record.sourceVersion} ·{" "}
-          {record.origin === "SYSTEM" ? "системний" : "кастомний"}
-        </CardDescription>
+    <Card className="min-w-0">
+      <CardHeader className="space-y-3">
+        <div className="flex min-w-0 items-start justify-between gap-2">
+          <div className="min-w-0 space-y-1">
+            <CardTitle className="truncate font-mono text-base">{record.key}</CardTitle>
+            <CardDescription>
+              {record.origin === "SYSTEM" ? "Системний" : "Кастомний"} · джерело версія{" "}
+              {record.sourceVersion}
+            </CardDescription>
+          </div>
+          <Badge variant={STATUS_VARIANT[status]}>{statusText}</Badge>
+        </div>
+        <FilterSelect
+          label="Мова перекладу"
+          value={locale}
+          onChange={onLocale}
+          items={languageItems}
+        />
       </CardHeader>
       <CardContent className="space-y-4">
         {conflict ? (
           <Alert variant="destructive" role="alert">
             <AlertTitle>Конфлікт редагування</AlertTitle>
             <AlertDescription>
-              Переклад змінив інший адміністратор, поки ви редагували. Ваше
-              збереження не перезаписано. Оберіть: перезавантажити актуальну
-              версію або зберегти вашу (після перегляду).
+              Переклад змінив інший адміністратор, поки ви редагували. Ваше збереження не
+              перезаписано. Оберіть: перезавантажити актуальну версію або зберегти вашу (після
+              перегляду).
             </AlertDescription>
             <div className="mt-3 flex flex-wrap gap-2">
               <Button size="sm" variant="outline" onClick={onReloadStored}>
@@ -1687,31 +1933,22 @@ function EditorPanel(props: {
           </Alert>
         ) : null}
 
-        <div className="grid gap-4 md:grid-cols-2">
-          <div className="space-y-1">
-            <p className="text-sm font-medium">Український текст (джерело)</p>
-            <p className="rounded-md bg-muted p-3 text-sm">{record.sourceUk}</p>
-            <p className="text-xs text-muted-foreground">
-              Аргументи:{" "}
-              {icuArgs.length
-                ? icuArgs.map((name) => `{${name}}`).join(", ")
-                : "немає"}
-            </p>
-          </div>
-          <div className="space-y-1">
-            <p className="text-sm font-medium">
-              Поточний переклад ({locale}) ·{" "}
-              <Badge variant={STATUS_VARIANT[status]}>{statusText}</Badge>
-            </p>
-            <p className="rounded-md bg-muted p-3 text-sm">
-              {props.currentValue ||
-                "Переклад відсутній. Показується українська фраза."}
-            </p>
-            <p className="text-xs text-muted-foreground">
-              Версія ревізії: завантажено {props.loadedRevision}, зберігається{" "}
-              {props.storedRevision}
-            </p>
-          </div>
+        <div className="space-y-1">
+          <p className="text-sm font-medium">Український текст (джерело)</p>
+          <p className="rounded-md bg-muted p-3 text-sm">{record.sourceUk}</p>
+          <p className="text-xs text-muted-foreground">
+            Аргументи: {icuArgs.length ? icuArgs.map((name) => `{${name}}`).join(", ") : "немає"}
+          </p>
+        </div>
+
+        <div className="space-y-1">
+          <p className="text-sm font-medium">Поточний переклад ({locale})</p>
+          <p className="rounded-md bg-muted p-3 text-sm">
+            {props.currentValue || "Переклад відсутній. Показується українська фраза."}
+          </p>
+          <p className="text-xs text-muted-foreground">
+            Версія ревізії: завантажено {props.loadedRevision}, зберігається {props.storedRevision}
+          </p>
         </div>
 
         <Field
@@ -1742,30 +1979,57 @@ function EditorPanel(props: {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="space-y-1">
+          <p className="text-sm font-medium">Контекст</p>
+          <p className="text-sm text-muted-foreground">{record.context ?? "Контекст не вказано"}</p>
+        </div>
+
+        <div className="space-y-1">
+          <p className="text-sm font-medium">Місця використання</p>
+          {usage.length ? (
+            <ul className="space-y-1">
+              {usage.map((place) => (
+                <li key={place} className="truncate font-mono text-xs text-muted-foreground">
+                  {place}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-xs text-muted-foreground">Дані про використання недоступні.</p>
+          )}
+          <p className="text-xs text-muted-foreground">Демо-дані прототипу.</p>
+        </div>
+
+        <div className="grid gap-2 sm:grid-cols-2">
           <Button onClick={onSave} disabled={!isDirty || !draftValid}>
             Зберегти
           </Button>
           <Button variant="outline" onClick={onReset} disabled={!isDirty}>
-            Скасувати зміни
+            Скасувати
           </Button>
-          <Button variant="ghost" onClick={onSimulateOther}>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="sm:col-span-2 whitespace-normal"
+            onClick={onSimulateOther}
+          >
             Симулювати зміну іншим адміністратором
           </Button>
           <Button
             variant="destructive"
+            size="sm"
             onClick={onRemove}
             disabled={!record.translations[locale]}
           >
             Видалити переклад
           </Button>
-          {isDirty ? <Badge variant="warning">Незбережені зміни</Badge> : null}
-          {saveMessage ? (
-            <span className="text-sm text-muted-foreground" role="status">
-              {saveMessage}
-            </span>
-          ) : null}
         </div>
+        {isDirty ? <Badge variant="warning">Незбережені зміни</Badge> : null}
+        {saveMessage ? (
+          <p className="text-sm text-muted-foreground" role="status">
+            {saveMessage}
+          </p>
+        ) : null}
       </CardContent>
     </Card>
   );

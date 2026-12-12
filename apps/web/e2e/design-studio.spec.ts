@@ -762,7 +762,7 @@ test("Design Studio: Localization Center prototype runs locally with tabs, edito
   const mutationsBefore = api.mutations.length;
 
   await page.goto("/command-deck/design/prototypes/localization-center/preview?scope=kanagawa&scenario=overview");
-  await expect(page.getByRole("heading", { level: 1, name: "Центр локалізації" })).toBeVisible({ timeout: COLD_ROUTE_MS });
+  await expect(page.getByRole("heading", { level: 1, name: "Локалізація" })).toBeVisible({ timeout: COLD_ROUTE_MS });
 
   const languagesTab = page.getByRole("tab", { name: "Мови" });
   await hydrated(languagesTab);

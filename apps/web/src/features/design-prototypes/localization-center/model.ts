@@ -466,7 +466,7 @@ const BASE: ScenarioSetup = {
 };
 
 export const SCENARIO_SETUPS: Readonly<Record<string, ScenarioSetup>> = {
-  overview: { ...BASE },
+  overview: { ...BASE, editKey: "nav.news" },
   languages: { ...BASE, tab: "languages" },
   "language-create-inactive": {
     ...BASE,
