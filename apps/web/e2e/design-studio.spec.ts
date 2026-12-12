@@ -755,3 +755,45 @@ test("UI Kit catalog: secondary look, field wiring, context menu keyboard and po
   await expect(menu).toHaveCount(0);
   await expect(trigger).toBeFocused();
 });
+
+test("Design Studio: Localization Center prototype runs locally with tabs, editor and dialog and sends no GraphQL mutations", async ({ page, baseURL }) => {
+  test.setTimeout(120_000);
+  await page.context().addCookies([{ name: "dss_access_token", value: e2eAccessToken(ADMIN_SUBJECT), url: baseURL! }]);
+  const mutationsBefore = api.mutations.length;
+
+  await page.goto("/command-deck/design/prototypes/localization-center/preview?scope=kanagawa&scenario=overview");
+  await expect(page.getByRole("heading", { level: 1, name: "Локалізація" })).toBeVisible({ timeout: COLD_ROUTE_MS });
+
+  const languagesTab = page.getByRole("tab", { name: "Мови" });
+  await hydrated(languagesTab);
+  await languagesTab.click();
+  await expect(page.getByRole("cell", { name: "en", exact: true })).toBeVisible();
+
+  // The primary language cannot be deactivated; the prototype explains why.
+  await page.getByRole("button", { name: "Вимкнути" }).first().click();
+  await expect(page.getByRole("status")).toContainText("Українську мову не можна вимкнути");
+
+  await page.getByRole("button", { name: "Нова мова" }).click();
+  await expect(page.getByRole("dialog", { name: "Нова мова" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog", { name: "Нова мова" })).toHaveCount(0);
+
+  // Invalid ICU keeps save disabled; a valid edit enables it.
+  await page.goto("/command-deck/design/prototypes/localization-center/preview?scope=kanagawa&scenario=translations-workspace");
+  const workspaceTab = page.getByRole("tab", { name: "Переклади" });
+  await hydrated(workspaceTab);
+  await workspaceTab.click();
+  await page.getByRole("button", { name: "auth.login.submit" }).click();
+  const draft = page.getByLabel("Редагований переклад");
+  await draft.fill("{count, plural, one {# article} other {# articles}");
+  await expect(page.getByRole("button", { name: "Зберегти" })).toBeDisabled();
+  await draft.fill("Sign in now");
+  await expect(page.getByRole("button", { name: "Зберегти" })).toBeEnabled();
+
+  // The prototype is a local simulation. The shell's touchPresence beacon is app-wide and is excluded, as in the other Studio tests.
+  expect(
+    api.mutations
+      .slice(mutationsBefore)
+      .filter((query) => !query.includes("touchPresence")),
+  ).toEqual([]);
+});
