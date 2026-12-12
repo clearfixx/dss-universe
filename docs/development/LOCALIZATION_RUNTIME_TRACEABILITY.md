@@ -95,3 +95,15 @@ A unit or stub test alone is not marked E2E. Anything not verified is not marked
 | Cross-platform extraction | Not verified | `LOC_03H_SWC_EXTRACTION.md` |
 | Log rate limiting при API outage | Technical debt | `LOC_03_E2E_RESULTS.md` |
 | Production non-uk activation gate | In force | API `NON_UK_ACTIVATION_BLOCKED_MESSAGE` |
+
+## Закриття LOC-03 (2026-12-12)
+
+- Злито в `main` squash-коммітом `44f8f452` (PR #387). Перевірений HEAD PR: `8a2b79d9`. Дерево `main` ідентичне перевіреному HEAD.
+- Full CI і Required Merge Gate на `8a2b79d9`: пройшли (11/11 обов'язкових перевірок, пропущено `fast-feedback`).
+- Post-merge CI на `main` (`44f8f452`): запущено, результат окремо.
+- LOC-03 вважається закритим за погодженим обсягом. Відкладені вимоги (погоджено власником):
+  - стандартна екстракція next-intl — LOC-06;
+  - крос-платформна екстракція — не перевірена;
+  - обмеження частоти логів під час API outage — технічний борг;
+  - production gate для неукраїнських мов — чинний без змін.
+- LOC-10 не позначено повністю виконаним. LOC-04 не починався; його ТЗ буде окремо після погодження архітектури адміністративного інтерфейсу.
