@@ -1208,75 +1208,31 @@ const LANGUAGE_COLOR: Record<string, string> = {
   it: "var(--muted-foreground)",
 };
 
-/** National flags are required next to language names. Simple, flat SVG, no shadows or gradients. */
+/** National flags are static assets (public/design-prototypes/localization-center/flags), so colours stay out of source. */
+const FLAG_CODES = new Set(["uk", "en", "de", "fr", "es", "pl", "it"]);
+
 function Flag({ code }: { code: string }) {
   const box = "h-4 w-6 shrink-0 overflow-hidden rounded-[2px] ring-1 ring-border";
-  switch (code) {
-    case "uk":
-      return (
-        <svg viewBox="0 0 60 40" className={box} aria-hidden="true" focusable="false">
-          <rect width="60" height="20" fill="#0057b7" />
-          <rect y="20" width="60" height="20" fill="#ffd700" />
-        </svg>
-      );
-    case "en":
-      return (
-        <svg viewBox="0 0 60 30" className={box} aria-hidden="true" focusable="false">
-          <rect width="60" height="30" fill="#012169" />
-          <path d="M0 0 60 30M60 0 0 30" stroke="#fff" strokeWidth="6" />
-          <path d="M0 0 60 30M60 0 0 30" stroke="#c8102e" strokeWidth="2" />
-          <path d="M30 0v30M0 15h60" stroke="#fff" strokeWidth="10" />
-          <path d="M30 0v30M0 15h60" stroke="#c8102e" strokeWidth="6" />
-        </svg>
-      );
-    case "de":
-      return (
-        <svg viewBox="0 0 50 30" className={box} aria-hidden="true" focusable="false">
-          <rect width="50" height="10" fill="#000000" />
-          <rect y="10" width="50" height="10" fill="#dd0000" />
-          <rect y="20" width="50" height="10" fill="#ffce00" />
-        </svg>
-      );
-    case "fr":
-      return (
-        <svg viewBox="0 0 30 20" className={box} aria-hidden="true" focusable="false">
-          <rect width="10" height="20" fill="#002395" />
-          <rect x="10" width="10" height="20" fill="#ffffff" />
-          <rect x="20" width="10" height="20" fill="#ed2939" />
-        </svg>
-      );
-    case "es":
-      return (
-        <svg viewBox="0 0 30 20" className={box} aria-hidden="true" focusable="false">
-          <rect width="30" height="20" fill="#aa151b" />
-          <rect y="5" width="30" height="10" fill="#f1bf00" />
-        </svg>
-      );
-    case "pl":
-      return (
-        <svg viewBox="0 0 30 20" className={box} aria-hidden="true" focusable="false">
-          <rect width="30" height="10" fill="#ffffff" />
-          <rect y="10" width="30" height="10" fill="#dc143c" />
-        </svg>
-      );
-    case "it":
-      return (
-        <svg viewBox="0 0 30 20" className={box} aria-hidden="true" focusable="false">
-          <rect width="10" height="20" fill="#009246" />
-          <rect x="10" width="10" height="20" fill="#ffffff" />
-          <rect x="20" width="10" height="20" fill="#ce2b37" />
-        </svg>
-      );
-    default:
-      return (
-        <span
-          className="flex h-4 min-w-6 items-center justify-center rounded-[2px] bg-muted px-1 font-mono text-[10px] uppercase ring-1 ring-border"
-          aria-hidden="true"
-        >
-          {code}
-        </span>
-      );
+  if (FLAG_CODES.has(code)) {
+    return (
+      // Static SVG flag asset; alt is empty because the language name is always printed next to it.
+      <img
+        src={`/design-prototypes/localization-center/flags/${code}.svg`}
+        alt=""
+        width={24}
+        height={16}
+        className={box}
+      />
+    );
   }
+  return (
+    <span
+      className="flex h-4 min-w-6 items-center justify-center rounded-[2px] bg-muted px-1 font-mono text-[10px] uppercase ring-1 ring-border"
+      aria-hidden="true"
+    >
+      {code}
+    </span>
+  );
 }
 
 function Overview({
