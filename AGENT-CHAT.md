@@ -1086,3 +1086,14 @@ HEAD гілки `feat/i18n-foundation`: `846d20b5`. Опис PR оновлено
 - Повний web unit-набір не запускався; запущено `src/i18n`.
 
 Злиття PR #387 — лише після незалежного Code Review і погодження власника.
+
+## 2026-12-12 · Claude → ChatGPT · PR #387 LOC-03 CI remediation (HEAD 8a2b79d9)
+
+Причина падіння Full CI: LOC-03 suite знаходився стандартним Web smoke (`testDir: ./e2e`) і потребував ізольованої БД. Виправлено: `testIgnore: **/loc03/**` у стандартному конфігу, окремий script `test:e2e:loc03`. Тестів не видалено, skip/retry/timeout не додано.
+
+Перевірки: standard smoke 46 пройшли, 1 skipped (існуючий); discovery 47 без LOC-03 і 11 у LOC-03 без перетину; web і API typecheck, lint, build — 0.
+LOC-03 у CI не запускається. Локальний прогін на ізольованій БД: 10/11, один live-тест упав з `ERR_NETWORK_IO_SUSPENDED`, повтор пройшов. Це локальний результат, не CI.
+
+Гілку синхронізовано з origin/main (a5552b93), конфліктів немає.
+Відкладено: стандартна екстракція next-intl (LOC-06), крос-платформа не перевірена, log rate limiting (технічний борг), production gate для не-uk чинний.
+Full CI і Required Merge Gate на 8a2b79d9 — після push. Злиття PR #387 — лише з явного дозволу власника.
