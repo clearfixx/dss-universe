@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
-import { NextIntlClientProvider } from "next-intl";
-import { getLocale, getMessages } from "next-intl/server";
 
 import { AppProviders } from "@/components/providers/app-providers";
 import { siteConfig } from "@/config/site.config";
 import { PresenceBeacon } from "@/features/presence/presence-beacon";
+import { DssIntlProvider } from "@/i18n/dss-intl-provider";
+import { getDssRuntime } from "@/i18n/dss-runtime.server";
 
 import "./globals.css";
 
@@ -19,15 +19,14 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const locale = await getLocale();
-  const messages = await getMessages();
+  const payload = await getDssRuntime();
   return (
-    <html lang={locale} className="h-full antialiased">
+    <html lang={payload.locale} className="h-full antialiased">
       <body className="min-h-full flex flex-col font-sans">
-        <NextIntlClientProvider locale={locale} messages={messages}>
+        <DssIntlProvider payload={payload}>
           <AppProviders>{children}</AppProviders>
           <PresenceBeacon />
-        </NextIntlClientProvider>
+        </DssIntlProvider>
       </body>
     </html>
   );

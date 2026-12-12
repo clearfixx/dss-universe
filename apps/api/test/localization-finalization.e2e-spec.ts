@@ -269,25 +269,27 @@ describe('Localization finalization (e2e)', () => {
 
   describe('translation freshness across source revisions', () => {
     const KEY = `${RUN}.fresh.badge`;
-    const inCatalog = async () =>
-      (await catalog.publishedCatalog('uk')).messages.some(
-        (m) => m.key === KEY,
-      );
+    const ukValue = async () =>
+      (await catalog.publishedCatalog('uk')).messages.find((m) => m.key === KEY)
+        ?.value;
 
     it('goes stale on A -> B -> A until the translation is reviewed', async () => {
+      // The override differs from the source on purpose: a stale override and the
+      // registry source must be distinguishable by value.
       await registry.createCustomKey(ACTOR, { key: KEY, sourceUk: 'Початок' });
       await registry.saveTranslation(ACTOR, {
         key: KEY,
         locale: 'uk',
-        value: 'Початок',
+        value: 'Початок (редакція)',
       });
-      expect(await inCatalog()).toBe(true);
+      expect(await ukValue()).toBe('Початок (редакція)');
 
       await registry.updateCustomKeySource(ACTOR, {
         key: KEY,
         sourceUk: 'Кінець',
       });
-      expect(await inCatalog()).toBe(false);
+      // Stale override: the catalog serves the new registry source.
+      expect(await ukValue()).toBe('Кінець');
 
       // Back to the original text: the fingerprint matches again, but the
       // source revision moved twice, so the old translation is not fresh.
@@ -295,7 +297,7 @@ describe('Localization finalization (e2e)', () => {
         key: KEY,
         sourceUk: 'Початок',
       });
-      expect(await inCatalog()).toBe(false);
+      expect(await ukValue()).toBe('Початок');
 
       const view = await registry.getKey(ACTOR, KEY);
       const uk = view.translations.find((t) => t.locale === 'uk');
@@ -305,9 +307,9 @@ describe('Localization finalization (e2e)', () => {
       await registry.saveTranslation(ACTOR, {
         key: KEY,
         locale: 'uk',
-        value: 'Початок',
+        value: 'Початок (редакція)',
       });
-      expect(await inCatalog()).toBe(true);
+      expect(await ukValue()).toBe('Початок (редакція)');
     });
   });
 });

@@ -32,6 +32,9 @@ const stubApi = `http://127.0.0.1:${Number(endpoint.port) + 50}`;
 
 export default defineConfig({
   testDir: "./e2e",
+  // LOC-03 acceptance suite needs a real API, an isolated test DB and its own servers.
+  // It runs only through playwright.loc03.config.ts (script test:e2e:loc03).
+  testIgnore: ["**/loc03/**"],
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
   retries: 0,

@@ -1,0 +1,18 @@
+query LocalizationActiveLocales {
+  localizationActiveLocales {
+    code
+    isPrimary
+    name
+  }
+}
+
+query LocalizationCatalog($locale: String!) {
+  localizationCatalog(locale: $locale) {
+    locale
+    version
+    messages {
+      key
+      value
+    }
+  }
+}

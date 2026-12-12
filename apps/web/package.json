@@ -13,6 +13,7 @@
     "test:unit": "vitest run",
     "test:cov": "vitest run --coverage",
     "test:e2e": "playwright test",
+    "test:e2e:loc03": "playwright test -c playwright.loc03.config.ts --workers=1",
     "graphql:codegen": "graphql-codegen --config codegen.ts",
     "graphql:check": "graphql-codegen --config codegen.ts"
   },
