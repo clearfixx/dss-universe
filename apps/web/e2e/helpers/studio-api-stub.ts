@@ -42,6 +42,9 @@ export async function startStudioApiStub(port = studioStubPort()): Promise<Studi
       response.setHeader("content-type", "application/json");
       if (query.includes("adminCommandDeckAccess")) {
         response.end(JSON.stringify({ data: { adminCommandDeckAccess: subject === ADMIN_SUBJECT } }));
+      } else if (query.includes("adminElevationStatus") && subject === ADMIN_SUBJECT) {
+        // The Command Deck gate reads elevation state before rendering; the studio smoke runs as an elevated administrator.
+        response.end(JSON.stringify({ data: { adminElevationStatus: { elevated: true, lockReason: null } } }));
       } else if (/query Viewer\b/.test(query) && subject) {
         response.end(JSON.stringify({ data: { viewer: { __typename: "User", id: "e2e-viewer", username: subject, displayName: "E2E Admin", email: "e2e@example.invalid", avatarUrl: null, status: "ACTIVE", createdAt: "2026-01-01T00:00:00.000Z" } } }));
       } else {

@@ -135,7 +135,7 @@ describe('AdminCsrfGuard', () => {
     await expect(
       new AdminCsrfGuard(service).canActivate(httpContext(req)),
     ).rejects.toMatchObject({
-      response: { code: 'FORBIDDEN' }
+      response: { code: 'FORBIDDEN' },
     });
     expect(denied).toHaveBeenCalledTimes(1);
   });
@@ -149,7 +149,7 @@ describe('AdminCsrfGuard', () => {
     await expect(
       new AdminCsrfGuard(service).canActivate(httpContext(req)),
     ).rejects.toMatchObject({
-      response: { code: 'FORBIDDEN' }
+      response: { code: 'FORBIDDEN' },
     });
   });
 

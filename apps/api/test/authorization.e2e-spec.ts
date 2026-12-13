@@ -141,7 +141,15 @@ describe('authoritative request access (e2e)', () => {
     // Admin-only writes need an eligible administrator with a live elevation;
     // moderator-level reads and writes keep the viewer token as before.
     managerContext = await createAdministrativeContext(app, prisma, {
-      permissions: ['permissions.manage', 'content-gates.configure', 'users.read', 'roles.create', 'roles.read', 'roles.update', 'roles.delete'],
+      permissions: [
+        'permissions.manage',
+        'content-gates.configure',
+        'users.read',
+        'roles.create',
+        'roles.read',
+        'roles.update',
+        'roles.delete',
+      ],
     });
     managerToken = managerContext.accessToken;
     subjects.push(managerContext.userId);

@@ -274,7 +274,11 @@ describe('Custom Titles foundation (e2e)', () => {
   ) {
     return request(app.getHttpServer())
       .post('/api/graphql')
-      .set(typeof token === 'string' ? { Authorization: `Bearer ${token}` } : token.headers())
+      .set(
+        typeof token === 'string'
+          ? { Authorization: `Bearer ${token}` }
+          : token.headers(),
+      )
       .send(operation)
       .expect(200);
   }
@@ -365,7 +369,10 @@ describe('Custom Titles foundation (e2e)', () => {
       .selectCustomTitle;
   }
 
-  async function updateCooldown(token: AuthSource, days: number): Promise<void> {
+  async function updateCooldown(
+    token: AuthSource,
+    days: number,
+  ): Promise<void> {
     const response = await graphql(token, {
       query: `mutation Settings($input: UpdateCustomTitleSettingsInput!) {
         updateCustomTitleSettings(input: $input) {

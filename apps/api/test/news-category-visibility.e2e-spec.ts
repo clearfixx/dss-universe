@@ -807,7 +807,6 @@ describe('News category visibility regressions (e2e)', () => {
   });
 
   describe('author change', () => {
-    const adminToken = () => admin.tokens.accessToken;
     it('refuses the change without the administrative role and writes no audit record', async () => {
       const target = arts.open;
       const body = await graphql(
@@ -841,7 +840,9 @@ describe('News category visibility regressions (e2e)', () => {
       });
       // Author changes are admin-only: eligible administrator, elevated through
       // the real mutation and CSRF token.
-      await grantAdministrativeAccess(prisma, admin.user.id, { eligible: true });
+      await grantAdministrativeAccess(prisma, admin.user.id, {
+        eligible: true,
+      });
       const session = await elevateAdministrativeSession(
         app,
         admin.tokens.accessToken,
