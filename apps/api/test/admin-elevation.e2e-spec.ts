@@ -124,7 +124,9 @@ describe('AdminElevation lifecycle (integration, real DB and Redis)', () => {
     redis = new IORedis({
       host: '127.0.0.1',
       port: Number(
-        process.env.ADMIN_ELEVATION_TEST_REDIS_PORT ?? process.env.REDIS_PORT ?? 6390,
+        process.env.ADMIN_ELEVATION_TEST_REDIS_PORT ??
+          process.env.REDIS_PORT ??
+          6390,
       ),
       lazyConnect: false,
       maxRetriesPerRequest: 1,
