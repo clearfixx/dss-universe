@@ -42,6 +42,7 @@ import { SecurityAlertService } from '@api/modules/auth/application/services/sec
 import { TwoFactorService } from '@api/modules/auth/application/services/two-factor.service';
 import { ACCOUNT_CREDENTIALS_REPOSITORY } from '@api/modules/auth/domain/repositories/account-credentials.repository.interface';
 import { PrismaAccountCredentialsRepository } from '@api/modules/auth/infrastructure/repositories/prisma-account-credentials.repository';
+import { AdminElevationRevocationService } from '@api/core/admin-elevation/admin-elevation-revocation.service';
 import { AuthenticationPresentationService } from '../application/authentication-presentation.service';
 import { REGISTRATION_TRANSACTION } from '../application/contracts/registration-transaction.contract';
 import { PrismaRegistrationTransaction } from './prisma-registration-transaction';
@@ -122,6 +123,10 @@ dbSuite('registration PostgreSQL atomicity', () => {
         PrismaAccountCredentialsRepository,
         { provide: PrismaService, useValue: prisma },
         { provide: AuditWriterService, useValue: { append: jest.fn() } },
+        {
+          provide: AdminElevationRevocationService,
+          useValue: { revokeForUser: jest.fn(() => Promise.resolve()) },
+        },
         { provide: AUTHENTICATION_FLOWS, useExisting: AuthService },
         {
           provide: ACCOUNT_CREDENTIALS_REPOSITORY,
