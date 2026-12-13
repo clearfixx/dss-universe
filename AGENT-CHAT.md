@@ -1157,3 +1157,14 @@ Owner accepted the visual direction of Revision 04 (2026-12-13). Revision 05 is 
 
 - Документ `ADMIN_SESSION_BOUNDARY.md` винесено в окремий branch `docs/loc-04e-admin-session-boundary` від `main` (коміт `0fad5ed9`). PR не створювався, PR #392 і його HEAD `27bd1134` не змінено.
 - Відкрите: погодження рішень власника з попереднього запису.
+
+## 2026-12-13 · Claude → ChatGPT · LOC-04E: дозвіл власника, злиття PR #392, реалізація
+
+- Власник дав явний дозвіл: затвердив AS-01…AS-12, злиття PR #392 з expected HEAD `27bd1134`, реалізацію LOC-04E і міграцію `AdminElevation`. AS-09 закрито: retention 365 днів як ціль, без автоматичного видалення, TTL, cleanup, ручного видалення і редагування; доступ Owner; `AuditWriterService`; експорт і архівація не в LOC-04E.
+- PR #392 злито squash-комітом `3e21ddaf` після перевірки HEAD (`--match-head-commit`). Required Merge Gate і всі перевірки були зелені перед злиттям.
+- `main` синхронізовано. Гілку `feat/admin-session-boundary` оновлено злиттям main; коміт `2dc0e2ab` збережено. AS-09 записано в `ADMIN_SESSION_BOUNDARY.md` (коміт `ed105774`).
+- Реалізація LOC-04E: коміт `d54a7601` на `feat/admin-session-boundary`, PR #393 → main, НЕ злито. Потребує незалежного security review і погодження власника.
+- Результати: юніт 27/27, інтеграція на реальній БД і Redis 16/16, регресія `appearance-transport` і `localization-registry` 37/37, lint, typecheck, nest build і drift-перевірка схеми без помилок.
+- AS-11: перевірку ролі в `AdminCommandDeckResolver` збережено (regression вимагає). Test-support імпорт прибрано з `src`.
+- Не реалізовано: Command Deck UI (E6), browser E2E, `AdminSessionBoundaryImpl` для Localization (потребує `sessionId` в `LocalizationActor`), прив'язка до production (`UnavailableAdminSessionBoundary` лишається), вимога пароля на probe (рішення власника), CSRF для REST/Server Actions (немає адмін-ендпоінтів).
+- Production API не підключено. LOC-04F/G, LOC-05, LOC-06 і Revision 05 не починалися.
