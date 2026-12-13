@@ -139,11 +139,13 @@ export function CommandDeckShell({
   viewer,
   roleLabel,
   breadcrumbs,
+  lockControl,
   children,
 }: {
   viewer: SessionViewer;
   roleLabel: string;
   breadcrumbs: readonly CommandDeckCrumb[];
+  lockControl?: ReactNode;
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
@@ -236,6 +238,7 @@ export function CommandDeckShell({
                 </span>
               </span>
             </Link>
+            {lockControl}
             <form action={logoutAction}>
               <button
                 type="submit"

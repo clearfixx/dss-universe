@@ -461,6 +461,92 @@ describe('AdminElevation lifecycle (integration, real DB and Redis)', () => {
     );
   });
 
+  it('releases its own reservation without clearing a lock created by concurrent failures', async () => {
+    const { userId } = await createUserSession();
+    const limiter = new AdminElevationAttemptLimiter(redis);
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      await expect(limiter.reserveAttempt(userId)).resolves.toBe(true);
+    }
+    await expect(limiter.reserveAttempt(userId)).resolves.toBe(false);
+
+    // A successful confirmation that raced with the sixth failure must not
+    // remove the lock that the failure created.
+    await limiter.confirmSuccess(userId);
+    await expect(limiter.reserveAttempt(userId)).resolves.toBe(false);
+  });
+
+  it('ends elevations of every session of a user on authority change, with one audit row each', async () => {
+    const { userId, sessionId } = await createUserSession();
+    const service = buildService();
+    await service.elevate({ userId, sessionId }, CORRECT);
+    const revocation = new AdminElevationRevocationService(audit);
+
+    const ended = await prisma.$transaction((tx) =>
+      revocation.revokeForUser(tx, userId, 'AUTHORITY_CHANGED', clock.now()),
+    );
+    expect(ended).toBe(1);
+    await expect(
+      service.assertElevated({ userId, sessionId }),
+    ).rejects.toBeInstanceOf(AdminElevationError);
+
+    const rows = await prisma.adminElevation.findMany({
+      where: { userId, endReason: 'AUTHORITY_CHANGED' },
+      select: { id: true },
+    });
+    expect(rows).toHaveLength(1);
+    const auditRows = await prisma.auditRecord.count({
+      where: { action: 'ADMIN_ELEVATION_ENDED', targetId: rows[0].id },
+    });
+    expect(auditRows).toBe(1);
+  });
+
+  it('rejects inconsistent elevation rows at the database level (CHECK invariants)', async () => {
+    const { userId, sessionId } = await createUserSession();
+    const now = clock.now();
+    const base = {
+      userId,
+      sessionId,
+      authVersion: 0,
+      elevatedAt: now,
+      lastActivityAt: now,
+      idleExpiresAt: new Date(now.getTime() + IDLE_MS),
+      absoluteExpiresAt: new Date(now.getTime() + 8 * 60 * MINUTE),
+    };
+    // Active row bound to a different session than its owner session.
+    await expect(
+      prisma.adminElevation.create({
+        data: { ...base, activeSessionId: randomUUID() },
+      }),
+    ).rejects.toThrow();
+    // Active row that already carries an end marker.
+    await expect(
+      prisma.adminElevation.create({
+        data: {
+          ...base,
+          activeSessionId: sessionId,
+          endedAt: now,
+          endReason: 'MANUAL_LOCK',
+        },
+      }),
+    ).rejects.toThrow();
+    // Ended row without a reason.
+    await expect(
+      prisma.adminElevation.create({
+        data: { ...base, endedAt: now },
+      }),
+    ).rejects.toThrow();
+    // Timestamps out of order.
+    await expect(
+      prisma.adminElevation.create({
+        data: {
+          ...base,
+          activeSessionId: sessionId,
+          idleExpiresAt: new Date(now.getTime() - MINUTE),
+        },
+      }),
+    ).rejects.toThrow();
+  });
+
   it('computes the same initial deadlines the service stores', () => {
     const deadlines = computeInitialDeadlines(T0, IDLE_MS);
     expect(deadlines.idleExpiresAt.getTime() - T0.getTime()).toBe(IDLE_MS);
