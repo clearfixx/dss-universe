@@ -56,6 +56,10 @@ import { createMediaProcessingProcessor } from '../../worker/src/media-processin
 import { PostgresMediaProcessingStore } from '../../worker/src/postgres-media-processing.store';
 import { PostgresActivityProjector } from '../../worker/src/postgres-activity.projector';
 import { startIamPermissionTiming } from './helpers/iam-permission-timing.fixture';
+import {
+  elevateAdministrativeSession,
+  grantAdministrativeAccess,
+} from './helpers/admin-session.fixture';
 
 const E2E_UPLOADS_DIR = `.e2e-uploads-${process.pid}`;
 const PNG_1X1 = Buffer.from(
@@ -193,12 +197,20 @@ describe('DSS API (e2e)', () => {
         });
       }
       iamTiming?.checkpoint('manager-login');
+      await grantAdministrativeAccess(prisma, identity.user.id, {
+        eligible: true,
+      });
       const manager = await presentation.login({ email, password });
+      const admin = await elevateAdministrativeSession(
+        app,
+        manager.tokens.accessToken,
+        password,
+      );
       iamTiming?.checkpoint('authorized-crud-and-rollback');
-      const bearer = `Bearer ${manager.tokens.accessToken}`;
+      const bearer = admin.headers();
       const created = await request(app.getHttpServer())
         .post('/api/iam/permissions')
-        .set('Authorization', bearer)
+        .set(bearer)
         .send({ key, label: 'Created', ignored: 'not persisted' })
         .expect(201);
       const record = created.body as {
@@ -223,17 +235,17 @@ describe('DSS API (e2e)', () => {
       ).toBe(1);
       await request(app.getHttpServer())
         .post('/api/iam/permissions')
-        .set('Authorization', bearer)
+        .set(bearer)
         .send({ key, label: 'Duplicate' })
         .expect(409);
       const listed = await request(app.getHttpServer())
         .get('/api/iam/permissions')
-        .set('Authorization', bearer)
+        .set(bearer)
         .expect(200);
       expect(listed.body).toEqual(expect.arrayContaining([record]));
       const updated = await request(app.getHttpServer())
         .patch(`/api/iam/permissions/${record.id}`)
-        .set('Authorization', bearer)
+        .set(bearer)
         .send({ label: 'Updated' })
         .expect(200);
       expect((updated.body as { label: string }).label).toBe('Updated');
@@ -245,7 +257,7 @@ describe('DSS API (e2e)', () => {
       try {
         await request(app.getHttpServer())
           .post('/api/iam/permissions')
-          .set('Authorization', bearer)
+          .set(bearer)
           .send({ key: rollbackKey, label: 'Rollback' })
           .expect(500);
         expect(
@@ -256,7 +268,7 @@ describe('DSS API (e2e)', () => {
       }
       const removed = await request(app.getHttpServer())
         .delete(`/api/iam/permissions/${record.id}`)
-        .set('Authorization', bearer)
+        .set(bearer)
         .expect(200);
       expect(removed.body).toEqual({
         deleted: true,
@@ -264,7 +276,7 @@ describe('DSS API (e2e)', () => {
       });
       await request(app.getHttpServer())
         .get(`/api/iam/permissions/${record.id}`)
-        .set('Authorization', bearer)
+        .set(bearer)
         .expect(404);
     } finally {
       iamTiming?.checkpoint('cleanup');
@@ -3667,6 +3679,19 @@ describe('DSS API (e2e)', () => {
     const managerToken = (
       login.body as { data: { login: { tokens: { accessToken: string } } } }
     ).data.login.tokens.accessToken;
+    // Quarantine rescan is an admin-only operation: eligible administrator,
+    // elevated through the real mutation and CSRF token.
+    const managerRecord = await app.get(PrismaService).user.findUniqueOrThrow({
+      where: { email },
+    });
+    await grantAdministrativeAccess(app.get(PrismaService), managerRecord.id, {
+      eligible: true,
+    });
+    const managerAdmin = await elevateAdministrativeSession(
+      app,
+      managerToken,
+      'dss-test-password',
+    );
 
     const quarantineList = await request(app.getHttpServer())
       .post('/api/graphql')
@@ -3758,7 +3783,7 @@ describe('DSS API (e2e)', () => {
 
     const rescan = await request(app.getHttpServer())
       .post('/api/graphql')
-      .set('Authorization', 'Bearer ' + managerToken)
+      .set(managerAdmin.headers())
       .send({
         query: `mutation Rescan($mediaId: ID!) {
           rescanQuarantinedMedia(mediaId: $mediaId) { id status }
@@ -3774,7 +3799,7 @@ describe('DSS API (e2e)', () => {
 
     const rejected = await request(app.getHttpServer())
       .post('/api/graphql')
-      .set('Authorization', 'Bearer ' + managerToken)
+      .set(managerAdmin.headers())
       .send({
         query: `mutation Reject($mediaId: ID!) {
           rejectQuarantinedMedia(mediaId: $mediaId) { id status }
@@ -3797,7 +3822,7 @@ describe('DSS API (e2e)', () => {
     });
     const retry = await request(app.getHttpServer())
       .post('/api/graphql')
-      .set('Authorization', 'Bearer ' + managerToken)
+      .set(managerAdmin.headers())
       .send({
         query: `mutation RetryFailedMedia($mediaId: ID!) {
           retryFailedMedia(mediaId: $mediaId) {

@@ -22,6 +22,10 @@ import request from 'supertest';
 import type { App } from 'supertest/types';
 
 import { AppModule } from './../src/app.module';
+import {
+  createAdministrativeContext,
+  type AdministrativeContext,
+} from './helpers/admin-session.fixture';
 import { PrismaService } from './../src/core/database';
 import { CommunityPointsService } from './../src/modules/community-points/application/services/community-points.service';
 
@@ -39,6 +43,7 @@ describe('Community Points Ledger (e2e)', () => {
   let moderator: RegisteredUser;
   let reorderedUser: RegisteredUser;
   let moderatorToken: string;
+  let settingsAdmin: AdministrativeContext;
   const tracing = process.env.DSS_POINTS_E2E_TIMINGS === '1';
   let sequence = 0;
   let scenarioStarted = 0;
@@ -77,12 +82,12 @@ describe('Community Points Ledger (e2e)', () => {
     const permissions = await prisma.permission.findMany({
       where: {
         key: {
-          in: ['community-points.reverse', 'community-points.settings.manage'],
+          in: ['community-points.reverse'],
         },
       },
       select: { id: true },
     });
-    expect(permissions).toHaveLength(2);
+    expect(permissions).toHaveLength(1);
     await prisma.userPermission.createMany({
       data: permissions.map((permission) => ({
         userId: moderator.id,
@@ -90,6 +95,11 @@ describe('Community Points Ledger (e2e)', () => {
       })),
     });
     moderatorToken = await login(moderator.email);
+    // Rule settings are admin-only: a separate eligible administrator performs
+    // the update, so the moderator keeps only the reversal authority.
+    settingsAdmin = await createAdministrativeContext(app, prisma, {
+      permissions: ['community-points.settings.manage'],
+    });
   });
 
   afterAll(async () => {
@@ -207,7 +217,7 @@ describe('Community Points Ledger (e2e)', () => {
     const updatedRule = await measure('graphql.rule-update', () =>
       request(app.getHttpServer())
         .post('/api/graphql')
-        .set('Authorization', `Bearer ${moderatorToken}`)
+        .set(settingsAdmin.headers())
         .send({
           query: `mutation Update($input: UpdateCommunityPointRuleInput!) {
           updateCommunityPointRule(input: $input) {
@@ -232,7 +242,7 @@ describe('Community Points Ledger (e2e)', () => {
           points: 12,
           dailyLimit: null,
           enabled: true,
-          updatedById: moderator.id,
+          updatedById: settingsAdmin.userId,
         },
       },
     });

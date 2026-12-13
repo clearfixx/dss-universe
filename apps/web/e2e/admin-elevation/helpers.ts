@@ -11,7 +11,8 @@ export const SEED_SCRIPT = path.resolve(
 );
 export const API_GRAPHQL = "http://127.0.0.1:3131/api/graphql";
 export const ADMIN_EMAIL = "asb.e2e@test.invalid";
-const REDIS_PORT = 6390;
+/** Isolated test Redis (dss-loc-asb-test on 6380 unless overridden). */
+export const REDIS_PORT = Number(process.env.ADMIN_ELEVATION_E2E_REDIS_PORT ?? 6380);
 
 export function runSeed(command: string): void {
   execFileSync(process.execPath, [SEED_SCRIPT, command], {

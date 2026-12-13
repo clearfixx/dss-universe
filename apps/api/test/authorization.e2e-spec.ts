@@ -53,6 +53,10 @@ import { AppModule } from '../src/app.module';
 import { AuthenticationPresentationService } from '../src/composition/identity/application/authentication-presentation.service';
 import { EDITOR_CODE_HIGHLIGHTER } from '../src/modules/editor/application/contracts/editor-code-highlighter.interface';
 import { cleanupAccessGroupFixtures } from './helpers/access-group-cleanup.fixture';
+import {
+  createAdministrativeContext,
+  type AdministrativeContext,
+} from './helpers/admin-session.fixture';
 
 const runId = randomUUID();
 const probePermissionKey = `test.authorization.${runId}`;
@@ -84,6 +88,7 @@ describe('authoritative request access (e2e)', () => {
   let app: INestApplication<App>;
   let prisma: PrismaService;
   let managerToken: string;
+  let managerContext: AdministrativeContext;
   let probePermissionId: string;
   const subjects: string[] = [];
   const roles: string[] = [];
@@ -111,7 +116,7 @@ describe('authoritative request access (e2e)', () => {
   function manage(method: 'post' | 'delete' | 'patch', path: string) {
     return request(app.getHttpServer())
       [method](`/api/iam/${path}`)
-      .set('Authorization', `Bearer ${managerToken}`);
+      .set(managerContext.headers());
   }
 
   beforeAll(async () => {
@@ -133,30 +138,13 @@ describe('authoritative request access (e2e)', () => {
     );
     await app.init();
     prisma = app.get(PrismaService);
-    const manager = await register();
-    for (const key of [
-      'permissions.manage',
-      'content-gates.configure',
-      'users.read',
-      'roles.create',
-      'roles.read',
-      'roles.update',
-      'roles.delete',
-    ]) {
-      const permission = await prisma.permission.upsert({
-        where: { key },
-        update: {},
-        create: { key, label: key },
-      });
-      await prisma.userPermission.create({
-        data: { userId: manager.user.id, permissionId: permission.id },
-      });
-    }
-    managerToken = (
-      await app
-        .get(AuthenticationPresentationService)
-        .login({ email: manager.email, password: manager.password })
-    ).tokens.accessToken;
+    // Admin-only writes need an eligible administrator with a live elevation;
+    // moderator-level reads and writes keep the viewer token as before.
+    managerContext = await createAdministrativeContext(app, prisma, {
+      permissions: ['permissions.manage', 'content-gates.configure', 'users.read', 'roles.create', 'roles.read', 'roles.update', 'roles.delete'],
+    });
+    managerToken = managerContext.accessToken;
+    subjects.push(managerContext.userId);
     probePermissionId = (
       await prisma.permission.create({
         data: { key: probePermissionKey, label: 'Authorization probe' },

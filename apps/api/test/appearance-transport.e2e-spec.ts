@@ -1,4 +1,8 @@
 import { ValidationPipe, type INestApplication } from '@nestjs/common';
+import {
+  elevateAdministrativeSession,
+  grantAdministrativeAccess,
+} from './helpers/admin-session.fixture';
 import { randomUUID } from 'node:crypto';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
@@ -265,9 +269,14 @@ describe('Platform appearance GraphQL boundary (e2e)', () => {
       where: { id: 'global' },
     });
     try {
+      // Appearance writes are admin-only: the authorised change restores the
+      // admin role (eligibility) and then elevates through the real mutation
+      // and CSRF token. The denials above remain the negative evidence.
+      await grantAdministrativeAccess(prisma, actorId, { eligible: true });
+      const session = await elevateAdministrativeSession(app, token, password);
       const updated = await request(app.getHttpServer())
         .post('/api/graphql')
-        .set('Authorization', `Bearer ${token}`)
+        .set(session.headers())
         .send({ query: mutation, variables: { variant: 'HYBRID' } })
         .expect(200);
       const body = updated.body as AppearanceGraphQLResponse;

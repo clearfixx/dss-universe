@@ -8,6 +8,7 @@ import path from "node:path";
 import { defineConfig, devices } from "@playwright/test";
 
 const WEB_PORT = 3130;
+const REDIS_PORT = process.env.ADMIN_ELEVATION_E2E_REDIS_PORT ?? "6380";
 const API_PORT = 3131;
 const REPO_API = path.resolve(__dirname, "../api");
 
@@ -36,7 +37,7 @@ export default defineConfig({
       env: {
         PORT: String(API_PORT),
         REDIS_HOST: "127.0.0.1",
-        REDIS_PORT: "6390",
+        REDIS_PORT,
         WEB_ORIGINS: `http://127.0.0.1:${WEB_PORT}`,
       },
     },

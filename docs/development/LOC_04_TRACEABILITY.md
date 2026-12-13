@@ -51,7 +51,7 @@
 
 ## LOC-04E: Admin Session Boundary (серверна реалізація, 2026-12-13)
 
-Статус: серверна частина реалізована на гілці `feat/admin-session-boundary`. Command Deck UI, browser E2E і прив’язка до production не виконані (див. `ADMIN_SESSION_BOUNDARY.md` §15.4). Production лишається на `UnavailableAdminSessionBoundary`.
+Статус: серверна частина реалізована на гілці `feat/admin-session-boundary`. Command Deck UI і browser E2E реалізовано і перевірено (фінальна верифікація, §17); прив’язка до production не виконана (default deny), відкриті пункти — §17.5 (див. `ADMIN_SESSION_BOUNDARY.md` §15.4). Production лишається на `UnavailableAdminSessionBoundary`.
 
 | Вимога | Статус | Посилання |
 | --- | --- | --- |
@@ -59,7 +59,7 @@
 | AS-02 absolute 8 год | Реалізовано | §15.1 |
 | AS-03 activity лише після успішних адмін-операцій | Реалізовано | `admin-elevation-activity.interceptor.ts` |
 | AS-04 5 спроб за 15 хв на користувача між сесіями | Реалізовано (Redis, атомарне резервування) | `admin-elevation-attempt-limiter.ts` |
-| AS-05 CSRF / Origin для cookie-мутацій | Частково: GraphQL cookie-мутації; REST і Server Actions не мають адмін-ендпоінтів | `same-origin.guard.ts` |
+| AS-05 CSRF / Origin для cookie-мутацій | Реалізовано для адмін-мутацій GraphQL (токен, Origin); REST і Server Actions адмін-ендпоінтів не мають | `admin-csrf.guard.ts`, §17.4 |
 | AS-06 fail closed, розмежування помилок | Реалізовано | `admin-elevation.errors.ts` |
 | AS-07 елевація через permission | Реалізовано (мутації вимагають `admin.command-deck.access`) | `admin-elevation.resolver.ts` |
 | AS-08 аудит доступний Owner | Записи реалізовано; читання Owner не реалізовано | §15.4 |
@@ -69,6 +69,9 @@
 | AS-12 документ інтегровано з реалізацією | Реалізовано | `ADMIN_SESSION_BOUNDARY.md` §15 |
 | Atomic lifecycle і race-захист | Реалізовано, перевірено інтеграційними тестами на реальній БД | `admin-elevation.e2e-spec.ts` |
 | Тести idle і absolute boundary з контрольованим годинником | Реалізовано | `admin-elevation.e2e-spec.ts` |
-| Command Deck UI (E6) і browser E2E | Не реалізовано | §15.4 |
+| Command Deck UI (E6) і browser E2E | Реалізовано: 12/12 браузерних сценаріїв на ізольованому середовищі | `ADMIN_SESSION_BOUNDARY.md` §17.1 |
+| Фінальний API E2E (LOC-04E) | 129/129 суїтів, 1302/1302 тестів на чистій базі | `ADMIN_SESSION_BOUNDARY.md` §17.1 |
+| Матриця адміністративних операцій | 80 операцій; 38 без тестових доказів (відкрита прогалина) | `ADMIN_SESSION_BOUNDARY.md` §17.4 |
+| Зауваження Security Review | Частково: відкрито лімітер на Redis, читання аудиту Owner, PII-політика; див. §17.3 | `ADMIN_SESSION_BOUNDARY.md` §17.3 |
 | Прив’язка `AdminSessionBoundaryImpl` до Localization Registry | Не реалізовано (потребує `sessionId` в `LocalizationActor`) | §15.4 |
 | Production binding | Не змінено: `UnavailableAdminSessionBoundary` | — |

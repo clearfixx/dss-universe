@@ -36,6 +36,7 @@
  * ===============================================================
  */
 
+import { GraphQLError } from 'graphql';
 import {
   CanActivate,
   ExecutionContext,
@@ -82,7 +83,17 @@ export class PermissionsGuard implements CanActivate {
     );
 
     if (!hasAllPermissions) {
-      throw new ForbiddenException('Insufficient permissions.');
+      // Same message and status as before; the stable code makes the denial
+      // checkable on both transports.
+      if (context.getType<string>() === 'graphql')
+        throw new GraphQLError('Insufficient permissions.', {
+          extensions: { code: 'FORBIDDEN' },
+        });
+      throw new ForbiddenException({
+        statusCode: 403,
+        message: 'Insufficient permissions.',
+        code: 'FORBIDDEN',
+      });
     }
 
     return true;

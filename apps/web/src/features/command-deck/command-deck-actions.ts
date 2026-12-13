@@ -156,6 +156,5 @@ export async function saveForumRanking(input: {
     UpdateForumRankingDocument,
     { input: { hotGravitySeconds, hotReplyWeight } },
     (d) => d.updateForumRankingSettings.hotReplyWeight,
-    false,
   );
 }

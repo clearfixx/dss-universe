@@ -1,7 +1,7 @@
 /*
  * LOC-04E browser E2E data helper (disposable test database only).
  *
- * Guard: refuses to run unless the database is dss_asb_test on 127.0.0.1:5635.
+ * Guard: refuses to run unless the database is dss_test on 127.0.0.1:5434 (dss-loc-asb-test).
  * Reads the connection string from ADMIN_ELEVATION_E2E_DATABASE_URL (never committed).
  * The test password comes from ADMIN_ELEVATION_E2E_USER_PASSWORD and is never printed.
  *
@@ -22,8 +22,8 @@ const bcrypt = require(path.join(apiNodeModules, "bcrypt"));
 const url = process.env.ADMIN_ELEVATION_E2E_DATABASE_URL;
 if (!url) throw new Error("ADMIN_ELEVATION_E2E_DATABASE_URL is not set");
 const parsed = new URL(url);
-if (parsed.hostname !== "127.0.0.1" || parsed.port !== "5635" || parsed.pathname.replace("/", "") !== "dss_asb_test") {
-  throw new Error("refusing to run: only dss_asb_test on 127.0.0.1:5635 is allowed");
+if (parsed.hostname !== "127.0.0.1" || parsed.port !== "5434" || parsed.pathname.replace("/", "") !== "dss_test") {
+  throw new Error("refusing to run: only dss_test on 127.0.0.1:5434 (dss-loc-asb-test) is allowed");
 }
 
 const EMAIL = "asb.e2e@test.invalid";

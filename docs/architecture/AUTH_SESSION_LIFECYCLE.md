@@ -48,3 +48,22 @@ login page.
 - Ручне блокування знімає елевацію без виходу з сайту.
 - Запити `adminElevationStatus` і фонові запити не продовжують елевацію.
 - Деталі: `docs/development/ADMIN_SESSION_BOUNDARY.md` §15.
+
+### Перевірені переходи елевації (LOC-04E, фінальна верифікація)
+
+Переходи перевірено браузерним E2E (`apps/web/e2e/admin-elevation`) на ізольованому середовищі (`dss-loc-asb-test`, PostgreSQL 5434, Redis 6380) і серверними тестами.
+
+| Перехід | Що відбувається | Доказ |
+| --- | --- | --- |
+| Підтвердження пароля | Елевація створюється лише після правильного пароля; неправильний пароль дає `INVALID_PASSWORD` | browser: «eligible user without elevation…» |
+| Ручне блокування | Елевація завершується з причиною MANUAL; основна сесія лишається | browser: «manual lock…» |
+| Повторна елевація | Після блокування потрібен пароль знову; створюється нова елевація | browser: «re-elevation…» |
+| Бездіяльність і абсолютний строк | Сервер повертає стан IDLE або ABSOLUTE; фонові запити не продовжують елевацію | browser: «idle expiry…», «absolute expiry…»; серверні boundary-тести |
+| Мульти-вкладка | Елевація в одній вкладці відкриває другу; блокування закриває її | browser: «an elevation in one tab…» |
+| Вихід (logout) | Вихід завершує основну сесію і елевацію; наступний вхід вимагає пароль | browser: «logout ends the administrative session…» |
+| Відкликання права | Доступ до Command Deck закрито (404), елевація не відновлюється | browser: «revoked permission…» |
+| Недоступність сховища | Елевація закрита (fail closed, `SERVICE_UNAVAILABLE`); після відновлення працює | browser: «an unavailable elevation store…» |
+| Захищена операція | Після елевації операція з CSRF приймається; після блокування відхиляється з `ADMIN_ELEVATION_REQUIRED` | browser: «a protected operation…» |
+| CSRF | Мутація без токена відхиляється з кодом `FORBIDDEN` | browser: «a mutation without the CSRF token…»; API: `admin-operations-authorization.e2e-spec.ts` |
+
+Політика вирівняна з `docs/development/ADMIN_SESSION_BOUNDARY.md` §17. Production-прив'язка `AdminSessionBoundaryImpl` лишається `UnavailableAdminSessionBoundary` (default deny).
