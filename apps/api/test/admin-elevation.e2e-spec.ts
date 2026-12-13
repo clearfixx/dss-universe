@@ -2,7 +2,7 @@
  * LOC-04E integration tests for the administrative elevation lifecycle.
  *
  * Runs against a real PostgreSQL database (DATABASE_URL) and a real Redis
- * (ADMIN_ELEVATION_TEST_REDIS_PORT, default 6390). Time is controlled through
+ * (ADMIN_ELEVATION_TEST_REDIS_PORT, else REDIS_PORT, default 6390). Time is controlled through
  * an injected clock, so idle and absolute boundaries are exact.
  */
 import { randomUUID } from 'crypto';
@@ -123,7 +123,9 @@ describe('AdminElevation lifecycle (integration, real DB and Redis)', () => {
     } as never);
     redis = new IORedis({
       host: '127.0.0.1',
-      port: Number(process.env.ADMIN_ELEVATION_TEST_REDIS_PORT ?? 6390),
+      port: Number(
+        process.env.ADMIN_ELEVATION_TEST_REDIS_PORT ?? process.env.REDIS_PORT ?? 6390,
+      ),
       lazyConnect: false,
       maxRetriesPerRequest: 1,
     });
