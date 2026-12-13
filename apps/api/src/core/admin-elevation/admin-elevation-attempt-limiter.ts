@@ -2,12 +2,21 @@
  * 📄 File: apps/api/src/core/admin-elevation/admin-elevation-attempt-limiter.ts
  *
  * Purpose: Per-user brute-force limit for administrative password confirmation
- * (AS-04). Keys are per user, not per session, so opening a new tab or session
- * does not reset the count.
+ * (AS-04): at most ADMIN_ELEVATION_ATTEMPT_LIMIT attempts per window, counted
+ * across all main sessions of the user.
  *
- * Each attempt is reserved atomically before the password is checked. This
- * keeps the limit exact under concurrent requests: at most
- * ADMIN_ELEVATION_ATTEMPT_LIMIT attempts are admitted per window.
+ * Semantics (reservation model):
+ * • reserveAttempt() counts an attempt BEFORE the password is checked, so
+ *   concurrent requests cannot exceed the limit;
+ * • a failed attempt keeps its reservation (it counts);
+ * • a successful attempt releases only its own reservation (DECR). It never
+ *   deletes the counter, so concurrent failures and a fresh lock survive;
+ * • a lock is set once, when the limit is exceeded, and expires by TTL. No
+ *   path makes a lock permanent, so the main account cannot be locked forever;
+ * • releaseReservation() undoes a reservation when the request was rejected
+ *   for a reason unrelated to the password (session/authority state).
+ *
+ * Redis failures propagate; callers fail closed with SERVICE_UNAVAILABLE.
  */
 
 import { Inject, Injectable } from '@nestjs/common';
@@ -34,11 +43,20 @@ if redis.call('EXISTS', KEYS[2]) == 1 then return 0 end
 return 1
 `;
 
+// Releases one reservation. Never creates a counter and never removes a lock.
+const RELEASE_SCRIPT = `
+if redis.call('EXISTS', KEYS[1]) == 1 then
+  local remaining = redis.call('DECR', KEYS[1])
+  if remaining <= 0 then redis.call('DEL', KEYS[1]) end
+end
+return 1
+`;
+
 @Injectable()
 export class AdminElevationAttemptLimiter {
   constructor(@Inject(REDIS_CONNECTION) private readonly redis: IORedis) {}
 
-  /** Returns true when the attempt is admitted. Counts it before the check. */
+  /** True when the attempt is admitted. Counts it before the password check. */
   async reserveAttempt(userId: string): Promise<boolean> {
     const admitted = await this.redis.eval(
       RESERVE_SCRIPT,
@@ -52,9 +70,14 @@ export class AdminElevationAttemptLimiter {
     return admitted === 1;
   }
 
-  /** Clears the counters after a successful password confirmation. */
-  async clear(userId: string): Promise<void> {
-    await this.redis.del(this.attemptsKey(userId), this.lockKey(userId));
+  /** Successful confirmation: releases only its own reservation. */
+  async confirmSuccess(userId: string): Promise<void> {
+    await this.redis.eval(RELEASE_SCRIPT, 1, this.attemptsKey(userId));
+  }
+
+  /** Undoes a reservation for a request rejected for non-password reasons. */
+  async releaseReservation(userId: string): Promise<void> {
+    await this.confirmSuccess(userId);
   }
 
   private attemptsKey(userId: string): string {

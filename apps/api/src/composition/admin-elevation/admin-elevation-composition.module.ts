@@ -19,13 +19,15 @@ import {
   ADMIN_ELEVATION_IDLE_TIMEOUT_MS,
   SYSTEM_ADMIN_ELEVATION_CLOCK,
 } from '@api/core/admin-elevation/admin-elevation.clock';
-import { AdminActivityInterceptor } from '@api/core/admin-elevation/admin-elevation-activity.interceptor';
+import { AdminActivityInterceptor } from '@api/core/admin-elevation/admin-activity.interceptor';
+import { AdminCsrfGuard } from '@api/core/admin-elevation/admin-csrf.guard';
+import { AdminEligibilityGuard } from '@api/core/admin-elevation/admin-eligibility.guard';
 import { AdminElevationAttemptLimiter } from '@api/core/admin-elevation/admin-elevation-attempt-limiter';
+import { AdminElevationRevocationModule } from '@api/core/admin-elevation/admin-elevation-revocation.module';
 import { AdminElevationGuard } from '@api/core/admin-elevation/admin-elevation.guard';
 import { AdminElevationResolver } from '@api/core/admin-elevation/admin-elevation.resolver';
 import { AdminElevationService } from '@api/core/admin-elevation/admin-elevation.service';
 import { resolveIdleTimeoutMs } from '@api/core/admin-elevation/admin-elevation.policy';
-import { SameOriginGuard } from '@api/core/admin-elevation/same-origin.guard';
 
 @Module({
   imports: [
@@ -34,13 +36,15 @@ import { SameOriginGuard } from '@api/core/admin-elevation/same-origin.guard';
     PrismaModule,
     RedisModule,
     AuthorizationModule,
+    AdminElevationRevocationModule,
   ],
   providers: [
     AdminElevationService,
     AdminElevationAttemptLimiter,
     AdminElevationGuard,
+    AdminEligibilityGuard,
     AdminActivityInterceptor,
-    SameOriginGuard,
+    AdminCsrfGuard,
     AdminElevationResolver,
     AdminCommandDeckResolver,
     { provide: ADMIN_ELEVATION_CLOCK, useValue: SYSTEM_ADMIN_ELEVATION_CLOCK },
@@ -53,8 +57,9 @@ import { SameOriginGuard } from '@api/core/admin-elevation/same-origin.guard';
   exports: [
     AdminElevationService,
     AdminElevationGuard,
+    AdminEligibilityGuard,
     AdminActivityInterceptor,
-    SameOriginGuard,
+    AdminCsrfGuard,
   ],
 })
 export class AdminElevationCompositionModule {}

@@ -23,18 +23,24 @@ import { IsString, MaxLength, MinLength } from 'class-validator';
 import type { Request } from 'express';
 
 import { AuthUser, JwtAuthGuard, type AuthenticatedUser } from '@api/core/auth';
-import {
-  Permission,
-  PermissionsGuard,
-  RequirePermissions,
-} from '@api/core/authorization';
 
+import { AdminCsrfGuard } from './admin-csrf.guard';
+import { issueAdminCsrfToken } from './admin-csrf';
+import { AdminEligibilityGuard } from './admin-eligibility.guard';
 import { toAdminElevationGraphQLError } from './admin-elevation.errors';
 import {
   AdminElevationService,
   type AdminElevationSnapshot,
 } from './admin-elevation.service';
-import { SameOriginGuard } from './same-origin.guard';
+
+@ObjectType('AdminCsrfToken')
+export class AdminCsrfTokenModel {
+  @Field(() => String)
+  token!: string;
+
+  @Field(() => Date)
+  expiresAt!: Date;
+}
 
 export enum AdminElevationLockReasonGql {
   MANUAL = 'MANUAL',
@@ -96,9 +102,22 @@ function clientOf(request: Request | undefined): {
 export class AdminElevationResolver {
   constructor(private readonly elevation: AdminElevationService) {}
 
+  /**
+   * Session-bound CSRF token for administrative mutations (AS-05). Issued only
+   * to an eligible user; the token is bound to the trusted Session.id.
+   */
+  @Query(() => AdminCsrfTokenModel)
+  @UseGuards(JwtAuthGuard, AdminEligibilityGuard)
+  adminCsrfToken(@AuthUser() user: AuthenticatedUser): AdminCsrfTokenModel {
+    const issued = issueAdminCsrfToken(user.sessionId, new Date());
+    const model = new AdminCsrfTokenModel();
+    model.token = issued.token;
+    model.expiresAt = issued.expiresAt;
+    return model;
+  }
+
   @Query(() => AdminElevationStatusModel)
-  @UseGuards(JwtAuthGuard, PermissionsGuard)
-  @RequirePermissions(Permission.AdminCommandDeckAccess)
+  @UseGuards(JwtAuthGuard, AdminEligibilityGuard)
   async adminElevationStatus(
     @AuthUser() user: AuthenticatedUser,
   ): Promise<AdminElevationStatusModel> {
@@ -115,8 +134,7 @@ export class AdminElevationResolver {
   }
 
   @Mutation(() => AdminElevationStatusModel)
-  @UseGuards(JwtAuthGuard, SameOriginGuard, PermissionsGuard)
-  @RequirePermissions(Permission.AdminCommandDeckAccess)
+  @UseGuards(JwtAuthGuard, AdminEligibilityGuard, AdminCsrfGuard)
   async elevateAdminSession(
     @AuthUser() user: AuthenticatedUser,
     @Args('input') input: ElevateAdminSessionInput,
@@ -136,8 +154,7 @@ export class AdminElevationResolver {
   }
 
   @Mutation(() => AdminElevationStatusModel)
-  @UseGuards(JwtAuthGuard, SameOriginGuard, PermissionsGuard)
-  @RequirePermissions(Permission.AdminCommandDeckAccess)
+  @UseGuards(JwtAuthGuard, AdminEligibilityGuard, AdminCsrfGuard)
   async lockAdminSession(
     @AuthUser() user: AuthenticatedUser,
     @Context('req') request?: Request,

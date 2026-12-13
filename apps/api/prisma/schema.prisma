@@ -429,112 +429,112 @@ model User {
   coverMedia          Media?               @relation("UserCover", fields: [coverMediaId], references: [id], onDelete: SetNull)
   mediaUploadSessions MediaUploadSession[]
 
-  roles                   UserRole[]
-  directPermissions       UserPermission[]
-  accessMemberships       AccessGroupMembership[]
-  sessions                Session[]
-  adminElevations         AdminElevation[]
-  passwordReset           PasswordReset?
-  emailVerification       EmailVerification?
-  twoFactor               UserTwoFactor?
-  socialLinks             UserSocialLink[]
-  privacySettings         UserPrivacySettings?
-  followers               UserFollow[]                 @relation("UserFollowers")
-  following               UserFollow[]                 @relation("UserFollowing")
-  blockedUsers            UserBlock[]                  @relation("UserBlocker")
-  blockedByUsers          UserBlock[]                  @relation("UserBlocked")
-  editedCommunityRules    CommunityRule[]              @relation("CommunityRuleEditor")
-  accountBans             AccountBan[]                 @relation("AccountBanSubject")
-  issuedAccountBans       AccountBan[]                 @relation("AccountBanIssuer")
-  liftedAccountBans       AccountBan[]                 @relation("AccountBanLifter")
-  decidedBanAppeals       BanAppeal[]                  @relation("BanAppealDecider")
-  createdStaticPages      StaticPage[]                 @relation("StaticPageCreator")
-  updatedStaticPages      StaticPage[]                 @relation("StaticPageEditor")
-  wallPosts               UserWallPost[]               @relation("ProfileWallOwner")
-  authoredWallPosts       UserWallPost[]               @relation("ProfileWallAuthor")
-  notificationPreferences UserNotificationPreferences?
-  optionalEmailDeliveries OptionalEmailDelivery[]
-  domainNotifications     DomainNotification[]
-  reputationGiven         ReputationEntry[]            @relation("ReputationActor")
-  reputationReceived      ReputationEntry[]            @relation("ReputationRecipient")
-  communityPointEntries   CommunityPointEntry[]        @relation("CommunityPointRecipient")
-  levelTransitions        LevelTransition[]
-  commentsAuthored        Comment[]                    @relation("CommentAuthor")
-  researchContributions  ResearchPageContributor[]
-  commentDrafts           CommentDraft[]
-  commentRevisions        CommentRevision[]            @relation("CommentRevisionEditor")
-  commentsDeleted         Comment[]                    @relation("CommentDeletedBy")
-  mentionsAuthored        Mention[]                    @relation("MentionActor")
-  mentionsReceived        Mention[]                    @relation("MentionRecipient")
-  mentionNotifications      MentionNotification[]       @relation("MentionNotificationRecipient")
-  sentMentionNotifications  MentionNotification[]       @relation("MentionNotificationActor")
-  reactions               Reaction[]
-  bookmarks               Bookmark[]
-  interactionViews        InteractionView[]
-  interactionShares       InteractionShare[]
-  titleGrants             UserTitleGrant[]
-  selectedTitle           UserTitleSelection?
-  achievementAwards       AchievementAward[]
-  activityFeedState       ActivityFeedState?
-  contentReports          ContentReport[]              @relation("ContentReportReporter")
-  contentReportsReviewed  ContentReport[]              @relation("ContentReportReviewer")
-  moderationAnnotations   ModerationAnnotation[]       @relation("ModerationAnnotationActor")
-  annotationsRevoked      ModerationAnnotation[]       @relation("ModerationAnnotationRevoker")
-  sanctionsReceived       ModerationSanction[]         @relation("ModerationSanctionSubject")
-  sanctionsIssued         ModerationSanction[]         @relation("ModerationSanctionIssuer")
-  sanctionsRevoked        ModerationSanction[]         @relation("ModerationSanctionRevoker")
-  sanctionPolicyUpdates   ModerationSanctionPolicy[]
-  pollsCreated            Poll[]
-  pollBallots             PollBallot[]
-  forumPostReports        ForumPostReport[]            @relation("ForumPostReporter")
-  forumPostBookmarks      ForumPostBookmark[]
-  forumFileDownloads      ForumFileDownload[]
-  forumPostThanks         ForumPostThanks[]
-  forumSignature          ForumSignature?
-  forumSubmissions        ForumSubmission[]
-  forumSignatureBans      ForumSignatureBan[]
-  forumModeratorRoles     ForumModeratorAssignment[]   @relation("ForumModerator")
-  forumModeratorsAssigned ForumModeratorAssignment[]   @relation("ForumModeratorAssigner")
-  forumModeratorsRevoked  ForumModeratorAssignment[]   @relation("ForumModeratorRevoker")
-  forumTopics             ForumTopic[]                 @relation("ForumTopicAuthor")
-  forumTopicsCurated      ForumTopic[]                 @relation("ForumTopicCurator")
-  forumPosts              ForumPost[]                  @relation("ForumPostAuthor")
-  forumPostRevisions      ForumPostRevision[]
-  forumPostingCooldown    ForumPostingCooldown?
-  forumStaffNotes         ForumPostStaffNote[]         @relation("ForumStaffNoteAuthor")
-  forumStaffNotesRemoved  ForumPostStaffNote[]         @relation("ForumStaffNoteRemover")
-  forumVotes              ForumPostVote[]              @relation("ForumVoter")
-  forumVotesReversed      ForumPostVote[]              @relation("ForumVoteReverser")
-  forumTopicViews         ForumTopicView[]
-  forumTopicReadStates    ForumTopicReadState[]
-  forumSubscriptions      ForumTopicSubscription[]
-  forumFollows            ForumFollow[]
-  forumNewsLinks          ForumNewsDiscussion[]
-  privateConversationsLow PrivateConversation[] @relation("PrivateConversationLow")
-  privateConversationsHigh PrivateConversation[] @relation("PrivateConversationHigh")
-  privateConversationStates PrivateConversationState[]
-  privateMessagesSent PrivateMessage[] @relation("PrivateMessageSender")
-  privateMessageReports PrivateMessageReport[] @relation("PrivateMessageReporter")
-  privateMessageReportsReviewed PrivateMessageReport[] @relation("PrivateMessageReviewer")
-  communityMissions       CommunityMission[]
-  communityEvents         CommunityEvent[]
-  contentGates            ContentGate[]
-  newsArticles            NewsArticle[]                @relation("NewsAuthor")
-  newsRevisions           NewsRevision[]               @relation("NewsRevisionEditor")
-  newsEditorialDecisions  NewsEditorialDecision[]
-  newsScheduled           NewsArticle[]                @relation("NewsScheduler")
-  newsSettingsUpdated     NewsSettings[]               @relation("NewsSettingsUpdater")
-  newsLinksCreated        NewsInternalLink[]           @relation("NewsLinkCreator")
-  newsPins                NewsPin[]                    @relation("NewsPinActor")
-  researchPagesCreated    ResearchPage[]               @relation("ResearchPageCreator")
-  researchPagesTombstoned ResearchPage[]               @relation("ResearchPageTombstoneActor")
-  researchDrafts          ResearchDraft[]
-  researchRevisions       ResearchRevision[]           @relation("ResearchRevisionAuthor")
-  researchReviewDecisions ResearchReviewDecision[]     @relation("ResearchReviewActor")
-  researchSubscriptions   ResearchSubscription[]
+  roles                             UserRole[]
+  directPermissions                 UserPermission[]
+  accessMemberships                 AccessGroupMembership[]
+  sessions                          Session[]
+  adminElevations                   AdminElevation[]
+  passwordReset                     PasswordReset?
+  emailVerification                 EmailVerification?
+  twoFactor                         UserTwoFactor?
+  socialLinks                       UserSocialLink[]
+  privacySettings                   UserPrivacySettings?
+  followers                         UserFollow[]                       @relation("UserFollowers")
+  following                         UserFollow[]                       @relation("UserFollowing")
+  blockedUsers                      UserBlock[]                        @relation("UserBlocker")
+  blockedByUsers                    UserBlock[]                        @relation("UserBlocked")
+  editedCommunityRules              CommunityRule[]                    @relation("CommunityRuleEditor")
+  accountBans                       AccountBan[]                       @relation("AccountBanSubject")
+  issuedAccountBans                 AccountBan[]                       @relation("AccountBanIssuer")
+  liftedAccountBans                 AccountBan[]                       @relation("AccountBanLifter")
+  decidedBanAppeals                 BanAppeal[]                        @relation("BanAppealDecider")
+  createdStaticPages                StaticPage[]                       @relation("StaticPageCreator")
+  updatedStaticPages                StaticPage[]                       @relation("StaticPageEditor")
+  wallPosts                         UserWallPost[]                     @relation("ProfileWallOwner")
+  authoredWallPosts                 UserWallPost[]                     @relation("ProfileWallAuthor")
+  notificationPreferences           UserNotificationPreferences?
+  optionalEmailDeliveries           OptionalEmailDelivery[]
+  domainNotifications               DomainNotification[]
+  reputationGiven                   ReputationEntry[]                  @relation("ReputationActor")
+  reputationReceived                ReputationEntry[]                  @relation("ReputationRecipient")
+  communityPointEntries             CommunityPointEntry[]              @relation("CommunityPointRecipient")
+  levelTransitions                  LevelTransition[]
+  commentsAuthored                  Comment[]                          @relation("CommentAuthor")
+  researchContributions             ResearchPageContributor[]
+  commentDrafts                     CommentDraft[]
+  commentRevisions                  CommentRevision[]                  @relation("CommentRevisionEditor")
+  commentsDeleted                   Comment[]                          @relation("CommentDeletedBy")
+  mentionsAuthored                  Mention[]                          @relation("MentionActor")
+  mentionsReceived                  Mention[]                          @relation("MentionRecipient")
+  mentionNotifications              MentionNotification[]              @relation("MentionNotificationRecipient")
+  sentMentionNotifications          MentionNotification[]              @relation("MentionNotificationActor")
+  reactions                         Reaction[]
+  bookmarks                         Bookmark[]
+  interactionViews                  InteractionView[]
+  interactionShares                 InteractionShare[]
+  titleGrants                       UserTitleGrant[]
+  selectedTitle                     UserTitleSelection?
+  achievementAwards                 AchievementAward[]
+  activityFeedState                 ActivityFeedState?
+  contentReports                    ContentReport[]                    @relation("ContentReportReporter")
+  contentReportsReviewed            ContentReport[]                    @relation("ContentReportReviewer")
+  moderationAnnotations             ModerationAnnotation[]             @relation("ModerationAnnotationActor")
+  annotationsRevoked                ModerationAnnotation[]             @relation("ModerationAnnotationRevoker")
+  sanctionsReceived                 ModerationSanction[]               @relation("ModerationSanctionSubject")
+  sanctionsIssued                   ModerationSanction[]               @relation("ModerationSanctionIssuer")
+  sanctionsRevoked                  ModerationSanction[]               @relation("ModerationSanctionRevoker")
+  sanctionPolicyUpdates             ModerationSanctionPolicy[]
+  pollsCreated                      Poll[]
+  pollBallots                       PollBallot[]
+  forumPostReports                  ForumPostReport[]                  @relation("ForumPostReporter")
+  forumPostBookmarks                ForumPostBookmark[]
+  forumFileDownloads                ForumFileDownload[]
+  forumPostThanks                   ForumPostThanks[]
+  forumSignature                    ForumSignature?
+  forumSubmissions                  ForumSubmission[]
+  forumSignatureBans                ForumSignatureBan[]
+  forumModeratorRoles               ForumModeratorAssignment[]         @relation("ForumModerator")
+  forumModeratorsAssigned           ForumModeratorAssignment[]         @relation("ForumModeratorAssigner")
+  forumModeratorsRevoked            ForumModeratorAssignment[]         @relation("ForumModeratorRevoker")
+  forumTopics                       ForumTopic[]                       @relation("ForumTopicAuthor")
+  forumTopicsCurated                ForumTopic[]                       @relation("ForumTopicCurator")
+  forumPosts                        ForumPost[]                        @relation("ForumPostAuthor")
+  forumPostRevisions                ForumPostRevision[]
+  forumPostingCooldown              ForumPostingCooldown?
+  forumStaffNotes                   ForumPostStaffNote[]               @relation("ForumStaffNoteAuthor")
+  forumStaffNotesRemoved            ForumPostStaffNote[]               @relation("ForumStaffNoteRemover")
+  forumVotes                        ForumPostVote[]                    @relation("ForumVoter")
+  forumVotesReversed                ForumPostVote[]                    @relation("ForumVoteReverser")
+  forumTopicViews                   ForumTopicView[]
+  forumTopicReadStates              ForumTopicReadState[]
+  forumSubscriptions                ForumTopicSubscription[]
+  forumFollows                      ForumFollow[]
+  forumNewsLinks                    ForumNewsDiscussion[]
+  privateConversationsLow           PrivateConversation[]              @relation("PrivateConversationLow")
+  privateConversationsHigh          PrivateConversation[]              @relation("PrivateConversationHigh")
+  privateConversationStates         PrivateConversationState[]
+  privateMessagesSent               PrivateMessage[]                   @relation("PrivateMessageSender")
+  privateMessageReports             PrivateMessageReport[]             @relation("PrivateMessageReporter")
+  privateMessageReportsReviewed     PrivateMessageReport[]             @relation("PrivateMessageReviewer")
+  communityMissions                 CommunityMission[]
+  communityEvents                   CommunityEvent[]
+  contentGates                      ContentGate[]
+  newsArticles                      NewsArticle[]                      @relation("NewsAuthor")
+  newsRevisions                     NewsRevision[]                     @relation("NewsRevisionEditor")
+  newsEditorialDecisions            NewsEditorialDecision[]
+  newsScheduled                     NewsArticle[]                      @relation("NewsScheduler")
+  newsSettingsUpdated               NewsSettings[]                     @relation("NewsSettingsUpdater")
+  newsLinksCreated                  NewsInternalLink[]                 @relation("NewsLinkCreator")
+  newsPins                          NewsPin[]                          @relation("NewsPinActor")
+  researchPagesCreated              ResearchPage[]                     @relation("ResearchPageCreator")
+  researchPagesTombstoned           ResearchPage[]                     @relation("ResearchPageTombstoneActor")
+  researchDrafts                    ResearchDraft[]
+  researchRevisions                 ResearchRevision[]                 @relation("ResearchRevisionAuthor")
+  researchReviewDecisions           ResearchReviewDecision[]           @relation("ResearchReviewActor")
+  researchSubscriptions             ResearchSubscription[]
   researchSubscriptionNotifications ResearchSubscriptionNotification[]
-  researchReviewNotifications ResearchReviewNotification[]
-  researchMentionNotifications ResearchMentionNotification[]
+  researchReviewNotifications       ResearchReviewNotification[]
+  researchMentionNotifications      ResearchMentionNotification[]
 
   refreshTokenHash String?
   emailVerifiedAt  DateTime?
@@ -607,24 +607,24 @@ model UserNotificationPreferences {
 }
 
 model OptionalEmailDelivery {
-  id            String @id @default(uuid()) @db.Uuid
-  recipientId   String
-  eventId       String @db.Uuid
-  notificationId String @db.Uuid
-  sourceType    String
-  sourceId      String
-  category      NotificationCategory
-  templateKey   String
+  id              String                     @id @default(uuid()) @db.Uuid
+  recipientId     String
+  eventId         String                     @db.Uuid
+  notificationId  String                     @db.Uuid
+  sourceType      String
+  sourceId        String
+  category        NotificationCategory
+  templateKey     String
   templateVersion Int
-  locale        String @default("uk")
-  state         OptionalEmailDeliveryState @default(PENDING)
-  attempts      Int @default(0)
-  lastErrorClass String?
-  dueAt         DateTime @default(now())
-  deliveredAt   DateTime?
-  failedAt      DateTime?
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  locale          String                     @default("uk")
+  state           OptionalEmailDeliveryState @default(PENDING)
+  attempts        Int                        @default(0)
+  lastErrorClass  String?
+  dueAt           DateTime                   @default(now())
+  deliveredAt     DateTime?
+  failedAt        DateTime?
+  createdAt       DateTime                   @default(now())
+  updatedAt       DateTime                   @updatedAt
 
   recipient User @relation(fields: [recipientId], references: [id], onDelete: Cascade)
 
@@ -635,12 +635,12 @@ model OptionalEmailDelivery {
 }
 
 model OptionalEmailAttempt {
-  id          String @id @default(uuid()) @db.Uuid
-  deliveryId  String @db.Uuid
-  attempt     Int
-  state       OptionalEmailDeliveryState
-  errorClass  String?
-  createdAt   DateTime @default(now())
+  id         String                     @id @default(uuid()) @db.Uuid
+  deliveryId String                     @db.Uuid
+  attempt    Int
+  state      OptionalEmailDeliveryState
+  errorClass String?
+  createdAt  DateTime                   @default(now())
 
   @@unique([deliveryId, attempt], map: "optional_email_attempt_number_key")
   @@index([createdAt, id], map: "optional_email_attempt_retention_idx")
@@ -648,9 +648,9 @@ model OptionalEmailAttempt {
 }
 
 model OptionalEmailMaintenanceRun {
-  id                String @id @default(uuid()) @db.Uuid
-  deletedAttempts   Int @default(0)
-  deletedDeliveries Int @default(0)
+  id                String   @id @default(uuid()) @db.Uuid
+  deletedAttempts   Int      @default(0)
+  deletedDeliveries Int      @default(0)
   failureClass      String?
   startedAt         DateTime @default(now())
   finishedAt        DateTime @default(now())
@@ -1199,14 +1199,14 @@ model ResearchRevision {
   contentHash             String
   createdAt               DateTime              @default(now())
 
-  page                  ResearchPage             @relation("ResearchPageRevisions", fields: [pageId], references: [id], onDelete: Restrict)
-  author                User                     @relation("ResearchRevisionAuthor", fields: [authorId], references: [id], onDelete: Restrict)
-  basePublishedRevision ResearchRevision?        @relation("ResearchRevisionBase", fields: [basePublishedRevisionId, pageId], references: [id, pageId], onDelete: Restrict)
-  basedRevisions        ResearchRevision[]       @relation("ResearchRevisionBase")
-  rollbackFromRevision  ResearchRevision?        @relation("ResearchRevisionRollback", fields: [rollbackFromRevisionId, pageId], references: [id, pageId], onDelete: Restrict)
-  rollbackRevisions     ResearchRevision[]       @relation("ResearchRevisionRollback")
-  draftsBasedOn         ResearchDraft[]          @relation("ResearchDraftBaseRevision")
-  publishedByPage       ResearchPage?            @relation("ResearchPublishedRevision")
+  page                  ResearchPage              @relation("ResearchPageRevisions", fields: [pageId], references: [id], onDelete: Restrict)
+  author                User                      @relation("ResearchRevisionAuthor", fields: [authorId], references: [id], onDelete: Restrict)
+  basePublishedRevision ResearchRevision?         @relation("ResearchRevisionBase", fields: [basePublishedRevisionId, pageId], references: [id, pageId], onDelete: Restrict)
+  basedRevisions        ResearchRevision[]        @relation("ResearchRevisionBase")
+  rollbackFromRevision  ResearchRevision?         @relation("ResearchRevisionRollback", fields: [rollbackFromRevisionId, pageId], references: [id, pageId], onDelete: Restrict)
+  rollbackRevisions     ResearchRevision[]        @relation("ResearchRevisionRollback")
+  draftsBasedOn         ResearchDraft[]           @relation("ResearchDraftBaseRevision")
+  publishedByPage       ResearchPage?             @relation("ResearchPublishedRevision")
   reviewDecisions       ResearchReviewDecision[]
   publicationFacts      ResearchPublicationFact[] @relation("ResearchFactRevision")
   sourceFacts           ResearchPublicationFact[] @relation("ResearchFactSource")
@@ -1242,7 +1242,7 @@ model ResearchReviewDecision {
 }
 
 model ResearchPublicationFact {
-  id               String                       @id @default(uuid()) @db.Uuid
+  id               String                        @id @default(uuid()) @db.Uuid
   pageId           String
   revisionId       String
   sourceRevisionId String
@@ -1251,7 +1251,7 @@ model ResearchPublicationFact {
   action           ResearchPublicationFactAction
   cause            ResearchPublicationFactCause
   actorId          String
-  occurredAt       DateTime                     @default(now())
+  occurredAt       DateTime                      @default(now())
 
   page           ResearchPage     @relation(fields: [pageId], references: [id], onDelete: Restrict)
   revision       ResearchRevision @relation("ResearchFactRevision", fields: [revisionId, pageId], references: [id, pageId], onDelete: Restrict)
@@ -1346,21 +1346,21 @@ model ResearchMentionNotification {
 
 /// Phase 15 recipient projection for new integration-event notification kinds.
 model DomainNotification {
-  id          String    @id @default(uuid()) @db.Uuid
-  recipientId String
-  eventId     String    @db.Uuid
-  kind        String
-  sourceType  String
-  sourceId    String
-  actorId     String?
-  commentId   String?
+  id                  String    @id @default(uuid()) @db.Uuid
+  recipientId         String
+  eventId             String    @db.Uuid
+  kind                String
+  sourceType          String
+  sourceId            String
+  actorId             String?
+  commentId           String?
   interactionTargetId String?
-  newsArticleId String?
-  sourceActivatedAt DateTime?
-  occurredAt  DateTime
-  createdAt   DateTime  @default(now())
-  readAt      DateTime?
-  retractedAt DateTime?
+  newsArticleId       String?
+  sourceActivatedAt   DateTime?
+  occurredAt          DateTime
+  createdAt           DateTime  @default(now())
+  readAt              DateTime?
+  retractedAt         DateTime?
 
   recipient User @relation(fields: [recipientId], references: [id], onDelete: Cascade)
 
@@ -1372,15 +1372,15 @@ model DomainNotification {
 
 /// One unordered pair of members, reused after either participant hides history.
 model PrivateConversation {
-  id                String @id @default(uuid()) @db.Uuid
+  id                String   @id @default(uuid()) @db.Uuid
   participantLowId  String
   participantHighId String
-  lastSequence      Int @default(0)
+  lastSequence      Int      @default(0)
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
 
-  participantLow  User @relation("PrivateConversationLow", fields: [participantLowId], references: [id], onDelete: Restrict)
-  participantHigh User @relation("PrivateConversationHigh", fields: [participantHighId], references: [id], onDelete: Restrict)
+  participantLow  User                       @relation("PrivateConversationLow", fields: [participantLowId], references: [id], onDelete: Restrict)
+  participantHigh User                       @relation("PrivateConversationHigh", fields: [participantHighId], references: [id], onDelete: Restrict)
   states          PrivateConversationState[]
   messages        PrivateMessage[]
 
@@ -1390,15 +1390,15 @@ model PrivateConversation {
 }
 
 model PrivateConversationState {
-  conversationId         String @db.Uuid
+  conversationId         String   @db.Uuid
   userId                 String
-  deletedThroughSequence Int @default(0)
-  lastReadSequence       Int @default(0)
-  muted                  Boolean @default(false)
+  deletedThroughSequence Int      @default(0)
+  lastReadSequence       Int      @default(0)
+  muted                  Boolean  @default(false)
   updatedAt              DateTime @updatedAt
 
   conversation PrivateConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
-  user         User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user         User                @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@id([conversationId, userId])
   @@index([userId, updatedAt, conversationId], map: "private_conversation_states_owner_idx")
@@ -1406,16 +1406,16 @@ model PrivateConversationState {
 }
 
 model PrivateMessage {
-  id             String @id @default(uuid()) @db.Uuid
-  conversationId String @db.Uuid
+  id             String    @id @default(uuid()) @db.Uuid
+  conversationId String    @db.Uuid
   sequence       Int
   senderId       String
-  body           String? @db.Text
-  createdAt      DateTime @default(now())
+  body           String?   @db.Text
+  createdAt      DateTime  @default(now())
   purgedAt       DateTime?
 
-  conversation PrivateConversation @relation(fields: [conversationId], references: [id], onDelete: Restrict)
-  sender       User @relation("PrivateMessageSender", fields: [senderId], references: [id], onDelete: Restrict)
+  conversation PrivateConversation    @relation(fields: [conversationId], references: [id], onDelete: Restrict)
+  sender       User                   @relation("PrivateMessageSender", fields: [senderId], references: [id], onDelete: Restrict)
   reports      PrivateMessageReport[]
 
   @@unique([conversationId, sequence], map: "private_messages_conversation_sequence_key")
@@ -1424,20 +1424,20 @@ model PrivateMessage {
 }
 
 model PrivateMessageReport {
-  id           String @id @default(uuid()) @db.Uuid
-  messageId    String @db.Uuid
+  id           String                @id @default(uuid()) @db.Uuid
+  messageId    String                @db.Uuid
   reporterId   String
   category     ContentReportCategory
-  reason       String @db.VarChar(1000)
-  status       ContentReportStatus @default(OPEN)
+  reason       String                @db.VarChar(1000)
+  status       ContentReportStatus   @default(OPEN)
   reviewedById String?
-  reviewNote   String? @db.VarChar(1000)
+  reviewNote   String?               @db.VarChar(1000)
   reviewedAt   DateTime?
-  createdAt    DateTime @default(now())
+  createdAt    DateTime              @default(now())
 
   message    PrivateMessage @relation(fields: [messageId], references: [id], onDelete: Restrict)
-  reporter   User @relation("PrivateMessageReporter", fields: [reporterId], references: [id], onDelete: Restrict)
-  reviewedBy User? @relation("PrivateMessageReviewer", fields: [reviewedById], references: [id], onDelete: Restrict)
+  reporter   User           @relation("PrivateMessageReporter", fields: [reporterId], references: [id], onDelete: Restrict)
+  reviewedBy User?          @relation("PrivateMessageReviewer", fields: [reviewedById], references: [id], onDelete: Restrict)
 
   @@unique([messageId, reporterId], map: "private_message_reports_message_reporter_key")
   @@index([status, createdAt, id], map: "private_message_reports_review_queue_idx")
@@ -1466,10 +1466,10 @@ model ResearchCategory {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  parent       ResearchCategory?      @relation("ResearchCategoryTree", fields: [parentId], references: [id], onDelete: Restrict)
-  children     ResearchCategory[]     @relation("ResearchCategoryTree")
-  primaryPages ResearchPage[]         @relation("ResearchPrimaryCategory")
-  pages        ResearchPageCategory[]
+  parent          ResearchCategory?        @relation("ResearchCategoryTree", fields: [parentId], references: [id], onDelete: Restrict)
+  children        ResearchCategory[]       @relation("ResearchCategoryTree")
+  primaryPages    ResearchPage[]           @relation("ResearchPrimaryCategory")
+  pages           ResearchPageCategory[]
   navigationNodes ResearchNavigationNode[]
 
   @@unique([parentId, slug])
@@ -1550,7 +1550,7 @@ model ResearchManual {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  chapters ResearchManualChapter[]
+  chapters        ResearchManualChapter[]
   navigationNodes ResearchNavigationNode[]
 
   @@unique([language, slug])
@@ -1582,7 +1582,7 @@ model ResearchCollection {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  items ResearchCollectionItem[]
+  items           ResearchCollectionItem[]
   navigationNodes ResearchNavigationNode[]
 
   @@unique([language, slug])
@@ -1618,10 +1618,10 @@ model ResearchNavigationNode {
 
   parent     ResearchNavigationNode?  @relation("ResearchNavigationTree", fields: [parentId], references: [id], onDelete: Restrict)
   children   ResearchNavigationNode[] @relation("ResearchNavigationTree")
-  category   ResearchCategory?       @relation(fields: [categoryId], references: [id], onDelete: Restrict)
-  manual     ResearchManual?         @relation(fields: [manualId], references: [id], onDelete: Restrict)
-  collection ResearchCollection?     @relation(fields: [collectionId], references: [id], onDelete: Restrict)
-  page       ResearchPage?           @relation(fields: [pageId], references: [id], onDelete: Restrict)
+  category   ResearchCategory?        @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  manual     ResearchManual?          @relation(fields: [manualId], references: [id], onDelete: Restrict)
+  collection ResearchCollection?      @relation(fields: [collectionId], references: [id], onDelete: Restrict)
+  page       ResearchPage?            @relation(fields: [pageId], references: [id], onDelete: Restrict)
 
   @@index([language, parentId, position, id], map: "research_navigation_nodes_language_parent_position_id_idx")
   @@index([categoryId])
@@ -2423,35 +2423,37 @@ enum AdminElevationEndReason {
 /// activeSessionId is non-null only while the elevation is active; the unique
 /// constraint makes "one active elevation per Session.id" atomic in PostgreSQL.
 model AdminElevation {
-  id                String                  @id @default(uuid())
+  id                String                   @id @default(uuid())
   userId            String
   sessionId         String
-  activeSessionId   String?                 @unique
+  activeSessionId   String?                  @unique // NULL-safe: PostgreSQL allows many NULLs
   authVersion       Int
-  elevatedAt        DateTime                @default(now())
+  elevatedAt        DateTime                 @default(now())
   lastActivityAt    DateTime
   idleExpiresAt     DateTime
   absoluteExpiresAt DateTime
   endedAt           DateTime?
   endReason         AdminElevationEndReason?
-  createdAt         DateTime                @default(now())
-  updatedAt         DateTime                @updatedAt
+  createdAt         DateTime                 @default(now())
+  updatedAt         DateTime                 @updatedAt
 
   user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
-  session Session @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  session Session @relation(fields: [sessionId, userId], references: [id, userId], onDelete: Cascade)
 
   @@index([userId, elevatedAt])
   @@index([sessionId])
 }
 
 model Session {
-  id        String    @id @default(uuid())
-  userId    String
-  tokenHash String
-  userAgent String?
-  ipAddress String?
-  expiresAt DateTime
-  revokedAt DateTime?
+  id                  String    @id @default(uuid())
+  userId              String
+  tokenHash           String
+  userAgent           String?
+  ipAddress           String?
+  expiresAt           DateTime
+  revokedAt           DateTime?
+  /// Bumped on every administrative-elevation fencing transition (LOC-04E).
+  adminElevationEpoch Int       @default(0)
 
   user            User             @relation(fields: [userId], references: [id], onDelete: Cascade)
   adminElevations AdminElevation[]
@@ -2459,6 +2461,7 @@ model Session {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  @@unique([id, userId])
   @@index([userId])
   @@index([userId, revokedAt, expiresAt])
   @@map("sessions")
@@ -3468,13 +3471,13 @@ model ForumTrashSettings {
 }
 
 model ForumTopic {
-  id                   String           @id @default(uuid())
+  id                   String              @id @default(uuid())
   forumId              String
-  interactionTargetId  String           @unique
+  interactionTargetId  String              @unique
   authorId             String
-  kind                 ForumTopicKind   @default(DISCUSSION)
+  kind                 ForumTopicKind      @default(DISCUSSION)
   title                String
-  state                ForumTopicState  @default(OPEN)
+  state                ForumTopicState     @default(OPEN)
   stateBeforeTrash     ForumTopicState?
   /// When and by whom the topic was moved to the trash; null outside it.
   trashedAt            DateTime?
@@ -3485,21 +3488,21 @@ model ForumTopic {
   purgedAt             DateTime?
   purgedById           String?
   purgeReason          String?
-  pinned               Boolean          @default(false)
+  pinned               Boolean             @default(false)
   curatorId            String?
   mergedIntoTopicId    String?
-  acceptedAnswerPostId String?          @unique
+  acceptedAnswerPostId String?             @unique
   acceptedAt           DateTime?
   acceptedById         String?
-  postCount            Int              @default(1)
-  ratingUp             Int              @default(0)
-  ratingDown           Int              @default(0)
-  viewCount            Int              @default(0)
-  lastPostNumber       Int              @default(1)
-  lastPostAt           DateTime         @default(now())
+  postCount            Int                 @default(1)
+  ratingUp             Int                 @default(0)
+  ratingDown           Int                 @default(0)
+  viewCount            Int                 @default(0)
+  lastPostNumber       Int                 @default(1)
+  lastPostAt           DateTime            @default(now())
   lastPostAuthorId     String
-  createdAt            DateTime         @default(now())
-  updatedAt            DateTime         @updatedAt
+  createdAt            DateTime            @default(now())
+  updatedAt            DateTime            @updatedAt
 
   forum             Forum                    @relation(fields: [forumId], references: [id], onDelete: Restrict)
   interactionTarget InteractionTarget        @relation(fields: [interactionTargetId], references: [id], onDelete: Restrict)
@@ -3554,15 +3557,15 @@ model ForumPost {
   firstAcceptedAt   DateTime?
   firstAcceptedById String?
 
-  topic       ForumTopic           @relation(fields: [topicId], references: [id], onDelete: Restrict)
-  author      User                 @relation("ForumPostAuthor", fields: [authorId], references: [id], onDelete: Restrict)
-  revisions   ForumPostRevision[]
-  staffNotes  ForumPostStaffNote[]
-  votes       ForumPostVote[]
-  acceptedFor ForumTopic?          @relation("ForumAcceptedAnswer")
-  network     ForumPostNetwork?
-  reports     ForumPostReport[]
-  bookmarks   ForumPostBookmark[]
+  topic         ForumTopic           @relation(fields: [topicId], references: [id], onDelete: Restrict)
+  author        User                 @relation("ForumPostAuthor", fields: [authorId], references: [id], onDelete: Restrict)
+  revisions     ForumPostRevision[]
+  staffNotes    ForumPostStaffNote[]
+  votes         ForumPostVote[]
+  acceptedFor   ForumTopic?          @relation("ForumAcceptedAnswer")
+  network       ForumPostNetwork?
+  reports       ForumPostReport[]
+  bookmarks     ForumPostBookmark[]
   fileDownloads ForumFileDownload[]
   thanks        ForumPostThanks[]
 

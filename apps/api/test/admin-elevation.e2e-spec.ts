@@ -17,6 +17,8 @@ import { AdminElevationAttemptLimiter } from '@api/core/admin-elevation/admin-el
 import { AdminElevationService } from '@api/core/admin-elevation/admin-elevation.service';
 import { AdminElevationError } from '@api/core/admin-elevation/admin-elevation.errors';
 import { computeInitialDeadlines } from '@api/core/admin-elevation/admin-elevation.policy';
+import { AdminElevationRevocationService } from '@api/core/admin-elevation/admin-elevation-revocation.service';
+import { Permission } from '@api/core/authorization/enums/permission.registry';
 
 const IDLE_MS = 15 * 60 * 1000;
 const MINUTE = 60 * 1000;
@@ -55,15 +57,29 @@ describe('AdminElevation lifecycle (integration, real DB and Redis)', () => {
   };
 
   function buildService(
-    overrides: { limiter?: AdminElevationAttemptLimiter } = {},
+    overrides: {
+      limiter?: AdminElevationAttemptLimiter;
+      verifier?: {
+        verifyCurrentPassword: (u: string, p: string) => Promise<boolean>;
+      };
+    } = {},
   ): AdminElevationService {
     const limiter =
       overrides.limiter ?? new AdminElevationAttemptLimiter(redis);
+    const access = {
+      readForSubject: () =>
+        Promise.resolve({
+          roles: ['admin'],
+          permissions: [Permission.AdminCommandDeckAccess],
+        }),
+    };
     return new AdminElevationService(
       prisma,
       audit,
       limiter,
-      verifier,
+      overrides.verifier ?? verifier,
+      access,
+      new AdminElevationRevocationService(audit),
       clock,
       IDLE_MS,
     );
@@ -214,10 +230,11 @@ describe('AdminElevation lifecycle (integration, real DB and Redis)', () => {
     const service = buildService();
     await service.elevate({ userId, sessionId }, CORRECT);
 
+    const staleRef = await service.assertElevated({ userId, sessionId });
     await Promise.allSettled([
       service.elevate({ userId, sessionId }, CORRECT),
       service.lock({ userId, sessionId }),
-      service.recordActivity({ userId, sessionId }),
+      service.recordActivity(staleRef),
     ]);
 
     const count = await activeCount(sessionId);
@@ -248,9 +265,10 @@ describe('AdminElevation lifecycle (integration, real DB and Redis)', () => {
     const { userId, sessionId } = await createUserSession();
     const service = buildService();
     await service.elevate({ userId, sessionId }, CORRECT);
+    const liveRef = await service.assertElevated({ userId, sessionId });
     await service.lock({ userId, sessionId });
 
-    await service.recordActivity({ userId, sessionId });
+    await service.recordActivity(liveRef);
 
     const status = await service.status({ userId, sessionId });
     expect(status.elevated).toBe(false);
@@ -264,7 +282,7 @@ describe('AdminElevation lifecycle (integration, real DB and Redis)', () => {
     clock.current = new Date(T0.getTime() + IDLE_MS - 1);
     await expect(
       service.assertElevated({ userId, sessionId }),
-    ).resolves.toBeUndefined();
+    ).resolves.toHaveProperty('elevationId');
 
     clock.current = new Date(T0.getTime() + IDLE_MS);
     await expect(
@@ -297,12 +315,14 @@ describe('AdminElevation lifecycle (integration, real DB and Redis)', () => {
     await service.elevate({ userId, sessionId }, CORRECT);
 
     clock.current = new Date(T0.getTime() + IDLE_MS - MINUTE);
-    await service.recordActivity({ userId, sessionId });
+    await service.recordActivity(
+      await service.assertElevated({ userId, sessionId }),
+    );
 
     clock.current = new Date(T0.getTime() + IDLE_MS + MINUTE);
     await expect(
       service.assertElevated({ userId, sessionId }),
-    ).resolves.toBeUndefined();
+    ).resolves.toHaveProperty('elevationId');
   });
 
   it('enforces the 8-hour absolute deadline even with continuous activity (AS-02)', async () => {
@@ -313,7 +333,9 @@ describe('AdminElevation lifecycle (integration, real DB and Redis)', () => {
     const absoluteMs = 8 * 60 * MINUTE;
     for (let t = 14 * MINUTE; t < absoluteMs; t += 14 * MINUTE) {
       clock.current = new Date(T0.getTime() + t);
-      await service.recordActivity({ userId, sessionId });
+      await service.recordActivity(
+        await service.assertElevated({ userId, sessionId }),
+      );
     }
 
     clock.current = new Date(T0.getTime() + absoluteMs);
@@ -378,7 +400,8 @@ describe('AdminElevation lifecycle (integration, real DB and Redis)', () => {
     const { userId, sessionId } = await createUserSession();
     const brokenLimiter = {
       reserveAttempt: jest.fn().mockRejectedValue(new Error('redis down')),
-      clear: jest.fn(),
+      releaseReservation: jest.fn(),
+      confirmSuccess: jest.fn(),
     } as unknown as AdminElevationAttemptLimiter;
     const service = buildService({ limiter: brokenLimiter });
 
@@ -394,6 +417,48 @@ describe('AdminElevation lifecycle (integration, real DB and Redis)', () => {
       select: { revokedAt: true },
     });
     expect(session.revokedAt).toBeNull();
+  });
+
+  it('fences a pending elevation when a lock lands during password verification', async () => {
+    const { userId, sessionId } = await createUserSession();
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const gatedVerifier = {
+      verifyCurrentPassword: async (_userId: string, password: string) => {
+        verifierCalls += 1;
+        await gate;
+        return password === CORRECT && passwordOk;
+      },
+    };
+    const service = buildService({ verifier: gatedVerifier });
+
+    const pending = service.elevate({ userId, sessionId }, CORRECT);
+    await service.lock({ userId, sessionId });
+    release();
+
+    await expect(pending).rejects.toBeInstanceOf(AdminElevationError);
+    expect(await activeCount(sessionId)).toBe(0);
+  });
+
+  it('does not let an old elevation reference extend a newer elevation', async () => {
+    const { userId, sessionId } = await createUserSession();
+    const service = buildService();
+    await service.elevate({ userId, sessionId }, CORRECT);
+    const oldRef = await service.assertElevated({ userId, sessionId });
+    await service.lock({ userId, sessionId });
+
+    clock.current = new Date(T0.getTime() + 5 * MINUTE);
+    await service.elevate({ userId, sessionId }, CORRECT);
+    const before = await service.status({ userId, sessionId });
+
+    await service.recordActivity(oldRef);
+
+    const after = await service.status({ userId, sessionId });
+    expect(after.idleExpiresAt?.getTime()).toBe(
+      before.idleExpiresAt?.getTime(),
+    );
   });
 
   it('computes the same initial deadlines the service stores', () => {

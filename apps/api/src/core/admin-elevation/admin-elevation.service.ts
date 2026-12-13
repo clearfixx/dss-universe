@@ -1,26 +1,30 @@
 /**
  * 📄 File: apps/api/src/core/admin-elevation/admin-elevation.service.ts
  *
- * Purpose: Atomic lifecycle of administrative elevation (LOC-04E,
- * Admin Session Policy v1.0). PostgreSQL is the single source of truth.
+ * Purpose: Atomic lifecycle of administrative elevation (LOC-04E, Admin Session
+ * Policy v1.0). PostgreSQL is the single source of truth.
  *
- * Concurrency model:
- * • every state transition locks the owning `sessions` row (SELECT ... FOR UPDATE),
- *   so elevate, lock, revoke and logout serialise per Session.id;
- * • activity updates are conditional UPDATEs that only touch an active row,
- *   so a stale request can never restore a locked, expired or revoked elevation;
- * • the partial unique index on `activeSessionId` enforces one active elevation
- *   per Session.id even if a transaction is bypassed.
+ * Fencing model (LOC-04E remediation):
+ * • elevate reads a snapshot (session epoch, session state, authVersion) BEFORE
+ *   the password check, with no database lock held during verification;
+ * • the commit transaction locks the session row and re-validates the snapshot:
+ *   a lock, revoke, logout or authority change that happened in between bumped
+ *   the epoch or authVersion, so the pending attempt is refused;
+ * • every activity update is fenced by the elevation id that authorised the
+ *   operation, so a stale operation cannot extend a newer elevation;
+ * • revocations go through AdminElevationRevocationService (same fencing).
  *
  * Secrets: passwords, tokens, hashes and CSRF material never reach audit
- * metadata or logs. Only ids, reasons and timestamps are recorded.
+ * metadata or logs. Records hold ids, reasons and timestamps.
  */
 
 import { Inject, Injectable, Logger } from '@nestjs/common';
 
 import {
   CURRENT_PASSWORD_VERIFIER,
+  REQUEST_ACCESS_READER,
   type CurrentPasswordVerifier,
+  type RequestAccessReader,
 } from '@api/core/auth';
 import { AuditWriterService } from '@api/core/audit';
 import { PrismaService, type TransactionClient } from '@api/core/database';
@@ -30,8 +34,13 @@ import {
   ADMIN_ELEVATION_IDLE_TIMEOUT_MS,
   type AdminElevationClock,
 } from './admin-elevation.clock';
-import { AdminElevationError } from './admin-elevation.errors';
+import {
+  AdminElevationError,
+  type AdminElevationErrorCode,
+} from './admin-elevation.errors';
+import { isAdministrativeEligible } from './admin-access.policy';
 import { AdminElevationAttemptLimiter } from './admin-elevation-attempt-limiter';
+import { AdminElevationRevocationService } from './admin-elevation-revocation.service';
 import {
   computeActivityIdleDeadline,
   computeInitialDeadlines,
@@ -63,6 +72,11 @@ export type AdminElevationSubject = {
   sessionId: string;
 };
 
+/** Identity of the elevation that authorised an operation (fencing token). */
+export type AdminElevationRef = AdminElevationSubject & {
+  elevationId: string;
+};
+
 const CLIENT_LIMIT = 64;
 const USER_AGENT_LIMIT = 256;
 
@@ -78,10 +92,11 @@ const LOCK_REASON_BY_END: Record<
   REPLACED: null,
 };
 
-const ELEVATED_SNAPSHOT_FIELDS = {
-  elevated: true,
-  lockReason: null,
-} as const;
+type ElevateOutcome =
+  | { kind: 'granted'; snapshot: AdminElevationSnapshot }
+  | { kind: 'denied'; code: AdminElevationErrorCode; reason: string };
+
+type Snapshot = { epoch: number; authVersion: number };
 
 @Injectable()
 export class AdminElevationService {
@@ -93,6 +108,9 @@ export class AdminElevationService {
     private readonly limiter: AdminElevationAttemptLimiter,
     @Inject(CURRENT_PASSWORD_VERIFIER)
     private readonly passwords: CurrentPasswordVerifier,
+    @Inject(REQUEST_ACCESS_READER)
+    private readonly access: RequestAccessReader,
+    private readonly revocation: AdminElevationRevocationService,
     @Inject(ADMIN_ELEVATION_CLOCK)
     private readonly clock: AdminElevationClock,
     @Inject(ADMIN_ELEVATION_IDLE_TIMEOUT_MS)
@@ -101,8 +119,8 @@ export class AdminElevationService {
 
   /**
    * Confirms the current password and opens an elevation for this Session.id.
-   * A concurrent or repeated elevation replaces the previous one (REPLACED),
-   * so at most one active elevation remains.
+   * Concurrent or repeated elevations replace each other (REPLACED), so at most
+   * one active elevation remains.
    */
   async elevate(
     subject: AdminElevationSubject,
@@ -117,69 +135,52 @@ export class AdminElevationService {
       throw new AdminElevationError('RATE_LIMITED');
     }
 
+    // Snapshot before verification. No database lock is held during the
+    // password check; the commit below re-validates the snapshot.
+    const snapshot = await this.guardInfrastructure(() =>
+      this.readSnapshot(subject),
+    ).catch(async (failure: unknown) => {
+      await this.releaseReservation(subject.userId);
+      throw failure;
+    });
+    if (!snapshot) {
+      await this.releaseReservation(subject.userId);
+      await this.auditDenied(subject, 'MAIN_SESSION_INVALID', client);
+      throw new AdminElevationError('UNAUTHENTICATED');
+    }
+
+    const confirmed = await this.guardInfrastructure(() =>
+      this.passwords.verifyCurrentPassword(subject.userId, password),
+    ).catch(async (failure: unknown) => {
+      await this.releaseReservation(subject.userId);
+      throw failure;
+    });
+    if (!confirmed) {
+      // A failed attempt keeps its reservation and counts toward the limit.
+      await this.auditDenied(subject, 'INVALID_PASSWORD', client);
+      throw new AdminElevationError('INVALID_PASSWORD');
+    }
     await this.guardInfrastructure(() =>
-      this.verifyPassword(subject.userId, password, subject, client),
+      this.limiter.confirmSuccess(subject.userId),
     );
-    await this.guardInfrastructure(() => this.limiter.clear(subject.userId));
 
+    const access = await this.guardInfrastructure(() =>
+      this.access.readForSubject(subject.userId),
+    );
     const now = this.clock.now();
-    const deadlines = computeInitialDeadlines(now, this.idleTimeoutMs);
-
-    return this.guardInfrastructure(() =>
-      this.prisma.transaction(async (tx) => {
-        await this.lockSession(tx, subject.sessionId);
-        await this.requireLiveSession(tx, subject, now);
-
-        await tx.adminElevation.updateMany({
-          where: { activeSessionId: subject.sessionId },
-          data: {
-            activeSessionId: null,
-            endedAt: now,
-            endReason: 'REPLACED',
-          },
-        });
-
-        const user = await tx.user.findUniqueOrThrow({
-          where: { id: subject.userId },
-          select: { authVersion: true },
-        });
-
-        const created = await tx.adminElevation.create({
-          data: {
-            userId: subject.userId,
-            sessionId: subject.sessionId,
-            activeSessionId: subject.sessionId,
-            authVersion: user.authVersion,
-            elevatedAt: now,
-            lastActivityAt: now,
-            idleExpiresAt: deadlines.idleExpiresAt,
-            absoluteExpiresAt: deadlines.absoluteExpiresAt,
-          },
-          select: { id: true },
-        });
-
-        await this.audit.append(tx, {
-          action: 'ADMIN_ELEVATION_GRANTED',
-          actorType: 'USER',
-          actorId: subject.userId,
-          targetType: 'AdminElevation',
-          targetId: created.id,
-          result: 'SUCCESS',
-          ...this.clientFields(client),
-          occurredAt: now.toISOString(),
-        });
-
-        return {
-          elevated: true,
-          lockReason: null,
-          idleExpiresAt: deadlines.idleExpiresAt,
-          absoluteExpiresAt: deadlines.absoluteExpiresAt,
-        };
-      }),
+    const outcome = await this.guardInfrastructure(() =>
+      this.commitElevation(subject, snapshot, access, client, now),
     );
+
+    if (outcome.kind === 'granted') {
+      return outcome.snapshot;
+    }
+    // Denials are audited outside the transaction so they are not rolled back.
+    await this.auditDenied(subject, outcome.reason, client);
+    throw new AdminElevationError(outcome.code);
   }
 
-  /** Manual lock. Removes the elevation without logging the site session out. */
+  /** Manual lock: removes the elevation and fences pending attempts. */
   async lock(
     subject: AdminElevationSubject,
     client: AdminElevationClient = {},
@@ -188,36 +189,36 @@ export class AdminElevationService {
     await this.guardInfrastructure(() =>
       this.prisma.transaction(async (tx) => {
         await this.lockSession(tx, subject.sessionId);
-        const ended = await tx.adminElevation.updateMany({
-          where: { activeSessionId: subject.sessionId, userId: subject.userId },
-          data: {
-            activeSessionId: null,
-            endedAt: now,
-            endReason: 'MANUAL_LOCK',
-          },
+        const owned = await tx.session.findFirst({
+          where: { id: subject.sessionId, userId: subject.userId },
+          select: { id: true },
         });
-        if (ended.count > 0) {
-          await this.audit.append(tx, {
-            action: 'ADMIN_ELEVATION_LOCKED',
-            actorType: 'USER',
-            actorId: subject.userId,
-            targetType: 'AdminElevation',
-            targetId: subject.sessionId,
-            result: 'SUCCESS',
-            reason: 'MANUAL_LOCK',
-            ...this.clientFields(client),
-            occurredAt: now.toISOString(),
-          });
+        if (!owned) {
+          return;
         }
+        await this.revocation.revokeForSessions(
+          tx,
+          [subject.sessionId],
+          'MANUAL_LOCK',
+          now,
+        );
+        await this.audit.append(tx, {
+          action: 'ADMIN_ELEVATION_LOCKED',
+          actorType: 'USER',
+          actorId: subject.userId,
+          targetType: 'Session',
+          targetId: subject.sessionId,
+          result: 'SUCCESS',
+          reason: 'MANUAL_LOCK',
+          ...this.clientFields(client),
+          occurredAt: now.toISOString(),
+        });
       }),
     );
     return this.status(subject);
   }
 
-  /**
-   * Read-only status. Never writes activity and never extends an elevation,
-   * so polling, presence and status queries cannot keep it alive (AS-03).
-   */
+  /** Read-only status. Never writes activity and never extends an elevation. */
   async status(
     subject: AdminElevationSubject,
   ): Promise<AdminElevationSnapshot> {
@@ -247,7 +248,8 @@ export class AdminElevationService {
       );
       if (evaluation.state === 'ACTIVE') {
         return {
-          ...ELEVATED_SNAPSHOT_FIELDS,
+          elevated: true,
+          lockReason: null,
           idleExpiresAt: row.idleExpiresAt,
           absoluteExpiresAt: row.absoluteExpiresAt,
         };
@@ -270,11 +272,12 @@ export class AdminElevationService {
   }
 
   /**
-   * Guard check. Ends a stale elevation atomically and audits it once, but
-   * never updates lastActivityAt. Throws ADMIN_ELEVATION_REQUIRED when the
-   * elevation is missing, locked, expired, revoked or out of date.
+   * Guard check. Returns the fencing reference of the active elevation. A stale
+   * elevation is ended atomically and audited once. Never updates activity.
    */
-  async assertElevated(subject: AdminElevationSubject): Promise<void> {
+  async assertElevated(
+    subject: AdminElevationSubject,
+  ): Promise<AdminElevationRef> {
     const now = this.clock.now();
     const row = await this.guardInfrastructure(() =>
       this.prisma.adminElevation.findFirst({
@@ -302,7 +305,7 @@ export class AdminElevationService {
       now,
     );
     if (evaluation.state === 'ACTIVE') {
-      return;
+      return { ...subject, elevationId: row.id };
     }
 
     await this.endStale(subject, row.id, evaluation.reason, now);
@@ -310,45 +313,73 @@ export class AdminElevationService {
   }
 
   /**
-   * Activity after a successful administrative operation. The update is
-   * conditional: it cannot revive a locked, expired or revoked elevation, and
-   * the idle deadline is capped by the absolute deadline.
+   * Activity after a successful administrative operation. Fenced by the
+   * elevation that authorised it: an operation can only extend that same
+   * elevation, and lastActivityAt never moves backwards.
    */
-  async recordActivity(subject: AdminElevationSubject): Promise<void> {
+  async recordActivity(ref: AdminElevationRef): Promise<void> {
     const now = this.clock.now();
     await this.guardInfrastructure(() =>
       this.prisma.transaction(async (tx) => {
-        await this.lockSession(tx, subject.sessionId);
-        const current = await tx.adminElevation.findFirst({
-          where: {
-            activeSessionId: subject.sessionId,
-            userId: subject.userId,
-            endedAt: null,
-          },
-          select: { id: true, absoluteExpiresAt: true, idleExpiresAt: true },
+        await this.lockSession(tx, ref.sessionId);
+        const session = await tx.session.findUnique({
+          where: { id: ref.sessionId },
+          select: { userId: true, revokedAt: true, expiresAt: true },
         });
-        if (!current) {
+        if (
+          !session ||
+          session.userId !== ref.userId ||
+          session.revokedAt !== null ||
+          session.expiresAt.getTime() <= now.getTime()
+        ) {
           return;
         }
+        const row = await tx.adminElevation.findFirst({
+          where: {
+            id: ref.elevationId,
+            activeSessionId: ref.sessionId,
+            userId: ref.userId,
+            endedAt: null,
+          },
+          select: {
+            authVersion: true,
+            lastActivityAt: true,
+            idleExpiresAt: true,
+            absoluteExpiresAt: true,
+          },
+        });
         if (
-          now.getTime() >= current.idleExpiresAt.getTime() ||
-          now.getTime() >= current.absoluteExpiresAt.getTime()
+          !row ||
+          now.getTime() >= row.idleExpiresAt.getTime() ||
+          now.getTime() >= row.absoluteExpiresAt.getTime() ||
+          now.getTime() < row.lastActivityAt.getTime()
+        ) {
+          return;
+        }
+        const user = await tx.user.findUnique({
+          where: { id: ref.userId },
+          select: { status: true, authVersion: true },
+        });
+        if (
+          !user ||
+          user.status !== 'ACTIVE' ||
+          user.authVersion !== row.authVersion
         ) {
           return;
         }
         await tx.adminElevation.updateMany({
           where: {
-            id: current.id,
+            id: ref.elevationId,
+            activeSessionId: ref.sessionId,
             endedAt: null,
-            idleExpiresAt: { gt: now },
-            absoluteExpiresAt: { gt: now },
+            lastActivityAt: { lte: now },
           },
           data: {
             lastActivityAt: now,
             idleExpiresAt: computeActivityIdleDeadline(
               now,
               this.idleTimeoutMs,
-              current.absoluteExpiresAt,
+              row.absoluteExpiresAt,
             ),
           },
         });
@@ -356,51 +387,134 @@ export class AdminElevationService {
     );
   }
 
-  /** Ends every active elevation of a session (logout, revocation, ban). */
-  async revokeForSession(
-    sessionId: string,
-    reason: AdminElevationEndReason,
+  /** Audits a denied administrative operation (no secrets, no payload). */
+  async recordDeniedOperation(
+    subject: AdminElevationSubject,
+    code: AdminElevationErrorCode,
+    client: AdminElevationClient = {},
   ): Promise<void> {
     const now = this.clock.now();
     await this.guardInfrastructure(() =>
-      this.prisma.transaction(async (tx) => {
-        await this.lockSession(tx, sessionId);
-        await tx.adminElevation.updateMany({
-          where: { activeSessionId: sessionId },
-          data: { activeSessionId: null, endedAt: now, endReason: reason },
-        });
-      }),
+      this.prisma.transaction((tx) =>
+        this.audit.append(tx, {
+          action: 'ADMIN_OPERATION_DENIED',
+          actorType: 'USER',
+          actorId: subject.userId,
+          targetType: 'Session',
+          targetId: subject.sessionId,
+          result: 'DENIED',
+          reason: code,
+          ...this.clientFields(client),
+          occurredAt: now.toISOString(),
+        }),
+      ),
     );
   }
 
-  private async verifyPassword(
-    userId: string,
-    password: string,
+  private async commitElevation(
     subject: AdminElevationSubject,
+    snapshot: Snapshot,
+    access: { roles: readonly string[]; permissions: readonly string[] },
     client: AdminElevationClient,
-  ): Promise<void> {
-    const confirmed = await this.passwords.verifyCurrentPassword(
-      userId,
-      password,
-    );
-    if (!confirmed) {
-      await this.auditDenied(subject, 'INVALID_PASSWORD', client);
-      throw new AdminElevationError('INVALID_PASSWORD');
-    }
+    now: Date,
+  ): Promise<ElevateOutcome> {
+    const deadlines = computeInitialDeadlines(now, this.idleTimeoutMs);
+    return this.prisma.transaction(async (tx): Promise<ElevateOutcome> => {
+      await this.lockSession(tx, subject.sessionId);
+      const current = await tx.session.findUnique({
+        where: { id: subject.sessionId },
+        select: {
+          userId: true,
+          revokedAt: true,
+          expiresAt: true,
+          adminElevationEpoch: true,
+        },
+      });
+      const user = await tx.user.findUnique({
+        where: { id: subject.userId },
+        select: { status: true, authVersion: true },
+      });
+      if (
+        !current ||
+        current.userId !== subject.userId ||
+        current.revokedAt !== null ||
+        current.expiresAt.getTime() <= now.getTime() ||
+        !user ||
+        user.status !== 'ACTIVE' ||
+        user.authVersion !== snapshot.authVersion
+      ) {
+        return {
+          kind: 'denied',
+          code: 'UNAUTHENTICATED',
+          reason: 'MAIN_SESSION_CHANGED',
+        };
+      }
+      if (current.adminElevationEpoch !== snapshot.epoch) {
+        return {
+          kind: 'denied',
+          code: 'ADMIN_ELEVATION_REQUIRED',
+          reason: 'SUPERSEDED',
+        };
+      }
+      if (!isAdministrativeEligible(access.roles, access.permissions)) {
+        return { kind: 'denied', code: 'FORBIDDEN', reason: 'NOT_ELIGIBLE' };
+      }
+
+      await tx.adminElevation.updateMany({
+        where: { activeSessionId: subject.sessionId },
+        data: { activeSessionId: null, endedAt: now, endReason: 'REPLACED' },
+      });
+      const created = await tx.adminElevation.create({
+        data: {
+          userId: subject.userId,
+          sessionId: subject.sessionId,
+          activeSessionId: subject.sessionId,
+          authVersion: user.authVersion,
+          elevatedAt: now,
+          lastActivityAt: now,
+          idleExpiresAt: deadlines.idleExpiresAt,
+          absoluteExpiresAt: deadlines.absoluteExpiresAt,
+        },
+        select: { id: true },
+      });
+      await this.audit.append(tx, {
+        action: 'ADMIN_ELEVATION_GRANTED',
+        actorType: 'USER',
+        actorId: subject.userId,
+        targetType: 'AdminElevation',
+        targetId: created.id,
+        result: 'SUCCESS',
+        ...this.clientFields(client),
+        occurredAt: now.toISOString(),
+      });
+      return {
+        kind: 'granted',
+        snapshot: {
+          elevated: true,
+          lockReason: null,
+          idleExpiresAt: deadlines.idleExpiresAt,
+          absoluteExpiresAt: deadlines.absoluteExpiresAt,
+        },
+      };
+    });
   }
 
-  private async requireLiveSession(
-    tx: TransactionClient,
+  private async readSnapshot(
     subject: AdminElevationSubject,
-    now: Date,
-  ): Promise<void> {
-    const session = await tx.session.findUnique({
+  ): Promise<Snapshot | null> {
+    const now = this.clock.now();
+    const session = await this.prisma.session.findUnique({
       where: { id: subject.sessionId },
-      select: { userId: true, revokedAt: true, expiresAt: true },
+      select: {
+        userId: true,
+        revokedAt: true,
+        expiresAt: true,
+        adminElevationEpoch: true,
+      },
     });
-    const user = await tx.user.findUnique({
+    const user = await this.prisma.user.findUnique({
       where: { id: subject.userId },
-      select: { status: true },
+      select: { status: true, authVersion: true },
     });
     if (
       !session ||
@@ -410,8 +524,12 @@ export class AdminElevationService {
       !user ||
       user.status !== 'ACTIVE'
     ) {
-      throw new AdminElevationError('UNAUTHENTICATED');
+      return null;
     }
+    return {
+      epoch: session.adminElevationEpoch,
+      authVersion: user.authVersion,
+    };
   }
 
   private async endStale(
@@ -423,13 +541,10 @@ export class AdminElevationService {
     await this.guardInfrastructure(() =>
       this.prisma.transaction(async (tx) => {
         await this.lockSession(tx, subject.sessionId);
+        const endReason = reason ?? 'AUTHORITY_CHANGED';
         const ended = await tx.adminElevation.updateMany({
           where: { id: elevationId, endedAt: null },
-          data: {
-            activeSessionId: null,
-            endedAt: now,
-            endReason: reason ?? 'AUTHORITY_CHANGED',
-          },
+          data: { activeSessionId: null, endedAt: now, endReason },
         });
         if (ended.count > 0) {
           await this.audit.append(tx, {
@@ -439,7 +554,7 @@ export class AdminElevationService {
             targetType: 'AdminElevation',
             targetId: elevationId,
             result: 'SUCCESS',
-            reason: reason ?? 'AUTHORITY_CHANGED',
+            reason: endReason,
             occurredAt: now.toISOString(),
           });
         }
@@ -449,7 +564,7 @@ export class AdminElevationService {
 
   private async auditDenied(
     subject: AdminElevationSubject,
-    reason: 'INVALID_PASSWORD' | 'RATE_LIMITED',
+    reason: string,
     client: AdminElevationClient,
   ): Promise<void> {
     const now = this.clock.now();
@@ -467,6 +582,12 @@ export class AdminElevationService {
           occurredAt: now.toISOString(),
         }),
       ),
+    );
+  }
+
+  private async releaseReservation(userId: string): Promise<void> {
+    await this.guardInfrastructure(() =>
+      this.limiter.releaseReservation(userId),
     );
   }
 
@@ -488,6 +609,11 @@ export class AdminElevationService {
     };
   }
 
+  /**
+   * Client fields as observed by the server (req.ip and the raw User-Agent).
+   * Values are length-limited for storage. Truncation is not masking; the
+   * retention and access rules are in ADMIN_SESSION_BOUNDARY.md.
+   */
   private clientFields(client: AdminElevationClient): {
     ipAddress?: string;
     userAgent?: string;
@@ -498,10 +624,7 @@ export class AdminElevationService {
     };
   }
 
-  /**
-   * Maps unexpected infrastructure failures to SERVICE_UNAVAILABLE. Domain
-   * errors pass through. The main session is never revoked here.
-   */
+  /** Infrastructure failures become SERVICE_UNAVAILABLE without leaking details. */
   private async guardInfrastructure<T>(
     operation: () => Promise<T>,
   ): Promise<T> {
@@ -511,7 +634,6 @@ export class AdminElevationService {
       if (failure instanceof AdminElevationError) {
         throw failure;
       }
-      // Log the error class and code only: messages may carry query data.
       const code = (failure as { code?: unknown }).code;
       this.logger.error(
         `Administrative elevation storage unavailable (${failure instanceof Error ? failure.name : 'unknown'}${typeof code === 'string' ? ' ' + code : ''})`,

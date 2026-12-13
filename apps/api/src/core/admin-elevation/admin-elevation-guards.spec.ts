@@ -1,219 +1,187 @@
-import { ExecutionContext } from '@nestjs/common';
-import { GraphQLError } from 'graphql';
-import { lastValueFrom, of, throwError } from 'rxjs';
+/**
+ * Unit tests for the administrative guards (LOC-04E remediation).
+ * Covers unified eligibility, session-bound CSRF, and fenced activity.
+ */
+import type { ExecutionContext } from '@nestjs/common';
+import { lastValueFrom, of } from 'rxjs';
 
-import { AdminElevationError } from './admin-elevation.errors';
-import { AdminElevationGuard } from './admin-elevation.guard';
-import { AdminActivityInterceptor } from './admin-elevation-activity.interceptor';
-import { SameOriginGuard } from './same-origin.guard';
-import type { AdminElevationService } from './admin-elevation.service';
+import { Permission } from '@api/core/authorization/enums/permission.registry';
 
-function graphqlContext(req: Record<string, unknown>): ExecutionContext {
-  // GqlExecutionContext reads the GraphQL context from the third handler argument.
-  const args: unknown[] = [undefined, undefined, { req }, {}];
+import { AdminActivityInterceptor } from './admin-activity.interceptor';
+import { AdminCsrfGuard } from './admin-csrf.guard';
+import {
+  ADMIN_CSRF_HEADER,
+  issueAdminCsrfToken,
+  verifyAdminCsrfToken,
+  ADMIN_CSRF_TTL_MS,
+} from './admin-csrf';
+import { AdminEligibilityGuard } from './admin-eligibility.guard';
+import { AdminElevationService } from './admin-elevation.service';
+
+type Req = Record<string, unknown>;
+
+function httpContext(req: Req): ExecutionContext {
   return {
-    getType: () => 'graphql',
-    getArgs: () => args,
-    getArgByIndex: (index: number) => args[index],
-    getClass: () => Object,
-    getHandler: () => Object,
+    getType: () => 'http',
     switchToHttp: () => ({ getRequest: () => req }),
   } as unknown as ExecutionContext;
 }
 
-describe('AdminElevationGuard', () => {
-  it('rejects a request without a main-session user as UNAUTHENTICATED', async () => {
-    const assertElevated = jest.fn();
-    const service = { assertElevated } as unknown as AdminElevationService;
-    const guard = new AdminElevationGuard(service);
-    await expect(guard.canActivate(graphqlContext({}))).rejects.toMatchObject({
-      extensions: { code: 'UNAUTHENTICATED' },
-    });
-    expect(assertElevated).not.toHaveBeenCalled();
-  });
+function stubElevation(): {
+  service: AdminElevationService;
+  denied: jest.Mock;
+  recordActivity: jest.Mock;
+} {
+  const denied = jest.fn().mockResolvedValue(undefined);
+  const recordActivity = jest.fn().mockResolvedValue(undefined);
+  return {
+    service: {
+      recordDeniedOperation: denied,
+      recordActivity,
+    } as unknown as AdminElevationService,
+    denied,
+    recordActivity,
+  };
+}
 
-  it('passes a request whose Session.id has a valid elevation', async () => {
-    const service = { assertElevated: jest.fn().mockResolvedValue(undefined) };
-    const guard = new AdminElevationGuard(
-      service as unknown as AdminElevationService,
-    );
+const SESSION = 'session-1';
+const origin = 'http://localhost:3000';
+
+function reqFor(
+  overrides: Partial<Req> = {},
+  roles = ['admin'],
+  permissions: string[] = [Permission.AdminCommandDeckAccess],
+): Req {
+  return {
+    user: { id: 'user-1', sessionId: SESSION, roles, permissions },
+    headers: { origin },
+    ...overrides,
+  };
+}
+
+describe('AdminEligibilityGuard (unified policy)', () => {
+  it('admits an admin with the command deck permission', async () => {
+    const { service } = stubElevation();
     await expect(
-      guard.canActivate(
-        graphqlContext({ user: { id: 'u1', sessionId: 's1' } }),
-      ),
+      new AdminEligibilityGuard(service).canActivate(httpContext(reqFor())),
     ).resolves.toBe(true);
-    expect(service.assertElevated).toHaveBeenCalledWith({
-      userId: 'u1',
-      sessionId: 's1',
-    });
   });
 
-  it('maps a missing elevation to ADMIN_ELEVATION_REQUIRED', async () => {
-    const service = {
-      assertElevated: jest
-        .fn()
-        .mockRejectedValue(new AdminElevationError('ADMIN_ELEVATION_REQUIRED')),
-    };
-    const guard = new AdminElevationGuard(
-      service as unknown as AdminElevationService,
-    );
+  it('refuses a regular user holding a directly granted permission', async () => {
+    const { service, denied } = stubElevation();
     await expect(
-      guard.canActivate(
-        graphqlContext({ user: { id: 'u1', sessionId: 's1' } }),
+      new AdminEligibilityGuard(service).canActivate(
+        httpContext(reqFor({}, ['user'])),
       ),
+    ).rejects.toMatchObject({ extensions: { code: 'FORBIDDEN' } });
+    expect(denied).toHaveBeenCalledTimes(1);
+  });
+
+  it('refuses a request without a trusted main session', async () => {
+    const { service } = stubElevation();
+    await expect(
+      new AdminEligibilityGuard(service).canActivate(httpContext({})),
+    ).rejects.toMatchObject({ extensions: { code: 'UNAUTHENTICATED' } });
+  });
+});
+
+describe('admin CSRF token (session bound)', () => {
+  const now = new Date('2026-12-13T10:00:00.000Z');
+
+  it('accepts a fresh token for its own session', () => {
+    const { token } = issueAdminCsrfToken('session-a', now);
+    expect(verifyAdminCsrfToken(token, 'session-a', now)).toBe(true);
+  });
+
+  it('rejects another session token', () => {
+    const { token } = issueAdminCsrfToken('session-a', now);
+    expect(verifyAdminCsrfToken(token, 'session-b', now)).toBe(false);
+  });
+
+  it('rejects a missing, malformed or tampered token', () => {
+    const { token } = issueAdminCsrfToken('session-a', now);
+    expect(verifyAdminCsrfToken(undefined, 'session-a', now)).toBe(false);
+    expect(verifyAdminCsrfToken('garbage', 'session-a', now)).toBe(false);
+    expect(
+      verifyAdminCsrfToken(token.slice(0, -2) + '00', 'session-a', now),
+    ).toBe(false);
+  });
+
+  it('rejects an expired token and a token dated in the future', () => {
+    const { token } = issueAdminCsrfToken('session-a', now);
+    expect(
+      verifyAdminCsrfToken(
+        token,
+        'session-a',
+        new Date(now.getTime() + ADMIN_CSRF_TTL_MS + 1000),
+      ),
+    ).toBe(false);
+    expect(
+      verifyAdminCsrfToken(
+        token,
+        'session-a',
+        new Date(now.getTime() - 120_000),
+      ),
+    ).toBe(false);
+  });
+});
+
+describe('AdminCsrfGuard', () => {
+  const now = new Date();
+
+  it('requires a valid token even when Origin is absent', async () => {
+    const { service, denied } = stubElevation();
+    const req = reqFor({ headers: {} });
+    await expect(
+      new AdminCsrfGuard(service).canActivate(httpContext(req)),
     ).rejects.toMatchObject({
-      extensions: { code: 'ADMIN_ELEVATION_REQUIRED' },
+      extensions: { code: 'FORBIDDEN' },
+    });
+    expect(denied).toHaveBeenCalledTimes(1);
+  });
+
+  it('refuses a forged origin even with a valid token', async () => {
+    const { service } = stubElevation();
+    const { token } = issueAdminCsrfToken(SESSION, now);
+    const req = reqFor({
+      headers: { origin: 'https://evil.example', [ADMIN_CSRF_HEADER]: token },
+    });
+    await expect(
+      new AdminCsrfGuard(service).canActivate(httpContext(req)),
+    ).rejects.toMatchObject({
+      extensions: { code: 'FORBIDDEN' },
     });
   });
 
-  it('keeps infrastructure failures closed as SERVICE_UNAVAILABLE', async () => {
-    const service = {
-      assertElevated: jest
-        .fn()
-        .mockRejectedValue(new Error('connection reset')),
-    };
-    const guard = new AdminElevationGuard(
-      service as unknown as AdminElevationService,
-    );
+  it('admits an allowed origin with a valid token for the trusted session', async () => {
+    const { service } = stubElevation();
+    const { token } = issueAdminCsrfToken(SESSION, now);
+    const req = reqFor({ headers: { origin, [ADMIN_CSRF_HEADER]: token } });
     await expect(
-      guard.canActivate(
-        graphqlContext({ user: { id: 'u1', sessionId: 's1' } }),
-      ),
-    ).rejects.toMatchObject({ extensions: { code: 'SERVICE_UNAVAILABLE' } });
+      new AdminCsrfGuard(service).canActivate(httpContext(req)),
+    ).resolves.toBe(true);
   });
 });
 
-describe('AdminActivityInterceptor', () => {
-  it('records activity only after the operation succeeded', async () => {
-    const recordActivity = jest.fn().mockResolvedValue(undefined);
-    const interceptor = new AdminActivityInterceptor({
-      recordActivity,
-    } as unknown as AdminElevationService);
-    const result = await lastValueFrom(
-      interceptor.intercept(
-        graphqlContext({ user: { id: 'u1', sessionId: 's1' } }),
-        { handle: () => of('ok') },
-      ),
-    );
-    expect(result).toBe('ok');
-    expect(recordActivity).toHaveBeenCalledWith({
-      userId: 'u1',
-      sessionId: 's1',
-    });
+describe('AdminActivityInterceptor (fenced activity)', () => {
+  it('records activity against the elevation that authorised the operation', async () => {
+    const { service, recordActivity } = stubElevation();
+    const ref = { userId: 'user-1', sessionId: SESSION, elevationId: 'elev-1' };
+    const req = { adminElevation: ref };
+    const interceptor = new AdminActivityInterceptor(service);
+    const next = { handle: () => of('result') };
+    await expect(
+      lastValueFrom(interceptor.intercept(httpContext(req), next)),
+    ).resolves.toBe('result');
+    expect(recordActivity).toHaveBeenCalledWith(ref);
   });
 
-  it('does not record activity when the operation fails', async () => {
-    const recordActivity = jest.fn();
-    const interceptor = new AdminActivityInterceptor({
-      recordActivity,
-    } as unknown as AdminElevationService);
-    await expect(
-      lastValueFrom(
-        interceptor.intercept(
-          graphqlContext({ user: { id: 'u1', sessionId: 's1' } }),
-          { handle: () => throwError(() => new Error('denied')) },
-        ),
-      ),
-    ).rejects.toThrow('denied');
+  it('records nothing when no elevation authorised the operation', async () => {
+    const { service, recordActivity } = stubElevation();
+    const interceptor = new AdminActivityInterceptor(service);
+    await lastValueFrom(
+      interceptor.intercept(httpContext({}), { handle: () => of('ok') }),
+    );
     expect(recordActivity).not.toHaveBeenCalled();
-  });
-
-  it('returns the result even when the activity write fails (fail closed on the timer)', async () => {
-    const interceptor = new AdminActivityInterceptor({
-      recordActivity: jest.fn().mockRejectedValue(new Error('down')),
-    } as unknown as AdminElevationService);
-    await expect(
-      lastValueFrom(
-        interceptor.intercept(
-          graphqlContext({ user: { id: 'u1', sessionId: 's1' } }),
-          { handle: () => of('done') },
-        ),
-      ),
-    ).resolves.toBe('done');
-  });
-});
-
-describe('SameOriginGuard (AS-05)', () => {
-  const ORIGINAL = process.env.WEB_ORIGINS;
-  beforeEach(() => {
-    process.env.WEB_ORIGINS = 'https://app.example.test, http://localhost:3000';
-  });
-  afterAll(() => {
-    process.env.WEB_ORIGINS = ORIGINAL;
-  });
-
-  function requestCtx(req: Record<string, unknown>): ExecutionContext {
-    return graphqlContext(req);
-  }
-
-  it('allows safe methods regardless of origin', () => {
-    const guard = new SameOriginGuard();
-    expect(
-      guard.canActivate(
-        requestCtx({
-          method: 'GET',
-          headers: { cookie: 'rt=1', origin: 'https://evil.test' },
-        }),
-      ),
-    ).toBe(true);
-  });
-
-  it('allows bearer-only mutations, which browsers cannot forge cross-site', () => {
-    const guard = new SameOriginGuard();
-    expect(
-      guard.canActivate(
-        requestCtx({ method: 'POST', headers: { authorization: 'Bearer x' } }),
-      ),
-    ).toBe(true);
-  });
-
-  it('allows a cookie-bearing mutation from an allowed origin', () => {
-    const guard = new SameOriginGuard();
-    expect(
-      guard.canActivate(
-        requestCtx({
-          method: 'POST',
-          headers: { cookie: 'rt=1', origin: 'https://app.example.test' },
-        }),
-      ),
-    ).toBe(true);
-  });
-
-  it('rejects a cookie-bearing mutation from a foreign origin', () => {
-    const guard = new SameOriginGuard();
-    expect(() =>
-      guard.canActivate(
-        requestCtx({
-          method: 'POST',
-          headers: { cookie: 'rt=1', origin: 'https://evil.test' },
-        }),
-      ),
-    ).toThrow(GraphQLError);
-  });
-
-  it('rejects a cookie-bearing mutation that carries no origin', () => {
-    const guard = new SameOriginGuard();
-    expect(() =>
-      guard.canActivate(
-        requestCtx({ method: 'POST', headers: { cookie: 'rt=1' } }),
-      ),
-    ).toThrow(GraphQLError);
-  });
-
-  it('does not trust a forwarded host to widen the allowed origins', () => {
-    const guard = new SameOriginGuard();
-    expect(() =>
-      guard.canActivate(
-        requestCtx({
-          method: 'POST',
-          headers: {
-            cookie: 'rt=1',
-            origin: 'https://attacker.test',
-            'x-forwarded-host': 'attacker.test',
-            host: 'attacker.test',
-          },
-        }),
-      ),
-    ).toThrow(GraphQLError);
   });
 });

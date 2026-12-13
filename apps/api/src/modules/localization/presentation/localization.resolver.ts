@@ -434,7 +434,11 @@ export class LocalizationResolver {
   }
 
   private toActor(actor: AuthenticatedUser): LocalizationActor {
-    return { id: actor.id, permissions: actor.permissions };
+    return {
+      id: actor.id,
+      permissions: actor.permissions,
+      sessionId: actor.sessionId,
+    };
   }
 
   private async execute<T>(operation: Promise<T>): Promise<T> {

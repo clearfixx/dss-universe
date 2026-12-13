@@ -28,6 +28,7 @@
  */
 
 import { Injectable } from '@nestjs/common';
+import { AdminElevationRevocationService } from '@api/core/admin-elevation/admin-elevation-revocation.service';
 import type { Prisma } from '@prisma/client';
 
 import { AuditWriterService } from '@api/core/audit';
@@ -41,6 +42,7 @@ export class PrismaAccountCredentialsRepository implements AccountCredentialsRep
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditWriterService,
+    private readonly revocation: AdminElevationRevocationService,
   ) {}
 
   findById(subjectId: string): Promise<AccountCredentials | null> {
@@ -94,6 +96,12 @@ export class PrismaAccountCredentialsRepository implements AccountCredentialsRep
         where: { userId: subjectId, revokedAt: null },
         data: { revokedAt: now },
       });
+      await this.revocation.revokeForUser(
+        transaction,
+        subjectId,
+        'AUTHORITY_CHANGED',
+        now,
+      );
       await this.audit.append(transaction, {
         action: 'user.account.deactivated',
         actorType: 'USER',
@@ -170,6 +178,12 @@ export class PrismaAccountCredentialsRepository implements AccountCredentialsRep
         where: { userId: subjectId, revokedAt: null },
         data: { revokedAt: now },
       });
+      await this.revocation.revokeForUser(
+        transaction,
+        subjectId,
+        'AUTHORITY_CHANGED',
+        now,
+      );
       await this.audit.append(transaction, {
         action,
         actorType: 'USER',

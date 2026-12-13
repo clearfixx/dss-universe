@@ -44,6 +44,10 @@ dbSuite('email verification PostgreSQL transaction', () => {
   const accounts = new PrismaAccountCredentialsRepository(
     prisma as unknown as PrismaService,
     { append } as unknown as AuditWriterService,
+    {
+      revokeForUser: () => Promise.resolve(0),
+      revokeForSessions: () => Promise.resolve(0),
+    } as never,
   );
   beforeAll(async () => {
     await admin.query(`CREATE SCHEMA "${schema}"`);

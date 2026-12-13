@@ -178,6 +178,11 @@ type AdminAuditRecord {
   reason: String
 }
 
+type AdminCsrfToken {
+  expiresAt: DateTime!
+  token: String!
+}
+
 enum AdminElevationLockReason {
   ABSOLUTE
   AUTHORITY_CHANGED
@@ -3354,6 +3359,7 @@ type Query {
   achievementsAdmin: [Achievement!]!
   activeAccountBan(subjectId: ID!): AccountBan
   adminCommandDeckAccess: Boolean!
+  adminCsrfToken: AdminCsrfToken!
   adminElevationStatus: AdminElevationStatus!
   adminLocalizationKeys(filter: KeyFilterInput): AdminLocalizationKeyPage!
   adminLocalizationLanguageDeletionPreview(code: String!): AdminLocalizationDeletionPreview!

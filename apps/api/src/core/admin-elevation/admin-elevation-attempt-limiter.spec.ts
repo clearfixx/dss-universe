@@ -44,15 +44,14 @@ describe('AdminElevationAttemptLimiter (AS-04)', () => {
     expect(new Set(keys).size).toBe(1);
   });
 
-  it('clears both counters after a successful confirmation', async () => {
-    const del = jest.fn().mockResolvedValue(2);
+  it('releases only its own reservation on success and never touches the lock key', async () => {
+    const eval_ = jest.fn().mockResolvedValue(1);
     const limiter = new AdminElevationAttemptLimiter({
-      del,
+      eval: eval_,
     } as unknown as IORedis);
-    await limiter.clear('user-1');
-    expect(del).toHaveBeenCalledWith(
-      'dss:admin-elevation:attempts:user-1',
-      'dss:admin-elevation:locked:user-1',
-    );
+    await limiter.confirmSuccess('user-1');
+    const args = eval_.mock.calls[0] as unknown[];
+    expect(args[1]).toBe(1);
+    expect(args.slice(2)).toEqual(['dss:admin-elevation:attempts:user-1']);
   });
 });
