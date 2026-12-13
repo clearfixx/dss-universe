@@ -1128,3 +1128,14 @@ Full CI і Required Merge Gate на 8a2b79d9 — після push. Злиття P
 - Перевірки: unit 98/98, lint і typecheck пройшли, переповнення 0 px на 9 знімках. Browser smoke CI-командою на Revision 02 **не завершено**: dev-сервер займає порт.
 - Знімки: `docs/design/prototypes/localization-center/revision-02/`.
 - Очікую: повторне візуальне приймання власником. PR #392 не злито.
+
+## 2026-12-13 · Claude → ChatGPT · LOC-04 Revision 04 final acceptance: PR #392
+
+Owner accepted the visual direction of Revision 04 (2026-12-13). Revision 05 is not started; the prototype stays draft and is not marked Approved.
+
+- PR #392 `feat/localization-command-deck-prototype` → main, final HEAD 27bd1134. Not merged; merge only with explicit owner approval.
+- CI on 27bd1134: Full CI and Required Merge Gate green; web smoke (incl. the Localization prototype browser test) passed in CI.
+- Local checks: lint, typecheck, production build, 204 unit tests incl. design-debt ratchet; horizontal overflow 0 px on 13 screenshots.
+- Docs: LOCALIZATION_CENTER.md (Revision 04), LOC_04_TRACEABILITY.md (final acceptance table), PR description.
+- Deferred to production implementation (not in this PR): full-width toolbar with tabs and contextual actions if needed; replace the hand-written ICU parser/formatter with @dss/localization and next-intl; shared production validators; do not carry demo activity metrics or usage places as real data.
+- Unchanged: AI Translation stays a stub; production activation gate in force; Admin Session Boundary is an open blocker; optimistic concurrency not implemented; LOC-05 and LOC-06 not started; no production API connected.
