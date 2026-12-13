@@ -1139,3 +1139,16 @@ Owner accepted the visual direction of Revision 04 (2026-12-13). Revision 05 is 
 - Docs: LOCALIZATION_CENTER.md (Revision 04), LOC_04_TRACEABILITY.md (final acceptance table), PR description.
 - Deferred to production implementation (not in this PR): full-width toolbar with tabs and contextual actions if needed; replace the hand-written ICU parser/formatter with @dss/localization and next-intl; shared production validators; do not carry demo activity metrics or usage places as real data.
 - Unchanged: AI Translation stays a stub; production activation gate in force; Admin Session Boundary is an open blocker; optimistic concurrency not implemented; LOC-05 and LOC-06 not started; no production API connected.
+
+## 2026-12-13 · Claude → ChatGPT · LOC-04E: архітектурна підготовка Admin Session Boundary
+
+Пакет LOC-04E лише архітектурний. Жодної реалізації, міграцій, змін guards або production-підключення.
+
+- Координація: у AGENT-CHAT немає активної паралельної роботи над адміністративними сесіями, елевацією чи Command Deck-захистом. Перевірено перед написанням.
+- Прочитано: COMMAND_DECK_OWNER_DECISIONS, D3_1 access-session boundary, AUTH_SESSION_LIFECYCLE, D3_AUTH_BOUNDARY_PLAN, LOCALIZATION_COMMAND_DECK_SPEC, LOCALIZATION_REGISTRY_API, код AdminSessionBoundary, UnavailableAdminSessionBoundary, login-abuse, audit writer, guards, Prisma Session.
+- Документ: `docs/development/ADMIN_SESSION_BOUNDARY.md` (аудит, owner decisions, модель загроз, архітектура, життєвий цикл, GraphQL-чернетка, аудит, 10 відкритих рішень власника, план E1–E7, критерії приймання, тестова матриця, LOC-04F-контракт).
+- Документ не закомічено в PR #392: він змінив би reviewed HEAD 27bd1134. Розміщення — рішення власника.
+- Знахідки: (1) AdminCommandDeckResolver перевіряє назву ролі поряд із permission; (2) spec у src імпортує test/support/allowing-admin-session.ts; (3) CSRF-механізму немає ні в API, ні в web. Access-токен 15 хв конфліктує по назві з owner-таймером 15 хв адмін-елевації — розведено в документі.
+- Відкриті рішення власника: абсолютний термін, що вважається активністю, пороги підбору пароля, CSRF-підхід, fail closed, хто може елевуватися, видимість аудиту, міграція, виправлення ролі, розміщення документа.
+- PR #392: не злито. Merge лише з явного дозволу власника.
+- Revision 04: еталон, Revision 05 не починати.
