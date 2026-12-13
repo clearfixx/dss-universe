@@ -9,14 +9,23 @@
  */
 import { useMemo, useState, type ReactNode } from "react";
 import {
+  BarChart3,
   Bot,
+  Brain,
+  ChevronLeft,
+  ChevronRight,
   CircleCheck,
   Clock,
   KeyRound,
   Languages,
   Lock,
-  Sparkles,
+  Pause,
+  Pencil,
+  Play,
+  RotateCw,
   SlidersHorizontal,
+  Square,
+  Table2,
 } from "lucide-react";
 import {
   Tooltip,
@@ -248,7 +257,8 @@ function LocalizationCenterScreen({ scenario }: { scenario: string }) {
   const scenarioEmpty = mode === "empty";
   const visibleKeys = scenarioEmpty ? [] : keys;
   const filtered = filterKeys(visibleKeys, filter);
-  const paged = pageOf(filtered, page);
+  const [pageSize, setPageSize] = useState<number>(PAGE_SIZE);
+  const paged = pageOf(filtered, page, pageSize);
   const namespaces = Array.from(
     new Set(keys.map((key) => key.namespace)),
   ).sort();
@@ -608,7 +618,7 @@ function LocalizationCenterScreen({ scenario }: { scenario: string }) {
 
   const workspace = (
     <TooltipProvider delayDuration={150}>
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,71fr)_minmax(0,29fr)] xl:items-start">
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,71fr)_minmax(0,29fr)] xl:items-stretch">
         <TranslationsWorkspace
           filter={filter}
           setFilter={(next) => {
@@ -619,12 +629,17 @@ function LocalizationCenterScreen({ scenario }: { scenario: string }) {
           namespaces={namespaces}
           paged={paged}
           onPage={setPage}
+          pageSize={pageSize}
+          onPageSize={(size) => {
+            setPageSize(size);
+            setPage(1);
+          }}
           onSelect={requestKey}
           selectedKey={editKey}
           empty={scenarioEmpty}
           history={history}
         />
-        <aside className="min-w-0 xl:sticky xl:top-4">
+        <aside className="min-w-0 xl:flex xl:flex-col">
           {selectedKeyRecord ? (
             <EditorPanel
               record={selectedKeyRecord}
@@ -1156,21 +1171,28 @@ function Shell({
 }) {
   return (
     <section className="mx-auto w-full space-y-4 p-4 sm:p-6" aria-label={title}>
-      <header className="flex flex-wrap items-end justify-between gap-3 border-b border-border pb-4">
-        <div className="min-w-0 space-y-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-            <Badge variant="secondary">AI Assisted</Badge>
+      <header className="relative isolate min-h-40 overflow-hidden rounded-lg border border-border">
+        <span
+          aria-hidden="true"
+          className="absolute inset-0 -z-10 bg-cover bg-center"
+          style={{ backgroundImage: "url(/design-prototypes/localization-center/hero.svg)" }}
+        />
+        <div className="flex min-h-40 flex-wrap items-end justify-between gap-3 p-4 sm:p-6">
+          <div className="min-w-0 space-y-2 rounded-md bg-background/85 p-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
+              <Badge variant="secondary">AI Assisted</Badge>
+            </div>
+            <p className="text-sm text-muted-foreground">
+              Керуйте мовами інтерфейсу, перекладами та реєстром ключів платформи.
+            </p>
           </div>
-          <p className="text-sm text-muted-foreground">
-            Керуйте мовами інтерфейсу, перекладами та реєстром ключів платформи.
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {version !== undefined ? (
-            <Badge variant="secondary">Версія каталогу {version}</Badge>
-          ) : null}
-          <Badge variant="warning">Симуляція · без змін у системі</Badge>
+          <div className="flex flex-wrap items-center gap-2">
+            {version !== undefined ? (
+              <Badge variant="secondary">Версія каталогу {version}</Badge>
+            ) : null}
+            <Badge variant="warning">Симуляція · без змін у системі</Badge>
+          </div>
         </div>
       </header>
       {children}
@@ -1215,13 +1237,11 @@ function Flag({ code }: { code: string }) {
   const box = "h-4 w-6 shrink-0 overflow-hidden rounded-[2px] ring-1 ring-border";
   if (FLAG_CODES.has(code)) {
     return (
-      // Static SVG flag asset; alt is empty because the language name is always printed next to it.
-      <img
-        src={`/design-prototypes/localization-center/flags/${code}.svg`}
-        alt=""
-        width={24}
-        height={16}
-        className={box}
+      // Static SVG flag asset: the language name is always printed next to it.
+      <span
+        aria-hidden="true"
+        className={box + " bg-cover bg-center"}
+        style={{ backgroundImage: `url(/design-prototypes/localization-center/flags/${code}.svg)` }}
       />
     );
   }
@@ -1326,7 +1346,10 @@ function LanguageProgress({
   return (
     <Card className="flex min-w-0 flex-col xl:h-[22rem]">
       <CardHeader className="space-y-1">
-        <CardTitle>Прогрес перекладів по мовах</CardTitle>
+        <CardTitle className="flex items-center gap-2">
+          <Languages className="size-4 text-muted-foreground" aria-hidden />
+          Прогрес перекладів по мовах
+        </CardTitle>
         <CardDescription>
           Опубліковано — що бачать відвідувачі. Українська — мова джерела.
         </CardDescription>
@@ -1371,104 +1394,180 @@ function LanguageProgress({
   );
 }
 
+const ACTIVITY_LEGEND: { label: string; color: string; note?: string }[] = [
+  { label: "AI переклад", color: "var(--primary)", note: "скоро" },
+  { label: "Ручний переклад", color: "var(--brand-cyan)" },
+  { label: "На перевірці", color: "var(--warning)" },
+];
+
+const AXIS_MAX = 400;
+const AXIS_TICKS = [0, 100, 200, 300, 400];
+
 function ActivityChart() {
   const [days, setDays] = useState<number>(14);
   const series = useMemo(() => activityDemo(days), [days]);
-  const peak = Math.max(1, ...series.map((day) => day.manual + day.review));
+  const manualTotal = series.reduce((sum, day) => sum + day.manual, 0);
+  const reviewTotal = series.reduce((sum, day) => sum + day.review, 0);
+  const tickTop = (tick: number) => `${100 - (tick / AXIS_MAX) * 100}%`;
   return (
     <Card className="flex min-w-0 flex-col xl:h-[22rem]">
-      <CardHeader className="space-y-3">
-        <div className="space-y-1">
-          <CardTitle>Активність перекладів</CardTitle>
+      <CardHeader className="flex-row items-center justify-between gap-3 space-y-0">
+        <div className="min-w-0 space-y-1">
+          <CardTitle className="flex items-center gap-2">
+            <BarChart3 className="size-4 text-muted-foreground" aria-hidden />
+            Активність перекладів
+          </CardTitle>
           <CardDescription>Демо-дані прототипу, не реальна активність.</CardDescription>
         </div>
-        <FilterSelect
-          label="Період"
-          value={String(days)}
-          onChange={(value) => setDays(Number(value))}
-          items={ACTIVITY_PERIODS.map((count) => ({
-            value: String(count),
-            label: `Останні ${count} днів`,
-          }))}
-        />
+        <Select value={String(days)} onValueChange={(value) => setDays(Number(value))}>
+          <SelectTrigger className="h-8 w-40 shrink-0" aria-label="Період активності">
+            <SelectValue>{`Останні ${days} днів`}</SelectValue>
+          </SelectTrigger>
+          <SelectContent>
+            {ACTIVITY_PERIODS.map((count) => (
+              <SelectItem key={count} value={String(count)}>
+                {`Останні ${count} днів`}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       </CardHeader>
       <CardContent className="flex min-h-0 flex-1 flex-col gap-3">
         <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-          <li className="flex items-center gap-1.5">
-            <span className="size-2 rounded-full" style={{ background: "var(--primary)" }} />
-            Ручні переклади
-          </li>
-          <li className="flex items-center gap-1.5">
-            <span className="size-2 rounded-full border border-dashed border-muted-foreground" />
-            AI-переклади (скоро)
-          </li>
-          <li className="flex items-center gap-1.5">
-            <span className="size-2 rounded-full" style={{ background: "var(--warning)" }} />
-            На перевірці
-          </li>
+          {ACTIVITY_LEGEND.map((item) => (
+            <li key={item.label} className="flex items-center gap-1.5">
+              <span className="size-2 rounded-full" style={{ background: item.color }} aria-hidden />
+              {item.note ? `${item.label} (${item.note})` : item.label}
+            </li>
+          ))}
         </ul>
-        <div className="grid grid-cols-[2.25rem_minmax(0,1fr)] gap-2">
-          <div className="flex h-40 flex-col justify-between text-right text-[10px] text-muted-foreground tabular-nums">
-            <span>{peak}</span>
-            <span>{Math.round(peak / 2)}</span>
-            <span>0</span>
-          </div>
-          <div className="flex h-40 min-w-0 items-end gap-[3px] border-b border-l border-border pl-1">
-            {series.map((day) => (
-              <div
-                key={day.label}
-                className="flex h-full min-w-0 flex-1 items-end justify-center gap-[2px]"
-                title={`День ${day.label}: ручні ${day.manual}, на перевірці ${day.review}`}
+        <div className="grid grid-cols-[2.5rem_minmax(0,1fr)] gap-2">
+          <div className="relative h-44 text-right text-[10px] tabular-nums text-muted-foreground">
+            {AXIS_TICKS.map((tick) => (
+              <span
+                key={tick}
+                className="absolute right-0 -translate-y-1/2"
+                style={{ top: tickTop(tick) }}
               >
-                <span
-                  className="w-1/2 max-w-2 rounded-t-[2px]"
-                  style={{ height: `${(day.manual / peak) * 100}%`, background: "var(--primary)" }}
-                />
-                <span
-                  className="w-1/2 max-w-2 rounded-t-[2px]"
-                  style={{ height: `${(day.review / peak) * 100}%`, background: "var(--warning)" }}
-                />
-              </div>
+                {tick}
+              </span>
             ))}
           </div>
+          <div className="relative h-44 min-w-0">
+            {AXIS_TICKS.map((tick) => (
+              <div
+                key={tick}
+                className="absolute inset-x-0 border-t border-border"
+                style={{ top: tickTop(tick) }}
+                aria-hidden
+              />
+            ))}
+            <div className="absolute inset-0 flex items-end gap-1">
+              {series.map((day) => (
+                <div
+                  key={day.label}
+                  className="flex h-full min-w-0 flex-1 items-end justify-center gap-px"
+                  title={`День ${day.label}: ручні ${day.manual}, на перевірці ${day.review}`}
+                >
+                  <span className="w-1.5" aria-hidden />
+                  <span
+                    className="w-1.5 rounded-t-sm"
+                    style={{ height: `${(day.manual / AXIS_MAX) * 100}%`, background: "var(--brand-cyan)" }}
+                  />
+                  <span
+                    className="w-1.5 rounded-t-sm"
+                    style={{ height: `${(day.review / AXIS_MAX) * 100}%`, background: "var(--warning)" }}
+                  />
+                </div>
+              ))}
+            </div>
+          </div>
         </div>
+        <dl className="mt-auto grid grid-cols-3 gap-2 border-t border-border pt-3 text-center">
+          <div>
+            <dt className="text-[11px] text-muted-foreground">Ручні переклади</dt>
+            <dd className="text-base font-semibold tabular-nums">{manualTotal}</dd>
+          </div>
+          <div>
+            <dt className="text-[11px] text-muted-foreground">AI перекладено</dt>
+            <dd className="text-base font-semibold text-muted-foreground">—</dd>
+          </div>
+          <div>
+            <dt className="text-[11px] text-muted-foreground">Потребують огляду</dt>
+            <dd className="text-base font-semibold tabular-nums">{reviewTotal}</dd>
+          </div>
+        </dl>
       </CardContent>
     </Card>
   );
 }
 
+/** Disabled action with a "Скоро" tooltip. Wrapped so the tooltip still opens on a disabled button. */
+function SoonButton({
+  icon,
+  children,
+  primary = false,
+}: {
+  icon: ReactNode;
+  children: ReactNode;
+  primary?: boolean;
+}) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <span className="flex w-full">
+          <Button
+            className="w-full"
+            variant={primary ? "default" : "outline"}
+            size="sm"
+            disabled
+          >
+            {icon}
+            {children}
+          </Button>
+        </span>
+      </TooltipTrigger>
+      <TooltipContent>Скоро</TooltipContent>
+    </Tooltip>
+  );
+}
+
 function AiTranslationCard() {
+  const metrics = ["У черзі", "Виконано", "На паузі", "Помилки"];
   return (
     <Card className="flex min-w-0 flex-col xl:h-[22rem]">
       <CardHeader className="flex-row items-start justify-between gap-3 space-y-0">
         <div className="flex min-w-0 items-start gap-3">
           <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-primary/15 text-primary">
-            <Sparkles className="size-5" aria-hidden />
+            <Brain className="size-5" aria-hidden />
           </span>
           <div className="min-w-0 space-y-1">
             <CardTitle>AI Translation</CardTitle>
-            <CardDescription>Автоматичний переклад нових і змінених ключів.</CardDescription>
+            <CardDescription>Автоматичний переклад нових та змінених ключів.</CardDescription>
           </div>
         </div>
         <Badge variant="info">DSS Intelligence</Badge>
       </CardHeader>
-      <CardContent className="flex min-h-0 flex-1 flex-col justify-between gap-4">
-        <div className="space-y-2 text-sm">
-          <p className="flex items-center gap-2">
-            Стан: <Badge variant="secondary">У розробці</Badge>
-          </p>
-          <p className="text-muted-foreground">
-            Функція не підключена до сервера. Переклад не запускається, черга не формується.
-          </p>
+      <CardContent className="flex min-h-0 flex-1 flex-col gap-4">
+        <dl className="grid grid-cols-4 gap-2">
+          {metrics.map((label) => (
+            <div key={label} className="rounded-md bg-muted/50 p-2 text-center">
+              <dt className="text-[11px] text-muted-foreground">{label}</dt>
+              <dd className="mt-1 text-lg font-semibold text-muted-foreground">—</dd>
+            </div>
+          ))}
+        </dl>
+        <SoonButton primary icon={<Play className="size-4" aria-hidden />}>
+          Запустити переклад
+        </SoonButton>
+        <div className="grid grid-cols-3 gap-2">
+          <SoonButton icon={<Pause className="size-4" aria-hidden />}>Пауза</SoonButton>
+          <SoonButton icon={<Square className="size-4" aria-hidden />}>Стоп</SoonButton>
+          <SoonButton icon={<RotateCw className="size-4" aria-hidden />}>Продовжити</SoonButton>
         </div>
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <span className="inline-flex w-fit">
-              <Button disabled>Почати</Button>
-            </span>
-          </TooltipTrigger>
-          <TooltipContent>Скоро</TooltipContent>
-        </Tooltip>
+        <p className="mt-auto text-xs text-muted-foreground">
+          Функція не підключена до сервера: переклад не запускається, черга не формується.
+        </p>
       </CardContent>
     </Card>
   );
@@ -1477,16 +1576,16 @@ function AiTranslationCard() {
 function AiQueueCard() {
   return (
     <Card className="min-w-0">
-      <CardContent className="flex items-start gap-3 p-4">
-        <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
-          <Bot className="size-5" aria-hidden />
+      <CardContent className="flex items-start gap-2 p-2.5">
+        <span className="flex size-6 shrink-0 items-center justify-center rounded bg-muted text-muted-foreground [&_svg]:size-3.5">
+          <Bot aria-hidden />
         </span>
-        <div className="min-w-0 flex-1 space-y-1.5">
-          <p className="text-sm text-muted-foreground">У черзі (AI)</p>
-          <p className="text-2xl font-semibold leading-none tabular-nums text-muted-foreground">—</p>
+        <div className="min-w-0 flex-1 space-y-0.5">
+          <p className="text-[11px] text-muted-foreground">У черзі (AI)</p>
+          <p className="text-lg font-semibold leading-none tabular-nums text-muted-foreground">—</p>
           <Tooltip>
             <TooltipTrigger asChild>
-              <p className="w-fit text-xs text-muted-foreground">AI-переклад: скоро</p>
+              <p className="w-fit text-[11px] text-muted-foreground">AI-переклад: скоро</p>
             </TooltipTrigger>
             <TooltipContent>Скоро</TooltipContent>
           </Tooltip>
@@ -1519,15 +1618,17 @@ function StatCard({
   }[tone];
   return (
     <Card className="min-w-0">
-      <CardContent className="flex items-start gap-3 p-4">
-        <span className={`flex size-9 shrink-0 items-center justify-center rounded-md ${toneClass}`}>
+      <CardContent className="flex items-start gap-2 p-2.5">
+        <span
+          className={`flex size-6 shrink-0 items-center justify-center rounded [&_svg]:size-3.5 ${toneClass}`}
+        >
           {icon}
         </span>
-        <div className="min-w-0 flex-1 space-y-1.5">
-          <p className="text-sm text-muted-foreground">{label}</p>
-          <p className="text-2xl font-semibold leading-none tabular-nums">{value}</p>
+        <div className="min-w-0 flex-1 space-y-0.5">
+          <p className="text-[11px] text-muted-foreground">{label}</p>
+          <p className="text-lg font-semibold leading-none tabular-nums">{value}</p>
           {bar !== undefined ? <Bar percent={bar} className="w-full" /> : null}
-          <p className="truncate text-xs text-muted-foreground tabular-nums">{hint}</p>
+          <p className="truncate text-[10px] text-muted-foreground tabular-nums">{hint}</p>
         </div>
       </CardContent>
     </Card>
@@ -1590,13 +1691,25 @@ function lastChangeByKey(history: readonly HistoryEntry[]): Map<string, string> 
   return map;
 }
 
+const PAGE_SIZES = [8, 10, 25] as const;
+
+/** Compact page list with ellipses, as in the mockup: 1 2 3 4 5 … last. */
+function pageWindow(page: number, pages: number): (number | "gap")[] {
+  if (pages <= 7) return Array.from({ length: pages }, (_, index) => index + 1);
+  if (page <= 4) return [1, 2, 3, 4, 5, "gap", pages];
+  if (page >= pages - 3) return [1, "gap", pages - 4, pages - 3, pages - 2, pages - 1, pages];
+  return [1, "gap", page - 1, page, page + 1, "gap", pages];
+}
+
 function TranslationsWorkspace(props: {
   filter: TranslationFilter;
   setFilter: (next: TranslationFilter) => void;
   languages: LanguageRecord[];
   namespaces: string[];
   paged: { items: KeyRecord[]; page: number; pages: number };
+  pageSize: number;
   onPage: (page: number) => void;
+  onPageSize: (size: number) => void;
   onSelect: (key: string) => void;
   selectedKey: string | null;
   empty: boolean;
@@ -1608,7 +1721,9 @@ function TranslationsWorkspace(props: {
     languages,
     namespaces,
     paged,
+    pageSize,
     onPage,
+    onPageSize,
     onSelect,
     selectedKey,
     empty,
@@ -1624,10 +1739,13 @@ function TranslationsWorkspace(props: {
   const lastChange = useMemo(() => lastChangeByKey(history), [history]);
   const columns = 4 + translated.length;
   return (
-    <Card className="min-w-0">
+    <Card className="flex min-w-0 flex-col">
       <CardHeader className="space-y-3">
         <div className="space-y-1">
-          <CardTitle>Переклади</CardTitle>
+          <CardTitle className="flex items-center gap-2">
+            <Table2 className="size-4 text-muted-foreground" aria-hidden />
+            Переклади
+          </CardTitle>
           <CardDescription>
             Оберіть рядок, щоб відкрити редактор праворуч без переходу на іншу сторінку.
           </CardDescription>
@@ -1693,7 +1811,7 @@ function TranslationsWorkspace(props: {
           </Tooltip>
         </div>
       </CardHeader>
-      <CardContent className="space-y-3">
+      <CardContent className="flex min-h-0 flex-1 flex-col gap-3">
         {empty ? (
           <EmptyState>
             <EmptyStateTitle>Ключів ще немає</EmptyStateTitle>
@@ -1702,7 +1820,7 @@ function TranslationsWorkspace(props: {
             </EmptyStateDescription>
           </EmptyState>
         ) : (
-          <div className="relative overflow-x-auto rounded-md border border-border">
+          <div className="relative flex-1 overflow-x-auto rounded-md border border-border">
             <Table>
               <TableHeader>
                 <TableRow>
@@ -1767,24 +1885,59 @@ function TranslationsWorkspace(props: {
             </Table>
           </div>
         )}
-        <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-          <p className="text-muted-foreground" aria-live="polite">
-            {empty || paged.items.length === 0
-              ? "Немає записів"
-              : `${(paged.page - 1) * PAGE_SIZE + 1}–${(paged.page - 1) * PAGE_SIZE + paged.items.length}`}{" "}
-            · сторінка {paged.page} з {paged.pages} · по {PAGE_SIZE} на сторінці
-          </p>
-          <nav aria-label="Пагінація" className="flex items-center gap-2">
-            <Button variant="outline" size="sm" disabled={paged.page <= 1} onClick={() => onPage(paged.page - 1)}>
-              Назад
-            </Button>
+        <div className="mt-auto flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2 text-sm text-muted-foreground">
+            <span>Показувати</span>
+            <Select value={String(pageSize)} onValueChange={(value) => onPageSize(Number(value))}>
+              <SelectTrigger className="h-8 w-20" aria-label="Рядків на сторінці">
+                <SelectValue>{String(pageSize)}</SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                {PAGE_SIZES.map((size) => (
+                  <SelectItem key={size} value={String(size)}>
+                    {size}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <span>на сторінці</span>
+          </div>
+          <nav aria-label="Пагінація" className="flex items-center gap-1">
             <Button
               variant="outline"
-              size="sm"
+              size="icon"
+              aria-label="Попередня сторінка"
+              disabled={paged.page <= 1}
+              onClick={() => onPage(paged.page - 1)}
+            >
+              <ChevronLeft className="size-4" aria-hidden />
+            </Button>
+            {pageWindow(paged.page, paged.pages).map((item, index) =>
+              item === "gap" ? (
+                <span key={`gap-${index}`} className="px-1 text-sm text-muted-foreground" aria-hidden>
+                  …
+                </span>
+              ) : (
+                <Button
+                  key={item}
+                  variant={item === paged.page ? "default" : "outline"}
+                  size="icon"
+                  aria-label={`Сторінка ${item}`}
+                  aria-current={item === paged.page ? "page" : undefined}
+                  onClick={() => onPage(item)}
+                >
+                  {item}
+                </Button>
+              ),
+            )}
+            <Button
+              variant="outline"
+              size="icon"
+              aria-label="Наступна сторінка"
               disabled={paged.page >= paged.pages}
               onClick={() => onPage(paged.page + 1)}
             >
-              Далі
+              <ChevronRight className="size-4" aria-hidden />
             </Button>
           </nav>
         </div>
@@ -1850,11 +2003,15 @@ function EditorPanel(props: {
     }));
 
   return (
-    <Card className="min-w-0">
+    <Card className="flex h-full min-w-0 flex-col">
       <CardHeader className="space-y-3">
         <div className="flex min-w-0 items-start justify-between gap-2">
           <div className="min-w-0 space-y-1">
-            <CardTitle className="truncate font-mono text-base">{record.key}</CardTitle>
+            <CardTitle className="flex items-center gap-2">
+              <Pencil className="size-4 text-muted-foreground" aria-hidden />
+              Редагування перекладу
+            </CardTitle>
+            <p className="truncate font-mono text-sm">{record.key}</p>
             <CardDescription>
               {record.origin === "SYSTEM" ? "Системний" : "Кастомний"} · джерело версія{" "}
               {record.sourceVersion}
