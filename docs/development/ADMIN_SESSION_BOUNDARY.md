@@ -1,6 +1,6 @@
 # Admin Session Boundary — архітектурний контракт (LOC-04E)
 
-> Статус: **Admin Session Policy v1.0 (AS-01…AS-12)** — погоджено власником. PR #392 злито (`3e21ddaf`). Реалізація LOC-04E у роботі.
+> Статус: **Admin Session Policy v1.0 (AS-01…AS-12)** — погоджено власником. PR #392 злито (`3e21ddaf`). LOC-04E: серверна реалізація виконана (§15). Command Deck UI, browser E2E, прив’язка до production і CSRF для REST та Server Actions відкриті (§15.4).
 > починає реалізацію, не змінює Prisma-схему, не змінює guards і не підключає
 > production API. Production-адміністрування localization лишається default deny.
 >
@@ -270,3 +270,64 @@ Fail closed означає відмову в доступі, а не перет�
 - Optimistic concurrency не реалізовано.
 - LOC-05 і LOC-06 не починати.
 - Production API не підключати.
+
+## 15. Реалізація LOC-04E (факт)
+
+### 15.1 Що реалізовано
+
+| Вимога | Реалізація | Файли |
+| --- | --- | --- |
+| Модель `AdminElevation`, одна активна елевація на `Session.id` | Таблиця з `activeSessionId` і унікальним індексом; рядок активний, коли `activeSessionId` не NULL | `prisma/schema.prisma`, міграція `20261213100000_admin_elevation` |
+| Атомарні переходи | Кожен перехід бере `SELECT … FOR UPDATE` по рядку `sessions`; elevate, lock, revoke і activity серіалізуються по сесії | `core/admin-elevation/admin-elevation.service.ts` |
+| Activity не продовжує елевацію при polling, status і відхилених запитах | `status` і `assertElevated` не пишуть `lastActivityAt`; `recordActivity` викликає інтерцептор лише після успіху операції | `admin-elevation-activity.interceptor.ts` |
+| Idle 15 хв (AS-01), налаштовується через `ADMIN_ELEVATION_IDLE_TIMEOUT_MINUTES` (5–60) | Некоректне значення повертає стандарт і не розширює вікно | `admin-elevation.policy.ts` |
+| Absolute 8 год (AS-02) | Activity обмежена абсолютним строком | `admin-elevation.policy.ts` |
+| Ліміт 5 спроб за 15 хв на користувача, між сесіями (AS-04) | Redis Lua: спроба резервується до перевірки пароля, тому паралельні запити не обходять ліміт | `admin-elevation-attempt-limiter.ts` |
+| Повторне використання перевірки пароля | `AuthService.verifyCurrentPassword` (той самий шлях, що `changeEmail`), контракт `CURRENT_PASSWORD_VERIFIER` | `core/auth/contracts`, `modules/auth` |
+| Guard після JwtAuthGuard, перед PermissionsGuard | `AdminElevationGuard` перевіряє сесію, `authVersion`, статус користувача і строки; застарілу елевацію завершує атомарно | `admin-elevation.guard.ts` |
+| Розмежування помилок | `UNAUTHENTICATED`, `ADMIN_ELEVATION_REQUIRED`, `FORBIDDEN`, `INVALID_PASSWORD`, `RATE_LIMITED`, `SERVICE_UNAVAILABLE`; інфраструктурна помилка не відкликає основну сесію | `admin-elevation.errors.ts` |
+| CSRF для cookie-автентифікованих мутацій | `SameOriginGuard`: state-changing запит із cookie потребує `Origin` з `WEB_ORIGINS`; Host і forwarded-заголовки не довіряються | `same-origin.guard.ts` |
+| Аудит без секретів | `ADMIN_ELEVATION_GRANTED`, `DENIED`, `LOCKED`, `ENDED` через `AuditWriterService` у тій самій транзакції; пишуться лише id, причини і час | `admin-elevation.service.ts` |
+| GraphQL-контракт | `adminElevationStatus`, `elevateAdminSession(input: {currentPassword})`, `lockAdminSession` | `admin-elevation.resolver.ts`, `src/schema.gql` |
+| AS-11: Command Deck | Перевірка назви ролі збережена (див. §15.3) | `core/authorization/admin-command-deck.resolver.ts` |
+| AS-09 | Без автоматичного видалення, TTL, cleanup, ручного видалення і редагування; доступ Owner | Рішення власника, §9 |
+| Тестовий override поза `src` | Spec-локальний двійник у `localization/infrastructure/admin-session-boundary.spec.ts`; імпорт `test/support` прибрано | spec |
+
+### 15.2 Міграція
+
+- `20261213100000_admin_elevation`: enum `AdminElevationEndReason`, таблиця `AdminElevation`, унікальний індекс на `activeSessionId` (NULL-значення не конфліктують), індекси `(userId, elevatedAt)` і `(sessionId)`, FK на `users` і `sessions` з каскадом.
+- Перевірка дрейфу: `prisma migrate diff --from-config-datasource --to-schema … --exit-code` дає `No difference detected`.
+- Тестова БД: ізольована `dss_asb_test` з окремою роллю. Пароль лише в ігнорованому `apps/api/.env`.
+
+### 15.3 Рішення і знахідки під час реалізації
+
+- **AS-11 (знахідка 1).** Перевірка назви ролі `admin`/`owner` поряд із permission не є зайвою. Користувач, якому пряме право `admin.command-deck.access` видано без ролі, має отримати відмову (`appearance-transport` e2e). Прибирання розширило б повноваження, тому перевірку збережено. Це відхилення від формулювання «прибрати зайві перевірки ролей», рішення фіксую тут.
+- **Command Deck probe і елевація.** `adminCommandDeckAccess` лишається permission-only без вимоги елевації. Існуючий e2e очікує `true` для адміна без елевації. Вимога пароля перед входом у Command Deck на сервері потребує рішення власника: або погоджено оновити цей тест, або ввімкнути елевацію для probe разом з Command Deck UI (E6). Без змін тесту не можна.
+- **Власник отримує всі permissions** (seed), тож прибирання перевірки ролі не змінило б його доступ. Саме перевірка ролі обмежує доступ понад permission.
+- **Лічильник спроб** винесено в core (Redis); залежності `core → modules` немає.
+- **Знахідка 2** (test-support у `src`) закрита.
+
+### 15.4 Відкрито (не реалізовано в цьому пакеті)
+
+- **E6 Command Deck UI** (стани locked, elevating, elevated, re-auth) і **browser E2E**: не реалізовано. Веб-клієнт не має екрана підтвердження пароля.
+- **AdminSessionBoundaryImpl для Localization Registry**: не створено. `LocalizationActor` не містить `sessionId`, а його зміна торкається Localization API, яке без окремого погодження не змінюємо. `UnavailableAdminSessionBoundary` лишається прив'язаним до production.
+- **Привʼязка до production** не виконана: рішення після E7 і незалежного security review.
+- **CSRF для REST і Server Actions**: REST-адмін-ендпоінтів і Server Actions для адмін-операцій немає. SameOriginGuard покриває GraphQL-мутації. Synchronizer-token не впроваджено: адмін-мутації автентифікуються Bearer-токеном, тож cross-site підробка без cookie неможлива, а cookie-запити перевіряються за Origin.
+- **Читання аудиту Owner**: окремого API чи екрана немає.
+- **Загальна політика retention аудиту**: окремий майбутній пакет (AS-09).
+- **LOC-04F/G, LOC-05, LOC-06, Revision 05**: не починалися.
+
+### 15.5 Перевірки
+
+| Набір | Результат |
+| --- | --- |
+| Юніт: політика, guards, interceptor, same-origin, limiter, localization spec | 27 з 27 пройшли |
+| Інтеграція на реальній БД і Redis (`admin-elevation.e2e-spec.ts`) | 16 з 16 пройшли |
+| Регресія e2e: `appearance-transport` (Command Deck probe), `localization-registry` | 37 з 37 пройшли разом з інтеграцією |
+| Регресія юніт: auth, authorization, auth-module, localization, admin-elevation | 222 пройшли, 54 пропущено (були пропущені й раніше) |
+| Lint (змінені та нові файли) | Без помилок |
+| Typecheck і `nest build` | Пройшли |
+| Drift-перевірка схеми | Без різниць |
+| GraphQL-схема | `src/schema.gql` згенеровано сервером, містить нові типи |
+
+Повний Full CI, Required Merge Gate і browser E2E перевіряються після відкриття PR.

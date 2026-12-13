@@ -38,3 +38,13 @@ successful password reset intentionally revokes their previous sessions.
 Logout asks the API to revoke the current device session, clears all local
 session cookies even when the API is unavailable, and returns the user to the
 login page.
+
+## Administrative elevation (LOC-04E)
+
+Адміністративна елевація прив’язана до `Session.id` основної сесії і не замінює її.
+
+- Підтвердження пароля для елевації використовує той самий шлях перевірки, що `changeEmail` (`AuthService.verifyCurrentPassword`).
+- Елевація зберігається в таблиці `AdminElevation`. Вона завершується при логауті (відкликання сесії), бані або зміні `authVersion`, при ручному блокуванні, при простої 15 хв або абсолютному строку 8 год.
+- Ручне блокування знімає елевацію без виходу з сайту.
+- Запити `adminElevationStatus` і фонові запити не продовжують елевацію.
+- Деталі: `docs/development/ADMIN_SESSION_BOUNDARY.md` §15.

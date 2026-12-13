@@ -1,0 +1,60 @@
+/**
+ * 📄 File: apps/api/src/composition/admin-elevation/admin-elevation-composition.module.ts
+ *
+ * Purpose: Root assembly for administrative elevation (LOC-04E). Connects the
+ * core elevation services to the auth-owned password verifier and to the
+ * Command Deck entry point. Core elevation code never imports feature modules.
+ */
+
+import { Module } from '@nestjs/common';
+
+import { AuditModule } from '@api/core/audit';
+import { PrismaModule } from '@api/core/database';
+import { RedisModule } from '@api/core/cache';
+import { AuthorizationModule } from '@api/core/authorization';
+import { AdminCommandDeckResolver } from '@api/core/authorization/admin-command-deck.resolver';
+import { AuthModule } from '@api/modules/auth';
+import {
+  ADMIN_ELEVATION_CLOCK,
+  ADMIN_ELEVATION_IDLE_TIMEOUT_MS,
+  SYSTEM_ADMIN_ELEVATION_CLOCK,
+} from '@api/core/admin-elevation/admin-elevation.clock';
+import { AdminActivityInterceptor } from '@api/core/admin-elevation/admin-elevation-activity.interceptor';
+import { AdminElevationAttemptLimiter } from '@api/core/admin-elevation/admin-elevation-attempt-limiter';
+import { AdminElevationGuard } from '@api/core/admin-elevation/admin-elevation.guard';
+import { AdminElevationResolver } from '@api/core/admin-elevation/admin-elevation.resolver';
+import { AdminElevationService } from '@api/core/admin-elevation/admin-elevation.service';
+import { resolveIdleTimeoutMs } from '@api/core/admin-elevation/admin-elevation.policy';
+import { SameOriginGuard } from '@api/core/admin-elevation/same-origin.guard';
+
+@Module({
+  imports: [
+    AuthModule,
+    AuditModule,
+    PrismaModule,
+    RedisModule,
+    AuthorizationModule,
+  ],
+  providers: [
+    AdminElevationService,
+    AdminElevationAttemptLimiter,
+    AdminElevationGuard,
+    AdminActivityInterceptor,
+    SameOriginGuard,
+    AdminElevationResolver,
+    AdminCommandDeckResolver,
+    { provide: ADMIN_ELEVATION_CLOCK, useValue: SYSTEM_ADMIN_ELEVATION_CLOCK },
+    {
+      provide: ADMIN_ELEVATION_IDLE_TIMEOUT_MS,
+      useFactory: () =>
+        resolveIdleTimeoutMs(process.env.ADMIN_ELEVATION_IDLE_TIMEOUT_MINUTES),
+    },
+  ],
+  exports: [
+    AdminElevationService,
+    AdminElevationGuard,
+    AdminActivityInterceptor,
+    SameOriginGuard,
+  ],
+})
+export class AdminElevationCompositionModule {}

@@ -44,6 +44,7 @@ import {
   ACCESS_SESSION_VALIDATOR,
   AuthCoreModule,
   JwtStrategy,
+  CURRENT_PASSWORD_VERIFIER,
 } from '@api/core/auth';
 import { AuthorizationModule } from '@api/core/authorization';
 
@@ -149,6 +150,7 @@ import { PrismaAccountCredentialsRepository } from './infrastructure/repositorie
     EmailVerificationResolver,
     LoginAbuseProtectionService,
     { provide: LOGIN_ABUSE_COUNTER, useClass: RedisLoginAbuseCounter },
+    { provide: CURRENT_PASSWORD_VERIFIER, useExisting: AuthService },
     { provide: LOGIN_ABUSE_REPOSITORY, useClass: PrismaLoginAbuseRepository },
     SecurityAlertService,
     { provide: SECURITY_ALERT_DELIVERY, useClass: BullmqSecurityAlertDelivery },
@@ -179,6 +181,7 @@ import { PrismaAccountCredentialsRepository } from './infrastructure/repositorie
     AUTH_ACCOUNT_EVIDENCE,
     AUTH_BAN_TICKETS,
     ADMIN_CREDENTIAL_CHANGES,
+    CURRENT_PASSWORD_VERIFIER,
   ],
 })
 export class AuthModule {}

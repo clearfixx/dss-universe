@@ -1,0 +1,406 @@
+/**
+ * LOC-04E integration tests for the administrative elevation lifecycle.
+ *
+ * Runs against a real PostgreSQL database (DATABASE_URL) and a real Redis
+ * (ADMIN_ELEVATION_TEST_REDIS_PORT, default 6390). Time is controlled through
+ * an injected clock, so idle and absolute boundaries are exact.
+ */
+import { randomUUID } from 'crypto';
+
+import IORedis from 'ioredis';
+import { PrismaPg } from '@prisma/adapter-pg';
+
+import { AuditRedactionService } from '@api/core/audit/services/audit-redaction.service';
+import { AuditWriterService } from '@api/core/audit/services/audit-writer.service';
+import { PrismaService } from '@api/core/database';
+import { AdminElevationAttemptLimiter } from '@api/core/admin-elevation/admin-elevation-attempt-limiter';
+import { AdminElevationService } from '@api/core/admin-elevation/admin-elevation.service';
+import { AdminElevationError } from '@api/core/admin-elevation/admin-elevation.errors';
+import { computeInitialDeadlines } from '@api/core/admin-elevation/admin-elevation.policy';
+
+const IDLE_MS = 15 * 60 * 1000;
+const MINUTE = 60 * 1000;
+const CORRECT = 'correct-test-password';
+
+type Clock = { current: Date; now(): Date };
+
+function makeClock(start: Date): Clock {
+  const clock: Clock = {
+    current: start,
+    now: () => new Date(clock.current.getTime()),
+  };
+  return clock;
+}
+
+describe('AdminElevation lifecycle (integration, real DB and Redis)', () => {
+  const databaseUrl = process.env.DATABASE_URL;
+  if (!databaseUrl) {
+    throw new Error('DATABASE_URL must point to the isolated test database.');
+  }
+
+  let prisma: PrismaService;
+  let redis: IORedis;
+  let audit: AuditWriterService;
+  let clock: Clock;
+  let passwordOk: boolean;
+  let verifierCalls: number;
+  const T0 = new Date('2026-12-13T09:00:00.000Z');
+  const createdUserIds: string[] = [];
+
+  const verifier = {
+    verifyCurrentPassword: (_userId: string, password: string) => {
+      verifierCalls += 1;
+      return Promise.resolve(password === CORRECT && passwordOk);
+    },
+  };
+
+  function buildService(
+    overrides: { limiter?: AdminElevationAttemptLimiter } = {},
+  ): AdminElevationService {
+    const limiter =
+      overrides.limiter ?? new AdminElevationAttemptLimiter(redis);
+    return new AdminElevationService(
+      prisma,
+      audit,
+      limiter,
+      verifier,
+      clock,
+      IDLE_MS,
+    );
+  }
+
+  async function createUserSession(): Promise<{
+    userId: string;
+    sessionId: string;
+  }> {
+    const id = randomUUID();
+    const user = await prisma.user.create({
+      data: {
+        email: `elev-${id}@example.test`,
+        username: `elev-${id.slice(0, 18)}`,
+        passwordHash: 'not-used-by-stubbed-verifier',
+      },
+      select: { id: true },
+    });
+    createdUserIds.push(user.id);
+    const session = await prisma.session.create({
+      data: {
+        userId: user.id,
+        tokenHash: `hash-${id}`,
+        expiresAt: new Date(clock.current.getTime() + 30 * 24 * 3600 * 1000),
+      },
+      select: { id: true },
+    });
+    return { userId: user.id, sessionId: session.id };
+  }
+
+  async function activeCount(sessionId: string): Promise<number> {
+    return prisma.adminElevation.count({
+      where: { activeSessionId: sessionId },
+    });
+  }
+
+  beforeAll(() => {
+    prisma = new PrismaService({
+      adapter: new PrismaPg({ connectionString: databaseUrl }),
+      log: ['error'],
+    } as never);
+    redis = new IORedis({
+      host: '127.0.0.1',
+      port: Number(process.env.ADMIN_ELEVATION_TEST_REDIS_PORT ?? 6390),
+      lazyConnect: false,
+      maxRetriesPerRequest: 1,
+    });
+    audit = new AuditWriterService(new AuditRedactionService());
+    clock = makeClock(T0);
+  });
+
+  beforeEach(() => {
+    clock.current = T0;
+    passwordOk = true;
+    verifierCalls = 0;
+  });
+
+  afterAll(async () => {
+    if (createdUserIds.length > 0) {
+      await prisma.user.deleteMany({ where: { id: { in: createdUserIds } } });
+    }
+    await redis.quit();
+    await prisma.$disconnect();
+  });
+
+  it('grants an elevation with the correct password and audits it without secrets', async () => {
+    const { userId, sessionId } = await createUserSession();
+    const service = buildService();
+
+    const snapshot = await service.elevate({ userId, sessionId }, CORRECT, {
+      userAgent: 'jest',
+    });
+
+    expect(snapshot.elevated).toBe(true);
+    expect(snapshot.idleExpiresAt?.getTime()).toBe(T0.getTime() + IDLE_MS);
+    await expect(activeCount(sessionId)).resolves.toBe(1);
+
+    const record = await prisma.auditRecord.findFirst({
+      where: { action: 'ADMIN_ELEVATION_GRANTED', actorId: userId },
+    });
+    expect(record).not.toBeNull();
+    expect(JSON.stringify(record)).not.toContain(CORRECT);
+  });
+
+  it('rejects a wrong password with INVALID_PASSWORD and audits the denial', async () => {
+    const { userId, sessionId } = await createUserSession();
+    const service = buildService();
+
+    await expect(
+      service.elevate({ userId, sessionId }, 'wrong-password'),
+    ).rejects.toMatchObject({ code: 'INVALID_PASSWORD' });
+
+    const status = await service.status({ userId, sessionId });
+    expect(status.elevated).toBe(false);
+    const denied = await prisma.auditRecord.findFirst({
+      where: { action: 'ADMIN_ELEVATION_DENIED', actorId: userId },
+    });
+    expect(denied?.reason).toBe('INVALID_PASSWORD');
+  });
+
+  it('limits attempts per user across several main sessions (AS-04)', async () => {
+    const first = await createUserSession();
+    const service = buildService();
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      await expect(
+        service.elevate(
+          { userId: first.userId, sessionId: first.sessionId },
+          'bad',
+        ),
+      ).rejects.toMatchObject({ code: 'INVALID_PASSWORD' });
+    }
+
+    // A new tab or a second main session of the same user shares the counter.
+    const secondSession = await prisma.session.create({
+      data: {
+        userId: first.userId,
+        tokenHash: `hash-${randomUUID()}`,
+        expiresAt: new Date(T0.getTime() + 24 * 3600 * 1000),
+      },
+      select: { id: true },
+    });
+    await expect(
+      service.elevate(
+        { userId: first.userId, sessionId: secondSession.id },
+        CORRECT,
+      ),
+    ).rejects.toMatchObject({ code: 'RATE_LIMITED' });
+    expect(verifierCalls).toBe(5);
+  });
+
+  it('keeps exactly one active elevation under concurrent elevate requests', async () => {
+    const { userId, sessionId } = await createUserSession();
+    const service = buildService();
+
+    const results = await Promise.allSettled([
+      service.elevate({ userId, sessionId }, CORRECT),
+      service.elevate({ userId, sessionId }, CORRECT),
+      service.elevate({ userId, sessionId }, CORRECT),
+      service.elevate({ userId, sessionId }, CORRECT),
+    ]);
+
+    expect(results.every((result) => result.status === 'fulfilled')).toBe(true);
+    await expect(activeCount(sessionId)).resolves.toBe(1);
+  });
+
+  it('never leaves two active rows when elevate and lock race', async () => {
+    const { userId, sessionId } = await createUserSession();
+    const service = buildService();
+    await service.elevate({ userId, sessionId }, CORRECT);
+
+    await Promise.allSettled([
+      service.elevate({ userId, sessionId }, CORRECT),
+      service.lock({ userId, sessionId }),
+      service.recordActivity({ userId, sessionId }),
+    ]);
+
+    const count = await activeCount(sessionId);
+    expect(count).toBeLessThanOrEqual(1);
+    const status = await service.status({ userId, sessionId });
+    expect(status.elevated).toBe(count === 1);
+  });
+
+  it('manual lock removes the elevation without revoking the main session', async () => {
+    const { userId, sessionId } = await createUserSession();
+    const service = buildService();
+    await service.elevate({ userId, sessionId }, CORRECT);
+
+    const locked = await service.lock({ userId, sessionId });
+    expect(locked).toMatchObject({ elevated: false, lockReason: 'MANUAL' });
+
+    const session = await prisma.session.findUniqueOrThrow({
+      where: { id: sessionId },
+      select: { revokedAt: true },
+    });
+    expect(session.revokedAt).toBeNull();
+    await expect(
+      service.assertElevated({ userId, sessionId }),
+    ).rejects.toMatchObject({ code: 'ADMIN_ELEVATION_REQUIRED' });
+  });
+
+  it('does not let a stale activity restore a locked elevation', async () => {
+    const { userId, sessionId } = await createUserSession();
+    const service = buildService();
+    await service.elevate({ userId, sessionId }, CORRECT);
+    await service.lock({ userId, sessionId });
+
+    await service.recordActivity({ userId, sessionId });
+
+    const status = await service.status({ userId, sessionId });
+    expect(status.elevated).toBe(false);
+  });
+
+  it('expires exactly at the idle boundary and reports IDLE', async () => {
+    const { userId, sessionId } = await createUserSession();
+    const service = buildService();
+    await service.elevate({ userId, sessionId }, CORRECT);
+
+    clock.current = new Date(T0.getTime() + IDLE_MS - 1);
+    await expect(
+      service.assertElevated({ userId, sessionId }),
+    ).resolves.toBeUndefined();
+
+    clock.current = new Date(T0.getTime() + IDLE_MS);
+    await expect(
+      service.assertElevated({ userId, sessionId }),
+    ).rejects.toMatchObject({ code: 'ADMIN_ELEVATION_REQUIRED' });
+    await expect(service.status({ userId, sessionId })).resolves.toMatchObject({
+      elevated: false,
+      lockReason: 'IDLE',
+    });
+  });
+
+  it('does not extend the elevation from status queries (AS-03)', async () => {
+    const { userId, sessionId } = await createUserSession();
+    const service = buildService();
+    await service.elevate({ userId, sessionId }, CORRECT);
+
+    clock.current = new Date(T0.getTime() + IDLE_MS - MINUTE);
+    await service.status({ userId, sessionId });
+    await service.status({ userId, sessionId });
+
+    clock.current = new Date(T0.getTime() + IDLE_MS);
+    await expect(
+      service.assertElevated({ userId, sessionId }),
+    ).rejects.toMatchObject({ code: 'ADMIN_ELEVATION_REQUIRED' });
+  });
+
+  it('extends the idle window only through recorded administrative activity', async () => {
+    const { userId, sessionId } = await createUserSession();
+    const service = buildService();
+    await service.elevate({ userId, sessionId }, CORRECT);
+
+    clock.current = new Date(T0.getTime() + IDLE_MS - MINUTE);
+    await service.recordActivity({ userId, sessionId });
+
+    clock.current = new Date(T0.getTime() + IDLE_MS + MINUTE);
+    await expect(
+      service.assertElevated({ userId, sessionId }),
+    ).resolves.toBeUndefined();
+  });
+
+  it('enforces the 8-hour absolute deadline even with continuous activity (AS-02)', async () => {
+    const { userId, sessionId } = await createUserSession();
+    const service = buildService();
+    await service.elevate({ userId, sessionId }, CORRECT);
+
+    const absoluteMs = 8 * 60 * MINUTE;
+    for (let t = 14 * MINUTE; t < absoluteMs; t += 14 * MINUTE) {
+      clock.current = new Date(T0.getTime() + t);
+      await service.recordActivity({ userId, sessionId });
+    }
+
+    clock.current = new Date(T0.getTime() + absoluteMs);
+    await expect(
+      service.assertElevated({ userId, sessionId }),
+    ).rejects.toMatchObject({ code: 'ADMIN_ELEVATION_REQUIRED' });
+    await expect(service.status({ userId, sessionId })).resolves.toMatchObject({
+      lockReason: 'ABSOLUTE',
+    });
+  });
+
+  it('ends the elevation when the main session is revoked (logout)', async () => {
+    const { userId, sessionId } = await createUserSession();
+    const service = buildService();
+    await service.elevate({ userId, sessionId }, CORRECT);
+
+    await prisma.session.update({
+      where: { id: sessionId },
+      data: { revokedAt: T0 },
+    });
+
+    await expect(
+      service.assertElevated({ userId, sessionId }),
+    ).rejects.toMatchObject({ code: 'ADMIN_ELEVATION_REQUIRED' });
+    await expect(service.status({ userId, sessionId })).resolves.toMatchObject({
+      lockReason: 'SESSION_REVOKED',
+    });
+  });
+
+  it('ends the elevation when the authority version changes', async () => {
+    const { userId, sessionId } = await createUserSession();
+    const service = buildService();
+    await service.elevate({ userId, sessionId }, CORRECT);
+
+    await prisma.user.update({
+      where: { id: userId },
+      data: { authVersion: { increment: 1 } },
+    });
+
+    await expect(
+      service.assertElevated({ userId, sessionId }),
+    ).rejects.toMatchObject({ code: 'ADMIN_ELEVATION_REQUIRED' });
+    await expect(service.status({ userId, sessionId })).resolves.toMatchObject({
+      lockReason: 'AUTHORITY_CHANGED',
+    });
+  });
+
+  it('refuses to elevate on a revoked session as UNAUTHENTICATED', async () => {
+    const { userId, sessionId } = await createUserSession();
+    await prisma.session.update({
+      where: { id: sessionId },
+      data: { revokedAt: T0 },
+    });
+    const service = buildService();
+
+    await expect(
+      service.elevate({ userId, sessionId }, CORRECT),
+    ).rejects.toMatchObject({ code: 'UNAUTHENTICATED' });
+  });
+
+  it('reports SERVICE_UNAVAILABLE without revoking the valid main session', async () => {
+    const { userId, sessionId } = await createUserSession();
+    const brokenLimiter = {
+      reserveAttempt: jest.fn().mockRejectedValue(new Error('redis down')),
+      clear: jest.fn(),
+    } as unknown as AdminElevationAttemptLimiter;
+    const service = buildService({ limiter: brokenLimiter });
+
+    await expect(
+      service.elevate({ userId, sessionId }, CORRECT),
+    ).rejects.toBeInstanceOf(AdminElevationError);
+    await expect(
+      service.elevate({ userId, sessionId }, CORRECT),
+    ).rejects.toMatchObject({ code: 'SERVICE_UNAVAILABLE' });
+
+    const session = await prisma.session.findUniqueOrThrow({
+      where: { id: sessionId },
+      select: { revokedAt: true },
+    });
+    expect(session.revokedAt).toBeNull();
+  });
+
+  it('computes the same initial deadlines the service stores', () => {
+    const deadlines = computeInitialDeadlines(T0, IDLE_MS);
+    expect(deadlines.idleExpiresAt.getTime() - T0.getTime()).toBe(IDLE_MS);
+    expect(deadlines.absoluteExpiresAt.getTime() - T0.getTime()).toBe(
+      8 * 60 * MINUTE,
+    );
+  });
+});

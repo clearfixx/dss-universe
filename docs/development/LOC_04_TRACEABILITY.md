@@ -48,3 +48,27 @@
 | Admin Session Boundary | Відкритий блокер | §1 архітектури |
 | Optimistic concurrency | Не реалізовано | §3 архітектури |
 | LOC-05, LOC-06, production API | Не почато / не підключено | За вимогою |
+
+## LOC-04E: Admin Session Boundary (серверна реалізація, 2026-12-13)
+
+Статус: серверна частина реалізована на гілці `feat/admin-session-boundary`. Command Deck UI, browser E2E і прив’язка до production не виконані (див. `ADMIN_SESSION_BOUNDARY.md` §15.4). Production лишається на `UnavailableAdminSessionBoundary`.
+
+| Вимога | Статус | Посилання |
+| --- | --- | --- |
+| AS-01 idle 15 хв (owner-configurable) | Реалізовано | `ADMIN_SESSION_BOUNDARY.md` §15.1 |
+| AS-02 absolute 8 год | Реалізовано | §15.1 |
+| AS-03 activity лише після успішних адмін-операцій | Реалізовано | `admin-elevation-activity.interceptor.ts` |
+| AS-04 5 спроб за 15 хв на користувача між сесіями | Реалізовано (Redis, атомарне резервування) | `admin-elevation-attempt-limiter.ts` |
+| AS-05 CSRF / Origin для cookie-мутацій | Частково: GraphQL cookie-мутації; REST і Server Actions не мають адмін-ендпоінтів | `same-origin.guard.ts` |
+| AS-06 fail closed, розмежування помилок | Реалізовано | `admin-elevation.errors.ts` |
+| AS-07 елевація через permission | Реалізовано (мутації вимагають `admin.command-deck.access`) | `admin-elevation.resolver.ts` |
+| AS-08 аудит доступний Owner | Записи реалізовано; читання Owner не реалізовано | §15.4 |
+| AS-09 retention 365 днів без автоматичного видалення | Рішення зафіксовано; cleanup не реалізовано за рішенням | `ADMIN_SESSION_BOUNDARY.md` §9 |
+| AS-10 міграція `AdminElevation` | Реалізовано | `20261213100000_admin_elevation` |
+| AS-11 role-based перевірки Command Deck | Перевірка ролі збережена, бо не зайва (§15.3) | `admin-command-deck.resolver.ts` |
+| AS-12 документ інтегровано з реалізацією | Реалізовано | `ADMIN_SESSION_BOUNDARY.md` §15 |
+| Atomic lifecycle і race-захист | Реалізовано, перевірено інтеграційними тестами на реальній БД | `admin-elevation.e2e-spec.ts` |
+| Тести idle і absolute boundary з контрольованим годинником | Реалізовано | `admin-elevation.e2e-spec.ts` |
+| Command Deck UI (E6) і browser E2E | Не реалізовано | §15.4 |
+| Прив’язка `AdminSessionBoundaryImpl` до Localization Registry | Не реалізовано (потребує `sessionId` в `LocalizationActor`) | §15.4 |
+| Production binding | Не змінено: `UnavailableAdminSessionBoundary` | — |

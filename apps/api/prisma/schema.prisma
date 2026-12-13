@@ -433,6 +433,7 @@ model User {
   directPermissions       UserPermission[]
   accessMemberships       AccessGroupMembership[]
   sessions                Session[]
+  adminElevations         AdminElevation[]
   passwordReset           PasswordReset?
   emailVerification       EmailVerification?
   twoFactor               UserTwoFactor?
@@ -2409,6 +2410,40 @@ model UserTwoFactor {
   @@map("user_two_factor")
 }
 
+enum AdminElevationEndReason {
+  MANUAL_LOCK
+  IDLE_TIMEOUT
+  ABSOLUTE_TIMEOUT
+  SESSION_REVOKED
+  AUTHORITY_CHANGED
+  REPLACED
+}
+
+/// Administrative elevation bound to one site session (Admin Session Policy v1.0).
+/// activeSessionId is non-null only while the elevation is active; the unique
+/// constraint makes "one active elevation per Session.id" atomic in PostgreSQL.
+model AdminElevation {
+  id                String                  @id @default(uuid())
+  userId            String
+  sessionId         String
+  activeSessionId   String?                 @unique
+  authVersion       Int
+  elevatedAt        DateTime                @default(now())
+  lastActivityAt    DateTime
+  idleExpiresAt     DateTime
+  absoluteExpiresAt DateTime
+  endedAt           DateTime?
+  endReason         AdminElevationEndReason?
+  createdAt         DateTime                @default(now())
+  updatedAt         DateTime                @updatedAt
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  session Session @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([userId, elevatedAt])
+  @@index([sessionId])
+}
+
 model Session {
   id        String    @id @default(uuid())
   userId    String
@@ -2418,7 +2453,8 @@ model Session {
   expiresAt DateTime
   revokedAt DateTime?
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user            User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  adminElevations AdminElevation[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

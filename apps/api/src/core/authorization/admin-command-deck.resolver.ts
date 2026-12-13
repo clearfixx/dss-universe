@@ -7,7 +7,14 @@ import { RequirePermissions } from './decorators/require-permissions.decorator';
 import { Permission } from './enums/permission.registry';
 import { PermissionsGuard } from './guards/permissions.guard';
 
-/** A server-authorized capability probe, never a frontend role-name guess. */
+/**
+ * A server-authorized capability probe, never a frontend role-name guess.
+ *
+ * AS-11 review (LOC-04E): the role-name check below is intentionally kept. It
+ * is not redundant, because the permission alone is not enough: a regular user
+ * who receives AdminCommandDeckAccess directly must still be refused (see
+ * appearance-transport e2e). Removing it would expand the powers of a grant.
+ */
 @Resolver()
 export class AdminCommandDeckResolver {
   @Query(() => Boolean)
