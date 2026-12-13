@@ -1,3 +1,4 @@
+import { RequireAdminOperation } from '@api/core/admin-elevation/admin-operation.decorator';
 import {
   BadRequestException,
   ConflictException,
@@ -91,6 +92,7 @@ export class ResearchCategoryCommandResolver {
     }
   }
 
+  @RequireAdminOperation()
   @Mutation(() => ResearchCategoryEntry)
   createResearchCategory(
     @AuthUser() actor: AuthenticatedUser,
@@ -99,6 +101,7 @@ export class ResearchCategoryCommandResolver {
     return this.execute(this.categories.create(actor.id, input));
   }
 
+  @RequireAdminOperation()
   @Mutation(() => ResearchCategoryEntry)
   updateResearchCategory(
     @AuthUser() actor: AuthenticatedUser,

@@ -17,6 +17,7 @@
  * 🚀 Build. Share. Grow.
  * ===============================================================
  */
+import { RequireAdminOperation } from '@api/core/admin-elevation/admin-operation.decorator';
 import { UseGuards } from '@nestjs/common';
 import { Args, ID, Mutation, Query, Resolver } from '@nestjs/graphql';
 
@@ -68,6 +69,7 @@ export class AdminUsersResolver {
     return this.service.auditLog(userId, pagination);
   }
 
+  @RequireAdminOperation()
   @Mutation(() => AdminUserDetailModel)
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermissions(Permission.UsersAccountsManage)

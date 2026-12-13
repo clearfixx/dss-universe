@@ -12,6 +12,7 @@
  * ===============================================================
  */
 
+import { RequireAdminOperation } from '@api/core/admin-elevation/admin-operation.decorator';
 import { UseGuards } from '@nestjs/common';
 import { Args, ID, Mutation, Query, Resolver } from '@nestjs/graphql';
 
@@ -67,6 +68,7 @@ export class CommunityPointsResolver {
     return this.points.reverse(input.entryId, actor.id, input.reason);
   }
 
+  @RequireAdminOperation()
   @Mutation(() => CommunityPointRuleModel)
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermissions(Permission.CommunityPointsSettingsManage)

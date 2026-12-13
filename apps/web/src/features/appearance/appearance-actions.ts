@@ -1,6 +1,7 @@
 "use server";
 
 import { cookies } from "next/headers";
+import { adminMutationHeaders } from "@/features/admin-elevation/admin-context";
 
 import { isShellVariant } from "@/components/shell/shell-navigation";
 import { siteConfig } from "@/config/site.config";
@@ -30,17 +31,14 @@ export async function savePlatformShellVariant(
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
-      },
+        ...(await adminMutationHeaders()) },
       body: JSON.stringify({
         query: `mutation UpdatePlatformAppearance($variant: ShellVariant!) {
           updatePlatformAppearance(activeShellVariant: $variant) { activeShellVariant }
         }`,
-        variables: { variant: selected },
-      }),
+        variables: { variant: selected } }),
       cache: "no-store",
-      signal: AbortSignal.timeout(8_000),
-    });
+      signal: AbortSignal.timeout(8_000) });
     if (!response.ok) {
       return { status: "error", message: "Сервер не зміг зберегти налаштування." };
     }

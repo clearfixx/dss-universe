@@ -1,3 +1,4 @@
+import { RequireAdminOperation } from '@api/core/admin-elevation/admin-operation.decorator';
 import { UseGuards } from '@nestjs/common';
 import {
   Args,
@@ -51,6 +52,7 @@ export class AppearanceResolver {
     return this.appearance.get();
   }
 
+  @RequireAdminOperation()
   @Mutation(() => PlatformAppearanceModel)
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermissions(Permission.SystemSettingsUpdate)

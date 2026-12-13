@@ -1,15 +1,11 @@
 /**
  * 📄 File: apps/api/src/core/admin-elevation/admin-csrf.guard.ts
  *
- * Purpose: Shared CSRF defence for administrative mutations (AS-05, LOC-04E
- * remediation). Requirements, all enforced:
- * • a valid session-bound CSRF token in the x-dss-admin-csrf header, checked
- *   against the trusted main session (missing, malformed, expired, forged or
- *   another session's token is refused);
- * • an Origin header, when present, must be an allowed web origin (WEB_ORIGINS);
- *   the absence of Origin does NOT relax the token requirement, because the web
- *   tier forwards bearer requests without Origin.
- * Host and forwarded headers are never trusted. No token or secret is logged.
+ * Purpose: Shared CSRF defence for administrative operations (AS-05). Both must
+ * hold: a valid session-bound token in x-dss-admin-csrf, and an allowed Origin
+ * when Origin is present (WEB_ORIGINS). The absence of Origin does not relax the
+ * token requirement, because the web tier forwards bearer requests without it.
+ * Host and forwarded headers are never trusted. No token is logged.
  */
 
 import {
@@ -17,11 +13,10 @@ import {
   type CanActivate,
   type ExecutionContext,
 } from '@nestjs/common';
-import { GraphQLError } from 'graphql';
 
 import { ADMIN_CSRF_HEADER, verifyAdminCsrfToken } from './admin-csrf';
-import { headerOf, requestOf } from './guard-context';
 import { AdminElevationService } from './admin-elevation.service';
+import { denial, headerOf, requestOf } from './guard-context';
 
 @Injectable()
 export class AdminCsrfGuard implements CanActivate {
@@ -31,9 +26,11 @@ export class AdminCsrfGuard implements CanActivate {
     const request = requestOf(context);
     const user = request.user;
     if (!user?.id || !user.sessionId) {
-      throw new GraphQLError('Main session is missing or invalid.', {
-        extensions: { code: 'UNAUTHENTICATED' },
-      });
+      throw denial(
+        context,
+        'UNAUTHENTICATED',
+        'Main session is missing or invalid.',
+      );
     }
 
     const origin = headerOf(request, 'origin');
@@ -53,9 +50,7 @@ export class AdminCsrfGuard implements CanActivate {
       'FORBIDDEN',
       { ipAddress: request.ip },
     );
-    throw new GraphQLError('Administrative request rejected.', {
-      extensions: { code: 'FORBIDDEN' },
-    });
+    throw denial(context, 'FORBIDDEN', 'Administrative request rejected.');
   }
 
   private allowedOrigins(): string[] {

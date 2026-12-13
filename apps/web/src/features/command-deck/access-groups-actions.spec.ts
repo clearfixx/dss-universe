@@ -4,11 +4,15 @@ const mocks = vi.hoisted(() => ({
   api: vi.fn(),
   revalidate: vi.fn(),
   cookies: vi.fn(),
+  headers: vi.fn(),
 }));
 
 vi.mock("next/cache", () => ({ revalidatePath: mocks.revalidate }));
 vi.mock("next/headers", () => ({ cookies: mocks.cookies }));
 vi.mock("@/lib/api-client", () => ({ apiClient: mocks.api }));
+vi.mock("@/features/admin-elevation/admin-context", () => ({
+  adminMutationHeaders: mocks.headers,
+}));
 
 import {
   createAccessGroup,
@@ -20,6 +24,10 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.cookies.mockResolvedValue({ get: () => ({ value: "session" }) });
   mocks.api.mockResolvedValue({ id: "group-id" });
+  mocks.headers.mockResolvedValue({
+    authorization: "Bearer session",
+    "x-dss-admin-csrf": "csrf-token",
+  });
 });
 
 describe("access group actions", () => {
@@ -55,6 +63,10 @@ describe("access group actions", () => {
       "/iam/access-groups",
       expect.objectContaining({
         method: "POST",
+        headers: {
+          authorization: "Bearer session",
+          "x-dss-admin-csrf": "csrf-token",
+        },
         body: JSON.stringify({
           key: "research-guardians",
           displayName: "Research Guardians",

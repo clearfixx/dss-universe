@@ -14,6 +14,7 @@
  * 🚀 Build. Share. Grow.
  * ===============================================================
  */
+import { RequireAdminOperation } from '@api/core/admin-elevation/admin-operation.decorator';
 import { Inject, Optional, UseGuards } from '@nestjs/common';
 import {
   Args,
@@ -191,6 +192,7 @@ export class BanAppealsResolver {
     return this.execute(this.appeals.fileAccess(actor, appealId, fileId));
   }
 
+  @RequireAdminOperation()
   @Mutation(() => BanAppealModel)
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermissions(Permission.ModerationBansManage)

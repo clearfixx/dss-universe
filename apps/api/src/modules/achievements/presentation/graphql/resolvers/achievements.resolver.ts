@@ -12,6 +12,7 @@
  * ===============================================================
  */
 
+import { RequireAdminOperation } from '@api/core/admin-elevation/admin-operation.decorator';
 import { UseGuards } from '@nestjs/common';
 import { Args, ID, Mutation, Query, Resolver } from '@nestjs/graphql';
 
@@ -80,6 +81,7 @@ export class AchievementsResolver {
     return this.service.awards(userId, true);
   }
 
+  @RequireAdminOperation()
   @Mutation(() => AchievementModel)
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermissions(Permission.AchievementsManage)
@@ -90,6 +92,7 @@ export class AchievementsResolver {
     return this.service.writeDefinition(input, actor.id);
   }
 
+  @RequireAdminOperation()
   @Mutation(() => AchievementRuleModel)
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermissions(Permission.AchievementsManage)
@@ -100,6 +103,7 @@ export class AchievementsResolver {
     return this.service.writeRule(input, actor.id);
   }
 
+  @RequireAdminOperation()
   @Mutation(() => AchievementAwardModel)
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermissions(Permission.AchievementsManage)
@@ -115,6 +119,7 @@ export class AchievementsResolver {
     );
   }
 
+  @RequireAdminOperation()
   @Mutation(() => AchievementAwardModel)
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermissions(Permission.AchievementsManage)
@@ -125,6 +130,7 @@ export class AchievementsResolver {
     return this.service.revoke(input.awardId, input.reason, actor.id);
   }
 
+  @RequireAdminOperation()
   @Mutation(() => [AchievementAwardModel])
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermissions(Permission.AchievementsManage)

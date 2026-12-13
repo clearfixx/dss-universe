@@ -6,6 +6,7 @@
  * Boundary: No other participant's hidden history or raw Media URL is returned.
  * ===============================================================
  */
+import { RequireAdminOperation } from '@api/core/admin-elevation/admin-operation.decorator';
 import { Inject, UseGuards } from '@nestjs/common';
 import {
   Args,
@@ -131,6 +132,7 @@ export class PrivateCommunicationsResolver {
     );
   }
 
+  @RequireAdminOperation()
   @Mutation(() => Boolean)
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermissions(Permission.PrivateMessagesPurge)

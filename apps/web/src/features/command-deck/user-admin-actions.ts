@@ -19,20 +19,19 @@
  * ===============================================================
  */
 import { revalidatePath } from "next/cache";
+import { adminApolloContext } from "@/features/admin-elevation/admin-context";
 import { cookies } from "next/headers";
 
 import {
   ForumSignInRequired,
   forumResult,
-  type ForumResult,
-} from "@/features/forum/forum-errors";
+  type ForumResult } from "@/features/forum/forum-errors";
 import {
   IssueAccountBanDocument,
   IssueModerationReadOnlyForUserDocument,
   UpdateAdminUserDocument,
   SetAdminUserPasswordDocument,
-  ChangeAdminUserEmailDocument,
-} from "@/gql/graphql";
+  ChangeAdminUserEmailDocument } from "@/gql/graphql";
 import { apiClient } from "@/lib/api-client";
 import { getClient } from "@/lib/apollo/rsc-client";
 
@@ -54,11 +53,8 @@ export async function banUserAccount(input: {
         input: {
           subjectId: input.subjectId,
           ruleId: input.ruleId,
-          comment: input.comment,
-        },
-      },
-      context: await signedIn(),
-    });
+          comment: input.comment } },
+      context: await adminApolloContext() });
     return null;
   });
   if (result.ok) revalidatePath("/command-deck/users");
@@ -74,8 +70,7 @@ export async function setUserReadOnly(input: {
     await getClient().mutate({
       mutation: IssueModerationReadOnlyForUserDocument,
       variables: { input },
-      context: await signedIn(),
-    });
+      context: await signedIn() });
     return null;
   });
   if (result.ok) revalidatePath("/command-deck/users");
@@ -102,8 +97,7 @@ export async function updateUserAccount(
     await getClient().mutate({
       mutation: UpdateAdminUserDocument,
       variables: { id: userId, input },
-      context: await signedIn(),
-    });
+      context: await adminApolloContext() });
     return null;
   });
   if (result.ok) revalidatePath(`/command-deck/users/${userId}`);
@@ -129,15 +123,13 @@ export async function setUserRoles(
         method: "POST",
         token,
         body: JSON.stringify({ roleId }),
-        cache: "no-store",
-      });
+        cache: "no-store" });
     }
     for (const roleId of toRevoke) {
       await apiClient(`/iam/user-access/${userId}/roles/${roleId}`, {
         method: "DELETE",
         token,
-        cache: "no-store",
-      });
+        cache: "no-store" });
     }
     return null;
   });
@@ -154,8 +146,7 @@ export async function setUserPassword(
     await getClient().mutate({
       mutation: SetAdminUserPasswordDocument,
       variables: { userId, input: { password } },
-      context: await signedIn(),
-    });
+      context: await adminApolloContext() });
     return null;
   });
   if (result.ok) revalidatePath(`/command-deck/users/${userId}`);
@@ -171,8 +162,7 @@ export async function changeUserEmail(
     await getClient().mutate({
       mutation: ChangeAdminUserEmailDocument,
       variables: { userId, input: { email } },
-      context: await signedIn(),
-    });
+      context: await adminApolloContext() });
     return null;
   });
   if (result.ok) revalidatePath(`/command-deck/users/${userId}`);

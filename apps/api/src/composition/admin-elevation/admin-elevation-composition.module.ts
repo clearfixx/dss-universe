@@ -6,7 +6,7 @@
  * Command Deck entry point. Core elevation code never imports feature modules.
  */
 
-import { Module } from '@nestjs/common';
+import { Global, Module } from '@nestjs/common';
 
 import { AuditModule } from '@api/core/audit';
 import { PrismaModule } from '@api/core/database';
@@ -29,6 +29,11 @@ import { AdminElevationResolver } from '@api/core/admin-elevation/admin-elevatio
 import { AdminElevationService } from '@api/core/admin-elevation/admin-elevation.service';
 import { resolveIdleTimeoutMs } from '@api/core/admin-elevation/admin-elevation.policy';
 
+/**
+ * Global: administrative operations in every feature module reference the
+ * elevation guards through RequireAdminOperation.
+ */
+@Global()
 @Module({
   imports: [
     AuthModule,

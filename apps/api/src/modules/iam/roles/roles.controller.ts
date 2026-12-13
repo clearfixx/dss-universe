@@ -35,6 +35,7 @@
  * ===============================================================
  */
 
+import { RequireAdminOperation } from '@api/core/admin-elevation/admin-operation.decorator';
 import {
   Body,
   Controller,
@@ -63,6 +64,7 @@ import { RolesService } from './roles.service';
 export class RolesController {
   constructor(private readonly rolesService: RolesService) {}
 
+  @RequireAdminOperation()
   @Post()
   @RequirePermissions(Permission.RolesCreate)
   create(@Body() dto: CreateRoleDto) {
@@ -81,24 +83,28 @@ export class RolesController {
     return this.rolesService.findOne(id);
   }
 
+  @RequireAdminOperation()
   @Patch(':id')
   @RequirePermissions(Permission.RolesUpdate)
   update(@Param('id') id: string, @Body() dto: UpdateRoleDto) {
     return this.rolesService.update(id, dto);
   }
 
+  @RequireAdminOperation()
   @Delete(':id')
   @RequirePermissions(Permission.RolesDelete)
   remove(@Param('id') id: string) {
     return this.rolesService.remove(id);
   }
 
+  @RequireAdminOperation()
   @Post(':id/permissions')
   @RequirePermissions(Permission.PermissionsManage)
   assignPermission(@Param('id') id: string, @Body() dto: AssignRoleDto) {
     return this.rolesService.assignPermission(id, dto);
   }
 
+  @RequireAdminOperation()
   @Delete(':id/permissions/:permissionId')
   @RequirePermissions(Permission.PermissionsManage)
   revokePermission(

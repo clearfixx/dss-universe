@@ -20,33 +20,24 @@
  * ===============================================================
  */
 import { revalidatePath } from "next/cache";
-import { cookies } from "next/headers";
+import { adminApolloContext } from "@/features/admin-elevation/admin-context";
 
 import {
-  ForumSignInRequired,
   forumResult,
-  type ForumResult,
-} from "@/features/forum/forum-errors";
+  type ForumResult } from "@/features/forum/forum-errors";
 import {
   ArchiveNewsDocument,
   SetNewsArticleAuthorDocument,
-  UnpublishNewsDocument,
-} from "@/gql/graphql";
+  UnpublishNewsDocument } from "@/gql/graphql";
 import { getClient } from "@/lib/apollo/rsc-client";
 
 const PATH = "/command-deck/news";
 
-async function signedIn() {
-  const token = (await cookies()).get("dss_access_token")?.value;
-  if (!token) throw new ForumSignInRequired();
-  return { headers: { authorization: `Bearer ${token}` } };
-}
-
 async function run(
-  work: (context: { headers: { authorization: string } }) => Promise<unknown>,
+  work: (context: { headers: Record<string, string> }) => Promise<unknown>,
 ): Promise<ForumResult<null>> {
   const result = await forumResult(async () => {
-    await work(await signedIn());
+    await work(await adminApolloContext());
     return null;
   });
   if (result.ok) revalidatePath(PATH);
@@ -58,8 +49,7 @@ export async function unpublishNewsArticle(articleId: string) {
     getClient().mutate({
       mutation: UnpublishNewsDocument,
       variables: { articleId },
-      context,
-    }),
+      context }),
   );
 }
 
@@ -68,8 +58,7 @@ export async function archiveNewsArticle(articleId: string) {
     getClient().mutate({
       mutation: ArchiveNewsDocument,
       variables: { articleId },
-      context,
-    }),
+      context }),
   );
 }
 
@@ -78,7 +67,6 @@ export async function changeNewsAuthor(articleId: string, authorId: string) {
     getClient().mutate({
       mutation: SetNewsArticleAuthorDocument,
       variables: { articleId, authorId },
-      context,
-    }),
+      context }),
   );
 }

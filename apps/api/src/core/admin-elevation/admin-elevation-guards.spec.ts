@@ -73,7 +73,7 @@ describe('AdminEligibilityGuard (unified policy)', () => {
       new AdminEligibilityGuard(service).canActivate(
         httpContext(reqFor({}, ['user'])),
       ),
-    ).rejects.toMatchObject({ extensions: { code: 'FORBIDDEN' } });
+    ).rejects.toMatchObject({ response: { code: 'FORBIDDEN' } });
     expect(denied).toHaveBeenCalledTimes(1);
   });
 
@@ -81,7 +81,7 @@ describe('AdminEligibilityGuard (unified policy)', () => {
     const { service } = stubElevation();
     await expect(
       new AdminEligibilityGuard(service).canActivate(httpContext({})),
-    ).rejects.toMatchObject({ extensions: { code: 'UNAUTHENTICATED' } });
+    ).rejects.toMatchObject({ response: { code: 'UNAUTHENTICATED' } });
   });
 });
 
@@ -135,7 +135,7 @@ describe('AdminCsrfGuard', () => {
     await expect(
       new AdminCsrfGuard(service).canActivate(httpContext(req)),
     ).rejects.toMatchObject({
-      extensions: { code: 'FORBIDDEN' },
+      response: { code: 'FORBIDDEN' }
     });
     expect(denied).toHaveBeenCalledTimes(1);
   });
@@ -149,7 +149,7 @@ describe('AdminCsrfGuard', () => {
     await expect(
       new AdminCsrfGuard(service).canActivate(httpContext(req)),
     ).rejects.toMatchObject({
-      extensions: { code: 'FORBIDDEN' },
+      response: { code: 'FORBIDDEN' }
     });
   });
 

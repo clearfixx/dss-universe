@@ -18,6 +18,7 @@
  * 🚀 Build. Share. Grow.
  * ===============================================================
  */
+import { RequireAdminOperation } from '@api/core/admin-elevation/admin-operation.decorator';
 import {
   BadRequestException,
   ConflictException,
@@ -264,6 +265,7 @@ export class LocalizationResolver {
     );
   }
 
+  @RequireAdminOperation()
   @Mutation(() => AdminLanguageModel)
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermissions(Permission.LocalizationLanguagesManage)
@@ -276,6 +278,7 @@ export class LocalizationResolver {
     );
   }
 
+  @RequireAdminOperation()
   @Mutation(() => AdminLanguageModel)
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermissions(Permission.LocalizationLanguagesManage)
@@ -289,6 +292,7 @@ export class LocalizationResolver {
     );
   }
 
+  @RequireAdminOperation()
   @Mutation(() => AdminLanguageModel)
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermissions(Permission.LocalizationLanguagesManage)
@@ -319,6 +323,7 @@ export class LocalizationResolver {
     return { ...page, items: page.items.map((item) => this.keyModel(item)) };
   }
 
+  @RequireAdminOperation()
   @Mutation(() => AdminKeyModel)
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermissions(Permission.LocalizationKeysManage)
@@ -336,6 +341,7 @@ export class LocalizationResolver {
     );
   }
 
+  @RequireAdminOperation()
   @Mutation(() => AdminKeyModel)
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermissions(Permission.LocalizationKeysManage)
@@ -355,6 +361,7 @@ export class LocalizationResolver {
     );
   }
 
+  @RequireAdminOperation()
   @Mutation(() => AdminKeyModel)
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermissions(Permission.LocalizationKeysManage)
@@ -374,6 +381,7 @@ export class LocalizationResolver {
     );
   }
 
+  @RequireAdminOperation()
   @Mutation(() => KeyDeletionModel)
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermissions(Permission.LocalizationKeysManage)
@@ -386,6 +394,7 @@ export class LocalizationResolver {
     );
   }
 
+  @RequireAdminOperation()
   @Mutation(() => Boolean)
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermissions(Permission.LocalizationTranslationsManage)
@@ -399,6 +408,7 @@ export class LocalizationResolver {
     return true;
   }
 
+  @RequireAdminOperation()
   @Mutation(() => Boolean)
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermissions(Permission.LocalizationTranslationsManage)

@@ -12,6 +12,7 @@
  * ===============================================================
  */
 
+import { RequireAdminOperation } from '@api/core/admin-elevation/admin-operation.decorator';
 import { UseGuards } from '@nestjs/common';
 import { Args, ID, Mutation, Query, Resolver } from '@nestjs/graphql';
 
@@ -63,6 +64,7 @@ export class LevelsResolver {
     return this.levels.history(userId, pagination?.page, pagination?.limit);
   }
 
+  @RequireAdminOperation()
   @Mutation(() => LevelDefinitionModel)
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermissions(Permission.LevelsSettingsManage)

@@ -1,3 +1,4 @@
+import { RequireAdminOperation } from '@api/core/admin-elevation/admin-operation.decorator';
 import { UseGuards } from '@nestjs/common';
 import { Args, Mutation, Query, Resolver } from '@nestjs/graphql';
 import { AuthUser, JwtAuthGuard, type AuthenticatedUser } from '@api/core/auth';
@@ -20,6 +21,7 @@ export class NewsSettingsResolver {
     return this.settingsService.settings();
   }
 
+  @RequireAdminOperation()
   @Mutation(() => NewsSettingsModel)
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermissions(Permission.NewsSettingsManage)

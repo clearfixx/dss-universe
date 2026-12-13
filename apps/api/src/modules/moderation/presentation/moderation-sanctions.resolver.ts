@@ -14,6 +14,7 @@
  * 🚀 Build. Share. Grow.
  * ===============================================================
  */
+import { RequireAdminOperation } from '@api/core/admin-elevation/admin-operation.decorator';
 import {
   BadRequestException,
   ConflictException,
@@ -329,6 +330,7 @@ export class ModerationSanctionsResolver {
     return this.staffItem(revoked);
   }
 
+  @RequireAdminOperation()
   @Mutation(() => ModerationSanctionPolicy)
   @RequirePermissions(Permission.ModerationPolicyManage)
   updateModerationSanctionPolicy(

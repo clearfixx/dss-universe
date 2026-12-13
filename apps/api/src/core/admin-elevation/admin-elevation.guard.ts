@@ -14,12 +14,12 @@ import {
   type ExecutionContext,
 } from '@nestjs/common';
 
-import { requestOf } from './guard-context';
-import {
-  toAdminElevationGraphQLError,
-  AdminElevationError,
-} from './admin-elevation.errors';
+import { denial, requestOf } from './guard-context';
+import { AdminElevationError } from './admin-elevation.errors';
 import { AdminElevationService } from './admin-elevation.service';
+
+const ELEVATION_MESSAGE =
+  'An administrative elevation is required for this operation.';
 
 @Injectable()
 export class AdminElevationGuard implements CanActivate {
@@ -29,8 +29,10 @@ export class AdminElevationGuard implements CanActivate {
     const request = requestOf(context);
     const user = request.user;
     if (!user?.id || !user.sessionId) {
-      throw toAdminElevationGraphQLError(
-        new AdminElevationError('UNAUTHENTICATED'),
+      throw denial(
+        context,
+        'UNAUTHENTICATED',
+        'Main session is missing or invalid.',
       );
     }
     const subject = { userId: user.id, sessionId: user.sessionId };
@@ -48,7 +50,11 @@ export class AdminElevationGuard implements CanActivate {
           ipAddress: request.ip,
         })
         .catch(() => undefined);
-      throw toAdminElevationGraphQLError(failure);
+      const code =
+        failure instanceof AdminElevationError
+          ? failure.code
+          : 'SERVICE_UNAVAILABLE';
+      throw denial(context, code, ELEVATION_MESSAGE);
     }
   }
 }

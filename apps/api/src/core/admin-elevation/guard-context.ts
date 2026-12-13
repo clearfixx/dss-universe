@@ -1,17 +1,23 @@
 /**
  * 📄 File: apps/api/src/core/admin-elevation/guard-context.ts
  *
- * Purpose: Reads the request from either a GraphQL or an HTTP execution context.
- * The request object is the trusted server-side one; no client header or body
- * decides identity here.
+ * Purpose: Reads the trusted request and builds denials for both transports.
+ * GraphQL denials carry extensions.code; REST denials carry the same code in
+ * the response body. No client header or body decides identity here.
  */
 
-import type { ExecutionContext } from '@nestjs/common';
+import {
+  HttpException,
+  HttpStatus,
+  type ExecutionContext,
+} from '@nestjs/common';
 import { GqlExecutionContext } from '@nestjs/graphql';
+import { GraphQLError } from 'graphql';
 
 export type GuardRequest = {
   method?: string;
   headers?: Record<string, string | string[] | undefined>;
+  ip?: string;
   user?: {
     id: string;
     sessionId: string;
@@ -23,7 +29,6 @@ export type GuardRequest = {
     userId: string;
     sessionId: string;
   };
-  ip?: string;
 };
 
 export function requestOf(context: ExecutionContext): GuardRequest {
@@ -41,4 +46,24 @@ export function headerOf(
 ): string | undefined {
   const value = request.headers?.[name];
   return typeof value === 'string' ? value : undefined;
+}
+
+const HTTP_STATUS: Readonly<Record<string, number>> = {
+  UNAUTHENTICATED: HttpStatus.UNAUTHORIZED,
+  SERVICE_UNAVAILABLE: HttpStatus.SERVICE_UNAVAILABLE,
+};
+
+/** Builds the transport-appropriate denial. The message is fixed, never a secret. */
+export function denial(
+  context: ExecutionContext,
+  code: string,
+  message: string,
+): Error {
+  if (context.getType<string>() === 'graphql') {
+    return new GraphQLError(message, { extensions: { code } });
+  }
+  return new HttpException(
+    { code, message },
+    HTTP_STATUS[code] ?? HttpStatus.FORBIDDEN,
+  );
 }

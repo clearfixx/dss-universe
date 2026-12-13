@@ -14,6 +14,7 @@
  * 🚀 Build. Share. Grow.
  * ===============================================================
  */
+import { RequireAdminOperation } from '@api/core/admin-elevation/admin-operation.decorator';
 import {
   BadRequestException,
   ConflictException,
@@ -379,6 +380,7 @@ export class ForumStructureResolver {
     );
   }
 
+  @RequireAdminOperation()
   @Mutation(() => ForumCategoryModel)
   @UseGuards(JwtAuthGuard)
   async createForumCategory(
@@ -392,6 +394,7 @@ export class ForumStructureResolver {
     );
   }
 
+  @RequireAdminOperation()
   @Mutation(() => ForumCategoryModel)
   @UseGuards(JwtAuthGuard)
   async updateForumCategory(
@@ -410,6 +413,7 @@ export class ForumStructureResolver {
     );
   }
 
+  @RequireAdminOperation()
   @Mutation(() => ForumModel)
   @UseGuards(JwtAuthGuard)
   async createForum(
@@ -423,6 +427,7 @@ export class ForumStructureResolver {
     );
   }
 
+  @RequireAdminOperation()
   @Mutation(() => ForumModel)
   @UseGuards(JwtAuthGuard)
   async updateForum(
@@ -437,6 +442,7 @@ export class ForumStructureResolver {
     );
   }
 
+  @RequireAdminOperation()
   @Mutation(() => ForumModeratorAssignmentModel)
   @UseGuards(JwtAuthGuard)
   assignForumCategoryModerator(
@@ -449,6 +455,7 @@ export class ForumStructureResolver {
     );
   }
 
+  @RequireAdminOperation()
   @Mutation(() => ForumModeratorAssignmentModel, {
     description: 'Assign a moderator to one forum (and its subforums).',
   })
@@ -489,6 +496,7 @@ export class ForumStructureResolver {
     };
   }
 
+  @RequireAdminOperation()
   @Mutation(() => [ForumCategoryModel], {
     description:
       'Command Deck "Зберегти зміни": updates categories and forums (fields, order, switches, role matrices) in one transaction.',
@@ -524,6 +532,7 @@ export class ForumStructureResolver {
     return tree.map((node) => this.category(node));
   }
 
+  @RequireAdminOperation()
   @Mutation(() => ForumModeratorAssignmentModel)
   @UseGuards(JwtAuthGuard)
   revokeForumCategoryModerator(

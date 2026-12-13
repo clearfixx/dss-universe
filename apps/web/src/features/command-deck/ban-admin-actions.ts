@@ -18,20 +18,19 @@
  * ===============================================================
  */
 import { revalidatePath } from "next/cache";
+import { adminApolloContext } from "@/features/admin-elevation/admin-context";
 import { cookies } from "next/headers";
 
 import { siteConfig } from "@/config/site.config";
 import {
   ForumSignInRequired,
   forumResult,
-  type ForumResult,
-} from "@/features/forum/forum-errors";
+  type ForumResult } from "@/features/forum/forum-errors";
 import {
   AdminBanAppealFileAccessDocument,
   DecideBanAppealDocument,
   IssueAccountBanDocument,
-  LiftAccountBanDocument,
-} from "@/gql/graphql";
+  LiftAccountBanDocument } from "@/gql/graphql";
 import { getClient } from "@/lib/apollo/rsc-client";
 
 async function signedIn() {
@@ -58,12 +57,8 @@ export async function banForumAuthor(input: {
           context: {
             type: "forum.post",
             id: input.postId,
-            path: `/community/forum/posts/${input.postId}`,
-          },
-        },
-      },
-      context: await signedIn(),
-    });
+            path: `/community/forum/posts/${input.postId}` } } },
+      context: await adminApolloContext() });
     return null;
   });
 }
@@ -76,8 +71,7 @@ export async function liftBan(
     await getClient().mutate({
       mutation: LiftAccountBanDocument,
       variables: { banId, reason },
-      context: await signedIn(),
-    });
+      context: await adminApolloContext() });
     return null;
   });
   if (result.ok) revalidatePath("/command-deck/moderation/bans");
@@ -93,8 +87,7 @@ export async function decideAppeal(
     await getClient().mutate({
       mutation: DecideBanAppealDocument,
       variables: { appealId, accept, reason },
-      context: await signedIn(),
-    });
+      context: await adminApolloContext() });
     return null;
   });
   if (result.ok) revalidatePath("/command-deck/moderation/appeals");
@@ -111,8 +104,7 @@ export async function openAppealScreenshot(
       query: AdminBanAppealFileAccessDocument,
       variables: { appealId, fileId },
       context: await signedIn(),
-      fetchPolicy: "no-cache",
-    });
+      fetchPolicy: "no-cache" });
     const path = result.data?.banAppealFileAccess.url;
     if (!path) throw new Error("The screenshot is not available.");
     // The API returns a path on its own origin.

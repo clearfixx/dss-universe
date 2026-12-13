@@ -11,6 +11,7 @@
  * 🚀 Build. Share. Grow.
  * ===============================================================
  */
+import { RequireAdminOperation } from '@api/core/admin-elevation/admin-operation.decorator';
 import {
   BadRequestException,
   ConflictException,
@@ -64,6 +65,7 @@ export class CommunityRulesResolver {
     return this.execute(this.rules.list(actor));
   }
 
+  @RequireAdminOperation()
   @Mutation(() => CommunityRuleModel)
   @RequirePermissions(Permission.ModerationRulesManage)
   createCommunityRule(
@@ -73,6 +75,7 @@ export class CommunityRulesResolver {
     return this.execute(this.rules.create(actor, { ...input }));
   }
 
+  @RequireAdminOperation()
   @Mutation(() => CommunityRuleModel)
   @RequirePermissions(Permission.ModerationRulesManage)
   updateCommunityRule(

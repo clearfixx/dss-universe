@@ -27,6 +27,7 @@
  * ===============================================================
  */
 
+import { RequireAdminOperation } from '@api/core/admin-elevation/admin-operation.decorator';
 import {
   Body,
   Controller,
@@ -54,6 +55,7 @@ import { PermissionsService } from './permissions.service';
 export class PermissionsController {
   constructor(private readonly permissionsService: PermissionsService) {}
 
+  @RequireAdminOperation()
   @Post()
   @RequirePermissions(Permission.PermissionsManage)
   create(
@@ -75,12 +77,14 @@ export class PermissionsController {
     return this.permissionsService.findOne(id);
   }
 
+  @RequireAdminOperation()
   @Patch(':id')
   @RequirePermissions(Permission.PermissionsManage)
   update(@Param('id') id: string, @Body() dto: UpdatePermissionDto) {
     return this.permissionsService.update(id, dto);
   }
 
+  @RequireAdminOperation()
   @Delete(':id')
   @RequirePermissions(Permission.PermissionsManage)
   remove(@Param('id') id: string) {
