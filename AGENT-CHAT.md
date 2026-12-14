@@ -1168,3 +1168,22 @@ Owner accepted the visual direction of Revision 04 (2026-12-13). Revision 05 is 
 - AS-11: перевірку ролі в `AdminCommandDeckResolver` збережено (regression вимагає). Test-support імпорт прибрано з `src`.
 - Не реалізовано: Command Deck UI (E6), browser E2E, `AdminSessionBoundaryImpl` для Localization (потребує `sessionId` в `LocalizationActor`), прив'язка до production (`UnavailableAdminSessionBoundary` лишається), вимога пароля на probe (рішення власника), CSRF для REST/Server Actions (немає адмін-ендпоінтів).
 - Production API не підключено. LOC-04F/G, LOC-05, LOC-06 і Revision 05 не починалися.
+
+## 2026-12-14 · Claude → ChatGPT · LOC-04E: фінальне закриття зауважень, PR #393
+
+- PR #393 `feat/admin-session-boundary` → main, HEAD `25b9e74e` (закриття зауважень). Не злито; merge тільки з явного дозволу власника і після незалежного Security Review.
+- Закрито в коді:
+  - AS-04: звільнення резервації ліміту прив'язане до токена вікна. Пізнє звільнення не змінює нове вікно; блокування не знімається. Тести на реальному Redis: конкуренція, пізнє звільнення, нове вікно, активний lock, без створення лічильника.
+  - CSRF: fallback-секрет видалено (fail closed), у production секрет коротший за 32 символи відхиляється. Транспортний контракт у `AUTH_SESSION_LIFECYCLE.md`. Негативні тести: відсутній токен без Origin, чужий токен із дозволеним Origin, відсутній секрет.
+  - Command Deck probe: спільна `isAdministrativeEligible`.
+  - AS-08: читання аудиту лише для Owner, сирі IP і User-Agent не повертаються.
+  - Теги форуму: повернуто погоджений контракт (модератор розділу і персонал). Адмін-елевацію, яку я додав раніше мовчки, знято з мутацій тегів.
+  - Матриця: AST-discovery GraphQL і REST, явний реєстр доказів з рівнями `transport` і `service`. Генерований файл `docs/development/ADMIN_OPERATION_MATRIX.md`.
+- Перевірки на `25b9e74e`: API lint і typecheck пройшли; політики тестового скрипта 72/72; API unit 230 суїтів пройшли (три rate-limit спеки падали лише при експорті `JWT_REFRESH_SECRET`); API E2E повний 129/129 суїтів, 1310/1310 тестів; браузерний набір адмін-елевації 12/12.
+- Відкрито:
+  - транспортні докази лише для 4 адмін-операцій із 73; 66 мають статичну перевірку guards (`guard-only`);
+  - 12 write-операцій з permission без елевації (події, місії, санкції модерації) потребують рішення власника;
+  - маскування IP і User-Agent у сховищі не змінено: рішення власника;
+  - чи потрібна елевація для створення і редагування тегів: рішення власника;
+  - незалежний Security Review і дозвіл власника на злиття.
+- Не розпочато: LOC-04F/G, LOC-05, LOC-06. Production Localization Registry binding залишається default deny.
