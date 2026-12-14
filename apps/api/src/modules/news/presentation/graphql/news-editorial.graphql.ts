@@ -1,3 +1,4 @@
+import { RequireAdminOperation } from '@api/core/admin-elevation/admin-operation.decorator';
 import {
   BadRequestException,
   ForbiddenException,
@@ -204,6 +205,7 @@ export class NewsEditorialResolver {
     return this.toTransition(await this.workflow.submit(actor.id, articleId));
   }
 
+  @RequireAdminOperation()
   @Mutation(() => NewsEditorialArticleModel)
   @UseGuards(NewsAdminRoleGuard)
   async setNewsArticleAuthor(
@@ -216,6 +218,7 @@ export class NewsEditorialResolver {
     );
   }
 
+  @RequireAdminOperation()
   @Mutation(() => NewsEditorialTransitionModel)
   @UseGuards(NewsAdminRoleGuard)
   async unpublishNews(
@@ -227,6 +230,7 @@ export class NewsEditorialResolver {
     );
   }
 
+  @RequireAdminOperation()
   @Mutation(() => NewsEditorialTransitionModel)
   @UseGuards(NewsAdminRoleGuard)
   async archiveNews(
@@ -260,6 +264,7 @@ export class NewsEditorialResolver {
     );
   }
 
+  @RequireAdminOperation()
   @Mutation(() => NewsEditorialTransitionModel)
   async publishNews(
     @AuthUser() actor: AuthenticatedUser,

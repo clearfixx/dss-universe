@@ -49,6 +49,11 @@ import { AppModule } from '../src/app.module';
 import { AuthenticationPresentationService } from '../src/composition/identity/application/authentication-presentation.service';
 import { EDITOR_CODE_HIGHLIGHTER } from '../src/modules/editor/application/contracts/editor-code-highlighter.interface';
 import { cleanupAccessGroupFixtures } from './helpers/access-group-cleanup.fixture';
+import {
+  createAdministrativeContext,
+  type AdministrativeContext,
+} from './helpers/admin-session.fixture';
+import { Permission } from '@api/core/authorization/enums/permission.registry';
 
 @Controller('access-group-probe')
 @UseGuards(JwtAuthGuard)
@@ -72,8 +77,8 @@ describe('access-group composed HTTP lifecycle (e2e)', () => {
   let app: INestApplication<App>;
   let prisma: PrismaService;
   let managerToken: string;
+  let managerContext: AdministrativeContext;
   let premiumId: string;
-  let ownedManagementPermissionId: string | undefined;
   const subjects: string[] = [];
   const groupIds: string[] = [];
   const roleIds: string[] = [];
@@ -93,9 +98,12 @@ describe('access-group composed HTTP lifecycle (e2e)', () => {
     path: string,
     token = managerToken,
   ) {
-    return request(app.getHttpServer())
-      [method](`/api/iam/access-groups${path}`)
-      .set('Authorization', `Bearer ${token}`);
+    const req = request(app.getHttpServer())[method](
+      `/api/iam/access-groups${path}`,
+    );
+    return token === managerToken
+      ? req.set(managerContext.headers())
+      : req.set('Authorization', `Bearer ${token}`);
   }
   function probe(token: string) {
     return request(app.getHttpServer())
@@ -134,20 +142,13 @@ describe('access-group composed HTTP lifecycle (e2e)', () => {
     );
     await app.init();
     prisma = app.get(PrismaService);
-    const manager = await register();
-    managerToken = manager.tokens.accessToken;
-    const existingPermission = await prisma.permission.findUnique({
-      where: { key: 'permissions.manage' },
+    // Access-group writes are admin-only: the manager is an eligible
+    // administrator, elevated through the real mutation with a real CSRF token.
+    managerContext = await createAdministrativeContext(app, prisma, {
+      permissions: [Permission.PermissionsManage],
     });
-    const permission =
-      existingPermission ??
-      (await prisma.permission.create({
-        data: { key: 'permissions.manage', label: 'Group management fixture' },
-      }));
-    if (!existingPermission) ownedManagementPermissionId = permission.id;
-    await prisma.userPermission.create({
-      data: { userId: manager.user.id, permissionId: permission.id },
-    });
+    managerToken = managerContext.accessToken;
+    subjects.push(managerContext.userId);
     premiumId = (
       await prisma.accessGroup.findUniqueOrThrow({ where: { key: 'premium' } })
     ).id;
@@ -161,11 +162,6 @@ describe('access-group composed HTTP lifecycle (e2e)', () => {
         where: { actorId: { in: subjects } },
       });
       await prisma.user.deleteMany({ where: { id: { in: subjects } } });
-      if (ownedManagementPermissionId) {
-        await prisma.permission.delete({
-          where: { id: ownedManagementPermissionId },
-        });
-      }
     }
     await app?.close();
   });

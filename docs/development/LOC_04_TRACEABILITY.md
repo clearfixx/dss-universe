@@ -48,3 +48,30 @@
 | Admin Session Boundary | Відкритий блокер | §1 архітектури |
 | Optimistic concurrency | Не реалізовано | §3 архітектури |
 | LOC-05, LOC-06, production API | Не почато / не підключено | За вимогою |
+
+## LOC-04E: Admin Session Boundary (серверна реалізація, 2026-12-13)
+
+Статус: серверна частина реалізована на гілці `feat/admin-session-boundary`. Command Deck UI і browser E2E реалізовано і перевірено (фінальна верифікація, §17); прив’язка до production не виконана (default deny), відкриті пункти — §17.5 (див. `ADMIN_SESSION_BOUNDARY.md` §15.4). Production лишається на `UnavailableAdminSessionBoundary`.
+
+| Вимога | Статус | Посилання |
+| --- | --- | --- |
+| AS-01 idle 15 хв (owner-configurable) | Реалізовано | `ADMIN_SESSION_BOUNDARY.md` §15.1 |
+| AS-02 absolute 8 год | Реалізовано | §15.1 |
+| AS-03 activity лише після успішних адмін-операцій | Реалізовано | `admin-elevation-activity.interceptor.ts` |
+| AS-04 5 спроб за 15 хв на користувача між сесіями | Реалізовано (Redis, резервування, звільнення прив'язане до токена вікна). Тести на реальному Redis: конкуренція, пізнє звільнення, нове вікно, активний lock, відмова Redis | `admin-elevation-attempt-limiter.ts`, `admin-elevation.e2e-spec.ts` (§18) |
+| AS-05 CSRF / Origin | Реалізовано для адмін-мутацій GraphQL. Транспортний контракт і fail closed (без fallback-секрету) задокументовано; негативні тести є. REST і Server Actions адмін-ендпоінтів не мають | `admin-csrf.guard.ts`, `AUTH_SESSION_LIFECYCLE.md` (транспортний контракт), §18 |
+| AS-06 fail closed, розмежування помилок | Реалізовано | `admin-elevation.errors.ts` |
+| AS-07 елевація через permission | Реалізовано (мутації вимагають `admin.command-deck.access`) | `admin-elevation.resolver.ts` |
+| AS-08 аудит доступний Owner | Читання реалізовано: лише Owner (`AdminOwnerGuard`) і підвищена сесія; сирі IP і User-Agent не повертаються. Відкрито: політика зберігання IP/UA (рішення власника) | `admin-elevation.resolver.ts` (`adminElevationAuditLog`), §18 |
+| AS-09 retention 365 днів без автоматичного видалення | Рішення зафіксовано; cleanup не реалізовано за рішенням | `ADMIN_SESSION_BOUNDARY.md` §9 |
+| AS-10 міграція `AdminElevation` | Реалізовано | `20261213100000_admin_elevation` |
+| AS-11 role-based перевірки Command Deck | Перевірка ролі збережена, бо не зайва (§15.3) | `admin-command-deck.resolver.ts` |
+| AS-12 документ інтегровано з реалізацією | Реалізовано | `ADMIN_SESSION_BOUNDARY.md` §15 |
+| Atomic lifecycle і race-захист | Реалізовано, перевірено інтеграційними тестами на реальній БД | `admin-elevation.e2e-spec.ts` |
+| Тести idle і absolute boundary з контрольованим годинником | Реалізовано | `admin-elevation.e2e-spec.ts` |
+| Command Deck UI (E6) і browser E2E | Реалізовано: 12/12 браузерних сценаріїв на ізольованому середовищі | `ADMIN_SESSION_BOUNDARY.md` §17.1 |
+| Фінальний API E2E (LOC-04E) | 129/129 суїтів, 1302/1302 тестів на чистій базі | `ADMIN_SESSION_BOUNDARY.md` §17.1 |
+| Матриця адміністративних операцій | 80 операцій; 38 без тестових доказів (відкрита прогалина) | `ADMIN_SESSION_BOUNDARY.md` §17.4 |
+| Зауваження Security Review | Частково: відкрито лімітер на Redis, читання аудиту Owner, PII-політика; див. §17.3 | `ADMIN_SESSION_BOUNDARY.md` §17.3 |
+| Прив’язка `AdminSessionBoundaryImpl` до Localization Registry | Не реалізовано (потребує `sessionId` в `LocalizationActor`) | §15.4 |
+| Production binding | Не змінено: `UnavailableAdminSessionBoundary` | — |

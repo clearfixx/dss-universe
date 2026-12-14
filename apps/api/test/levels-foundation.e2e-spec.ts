@@ -20,6 +20,10 @@ import request from 'supertest';
 import type { App } from 'supertest/types';
 
 import { AppModule } from './../src/app.module';
+import {
+  elevateAdministrativeSession,
+  grantAdministrativeAccess,
+} from './helpers/admin-session.fixture';
 import { PrismaService } from './../src/core/database';
 import { CommunityPointsService } from './../src/modules/community-points/application/services/community-points.service';
 import { LevelsService } from './../src/modules/levels/application/services/levels.service';
@@ -157,10 +161,18 @@ describe('Levels foundation (e2e)', () => {
     await prisma.userPermission.create({
       data: { userId: admin.id, permissionId: permission.id },
     });
+    // Level settings are admin-only: eligible administrator, elevated through
+    // the real mutation and CSRF token.
+    await grantAdministrativeAccess(prisma, admin.id, { eligible: true });
     const adminToken = await login(admin.email);
+    const adminSession = await elevateAdministrativeSession(
+      app,
+      adminToken,
+      'dss-test-password',
+    );
     const updated = await request(app.getHttpServer())
       .post('/api/graphql')
-      .set('Authorization', `Bearer ${adminToken}`)
+      .set(adminSession.headers())
       .send({
         query: `mutation Update($input: UpdateLevelDefinitionInput!) {
           updateLevelDefinition(input: $input) {

@@ -12,6 +12,7 @@
  * 🚀 Build. Share. Grow.
  * ===============================================================
  */
+import { RequireAdminOperation } from '@api/core/admin-elevation/admin-operation.decorator';
 import { Field, ID, InputType, Int, ObjectType } from '@nestjs/graphql';
 import { UseGuards } from '@nestjs/common';
 import { Args, Mutation, Query, Resolver } from '@nestjs/graphql';
@@ -119,6 +120,7 @@ export class AdminUserAccountsResolver {
     return this.service.gamification(userId);
   }
 
+  @RequireAdminOperation()
   @Mutation(() => Boolean)
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermissions(Permission.UsersAccountsManage)
@@ -131,6 +133,7 @@ export class AdminUserAccountsResolver {
     return true;
   }
 
+  @RequireAdminOperation()
   @Mutation(() => Boolean)
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermissions(Permission.UsersAccountsManage)

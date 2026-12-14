@@ -68,6 +68,7 @@ import { PrismaCommunityPointsRepository } from '@api/modules/community-points/i
 import { PrismaLevelsRepository } from '@api/modules/levels/infrastructure/repositories/prisma-levels.repository';
 import { PrismaAchievementsRepository } from '@api/modules/achievements/infrastructure/repositories/prisma-achievements.repository';
 import { PrismaProfileExistenceReader } from '@api/modules/users/infrastructure/repositories/prisma-profile-existence.reader';
+import { AdminElevationService } from '@api/core/admin-elevation/admin-elevation.service';
 import { GamificationConsumerCompositionModule } from './gamification-consumer-composition.module';
 import { PrismaManualAwardTransaction } from './infrastructure/prisma-manual-award.transaction';
 import { PrismaLevelSynchronizationTransaction } from './infrastructure/prisma-level-synchronization.transaction';
@@ -88,6 +89,14 @@ import { PrismaTransactionalPointsBalanceReader } from '@api/modules/community-p
   exports: [ConfigService],
 })
 class TestConfigurationModule {}
+
+/** Guards and interceptor of administrative operations only need the elevation service. */
+@Global()
+@Module({
+  providers: [{ provide: AdminElevationService, useValue: {} }],
+  exports: [AdminElevationService],
+})
+class TestAdminElevationStubModule {}
 
 function databaseStub() {
   return {
@@ -117,7 +126,12 @@ async function assemble(
       TestConfigurationModule,
       GamificationConsumerCompositionModule,
       ...(includeApi
-        ? [CommunityPointsModule, LevelsModule, AchievementsModule]
+        ? [
+            TestAdminElevationStubModule,
+            CommunityPointsModule,
+            LevelsModule,
+            AchievementsModule,
+          ]
         : []),
     ],
   })

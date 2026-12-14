@@ -96,6 +96,7 @@ import { ResearchNotificationsModule } from './composition/research-notification
 import { UnifiedNotificationsModule } from './composition/unified-notifications/unified-notifications.module';
 import { ContentReadIntegrationModule } from './composition/content-reads/content-read-integration.module';
 import { NewsDeliveryCompositionModule } from './composition/news-delivery/news-delivery-composition.module';
+import { AdminElevationCompositionModule } from './composition/admin-elevation/admin-elevation-composition.module';
 import { CommentWriteCompositionModule } from './composition/comment-writes/comment-write-composition.module';
 import { AchievementsModule } from './modules/achievements';
 import { ActivityModule } from './modules/activity';
@@ -161,6 +162,7 @@ import { CommunicationsModule } from './modules/communications/communications.mo
     ResearchNotificationsModule,
     UnifiedNotificationsModule,
     NewsDeliveryCompositionModule,
+    AdminElevationCompositionModule,
     CommentWriteCompositionModule,
     IdentityPresentationModule,
     AuthorizationModule,

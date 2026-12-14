@@ -13,6 +13,7 @@
  */
 
 import { Injectable } from '@nestjs/common';
+import { AdminElevationRevocationService } from '@api/core/admin-elevation/admin-elevation-revocation.service';
 
 import { AuditWriterService } from '@api/core/audit';
 import { PrismaService } from '@api/core/database';
@@ -28,6 +29,7 @@ export class PrismaAuthSessionRepository implements AuthSessionRepository {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditWriterService,
+    private readonly revocation: AdminElevationRevocationService,
   ) {}
 
   create(input: CreateAuthSession): Promise<AuthSession> {
@@ -80,11 +82,18 @@ export class PrismaAuthSessionRepository implements AuthSessionRepository {
 
   async revoke(id: string, userId: string): Promise<boolean> {
     return this.prisma.$transaction(async (transaction) => {
+      const revokedAt = new Date();
       const result = await transaction.session.updateMany({
         where: { id, userId, revokedAt: null },
-        data: { revokedAt: new Date() },
+        data: { revokedAt },
       });
       if (result.count > 0) {
+        await this.revocation.revokeForSessions(
+          transaction,
+          [id],
+          'SESSION_REVOKED',
+          revokedAt,
+        );
         await this.audit.append(transaction, {
           action: 'auth.session.revoked',
           actorType: 'USER',
@@ -102,6 +111,16 @@ export class PrismaAuthSessionRepository implements AuthSessionRepository {
     currentSessionId: string,
   ): Promise<number> {
     return this.prisma.$transaction(async (transaction) => {
+      const others = await transaction.session.findMany({
+        where: { userId, id: { not: currentSessionId }, revokedAt: null },
+        select: { id: true },
+      });
+      await this.revocation.revokeForSessions(
+        transaction,
+        others.map((session) => session.id),
+        'SESSION_REVOKED',
+        new Date(),
+      );
       const result = await transaction.session.updateMany({
         where: {
           userId,

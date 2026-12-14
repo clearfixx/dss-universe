@@ -307,6 +307,26 @@ export class AuthService implements AuthenticationFlows {
     return { success: true };
   }
 
+  /**
+   * Re-confirms the subject's password for a sensitive action (LOC-04E
+   * administrative elevation). Shares the same credential check as
+   * changeEmail; it never reveals whether the account exists.
+   */
+  async verifyCurrentPassword(
+    userId: string,
+    password: string,
+  ): Promise<boolean> {
+    try {
+      await this.requireActiveUserWithPassword(userId, password);
+      return true;
+    } catch (failure) {
+      if (failure instanceof InvalidCredentialsException) {
+        return false;
+      }
+      throw failure;
+    }
+  }
+
   async changePassword(
     userId: string,
     currentPassword: string,

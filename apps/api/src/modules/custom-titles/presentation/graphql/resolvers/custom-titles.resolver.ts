@@ -12,6 +12,7 @@
  * ===============================================================
  */
 
+import { RequireAdminOperation } from '@api/core/admin-elevation/admin-operation.decorator';
 import { UseGuards } from '@nestjs/common';
 import { Args, ID, Mutation, Query, Resolver } from '@nestjs/graphql';
 
@@ -70,6 +71,7 @@ export class CustomTitlesResolver {
     return this.titles.settings();
   }
 
+  @RequireAdminOperation()
   @Mutation(() => CustomTitleModel)
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermissions(Permission.CustomTitlesManage)
@@ -80,6 +82,7 @@ export class CustomTitlesResolver {
     return this.titles.create(input, actor.id);
   }
 
+  @RequireAdminOperation()
   @Mutation(() => CustomTitleModel)
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermissions(Permission.CustomTitlesManage)
@@ -90,6 +93,7 @@ export class CustomTitlesResolver {
     return this.titles.update(input, actor.id);
   }
 
+  @RequireAdminOperation()
   @Mutation(() => UserTitleGrantModel)
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermissions(Permission.CustomTitlesManage)
@@ -105,6 +109,7 @@ export class CustomTitlesResolver {
     );
   }
 
+  @RequireAdminOperation()
   @Mutation(() => UserTitleGrantModel)
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermissions(Permission.CustomTitlesManage)
@@ -124,6 +129,7 @@ export class CustomTitlesResolver {
     return this.titles.select(actor.id, grantId);
   }
 
+  @RequireAdminOperation()
   @Mutation(() => CustomTitleSettingsModel)
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermissions(Permission.CustomTitlesSettingsManage)

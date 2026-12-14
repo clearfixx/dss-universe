@@ -12,6 +12,7 @@
  * 🚀 Build. Share. Grow.
  * ===============================================================
  */
+import { RequireAdminOperation } from '@api/core/admin-elevation/admin-operation.decorator';
 import { Inject, UseGuards } from '@nestjs/common';
 import {
   Args,
@@ -152,6 +153,7 @@ export class ForumTrashResolver {
     };
   }
 
+  @RequireAdminOperation()
   @Mutation(() => Boolean, {
     description: 'Erases a trashed topic for good. Platform owner only.',
   })
@@ -168,6 +170,7 @@ export class ForumTrashResolver {
     return this.execute(this.trash.retention(user.id));
   }
 
+  @RequireAdminOperation()
   @Mutation(() => ForumTrashRetentionModel)
   setForumTrashRetention(
     @AuthUser() user: AuthenticatedUser,

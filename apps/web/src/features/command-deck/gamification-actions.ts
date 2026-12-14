@@ -20,14 +20,13 @@
  * ===============================================================
  */
 import { revalidatePath } from "next/cache";
-import { cookies } from "next/headers";
+import { adminApolloContext } from "@/features/admin-elevation/admin-context";
 
 import { forumResult } from "@/features/forum/forum-errors";
 import {
   UpdateCommunityPointRuleDocument,
   UpdateLevelDefinitionDocument,
-  type UpdateCommunityPointRuleInput,
-} from "@/gql/graphql";
+  type UpdateCommunityPointRuleInput } from "@/gql/graphql";
 import { getClient } from "@/lib/apollo/rsc-client";
 
 import { orderLevelChanges, type LevelChange } from "./gamification-model";
@@ -37,21 +36,18 @@ export async function saveXpSettings(input: {
   levels: LevelChange[];
 }) {
   return forumResult(async () => {
-    const token = (await cookies()).get("dss_access_token")?.value;
-    const context = { headers: { authorization: `Bearer ${token ?? ""}` } };
+    const context = await adminApolloContext();
     for (const rule of input.rules) {
       await getClient().mutate({
         mutation: UpdateCommunityPointRuleDocument,
         variables: { input: rule },
-        context,
-      });
+        context });
     }
     for (const change of orderLevelChanges(input.levels)) {
       await getClient().mutate({
         mutation: UpdateLevelDefinitionDocument,
         variables: { input: { level: change.level, threshold: change.to } },
-        context,
-      });
+        context });
     }
     revalidatePath("/command-deck/gamification", "layout");
     return input.rules.length + input.levels.length;

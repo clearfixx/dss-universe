@@ -16,6 +16,7 @@
  * 🚀 Build. Share. Grow.
  * ===============================================================
  */
+import { RequireAdminOperation } from '@api/core/admin-elevation/admin-operation.decorator';
 import {
   BadRequestException,
   ConflictException,
@@ -83,6 +84,7 @@ export class ForumPostNetworkResolver {
     return this.execute(this.network.read(actor.id, postId));
   }
 
+  @RequireAdminOperation()
   @Mutation(() => Boolean, {
     description:
       'Erases the stored IP address and User-Agent of a post (forum.network.delete; reason required; audited).',

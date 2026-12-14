@@ -19,14 +19,14 @@
  * ===============================================================
  */
 import { revalidatePath } from "next/cache";
+import { adminApolloContext } from "@/features/admin-elevation/admin-context";
 import { cookies } from "next/headers";
 import type { TypedDocumentNode } from "@graphql-typed-document-node/core";
 
 import {
   forumResult,
   ForumSignInRequired,
-  type ForumResult,
-} from "@/features/forum/forum-errors";
+  type ForumResult } from "@/features/forum/forum-errors";
 import {
   AssignForumCategoryModeratorDocument,
   AssignForumModeratorDocument,
@@ -40,8 +40,7 @@ import {
   type ForumCategoryInput,
   type ForumInput,
   type ModerationSanctionPolicyInput,
-  type SaveForumSettingsInput,
-} from "@/gql/graphql";
+  type SaveForumSettingsInput } from "@/gql/graphql";
 import { getClient } from "@/lib/apollo/rsc-client";
 
 const ADMIN_PATH = "/command-deck/community-hub";
@@ -56,13 +55,13 @@ async function run<TData, TVariables extends Record<string, unknown>, R>(
   mutation: TypedDocumentNode<TData, TVariables>,
   variables: TVariables,
   pick: (data: TData) => R,
+  elevated = true,
 ): Promise<ForumResult<R>> {
   return forumResult(async () => {
     const result = await getClient().mutate({
       mutation,
       variables,
-      context: await signedIn(),
-    });
+      context: elevated ? await adminApolloContext() : await signedIn() });
     if (!result.data)
       throw new Error("Command Deck mutation returned no data.");
     revalidatePath(ADMIN_PATH, "layout");
@@ -141,8 +140,7 @@ export async function lookupMembers(search: string) {
       query: CommandDeckMemberLookupDocument,
       variables: { search: term },
       context: await signedIn(),
-      fetchPolicy: "no-cache",
-    });
+      fetchPolicy: "no-cache" });
     return result.data?.members.items ?? [];
   });
 }

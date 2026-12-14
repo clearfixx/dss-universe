@@ -23,6 +23,7 @@
  * ===============================================================
  */
 import { Injectable } from '@nestjs/common';
+import { AdminElevationRevocationService } from '@api/core/admin-elevation/admin-elevation-revocation.service';
 import { PrismaService } from '@api/core/database';
 import { AuditWriterService } from '@api/core/audit';
 import type { PasswordResetRepository } from '../../domain/repositories/password-reset.repository.interface';
@@ -32,6 +33,7 @@ export class PrismaPasswordResetRepository implements PasswordResetRepository {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditWriterService,
+    private readonly revocation: AdminElevationRevocationService,
   ) {}
 
   async consume(
@@ -75,10 +77,17 @@ export class PrismaPasswordResetRepository implements PasswordResetRepository {
           loginLockedUntil: null,
         },
       });
+      const recoveredAt = new Date();
       await tx.session.updateMany({
         where: { userId: user.id, revokedAt: null },
-        data: { revokedAt: new Date() },
+        data: { revokedAt: recoveredAt },
       });
+      await this.revocation.revokeForUser(
+        tx,
+        user.id,
+        'AUTHORITY_CHANGED',
+        recoveredAt,
+      );
       await this.audit.append(tx, {
         action: 'auth.password.recovered',
         actorType: 'USER',

@@ -36,6 +36,7 @@
  * ===============================================================
  */
 
+import { RequireAdminOperation } from '@api/core/admin-elevation/admin-operation.decorator';
 import {
   Body,
   Controller,
@@ -72,6 +73,7 @@ export class UserAccessController {
     return this.userAccessService.getSummary(userId);
   }
 
+  @RequireAdminOperation()
   @Post(':userId/roles')
   @RequirePermissions(Permission.RolesUpdate)
   async grantRole(
@@ -89,6 +91,7 @@ export class UserAccessController {
     return summary;
   }
 
+  @RequireAdminOperation()
   @Delete(':userId/roles/:roleId')
   @RequirePermissions(Permission.RolesUpdate)
   async revokeRole(
@@ -106,6 +109,7 @@ export class UserAccessController {
     return summary;
   }
 
+  @RequireAdminOperation()
   @Post(':userId/permissions')
   @RequirePermissions(Permission.PermissionsManage)
   grantPermission(
@@ -115,6 +119,7 @@ export class UserAccessController {
     return this.userAccessService.grantPermission(userId, dto);
   }
 
+  @RequireAdminOperation()
   @Delete(':userId/permissions/:permissionId')
   @RequirePermissions(Permission.PermissionsManage)
   revokePermission(

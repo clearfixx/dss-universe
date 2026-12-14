@@ -35,6 +35,11 @@ import {
   type NewsInteractionDecisions,
 } from '../src/modules/news';
 import { createIsolatedApiSchemaFixture } from './helpers/migrated-api-schema.fixture';
+import {
+  elevateAdministrativeSession,
+  grantAdministrativeAccess,
+  type AdministrativeSession,
+} from './helpers/admin-session.fixture';
 
 type Register = Awaited<
   ReturnType<AuthenticationPresentationService['register']>
@@ -243,10 +248,11 @@ describe('News category visibility regressions (e2e)', () => {
   async function graphql(
     query: string,
     variables: Record<string, unknown>,
-    token?: string,
+    token?: string | AdministrativeSession,
   ) {
     const call = request(app.getHttpServer()).post('/api/graphql');
-    if (token) call.set('Authorization', 'Bearer ' + token);
+    if (typeof token === 'string') call.set('Authorization', 'Bearer ' + token);
+    else if (token) call.set(token.headers());
     const response = await call.send({ query, variables }).expect(200);
     return response.body as {
       errors?: { message: string }[];
@@ -801,7 +807,6 @@ describe('News category visibility regressions (e2e)', () => {
   });
 
   describe('author change', () => {
-    const adminToken = () => admin.tokens.accessToken;
     it('refuses the change without the administrative role and writes no audit record', async () => {
       const target = arts.open;
       const body = await graphql(
@@ -833,11 +838,21 @@ describe('News category visibility regressions (e2e)', () => {
       await prisma.userPermission.create({
         data: { userId: admin.user.id, permissionId: publish.id },
       });
+      // Author changes are admin-only: eligible administrator, elevated through
+      // the real mutation and CSRF token.
+      await grantAdministrativeAccess(prisma, admin.user.id, {
+        eligible: true,
+      });
+      const session = await elevateAdministrativeSession(
+        app,
+        admin.tokens.accessToken,
+        'synthetic-visibility-password-123',
+      );
       const target = arts.open;
       const body = await graphql(
         'mutation($articleId:ID!,$authorId:ID!){result:setNewsArticleAuthor(articleId:$articleId,authorId:$authorId){id}}',
         { articleId: target.id, authorId: member.user.id },
-        adminToken(),
+        session,
       );
       expect(body.errors).toBeUndefined();
       expect(

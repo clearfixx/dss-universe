@@ -18,18 +18,15 @@
  * ===============================================================
  */
 import { revalidatePath } from "next/cache";
-import { cookies } from "next/headers";
+import { adminApolloContext } from "@/features/admin-elevation/admin-context";
 
 import {
-  ForumSignInRequired,
   forumError,
   forumResult,
-  type ForumResult,
-} from "@/features/forum/forum-errors";
+  type ForumResult } from "@/features/forum/forum-errors";
 import {
   CreateCommunityRuleDocument,
-  UpdateCommunityRuleDocument,
-} from "@/gql/graphql";
+  UpdateCommunityRuleDocument } from "@/gql/graphql";
 import { getClient } from "@/lib/apollo/rsc-client";
 
 export type CommunityRuleDraft = Readonly<{
@@ -40,38 +37,29 @@ export type CommunityRuleDraft = Readonly<{
 
 const PATH = "/command-deck/moderation/rules";
 
-async function signedIn() {
-  const token = (await cookies()).get("dss_access_token")?.value;
-  if (!token) throw new ForumSignInRequired();
-  return { headers: { authorization: `Bearer ${token}` } };
-}
-
 /** Creates a rule, or updates it when `id` is given. */
 export async function saveCommunityRule(
   id: string | null,
   input: CommunityRuleDraft,
 ): Promise<ForumResult<null>> {
   const result = await forumResult(async () => {
-    const context = await signedIn();
+    const context = await adminApolloContext();
     if (id)
       await getClient().mutate({
         mutation: UpdateCommunityRuleDocument,
         variables: { id, input },
-        context,
-      });
+        context });
     else
       await getClient().mutate({
         mutation: CreateCommunityRuleDocument,
         variables: { input },
-        context,
-      });
+        context });
     return null;
   });
   if (result.ok) revalidatePath(PATH);
   else if (result.error.code === "CONFLICT")
     return {
       ok: false,
-      error: forumError("CONFLICT", "Пункт із таким номером уже є."),
-    };
+      error: forumError("CONFLICT", "Пункт із таким номером уже є.") };
   return result;
 }

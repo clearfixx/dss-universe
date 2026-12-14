@@ -15,10 +15,13 @@
  * ===============================================================
  */
 import { Injectable } from '@nestjs/common';
+import { AdminElevationRevocationService } from '@api/core/admin-elevation/admin-elevation-revocation.service';
 import type { Prisma } from '@prisma/client';
 
 @Injectable()
 export class PrismaAccountBanWriter {
+  constructor(private readonly revocation: AdminElevationRevocationService) {}
+
   /**
    * Marks the account banned, invalidates every token and revokes sessions.
    * Returns the previous status, or null when it cannot be banned.
@@ -42,10 +45,17 @@ export class PrismaAccountBanWriter {
       },
     });
     if (changed.count !== 1) return null;
+    const bannedAt = new Date();
     await tx.session.updateMany({
       where: { userId: subjectId, revokedAt: null },
-      data: { revokedAt: new Date() },
+      data: { revokedAt: bannedAt },
     });
+    await this.revocation.revokeForUser(
+      tx,
+      subjectId,
+      'AUTHORITY_CHANGED',
+      bannedAt,
+    );
     return previous;
   }
 

@@ -1,10 +1,21 @@
 import {
   LocalizationError,
+  assertPermission,
   type AdminSessionBoundary,
   type LocalizationActor,
 } from '../domain/localization.rules';
-import { AllowingTestAdminSession } from '../../../../test/support/allowing-admin-session';
+
 import { UnavailableAdminSessionBoundary } from './unavailable-admin-session-boundary';
+
+/** Spec-local allowing boundary: asserts only the permission, never reads test-support. */
+class AllowingTestAdminSession implements AdminSessionBoundary {
+  require(actor: LocalizationActor, permission: string): Promise<void> {
+    return new Promise<void>((resolve) => {
+      assertPermission(actor, permission);
+      resolve();
+    });
+  }
+}
 
 const OWNER: LocalizationActor = {
   id: 'owner',

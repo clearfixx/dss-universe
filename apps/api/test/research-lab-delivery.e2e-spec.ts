@@ -24,6 +24,10 @@ import { AppModule } from '../src/app.module';
 import { PrismaService } from '@api/core/database';
 import { EDITOR_CODE_HIGHLIGHTER } from '../src/modules/editor/application/contracts/editor-code-highlighter.interface';
 import { createIsolatedApiSchemaFixture } from './helpers/migrated-api-schema.fixture';
+import {
+  elevateAdministrativeSession,
+  grantAdministrativeAccess,
+} from './helpers/admin-session.fixture';
 
 type GraphqlEnvelope<T = Record<string, unknown>> = {
   data: T;
@@ -745,10 +749,14 @@ describe('Research Lab public delivery (GraphQL)', () => {
       displayName: 'Organizer',
       password: 'research-fixture-123',
     });
+    // Holds the caller's authority: the bearer token until elevation below.
+    let caller: Record<string, string> = {
+      Authorization: 'Bearer ' + member.tokens.accessToken,
+    };
     const send = async (query: string, input: Record<string, unknown>) => {
       const response = await request(app.getHttpServer())
         .post('/api/graphql')
-        .set('Authorization', 'Bearer ' + member.tokens.accessToken)
+        .set(caller)
         .send({ query, variables: { input } })
         .expect(200);
       return payload<{
@@ -770,6 +778,17 @@ describe('Research Lab public delivery (GraphQL)', () => {
     await fixture.prisma.userPermission.create({
       data: { userId: member.user.id, permissionId: permission.id },
     });
+    // Research category administration is admin-only: eligible administrator,
+    // elevated through the real mutation and CSRF token.
+    await grantAdministrativeAccess(fixture.prisma, member.user.id, {
+      eligible: true,
+    });
+    const session = await elevateAdministrativeSession(
+      app,
+      member.tokens.accessToken,
+      'research-fixture-123',
+    );
+    caller = session.headers();
     const root = await send(create, rootInput);
     expect(root.errors).toBeUndefined();
     expect(root.data.createResearchCategory.parentId).toBeNull();

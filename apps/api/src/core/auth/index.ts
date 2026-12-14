@@ -65,3 +65,6 @@ export type {
   AuthenticatedRequest,
   AuthenticatedRequestUser,
 } from './types/authenticated-request.type';
+
+export { CURRENT_PASSWORD_VERIFIER } from './contracts/current-password-verifier.contract';
+export type { CurrentPasswordVerifier } from './contracts/current-password-verifier.contract';

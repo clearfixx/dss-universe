@@ -15,6 +15,7 @@
  * 🚀 Build. Share. Grow.
  * ===============================================================
  */
+import { RequireAdminOperation } from '@api/core/admin-elevation/admin-operation.decorator';
 import {
   BadRequestException,
   ConflictException,
@@ -196,6 +197,7 @@ export class AccountBansResolver {
     return this.execute(this.bans.activeBan(actor, subjectId));
   }
 
+  @RequireAdminOperation()
   @Mutation(() => AccountBanModel)
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermissions(Permission.ModerationBansManage)
@@ -213,6 +215,7 @@ export class AccountBansResolver {
     );
   }
 
+  @RequireAdminOperation()
   @Mutation(() => AccountBanModel)
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermissions(Permission.ModerationBansManage)

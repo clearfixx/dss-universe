@@ -40,6 +40,11 @@ export class LocalizationError extends Error {
 export type LocalizationActor = {
   id: string;
   permissions: readonly string[];
+  /**
+   * Trusted main session id from the server-side auth context (never client
+   * input). Required by the administrative session boundary (LOC-04E).
+   */
+  sessionId?: string;
 };
 
 /**

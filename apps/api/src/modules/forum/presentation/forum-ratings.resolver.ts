@@ -37,6 +37,7 @@ import {
   Resolver,
 } from '@nestjs/graphql';
 import { IsInt, Max, Min } from 'class-validator';
+import { RequireAdminOperation } from '@api/core/admin-elevation/admin-operation.decorator';
 import {
   AuthUser,
   JwtAuthGuard,
@@ -155,6 +156,8 @@ export class ForumRatingsResolver {
     return this.execute(this.ratings.rankingSettings());
   }
 
+  /** Contract: admin eligibility and elevation here; the service requires forum.structure.manage. */
+  @RequireAdminOperation()
   @Mutation(() => ForumRankingSettingsModel)
   @UseGuards(JwtAuthGuard)
   updateForumRankingSettings(

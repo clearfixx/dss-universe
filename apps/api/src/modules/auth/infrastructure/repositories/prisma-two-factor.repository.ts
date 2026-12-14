@@ -25,6 +25,7 @@
  * ===============================================================
  */
 import { Injectable } from '@nestjs/common';
+import { AdminElevationRevocationService } from '@api/core/admin-elevation/admin-elevation-revocation.service';
 import { PrismaService } from '@api/core/database';
 import { AuditWriterService } from '@api/core/audit';
 import type { TwoFactorRepository } from '../../domain/repositories/two-factor.repository.interface';
@@ -34,6 +35,7 @@ export class PrismaTwoFactorRepository implements TwoFactorRepository {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditWriterService,
+    private readonly revocation: AdminElevationRevocationService,
   ) {}
   async status(userId: string) {
     const record = await this.prisma.userTwoFactor.findUnique({
@@ -167,10 +169,17 @@ export class PrismaTwoFactorRepository implements TwoFactorRepository {
         });
       }
       await tx.userTwoFactor.delete({ where: { userId } });
+      const disabledAt = new Date();
       await tx.session.updateMany({
         where: { userId, revokedAt: null },
-        data: { revokedAt: new Date() },
+        data: { revokedAt: disabledAt },
       });
+      await this.revocation.revokeForUser(
+        tx,
+        userId,
+        'AUTHORITY_CHANGED',
+        disabledAt,
+      );
       await tx.user.update({
         where: { id: userId },
         data: { authVersion: { increment: 1 } },

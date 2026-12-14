@@ -15,6 +15,7 @@
  * 🚀 Build. Share. Grow.
  * ===============================================================
  */
+import { RequireAdminOperation } from '@api/core/admin-elevation/admin-operation.decorator';
 import {
   BadRequestException,
   ConflictException,
@@ -110,6 +111,7 @@ export class StaticPagesResolver {
     return this.execute(this.pages.get(actor, id));
   }
 
+  @RequireAdminOperation()
   @Mutation(() => AdminStaticPageModel)
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermissions(Permission.CmsPagesManage)
@@ -120,6 +122,7 @@ export class StaticPagesResolver {
     return this.execute(this.pages.create(actor, { ...input }));
   }
 
+  @RequireAdminOperation()
   @Mutation(() => AdminStaticPageModel)
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermissions(Permission.CmsPagesManage)
@@ -134,6 +137,7 @@ export class StaticPagesResolver {
     );
   }
 
+  @RequireAdminOperation()
   @Mutation(() => AdminStaticPageModel)
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermissions(Permission.CmsPagesManage)
@@ -145,6 +149,7 @@ export class StaticPagesResolver {
     return this.execute(this.pages.publish(actor, id, expectedRevision));
   }
 
+  @RequireAdminOperation()
   @Mutation(() => AdminStaticPageModel)
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermissions(Permission.CmsPagesManage)

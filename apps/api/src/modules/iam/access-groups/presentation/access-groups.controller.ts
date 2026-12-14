@@ -22,6 +22,7 @@
  * 🚀 Build. Share. Grow.
  * ===============================================================
  */
+import { RequireAdminOperation } from '@api/core/admin-elevation/admin-operation.decorator';
 import {
   Body,
   Controller,
@@ -53,7 +54,9 @@ import { SubjectMembershipPageDto } from './dto/subject-membership-page.dto';
 @RequirePermissions(Permission.PermissionsManage)
 export class AccessGroupsController {
   constructor(private readonly groups: AccessGroupsService) {}
-  @Post() create(
+  @RequireAdminOperation()
+  @Post()
+  create(
     @AuthUser() actor: AuthenticatedUser,
     @Body() input: CreateAccessGroupDto,
   ) {
@@ -76,7 +79,9 @@ export class AccessGroupsController {
       page.limit,
     );
   }
-  @Post('memberships/:membershipId/revoke') revoke(
+  @RequireAdminOperation()
+  @Post('memberships/:membershipId/revoke')
+  revoke(
     @AuthUser() actor: AuthenticatedUser,
     @Param('membershipId', ParseUUIDPipe) id: string,
     @Body() input: RevokeAccessMembershipDto,
@@ -95,7 +100,9 @@ export class AccessGroupsController {
       page.limit,
     );
   }
-  @Post(':id/memberships') grant(
+  @RequireAdminOperation()
+  @Post(':id/memberships')
+  grant(
     @AuthUser() actor: AuthenticatedUser,
     @Param('id', ParseUUIDPipe) id: string,
     @Body() input: GrantAccessMembershipDto,
@@ -107,14 +114,18 @@ export class AccessGroupsController {
       validUntil: input.validUntil ? new Date(input.validUntil) : null,
     });
   }
-  @Put(':id/capabilities') capabilities(
+  @RequireAdminOperation()
+  @Put(':id/capabilities')
+  capabilities(
     @AuthUser() actor: AuthenticatedUser,
     @Param('id', ParseUUIDPipe) id: string,
     @Body() input: SetAccessCapabilitiesDto,
   ) {
     return this.groups.setCapabilities(actor.id, id, input.capabilities);
   }
-  @Patch(':id') update(
+  @RequireAdminOperation()
+  @Patch(':id')
+  update(
     @AuthUser() actor: AuthenticatedUser,
     @Param('id', ParseUUIDPipe) id: string,
     @Body() input: UpdateAccessGroupDto,

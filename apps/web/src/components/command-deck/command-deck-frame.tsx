@@ -11,7 +11,8 @@
  *
  * ⚠️ Important:
  * Pages guard access themselves (loadAdminCommandDeckAccess) before
- * rendering this frame.
+ * rendering this frame. The frame then requires a live administrative
+ * elevation (server-side state). Without it, only the password gate renders.
  *
  * 🚀 Build. Share. Grow.
  * ===============================================================
@@ -19,9 +20,13 @@
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 
+import { loadAdminElevationView } from "@/features/admin-elevation/admin-elevation-data";
 import { loadSessionViewer } from "@/features/auth/session-data";
 import { lookupMembers } from "@/features/command-deck/command-deck-actions";
 
+import { AdminElevationGate } from "./admin-elevation-gate";
+import { AdminElevationSync } from "./admin-elevation-sync";
+import { AdminSessionLockButton } from "./admin-session-lock-button";
 import { CommandDeckShell, type CommandDeckCrumb } from "./command-deck-shell";
 
 const ROLE_LABELS: ReadonlyArray<[string, string]> = [
@@ -46,13 +51,29 @@ export async function CommandDeckFrame({
     : [];
   const roleLabel =
     ROLE_LABELS.find(([role]) => roles.includes(role))?.[1] ?? "Staff";
+
+  const elevation = await loadAdminElevationView();
+  if (elevation.kind === "forbidden" || elevation.kind === "unauthenticated") {
+    notFound();
+  }
+  const elevated = elevation.kind === "ok" && elevation.elevated;
+
   return (
     <CommandDeckShell
       viewer={viewer}
       roleLabel={roleLabel}
       breadcrumbs={breadcrumbs}
+      lockControl={elevated ? <AdminSessionLockButton /> : null}
     >
-      {children}
+      <AdminElevationSync />
+      {elevated ? (
+        children
+      ) : (
+        <AdminElevationGate
+          unavailable={elevation.kind === "unavailable"}
+          lockReason={elevation.kind === "ok" ? elevation.lockReason : null}
+        />
+      )}
     </CommandDeckShell>
   );
 }

@@ -18,6 +18,13 @@ import request from 'supertest';
 import type { App } from 'supertest/types';
 
 import { AppModule } from './../src/app.module';
+import {
+  elevateAdministrativeSession,
+  grantAdministrativeAccess,
+  type AdministrativeSession,
+} from './helpers/admin-session.fixture';
+
+type AuthSource = string | AdministrativeSession;
 import { PrismaService } from './../src/core/database';
 
 type RegisteredUser = {
@@ -89,16 +96,24 @@ describe('Custom Titles foundation (e2e)', () => {
         permissionId: permission.id,
       })),
     });
+    // Custom-title management is admin-only: eligible administrator, elevated
+    // through the real mutation and CSRF token.
+    await grantAdministrativeAccess(prisma, admin.id, { eligible: true });
     const adminToken = await login(admin.email);
+    const adminSession = await elevateAdministrativeSession(
+      app,
+      adminToken,
+      'dss-test-password',
+    );
     const runSuffix = user.id.slice(0, 8);
 
-    const first = await createTitle(adminToken, {
+    const first = await createTitle(adminSession, {
       name: `User of the Year ${runSuffix}`,
       description: 'Annual community award.',
       color: '#7C3AED',
       badge: 'crown',
     });
-    const second = await createTitle(adminToken, {
+    const second = await createTitle(adminSession, {
       name: `Best Author ${runSuffix}`,
       description: 'Recognizes outstanding publications.',
       color: '#0EA5E9',
@@ -111,19 +126,19 @@ describe('Custom Titles foundation (e2e)', () => {
     });
 
     const firstGrant = await grantTitle(
-      adminToken,
+      adminSession,
       user.id,
       first.id,
       'Won the annual community vote.',
     );
     const secondGrant = await grantTitle(
-      adminToken,
+      adminSession,
       user.id,
       second.id,
       'Published consistently excellent research.',
     );
     expect(await userTitles(user.accessToken, user.id)).toHaveLength(2);
-    await updateCooldown(adminToken, 30);
+    await updateCooldown(adminSession, 30);
 
     const selectedFirst = await selectTitle(user.accessToken, firstGrant.id);
     expect(selectedFirst).toMatchObject({ id: firstGrant.id, selected: true });
@@ -144,7 +159,7 @@ describe('Custom Titles foundation (e2e)', () => {
       'Display title may be changed after',
     );
 
-    await updateCooldown(adminToken, 0);
+    await updateCooldown(adminSession, 0);
     const selectedSecond = await selectTitle(user.accessToken, secondGrant.id);
     expect(selectedSecond).toMatchObject({
       id: secondGrant.id,
@@ -152,7 +167,7 @@ describe('Custom Titles foundation (e2e)', () => {
     });
 
     const revoked = await revokeTitle(
-      adminToken,
+      adminSession,
       secondGrant.id,
       'Award period ended.',
     );
@@ -161,7 +176,7 @@ describe('Custom Titles foundation (e2e)', () => {
     expect(active).toHaveLength(1);
     expect(active[0]).toMatchObject({ id: firstGrant.id, selected: false });
 
-    const archived = await updateTitle(adminToken, {
+    const archived = await updateTitle(adminSession, {
       id: first.id,
       name: first.name,
       description: 'Annual community award.',
@@ -173,7 +188,7 @@ describe('Custom Titles foundation (e2e)', () => {
     const activeDefinitions = await activeTitles(user.accessToken);
     expect(activeDefinitions.map((title) => title.id)).toContain(second.id);
     expect(activeDefinitions.map((title) => title.id)).not.toContain(first.id);
-    const allDefinitions = await allTitles(adminToken);
+    const allDefinitions = await allTitles(adminSession);
     expect(allDefinitions.map((title) => title.id)).toEqual(
       expect.arrayContaining([first.id, second.id]),
     );
@@ -254,18 +269,22 @@ describe('Custom Titles foundation (e2e)', () => {
   }
 
   async function graphql(
-    token: string,
+    token: AuthSource,
     operation: { query: string; variables?: Record<string, unknown> },
   ) {
     return request(app.getHttpServer())
       .post('/api/graphql')
-      .set('Authorization', `Bearer ${token}`)
+      .set(
+        typeof token === 'string'
+          ? { Authorization: `Bearer ${token}` }
+          : token.headers(),
+      )
       .send(operation)
       .expect(200);
   }
 
   async function createTitle(
-    token: string,
+    token: AuthSource,
     input: Record<string, unknown>,
   ): Promise<TitleResult> {
     const response = await graphql(token, {
@@ -281,7 +300,7 @@ describe('Custom Titles foundation (e2e)', () => {
   }
 
   async function updateTitle(
-    token: string,
+    token: AuthSource,
     input: Record<string, unknown>,
   ): Promise<TitleResult> {
     const response = await graphql(token, {
@@ -297,7 +316,7 @@ describe('Custom Titles foundation (e2e)', () => {
   }
 
   async function grantTitle(
-    token: string,
+    token: AuthSource,
     userId: string,
     titleId: string,
     reason: string,
@@ -316,7 +335,7 @@ describe('Custom Titles foundation (e2e)', () => {
   }
 
   async function revokeTitle(
-    token: string,
+    token: AuthSource,
     grantId: string,
     reason: string,
   ): Promise<GrantResult> {
@@ -334,7 +353,7 @@ describe('Custom Titles foundation (e2e)', () => {
   }
 
   async function selectTitle(
-    token: string,
+    token: AuthSource,
     grantId: string,
   ): Promise<GrantResult> {
     const response = await graphql(token, {
@@ -350,7 +369,10 @@ describe('Custom Titles foundation (e2e)', () => {
       .selectCustomTitle;
   }
 
-  async function updateCooldown(token: string, days: number): Promise<void> {
+  async function updateCooldown(
+    token: AuthSource,
+    days: number,
+  ): Promise<void> {
     const response = await graphql(token, {
       query: `mutation Settings($input: UpdateCustomTitleSettingsInput!) {
         updateCustomTitleSettings(input: $input) {
@@ -367,7 +389,7 @@ describe('Custom Titles foundation (e2e)', () => {
   }
 
   async function userTitles(
-    token: string,
+    token: AuthSource,
     userId: string,
   ): Promise<GrantResult[]> {
     const response = await graphql(token, {
@@ -383,7 +405,7 @@ describe('Custom Titles foundation (e2e)', () => {
       .userCustomTitles;
   }
 
-  async function activeTitles(token: string): Promise<TitleResult[]> {
+  async function activeTitles(token: AuthSource): Promise<TitleResult[]> {
     const response = await graphql(token, {
       query: `query { customTitles { id name color badge isActive } }`,
     });
@@ -391,7 +413,7 @@ describe('Custom Titles foundation (e2e)', () => {
       .customTitles;
   }
 
-  async function allTitles(token: string): Promise<TitleResult[]> {
+  async function allTitles(token: AuthSource): Promise<TitleResult[]> {
     const response = await graphql(token, {
       query: `query { customTitlesAdmin { id name color badge isActive } }`,
     });

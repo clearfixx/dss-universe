@@ -15,6 +15,7 @@
  * 🚀 Build. Share. Grow.
  * ===============================================================
  */
+import { RequireAdministrativeElevation } from '@api/core/admin-elevation/admin-operation.decorator';
 import { UseGuards } from '@nestjs/common';
 import {
   Args,
@@ -129,6 +130,7 @@ export class CommunityEventsResolver {
     return this.events.all();
   }
 
+  @RequireAdministrativeElevation()
   @Mutation(() => CommunityEventModel)
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermissions(Permission.EventsManage)
@@ -139,6 +141,7 @@ export class CommunityEventsResolver {
     return this.events.create(actor.id, this.toInput(input));
   }
 
+  @RequireAdministrativeElevation()
   @Mutation(() => CommunityEventModel)
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermissions(Permission.EventsManage)
@@ -150,6 +153,7 @@ export class CommunityEventsResolver {
     return this.events.update(actor.id, id, this.toInput(input));
   }
 
+  @RequireAdministrativeElevation()
   @Mutation(() => Boolean)
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermissions(Permission.EventsManage)

@@ -9,6 +9,7 @@
  * 🚀 Build. Share. Grow.
  * ===============================================================
  */
+import { RequireAdminOperation } from '@api/core/admin-elevation/admin-operation.decorator';
 import { UseGuards } from '@nestjs/common';
 import { Args, ID, Mutation, Query, Resolver } from '@nestjs/graphql';
 import { AuthUser, JwtAuthGuard, type AuthenticatedUser } from '@api/core/auth';
@@ -109,6 +110,7 @@ export class NewsCategoryAdminResolver {
     return this.taxonomy.listAudienceOptions();
   }
 
+  @RequireAdminOperation()
   @Mutation(() => ManagedNewsCategoryModel)
   async createNewsCategory(
     @AuthUser() actor: AuthenticatedUser,
@@ -121,6 +123,7 @@ export class NewsCategoryAdminResolver {
     return this.reload(created.id);
   }
 
+  @RequireAdminOperation()
   @Mutation(() => ManagedNewsCategoryModel)
   async updateNewsCategory(
     @AuthUser() actor: AuthenticatedUser,

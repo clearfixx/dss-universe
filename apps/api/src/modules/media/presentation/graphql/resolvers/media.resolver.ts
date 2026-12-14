@@ -16,6 +16,7 @@
  * ===============================================================
  */
 
+import { RequireAdminOperation } from '@api/core/admin-elevation/admin-operation.decorator';
 import { UseGuards } from '@nestjs/common';
 import { Args, ID, Int, Mutation, Query, Resolver } from '@nestjs/graphql';
 
@@ -103,6 +104,7 @@ export class MediaResolver {
     );
   }
 
+  @RequireAdminOperation()
   @Mutation(() => MediaQuarantineModel)
   async rescanQuarantinedMedia(
     @AuthUser() user: AuthenticatedUser,
@@ -113,6 +115,7 @@ export class MediaResolver {
     );
   }
 
+  @RequireAdminOperation()
   @Mutation(() => MediaQuarantineModel)
   async rejectQuarantinedMedia(
     @AuthUser() user: AuthenticatedUser,
@@ -178,6 +181,7 @@ export class MediaResolver {
     return this.library.metrics(user);
   }
 
+  @RequireAdminOperation()
   @Mutation(() => MediaLibraryItemModel)
   async retryFailedMedia(
     @AuthUser() user: AuthenticatedUser,

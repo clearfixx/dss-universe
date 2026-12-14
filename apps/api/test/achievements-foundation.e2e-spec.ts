@@ -22,6 +22,11 @@ import { AppModule } from './../src/app.module';
 import { PrismaService } from './../src/core/database';
 import { AchievementsService } from './../src/modules/achievements/application/services/achievements.service';
 import { createIsolatedApiSchemaFixture } from './helpers/migrated-api-schema.fixture';
+import {
+  elevateAdministrativeSession,
+  grantAdministrativeAccess,
+  type AdministrativeSession,
+} from './helpers/admin-session.fixture';
 
 type RegisteredUser = {
   id: string;
@@ -96,10 +101,18 @@ describe('Achievements foundation (e2e)', () => {
     await prisma.userPermission.create({
       data: { userId: admin.id, permissionId: permission.id },
     });
+    // Achievement management is admin-only: eligible administrator, elevated
+    // through the real mutation and CSRF token.
+    await grantAdministrativeAccess(prisma, admin.id, { eligible: true });
     const adminToken = await login(admin.email);
+    const adminSession = await elevateAdministrativeSession(
+      app,
+      adminToken,
+      'dss-test-password',
+    );
     const suffix = user.id.slice(0, 8);
 
-    const firstTopic = await saveDefinition(adminToken, {
+    const firstTopic = await saveDefinition(adminSession, {
       key: `community.first-topic-${suffix}`,
       name: `Перший політ ${suffix}`,
       description: 'Published a first Community Hub topic.',
@@ -107,7 +120,7 @@ describe('Achievements foundation (e2e)', () => {
       badge: 'rocket',
       isActive: true,
     });
-    const firstTopicRule = await saveRule(adminToken, {
+    const firstTopicRule = await saveRule(adminSession, {
       achievementId: firstTopic.id,
       eventName: 'community.topic.published.v1',
       recipientPayloadKey: 'authorId',
@@ -143,7 +156,7 @@ describe('Achievements foundation (e2e)', () => {
     ]);
     expect(await activeAwards(user.accessToken, user.id)).toHaveLength(1);
 
-    const rollback = await rollbackSource(adminToken, {
+    const rollback = await rollbackSource(adminSession, {
       sourceType: 'CommunityTopic',
       sourceId: `topic-${suffix}-1`,
       reason: 'The source topic was removed by moderation.',
@@ -161,7 +174,7 @@ describe('Achievements foundation (e2e)', () => {
       { status: 'AWARDED' },
     ]);
 
-    const contributor = await saveDefinition(adminToken, {
+    const contributor = await saveDefinition(adminSession, {
       key: `community-contributor-${suffix}`,
       name: `Community Contributor ${suffix}`,
       description: 'Repeatable contribution recognition.',
@@ -169,7 +182,7 @@ describe('Achievements foundation (e2e)', () => {
       badge: 'sparkles',
       isActive: true,
     });
-    await saveRule(adminToken, {
+    await saveRule(adminSession, {
       achievementId: contributor.id,
       eventName: 'community.answer.accepted.v1',
       recipientPayloadKey: 'authorId',
@@ -209,7 +222,7 @@ describe('Achievements foundation (e2e)', () => {
       { status: 'AWARDED' },
     ]);
 
-    const manual = await saveDefinition(adminToken, {
+    const manual = await saveDefinition(adminSession, {
       key: `mission-specialist-${suffix}`,
       name: `Mission Specialist ${suffix}`,
       description: 'Manual recognition.',
@@ -217,19 +230,19 @@ describe('Achievements foundation (e2e)', () => {
       badge: 'medal',
       isActive: true,
     });
-    const manualAward = await awardManually(adminToken, {
+    const manualAward = await awardManually(adminSession, {
       userId: user.id,
       achievementId: manual.id,
       reason: 'Outstanding support during the mission.',
     });
     expect(manualAward.kind).toBe('MANUAL');
-    const revokedManual = await revokeAward(adminToken, {
+    const revokedManual = await revokeAward(adminSession, {
       awardId: manualAward.id,
       reason: 'Award was issued to the wrong account.',
     });
     expect(revokedManual.revocation).not.toBeNull();
 
-    const history = await awardHistory(adminToken, user.id);
+    const history = await awardHistory(adminSession, user.id);
     expect(history.filter((award) => award.revocation)).toHaveLength(3);
     expect(history.filter((award) => !award.revocation).length).toBeGreaterThan(
       1,
@@ -350,18 +363,22 @@ describe('Achievements foundation (e2e)', () => {
   }
 
   async function graphql(
-    token: string,
+    token: string | AdministrativeSession,
     operation: { query: string; variables?: Record<string, unknown> },
   ) {
+    const auth =
+      typeof token === 'string'
+        ? { Authorization: `Bearer ${token}` }
+        : token.headers();
     return request(app.getHttpServer())
       .post('/api/graphql')
-      .set('Authorization', `Bearer ${token}`)
+      .set(auth)
       .send(operation)
       .expect(200);
   }
 
   async function saveDefinition(
-    token: string,
+    token: AdministrativeSession,
     input: Record<string, unknown>,
   ): Promise<Definition> {
     const response = await graphql(token, {
@@ -375,7 +392,7 @@ describe('Achievements foundation (e2e)', () => {
   }
 
   async function saveRule(
-    token: string,
+    token: AdministrativeSession,
     input: Record<string, unknown>,
   ): Promise<Rule> {
     const response = await graphql(token, {
@@ -391,7 +408,7 @@ describe('Achievements foundation (e2e)', () => {
   }
 
   async function rollbackSource(
-    token: string,
+    token: AdministrativeSession,
     input: Record<string, unknown>,
   ): Promise<Award[]> {
     const response = await graphql(token, {
@@ -411,7 +428,7 @@ describe('Achievements foundation (e2e)', () => {
   }
 
   async function awardManually(
-    token: string,
+    token: AdministrativeSession,
     input: Record<string, unknown>,
   ): Promise<Award> {
     const response = await graphql(token, {
@@ -428,7 +445,7 @@ describe('Achievements foundation (e2e)', () => {
   }
 
   async function revokeAward(
-    token: string,
+    token: AdministrativeSession,
     input: Record<string, unknown>,
   ): Promise<Award> {
     const response = await graphql(token, {
@@ -458,7 +475,10 @@ describe('Achievements foundation (e2e)', () => {
       .userAchievements;
   }
 
-  async function awardHistory(token: string, userId: string): Promise<Award[]> {
+  async function awardHistory(
+    token: AdministrativeSession,
+    userId: string,
+  ): Promise<Award[]> {
     const response = await graphql(token, {
       query: `query History($userId: ID!) {
         userAchievementHistory(userId: $userId) {

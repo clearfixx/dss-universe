@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { adminMutationHeaders } from "@/features/admin-elevation/admin-context";
 import { cookies } from "next/headers";
 
 import { apiClient } from "@/lib/api-client";
@@ -22,17 +23,15 @@ async function mutate<T>(
   try {
     const data = await apiClient<T>(endpoint, {
       method,
-      token,
+      headers: await adminMutationHeaders(),
       body: JSON.stringify(body),
-      cache: "no-store",
-    });
+      cache: "no-store" });
     revalidatePath(PATH);
     return { ok: true, data };
   } catch {
     return {
       ok: false,
-      error: "Дію відхилено. Перевірте права й дані та спробуйте ще раз.",
-    };
+      error: "Дію відхилено. Перевірте права й дані та спробуйте ще раз." };
   }
 }
 
@@ -53,8 +52,7 @@ export async function createAccessGroup(input: {
   return mutate("/iam/access-groups", "POST", {
     key,
     displayName,
-    capabilities: input.guardian ? [GUARDIAN] : [],
-  });
+    capabilities: input.guardian ? [GUARDIAN] : [] });
 }
 
 export async function setAccessGroupGuardian(
@@ -65,8 +63,7 @@ export async function setAccessGroupGuardian(
     `/iam/access-groups/${encodeURIComponent(groupId)}/capabilities`,
     "PUT",
     {
-      capabilities: enabled ? [GUARDIAN] : [],
-    },
+      capabilities: enabled ? [GUARDIAN] : [] },
   );
 }
 
@@ -83,8 +80,7 @@ export async function grantAccessMembership(input: {
     "POST",
     {
       subjectId: input.subjectId,
-      ...(input.validUntil ? { validUntil: input.validUntil } : {}),
-    },
+      ...(input.validUntil ? { validUntil: input.validUntil } : {}) },
   );
 }
 

@@ -178,6 +178,49 @@ type AdminAuditRecord {
   reason: String
 }
 
+type AdminCsrfToken {
+  expiresAt: DateTime!
+  token: String!
+}
+
+type AdminElevationAuditPage {
+  items: [AdminElevationAuditRecord!]!
+  limit: Int!
+  page: Int!
+  total: Int!
+  totalPages: Int!
+}
+
+input AdminElevationAuditPagination {
+  limit: Int
+  page: Int
+}
+
+type AdminElevationAuditRecord {
+  action: String!
+  actorId: String
+  id: ID!
+  metadata: String
+  occurredAt: DateTime!
+  reason: String
+  targetId: String
+}
+
+enum AdminElevationLockReason {
+  ABSOLUTE
+  AUTHORITY_CHANGED
+  IDLE
+  MANUAL
+  SESSION_REVOKED
+}
+
+type AdminElevationStatus {
+  absoluteExpiresAt: DateTime
+  elevated: Boolean!
+  idleExpiresAt: DateTime
+  lockReason: AdminElevationLockReason
+}
+
 type AdminLocalizationCoverage {
   fresh: Int!
   missing: Int!
@@ -950,6 +993,10 @@ type EditorDocumentPreview {
   html: String!
   plainText: String!
   searchText: String!
+}
+
+input ElevateAdminSessionInput {
+  currentPassword: String!
 }
 
 type Forum {
@@ -2540,6 +2587,7 @@ type Mutation {
   downloadForumFile(mediaId: ID!, postId: ID!): String!
   editComment(input: EditCommentInput!): Comment!
   editForumPost(input: EditForumPostInput!): ForumPost!
+  elevateAdminSession(input: ElevateAdminSessionInput!): AdminElevationStatus!
 
   """Follow a section to learn about its new topics."""
   followForum(forumId: ID!): Boolean!
@@ -2555,6 +2603,7 @@ type Mutation {
   liftAccountBan(banId: ID!, reason: String!): AccountBan!
   liftForumSignatureBan(userId: ID!): Boolean!
   linkNewsDiscussion(articleId: ID!, topicId: ID!): ForumTopic!
+  lockAdminSession: AdminElevationStatus!
   login(input: LoginInput!): AuthPayloadModel!
   logout: LogoutResultModel!
   markActivityFeedVisited: ActivityFeedVisit!
@@ -3333,6 +3382,9 @@ type Query {
   achievementsAdmin: [Achievement!]!
   activeAccountBan(subjectId: ID!): AccountBan
   adminCommandDeckAccess: Boolean!
+  adminCsrfToken: AdminCsrfToken!
+  adminElevationAuditLog(pagination: AdminElevationAuditPagination): AdminElevationAuditPage!
+  adminElevationStatus: AdminElevationStatus!
   adminLocalizationKeys(filter: KeyFilterInput): AdminLocalizationKeyPage!
   adminLocalizationLanguageDeletionPreview(code: String!): AdminLocalizationDeletionPreview!
   adminLocalizationLanguages: [AdminLocalizationLanguage!]!
