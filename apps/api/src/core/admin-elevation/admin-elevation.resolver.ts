@@ -11,6 +11,8 @@ import { UseGuards } from '@nestjs/common';
 import {
   Args,
   Field,
+  ID,
+  Int,
   InputType,
   Mutation,
   ObjectType,
@@ -19,17 +21,28 @@ import {
   registerEnumType,
   Context,
 } from '@nestjs/graphql';
-import { IsString, MaxLength, MinLength } from 'class-validator';
+import {
+  IsInt,
+  IsOptional,
+  IsString,
+  Max,
+  MaxLength,
+  Min,
+  MinLength,
+} from 'class-validator';
 import type { Request } from 'express';
 
 import { AuthUser, JwtAuthGuard, type AuthenticatedUser } from '@api/core/auth';
 
 import { AdminCsrfGuard } from './admin-csrf.guard';
+import { AdminOwnerGuard } from './admin-owner.guard';
+import { RequireAdminOperation } from './admin-operation.decorator';
 import { issueAdminCsrfToken } from './admin-csrf';
 import { AdminEligibilityGuard } from './admin-eligibility.guard';
 import { toAdminElevationGraphQLError } from './admin-elevation.errors';
 import {
   AdminElevationService,
+  type AdminElevationAuditRecord,
   type AdminElevationSnapshot,
 } from './admin-elevation.service';
 
@@ -67,6 +80,65 @@ export class AdminElevationStatusModel {
 
   @Field(() => Date, { nullable: true })
   absoluteExpiresAt!: Date | null;
+}
+
+@ObjectType('AdminElevationAuditRecord')
+export class AdminElevationAuditRecordModel {
+  @Field(() => ID)
+  id!: string;
+
+  @Field(() => String)
+  action!: string;
+
+  @Field(() => String, { nullable: true })
+  actorId!: string | null;
+
+  @Field(() => String, { nullable: true })
+  targetId!: string | null;
+
+  @Field(() => String, { nullable: true })
+  reason!: string | null;
+
+  /** JSON text. Raw IP and User-Agent are removed before it is returned. */
+  @Field(() => String, { nullable: true })
+  metadata!: string | null;
+
+  @Field(() => Date)
+  occurredAt!: Date;
+}
+
+@ObjectType('AdminElevationAuditPage')
+export class AdminElevationAuditPageModel {
+  @Field(() => [AdminElevationAuditRecordModel])
+  items!: AdminElevationAuditRecordModel[];
+
+  @Field(() => Int)
+  total!: number;
+
+  @Field(() => Int)
+  page!: number;
+
+  @Field(() => Int)
+  limit!: number;
+
+  @Field(() => Int)
+  totalPages!: number;
+}
+
+@InputType('AdminElevationAuditPagination')
+export class AdminElevationAuditPagination {
+  @Field(() => Int, { nullable: true })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  page?: number;
+
+  @Field(() => Int, { nullable: true })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(100)
+  limit?: number;
 }
 
 @InputType('ElevateAdminSessionInput')
@@ -113,6 +185,36 @@ export class AdminElevationResolver {
     const model = new AdminCsrfTokenModel();
     model.token = issued.token;
     model.expiresAt = issued.expiresAt;
+    return model;
+  }
+
+  /**
+   * Owner-only read of administrative audit records (AS-08). The Owner role is
+   * required; permissions do not open it. Requires an elevated session like
+   * every administrative operation.
+   */
+  @RequireAdminOperation()
+  @Query(() => AdminElevationAuditPageModel)
+  @UseGuards(JwtAuthGuard, AdminOwnerGuard)
+  async adminElevationAuditLog(
+    @Args('pagination', { nullable: true })
+    pagination?: AdminElevationAuditPagination,
+  ): Promise<AdminElevationAuditPageModel> {
+    const page = await this.elevation.auditPage(
+      pagination?.page ?? 1,
+      pagination?.limit ?? 20,
+    );
+    const model = new AdminElevationAuditPageModel();
+    model.items = page.items.map((item: AdminElevationAuditRecord) =>
+      Object.assign(new AdminElevationAuditRecordModel(), {
+        ...item,
+        occurredAt: new Date(item.occurredAt),
+      }),
+    );
+    model.total = page.total;
+    model.page = page.page;
+    model.limit = page.limit;
+    model.totalPages = page.totalPages;
     return model;
   }
 

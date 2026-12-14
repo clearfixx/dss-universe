@@ -39,7 +39,10 @@ import {
   type AdminElevationErrorCode,
 } from './admin-elevation.errors';
 import { isAdministrativeEligible } from './admin-access.policy';
-import { AdminElevationAttemptLimiter } from './admin-elevation-attempt-limiter';
+import {
+  AdminElevationAttemptLimiter,
+  type AttemptReservation,
+} from './admin-elevation-attempt-limiter';
 import { AdminElevationRevocationService } from './admin-elevation-revocation.service';
 import {
   computeActivityIdleDeadline,
@@ -127,10 +130,10 @@ export class AdminElevationService {
     password: string,
     client: AdminElevationClient = {},
   ): Promise<AdminElevationSnapshot> {
-    const admitted = await this.guardInfrastructure(() =>
+    const reservation = await this.guardInfrastructure(() =>
       this.limiter.reserveAttempt(subject.userId),
     );
-    if (!admitted) {
+    if (!reservation) {
       await this.auditDenied(subject, 'RATE_LIMITED', client);
       throw new AdminElevationError('RATE_LIMITED');
     }
@@ -140,11 +143,11 @@ export class AdminElevationService {
     const snapshot = await this.guardInfrastructure(() =>
       this.readSnapshot(subject),
     ).catch(async (failure: unknown) => {
-      await this.releaseReservation(subject.userId);
+      await this.releaseReservation(subject.userId, reservation);
       throw failure;
     });
     if (!snapshot) {
-      await this.releaseReservation(subject.userId);
+      await this.releaseReservation(subject.userId, reservation);
       await this.auditDenied(subject, 'MAIN_SESSION_INVALID', client);
       throw new AdminElevationError('UNAUTHENTICATED');
     }
@@ -152,7 +155,7 @@ export class AdminElevationService {
     const confirmed = await this.guardInfrastructure(() =>
       this.passwords.verifyCurrentPassword(subject.userId, password),
     ).catch(async (failure: unknown) => {
-      await this.releaseReservation(subject.userId);
+      await this.releaseReservation(subject.userId, reservation);
       throw failure;
     });
     if (!confirmed) {
@@ -161,7 +164,7 @@ export class AdminElevationService {
       throw new AdminElevationError('INVALID_PASSWORD');
     }
     await this.guardInfrastructure(() =>
-      this.limiter.confirmSuccess(subject.userId),
+      this.limiter.confirmSuccess(subject.userId, reservation),
     );
 
     const access = await this.guardInfrastructure(() =>
@@ -585,9 +588,12 @@ export class AdminElevationService {
     );
   }
 
-  private async releaseReservation(userId: string): Promise<void> {
+  private async releaseReservation(
+    userId: string,
+    reservation: AttemptReservation,
+  ): Promise<void> {
     await this.guardInfrastructure(() =>
-      this.limiter.releaseReservation(userId),
+      this.limiter.releaseReservation(userId, reservation),
     );
   }
 
@@ -614,6 +620,61 @@ export class AdminElevationService {
    * Values are length-limited for storage. Truncation is not masking; the
    * retention and access rules are in ADMIN_SESSION_BOUNDARY.md.
    */
+  /**
+   * Owner-only audit read (AS-08): administrative records, newest first. Raw
+   * network fields are never returned, neither as columns nor inside metadata,
+   * until the owner decides the IP and User-Agent masking policy.
+   */
+  async auditPage(
+    page: number,
+    limit: number,
+  ): Promise<{
+    items: AdminElevationAuditRecord[];
+    total: number;
+    page: number;
+    limit: number;
+    totalPages: number;
+  }> {
+    const safePage = Math.max(1, Math.floor(page));
+    const safeLimit = Math.min(100, Math.max(1, Math.floor(limit)));
+    const where = { action: { startsWith: 'ADMIN_' } };
+    const [rows, total] = await this.guardInfrastructure(() =>
+      this.prisma.$transaction([
+        this.prisma.auditRecord.findMany({
+          where,
+          orderBy: [{ occurredAt: 'desc' }, { id: 'desc' }],
+          skip: (safePage - 1) * safeLimit,
+          take: safeLimit,
+          select: {
+            id: true,
+            action: true,
+            actorId: true,
+            targetId: true,
+            reason: true,
+            metadata: true,
+            occurredAt: true,
+          },
+        }),
+        this.prisma.auditRecord.count({ where }),
+      ]),
+    );
+    return {
+      items: rows.map((row) => ({
+        id: row.id,
+        action: row.action,
+        actorId: row.actorId,
+        targetId: row.targetId,
+        reason: row.reason,
+        metadata: withoutNetworkFields(row.metadata),
+        occurredAt: row.occurredAt.toISOString(),
+      })),
+      total,
+      page: safePage,
+      limit: safeLimit,
+      totalPages: Math.max(1, Math.ceil(total / safeLimit)),
+    };
+  }
+
   private clientFields(client: AdminElevationClient): {
     ipAddress?: string;
     userAgent?: string;
@@ -641,4 +702,32 @@ export class AdminElevationService {
       throw new AdminElevationError('SERVICE_UNAVAILABLE');
     }
   }
+}
+
+export interface AdminElevationAuditRecord {
+  id: string;
+  action: string;
+  actorId: string | null;
+  targetId: string | null;
+  reason: string | null;
+  metadata: string | null;
+  occurredAt: string;
+}
+
+const NETWORK_KEYS = new Set(['ipAddress', 'userAgent']);
+
+/** Removes raw IP and User-Agent from audit metadata before it is read out. */
+function withoutNetworkFields(value: unknown): string | null {
+  if (value === null || value === undefined) {
+    return null;
+  }
+  if (typeof value !== 'object' || Array.isArray(value)) {
+    return JSON.stringify(value);
+  }
+  const kept = Object.fromEntries(
+    Object.entries(value as Record<string, unknown>).filter(
+      ([key]) => !NETWORK_KEYS.has(key),
+    ),
+  );
+  return JSON.stringify(kept);
 }

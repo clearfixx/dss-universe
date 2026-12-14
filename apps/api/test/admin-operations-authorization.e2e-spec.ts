@@ -115,6 +115,94 @@ describe('Administrative operations authorization matrix (e2e)', () => {
       });
   }
 
+  describe('Elevation audit read (AS-08)', () => {
+    const AUDIT_QUERY = `query AuditLog($pagination: AdminElevationAuditPagination) {
+      adminElevationAuditLog(pagination: $pagination) { total items { action metadata } }
+    }`;
+
+    async function grantOwnerRole(userId: string): Promise<void> {
+      const role = await prisma.role.upsert({
+        where: { name: 'owner' },
+        update: {},
+        create: { name: 'owner', label: 'Owner', isSystem: true },
+      });
+      await prisma.userRole.upsert({
+        where: { userId_roleId: { userId, roleId: role.id } },
+        update: {},
+        create: { userId, roleId: role.id },
+      });
+    }
+
+    function auditQuery(headers: Record<string, string>) {
+      return request(app.getHttpServer())
+        .post('/api/graphql')
+        .set(headers)
+        .send({ query: AUDIT_QUERY, variables: { pagination: { limit: 50 } } });
+    }
+
+    it('lets only an elevated Owner read the audit, without IP or User-Agent', async () => {
+      const owner = await createAdministrativeContext(app, prisma, {
+        permissions: [],
+      });
+      userIds.push(owner.userId);
+      await grantOwnerRole(owner.userId);
+      const marker = randomUUID();
+      await prisma.auditRecord.create({
+        data: {
+          action: 'ADMIN_ELEVATION_DENIED',
+          actorType: 'USER',
+          actorId: owner.userId,
+          targetType: 'AdminElevation',
+          targetId: marker,
+          result: 'FAILURE',
+          reason: 'RATE_LIMITED',
+          ipAddress: '203.0.113.7',
+          userAgent: 'probe-agent',
+          metadata: {
+            ipAddress: '203.0.113.7',
+            userAgent: 'probe-agent',
+            keep: marker,
+          },
+        },
+      });
+
+      const body = (await auditQuery(owner.headers()).expect(200))
+        .body as GraphqlBody;
+      expect(body.errors).toBeUndefined();
+      const serialized = JSON.stringify(body.data);
+      expect(serialized).toContain(marker);
+      expect(serialized).not.toContain('203.0.113.7');
+      expect(serialized).not.toContain('probe-agent');
+      expect(serialized).not.toContain('ipAddress');
+      expect(serialized).not.toContain('userAgent');
+    });
+
+    it('refuses an elevated administrator who is not the Owner', async () => {
+      const admin = await createAdministrativeContext(app, prisma, {
+        permissions: [],
+      });
+      userIds.push(admin.userId);
+      const body = (await auditQuery(admin.headers()).expect(200))
+        .body as GraphqlBody;
+      expect(body.errors?.[0]?.extensions?.code).toBe('FORBIDDEN');
+      expect(body.data).toBeFalsy();
+    });
+
+    it('requires elevation even for the Owner', async () => {
+      const owner = await createAdministrativeContext(app, prisma, {
+        permissions: [],
+        elevated: false,
+      });
+      userIds.push(owner.userId);
+      await grantOwnerRole(owner.userId);
+      const body = (await auditQuery(owner.headers()).expect(200))
+        .body as GraphqlBody;
+      expect(body.errors?.[0]?.extensions?.code).toBe(
+        'ADMIN_ELEVATION_REQUIRED',
+      );
+    });
+  });
+
   describe('Forum tags and ranking settings', () => {
     const TAG_CREATE = `mutation CreateTag($forumId: ID!, $input: ForumTagInput!) {
       createForumTag(forumId: $forumId, input: $input) { id slug label }
@@ -192,30 +280,44 @@ describe('Administrative operations authorization matrix (e2e)', () => {
       });
     });
 
-    it('refuses tag create and update without elevation with ADMIN_ELEVATION_REQUIRED', async () => {
+    it('keeps the section-moderator tag contract: tags need no elevation', async () => {
+      // Tag create/update follow the agreed section-moderator contract in the
+      // service (requireForumModerator). They are not elevation-gated; whether
+      // they should be is an open owner decision, recorded in the report.
       const admin = await createAdministrativeContext(app, prisma, {
         permissions: [FORUM_STRUCTURE_PERMISSION],
         elevated: false,
       });
       userIds.push(admin.userId);
-      const create = (
+      const forumId = await makeForum();
+      const created = (
         await gql(admin.headers(), TAG_CREATE, {
-          forumId: randomUUID(),
-          input: { slug: 'tag-denied', label: 'Denied' },
+          forumId,
+          input: { slug: 'tag-unelevated', label: 'Unelevated' },
         }).expect(200)
       ).body as GraphqlBody;
-      expect(create.errors?.[0]?.extensions?.code).toBe(
-        'ADMIN_ELEVATION_REQUIRED',
-      );
-      const update = (
+      expect(created.errors).toBeUndefined();
+      expect(created.data).toMatchObject({
+        createForumTag: { label: 'Unelevated' },
+      });
+    });
+
+    it('refuses tag update of an unknown tag without elevation as NOT_FOUND, not as an elevation error', async () => {
+      const admin = await createAdministrativeContext(app, prisma, {
+        permissions: [FORUM_STRUCTURE_PERMISSION],
+        elevated: false,
+      });
+      userIds.push(admin.userId);
+      const body = (
         await gql(admin.headers(), TAG_UPDATE, {
           tagId: randomUUID(),
-          input: { slug: 'tag-denied', label: 'Denied' },
+          input: { slug: 'tag-missing', label: 'Missing' },
         }).expect(200)
       ).body as GraphqlBody;
-      expect(update.errors?.[0]?.extensions?.code).toBe(
+      expect(body.errors?.[0]?.extensions?.code).not.toBe(
         'ADMIN_ELEVATION_REQUIRED',
       );
+      expect(body.errors).toBeDefined();
     });
 
     it('refuses ranking settings without elevation with ADMIN_ELEVATION_REQUIRED', async () => {

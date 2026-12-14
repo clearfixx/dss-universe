@@ -183,6 +183,29 @@ type AdminCsrfToken {
   token: String!
 }
 
+type AdminElevationAuditPage {
+  items: [AdminElevationAuditRecord!]!
+  limit: Int!
+  page: Int!
+  total: Int!
+  totalPages: Int!
+}
+
+input AdminElevationAuditPagination {
+  limit: Int
+  page: Int
+}
+
+type AdminElevationAuditRecord {
+  action: String!
+  actorId: String
+  id: ID!
+  metadata: String
+  occurredAt: DateTime!
+  reason: String
+  targetId: String
+}
+
 enum AdminElevationLockReason {
   ABSOLUTE
   AUTHORITY_CHANGED
@@ -3360,6 +3383,7 @@ type Query {
   activeAccountBan(subjectId: ID!): AccountBan
   adminCommandDeckAccess: Boolean!
   adminCsrfToken: AdminCsrfToken!
+  adminElevationAuditLog(pagination: AdminElevationAuditPagination): AdminElevationAuditPage!
   adminElevationStatus: AdminElevationStatus!
   adminLocalizationKeys(filter: KeyFilterInput): AdminLocalizationKeyPage!
   adminLocalizationLanguageDeletionPreview(code: String!): AdminLocalizationDeletionPreview!

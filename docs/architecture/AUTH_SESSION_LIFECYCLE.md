@@ -67,3 +67,19 @@ login page.
 | CSRF | Мутація без токена відхиляється з кодом `FORBIDDEN` | browser: «a mutation without the CSRF token…»; API: `admin-operations-authorization.e2e-spec.ts` |
 
 Політика вирівняна з `docs/development/ADMIN_SESSION_BOUNDARY.md` §17. Production-прив'язка `AdminSessionBoundaryImpl` лишається `UnavailableAdminSessionBoundary` (default deny).
+
+## Транспортний контракт адміністративних запитів (LOC-04E, закриття зауважень)
+
+Факти з коду (станом на 2026-12-14), на яких базується контракт:
+
+- **Браузер ↔ веб.** Головна сесія зберігається у httpOnly cookie, `sameSite: lax`, `path: /`, `secure` = `NODE_ENV === production` (`apps/web/src/features/auth/session-contract.ts`, `sessionCookieOptions`). Cookie читає тільки веб-шар.
+- **Веб → API.** Адміністративні дії йдуть із серверних дій веб-застосунку з `Authorization: Bearer …` (`apps/web/src/features/admin-elevation/admin-graphql.ts`). Браузерний Apollo-клієнт (`apps/web/src/components/providers/app-providers.tsx`, `credentials: "include"`) звертається до API напряму для публічних читань. API автентифікує **лише** заголовком `Authorization`: cookie-екстрактора немає (перевірено пошуком у `apps/api/src/core/auth` і `composition/identity/presentation`). Тому cookie не дають неявних прав, а cross-site запит не може поставити заголовок `Authorization` без CORS-дозволу.
+- **Origin.** Якщо заголовок `Origin` присутній, він має бути в `WEB_ORIGINS`; інакше запит відхиляється. Відсутність `Origin` **не** звільняє від CSRF-токена: токен вимагається завжди (`AdminCsrfGuard`).
+- **CSRF.** Токен `x-dss-admin-csrf` прив'язаний до `Session.id`, підписаний HMAC-SHA256 від `JWT_ACCESS_SECRET`, живе 60 хв, майбутні дати відхиляються (допуск 30 с). Чужий токен не проходить навіть із дозволеним Origin.
+- **Fail closed.** Немає fallback-секрету: без `JWT_ACCESS_SECRET` токен не видається і не перевіряється (помилка). У `production` секрет коротший за 32 символи теж відхиляється.
+
+Негативні тести: `apps/api/src/core/admin-elevation/admin-elevation-guards.spec.ts` (відсутній токен без Origin; чужий токен із дозволеним Origin; підроблений Origin; відсутній секрет; короткий секрет у production) і `apps/api/test/admin-operations-authorization.e2e-spec.ts` (відсутній і підроблений CSRF на REST і GraphQL).
+
+### Ліміт спроб (AS-04): прив'язка до вікна
+
+Резервація отримує токен вікна. Звільнення працює лише, поки вікно, що її видало, ще поточне (той самий токен). Пізнє звільнення після завершення вікна або після початку нового вікна не змінює лічильник нового вікна. Блокування ніколи не знімається звільненням. Тести на реальному Redis: `apps/api/test/admin-elevation.e2e-spec.ts`, блок «attempt limiter on real Redis (AS-04)».

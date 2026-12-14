@@ -16,6 +16,10 @@ import {
   ADMIN_CSRF_TTL_MS,
 } from './admin-csrf';
 import { AdminEligibilityGuard } from './admin-eligibility.guard';
+
+// The CSRF key derives from JWT_ACCESS_SECRET; unit runs do not load the
+// e2e environment, so set a synthetic test secret when none is present.
+process.env.JWT_ACCESS_SECRET ??= 'unit-test-access-secret-not-for-production';
 import { AdminElevationService } from './admin-elevation.service';
 
 type Req = Record<string, unknown>;
@@ -124,6 +128,37 @@ describe('admin CSRF token (session bound)', () => {
       ),
     ).toBe(false);
   });
+
+  it('refuses a short signing secret in production', () => {
+    const previous = process.env.JWT_ACCESS_SECRET;
+    const previousEnv = process.env.NODE_ENV;
+    process.env.JWT_ACCESS_SECRET = 'too-short';
+    process.env.NODE_ENV = 'production';
+    try {
+      expect(() => issueAdminCsrfToken('session-a', now)).toThrow(
+        'at least 32 characters',
+      );
+    } finally {
+      process.env.JWT_ACCESS_SECRET = previous;
+      process.env.NODE_ENV = previousEnv;
+    }
+  });
+
+  it('fails closed without a signing secret: no fallback key is used', () => {
+    const previous = process.env.JWT_ACCESS_SECRET;
+    delete process.env.JWT_ACCESS_SECRET;
+    try {
+      expect(() => issueAdminCsrfToken('session-a', now)).toThrow(
+        'JWT_ACCESS_SECRET is required',
+      );
+      const fresh = `${Math.floor(now.getTime() / 1000)}.00`;
+      expect(() => verifyAdminCsrfToken(fresh, 'session-a', now)).toThrow(
+        'JWT_ACCESS_SECRET is required',
+      );
+    } finally {
+      process.env.JWT_ACCESS_SECRET = previous;
+    }
+  });
 });
 
 describe('AdminCsrfGuard', () => {
@@ -160,6 +195,34 @@ describe('AdminCsrfGuard', () => {
     await expect(
       new AdminCsrfGuard(service).canActivate(httpContext(req)),
     ).resolves.toBe(true);
+  });
+
+  it('admits a valid token without Origin (server-side bearer forwarding)', async () => {
+    const { service } = stubElevation();
+    const { token } = issueAdminCsrfToken(SESSION, now);
+    const req = reqFor({ headers: { [ADMIN_CSRF_HEADER]: token } });
+    await expect(
+      new AdminCsrfGuard(service).canActivate(httpContext(req)),
+    ).resolves.toBe(true);
+  });
+
+  it('refuses a token of another session even from an allowed origin', async () => {
+    const { service, denied } = stubElevation();
+    const { token } = issueAdminCsrfToken('other-session', now);
+    const req = reqFor({ headers: { origin, [ADMIN_CSRF_HEADER]: token } });
+    await expect(
+      new AdminCsrfGuard(service).canActivate(httpContext(req)),
+    ).rejects.toMatchObject({ response: { code: 'FORBIDDEN' } });
+    expect(denied).toHaveBeenCalledTimes(1);
+  });
+
+  it('refuses a token without Origin when it is absent or signed for another session', async () => {
+    const { service } = stubElevation();
+    const { token } = issueAdminCsrfToken('other-session', now);
+    const req = reqFor({ headers: { [ADMIN_CSRF_HEADER]: token } });
+    await expect(
+      new AdminCsrfGuard(service).canActivate(httpContext(req)),
+    ).rejects.toMatchObject({ response: { code: 'FORBIDDEN' } });
   });
 });
 

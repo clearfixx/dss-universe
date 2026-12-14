@@ -16,7 +16,10 @@ import { PrismaService } from '@api/core/database';
 import { AdminElevationAttemptLimiter } from '@api/core/admin-elevation/admin-elevation-attempt-limiter';
 import { AdminElevationService } from '@api/core/admin-elevation/admin-elevation.service';
 import { AdminElevationError } from '@api/core/admin-elevation/admin-elevation.errors';
-import { computeInitialDeadlines } from '@api/core/admin-elevation/admin-elevation.policy';
+import {
+  ADMIN_ELEVATION_ATTEMPT_LIMIT,
+  computeInitialDeadlines,
+} from '@api/core/admin-elevation/admin-elevation.policy';
 import { AdminElevationRevocationService } from '@api/core/admin-elevation/admin-elevation-revocation.service';
 import { Permission } from '@api/core/authorization/enums/permission.registry';
 
@@ -465,18 +468,96 @@ describe('AdminElevation lifecycle (integration, real DB and Redis)', () => {
     );
   });
 
-  it('releases its own reservation without clearing a lock created by concurrent failures', async () => {
-    const { userId } = await createUserSession();
-    const limiter = new AdminElevationAttemptLimiter(redis);
-    for (let attempt = 0; attempt < 5; attempt += 1) {
-      await expect(limiter.reserveAttempt(userId)).resolves.toBe(true);
-    }
-    await expect(limiter.reserveAttempt(userId)).resolves.toBe(false);
+  describe('attempt limiter on real Redis (AS-04)', () => {
+    const LIMIT = ADMIN_ELEVATION_ATTEMPT_LIMIT;
+    const attemptsKey = (userId: string) =>
+      `dss:admin-elevation:attempts:${userId}`;
+    const windowKey = (userId: string) =>
+      `dss:admin-elevation:window:${userId}`;
+    const lockKey = (userId: string) => `dss:admin-elevation:locked:${userId}`;
 
-    // A successful confirmation that raced with the sixth failure must not
-    // remove the lock that the failure created.
-    await limiter.confirmSuccess(userId);
-    await expect(limiter.reserveAttempt(userId)).resolves.toBe(false);
+    /** Simulates the window expiring by TTL, without waiting for it. */
+    const expireWindow = (userId: string) =>
+      redis.del(attemptsKey(userId), windowKey(userId));
+
+    it('admits exactly the limit under concurrent failures', async () => {
+      const { userId } = await createUserSession();
+      const limiter = new AdminElevationAttemptLimiter(redis);
+
+      const results = await Promise.all(
+        Array.from({ length: LIMIT + 3 }, () => limiter.reserveAttempt(userId)),
+      );
+
+      expect(results.filter((token) => token !== null)).toHaveLength(LIMIT);
+      expect(results.filter((token) => token === null)).toHaveLength(3);
+      expect(await lockExists(userId)).toBe(true);
+    });
+
+    it('keeps a lock created by concurrent failures when a success releases', async () => {
+      const { userId } = await createUserSession();
+      const limiter = new AdminElevationAttemptLimiter(redis);
+      const tokens: string[] = [];
+      for (let attempt = 0; attempt < LIMIT + 1; attempt += 1) {
+        const token = await limiter.reserveAttempt(userId);
+        if (token) tokens.push(token);
+      }
+      expect(tokens).toHaveLength(LIMIT);
+      expect(await lockExists(userId)).toBe(true);
+
+      // A success that raced with the failure which created the lock must
+      // not remove the lock.
+      await limiter.confirmSuccess(userId, tokens[0]);
+      await expect(limiter.reserveAttempt(userId)).resolves.toBeNull();
+    });
+
+    it('ignores a late release from an expired window', async () => {
+      const { userId } = await createUserSession();
+      const limiter = new AdminElevationAttemptLimiter(redis);
+      const oldToken = await limiter.reserveAttempt(userId);
+      expect(oldToken).not.toBeNull();
+
+      // The old window expires while its password check is still running.
+      await expireWindow(userId);
+      const newToken = await limiter.reserveAttempt(userId);
+      expect(newToken).not.toBeNull();
+      expect(newToken).not.toBe(oldToken);
+
+      // The late release of the old reservation must not decrement the new
+      // window: it counts 1 now, so LIMIT - 1 more attempts are admitted.
+      await limiter.confirmSuccess(userId, oldToken!);
+      expect(await redis.get(attemptsKey(userId))).toBe('1');
+      for (let attempt = 0; attempt < LIMIT - 1; attempt += 1) {
+        await expect(limiter.reserveAttempt(userId)).resolves.not.toBeNull();
+      }
+      await expect(limiter.reserveAttempt(userId)).resolves.toBeNull();
+    });
+
+    it('starts a fresh window after expiry, unless a lock is still active', async () => {
+      const { userId } = await createUserSession();
+      const limiter = new AdminElevationAttemptLimiter(redis);
+      for (let attempt = 0; attempt < LIMIT + 1; attempt += 1) {
+        await limiter.reserveAttempt(userId);
+      }
+      // Counter expired but the lock is still active: attempts stay denied.
+      await redis.del(attemptsKey(userId), windowKey(userId));
+      await expect(limiter.reserveAttempt(userId)).resolves.toBeNull();
+
+      // Lock expired too: a new window admits attempts again.
+      await redis.del(lockKey(userId));
+      await expect(limiter.reserveAttempt(userId)).resolves.not.toBeNull();
+    });
+
+    it('does not let a release remove the lock or create a counter', async () => {
+      const { userId } = await createUserSession();
+      const limiter = new AdminElevationAttemptLimiter(redis);
+      await limiter.confirmSuccess(userId, 'never-issued');
+      expect(await redis.get(attemptsKey(userId))).toBeNull();
+      expect(await lockExists(userId)).toBe(false);
+    });
+
+    async function lockExists(userId: string): Promise<boolean> {
+      return (await redis.exists(lockKey(userId))) === 1;
+    }
   });
 
   it('ends elevations of every session of a user on authority change, with one audit row each', async () => {

@@ -43,7 +43,6 @@ import {
   Min,
 } from 'class-validator';
 import { AuthUser, JwtAuthGuard, type AuthenticatedUser } from '@api/core/auth';
-import { RequireAdminOperation } from '@api/core/admin-elevation/admin-operation.decorator';
 import { OptionalViewerJwtGuard } from '@api/core/auth/guards/optional-viewer-jwt.guard';
 import type { PollVisibility } from '@api/modules/interactions';
 import { ForumCommandError } from '../domain/errors/forum-command.error';
@@ -126,7 +125,6 @@ export class ForumCurationResolver {
     );
   }
 
-  @RequireAdminOperation()
   @Mutation(() => ForumTagModel)
   @UseGuards(JwtAuthGuard)
   createForumTag(
@@ -142,7 +140,6 @@ export class ForumCurationResolver {
     );
   }
 
-  @RequireAdminOperation()
   @Mutation(() => ForumTagModel)
   @UseGuards(JwtAuthGuard)
   updateForumTag(

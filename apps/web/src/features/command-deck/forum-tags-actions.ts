@@ -12,9 +12,8 @@
  * allowed tags of one section through the existing forum tag API.
  *
  * ⚠️ Important:
- * Tag create and edit are administrative: the mutations require an elevated
- * administrator session (admin-context). The API validates slugs and the
- * section scope; refusals come back as ForumResult errors.
+ * The API decides who may manage tags (section moderators and staff) and
+ * validates slugs; refusals come back as ForumResult errors.
  *
  * 🚀 Build. Share. Grow.
  * ===============================================================
@@ -30,7 +29,6 @@ import {
   CreateAdminForumTagDocument,
   UpdateAdminForumTagDocument,
 } from "@/gql/graphql";
-import { adminApolloContext } from "@/features/admin-elevation/admin-context";
 import { getClient } from "@/lib/apollo/rsc-client";
 
 export type AdminForumTag = Readonly<{
@@ -71,7 +69,7 @@ export async function createForumTag(forumId: string, input: ForumTagDraft) {
     const result = await getClient().mutate({
       mutation: CreateAdminForumTagDocument,
       variables: { forumId, input },
-      context: await adminApolloContext(),
+      context: await signedIn(),
     });
     return result.data?.createForumTag ?? null;
   });
@@ -82,7 +80,7 @@ export async function updateForumTag(tagId: string, input: ForumTagDraft) {
     const result = await getClient().mutate({
       mutation: UpdateAdminForumTagDocument,
       variables: { tagId, input },
-      context: await adminApolloContext(),
+      context: await signedIn(),
     });
     return result.data?.updateForumTag ?? null;
   });

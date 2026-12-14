@@ -36,6 +36,9 @@ export default defineConfig({
       timeout: 180_000,
       env: {
         PORT: String(API_PORT),
+        // The API must use the same isolated database as the seed. Without
+        // this, dotenv falls back to apps/api/.env (another project's database).
+        DATABASE_URL: process.env.ADMIN_ELEVATION_E2E_DATABASE_URL ?? "",
         REDIS_HOST: "127.0.0.1",
         REDIS_PORT,
         WEB_ORIGINS: `http://127.0.0.1:${WEB_PORT}`,

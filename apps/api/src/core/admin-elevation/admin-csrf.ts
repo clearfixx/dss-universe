@@ -20,8 +20,19 @@ export const ADMIN_CSRF_HEADER = 'x-dss-admin-csrf';
 export const ADMIN_CSRF_TTL_MS = 60 * 60 * 1000;
 const CLOCK_SKEW_MS = 30 * 1000;
 
+/**
+ * Fails closed: there is no fallback secret. Without JWT_ACCESS_SECRET no
+ * token can be issued or verified. In production a secret shorter than 32
+ * characters is refused as well.
+ */
 function signingKey(): Buffer {
-  const base = process.env.JWT_ACCESS_SECRET ?? 'dev-access-secret';
+  const base = process.env.JWT_ACCESS_SECRET;
+  if (!base) {
+    throw new Error('JWT_ACCESS_SECRET is required for admin CSRF tokens.');
+  }
+  if (process.env.NODE_ENV === 'production' && base.length < 32) {
+    throw new Error('JWT_ACCESS_SECRET must be at least 32 characters.');
+  }
   return createHmac('sha256', base).update('dss-admin-csrf-key-v1').digest();
 }
 

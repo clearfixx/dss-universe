@@ -521,3 +521,56 @@ Fail closed означає відмову в доступі, а не перет�
 - Контракт стану Command Deck probe (лише пароль без захищених даних).
 - Незалежний Security Review і явний дозвіл власника на злиття PR #393.
 - LOC-04F/G, LOC-05, LOC-06 не розпочато.
+
+## 18. Фінальне закриття зауважень LOC-04E (2026-12-14)
+
+Пакет продовжує PR #393. §17 лишається як історія першого проходу; де §17 описує стан до цього пакета, діє §18. Цифри покриття з §17.4 (80 операцій, 42 і 38) спиралися на текстовий пошук за назвою операції. Це не доказ, тому §17.4 замінено генерованою матрицею (§18.2).
+
+### 18.1 Матриця закриття зауважень
+
+| № | Зауваження | Стан | Що зроблено | Доказ |
+| --- | --- | --- | --- | --- |
+| 1 | Достовірність покриття | Закрито в частині генерації; повний транспортний охват — відкрито | Генератор переписано на AST (TypeScript compiler API). Discovery: GraphQL `@Query`/`@Mutation` і REST `@Get`/`@Post`/… у всіх `*.resolver.ts` і `*.controller.ts`. Ідентичність точна. Докази — явний реєстр `apps/api/test/support/admin-operation-evidence.ts` з рівнем `transport` або `service`. Статус `verified` лише тоді, коли названий тест існує у названому файлі | `tools/agent-helpers/loc-04e/build-admin-operation-matrix.cjs`, §18.2 |
+| 2 | Rate limiter | Закрито | Резервація отримує токен вікна; звільнення працює лише для поточного вікна (той самий токен). Пізнє звільнення не змінює нове вікно. Блокування не знімається звільненням. AS-04 збережено | `admin-elevation-attempt-limiter.ts`; 5 детермінованих тестів на реальному Redis в `admin-elevation.e2e-spec.ts`: конкуренція, успіх проти помилки, пізнє звільнення, нове вікно і активний lock, без створення лічильника. Відмова Redis: тест `reports SERVICE_UNAVAILABLE without revoking the valid main session` |
+| 3 | CSRF closure | Закрито | Транспортний контракт описано в `AUTH_SESSION_LIFECYCLE.md`. Fallback-секрет `dev-access-secret` видалено (fail closed). У production секрет коротший за 32 символи відхиляється. Відсутність Origin не звільняє від токена. SameSite і secure cookie перевірено у веб-коді | `admin-csrf.ts`; негативні тести в `admin-elevation-guards.spec.ts` (7 нових) |
+| 4 | Eligibility і probe | Закрито | `AdminCommandDeckResolver` використовує спільну `isAdministrativeEligible` поряд із `PermissionsGuard`. Probe повертає лише булеве право входу, без стану елевації | `admin-command-deck.resolver.ts` |
+| 5 | Audit AS-08 | Частково закрито | Читання лише для Owner (`AdminOwnerGuard`), разом із підвищеною сесією. IP і User-Agent не повертаються ні колонками, ні в metadata. Запису, редагування і видалення аудиту немає. Відкрито: політика маскування і зберігання IP/UA потребує рішення власника (централізований writer зберігає сирі значення) | `adminElevationAuditLog`; 3 e2e-тести в `admin-operations-authorization.e2e-spec.ts` |
+| 6 | Forum permissions | Закрито з відкритим рішенням | Створення і редагування тегів повернуто до погодженого контракту: модератор розділу і персонал (`requireForumModerator`). Декоратор `RequireAdminOperation` з цих мутацій знято. Веб-дії тегів повернуто до звичайної сесії. Чинні permissions ролі admin не змінено | `forum-curation.resolver.ts`, `forum-tags-actions.ts`; e2e-тести контракту тегів |
+| 7 | Coordination | Очікує | `AGENT-CHAT.md` оновлюється лише у гілці `coordination/codex-claude`, без копії у feature-гілці | див. розділ 18.4 |
+| 8 | Delivery | Очікує | Фінальний HEAD, CI і Required Merge Gate після push | див. розділ 18.4 |
+
+### 18.2 Генерована матриця
+
+Матрицю створює `tools/agent-helpers/loc-04e/build-admin-operation-matrix.cjs`, файл `docs/development/ADMIN_OPERATION_MATRIX.md`. Станом на цей пакет:
+
+- виявлено 448 операцій GraphQL і REST;
+- 73 адміністративні операції захищені guards (`RequireAdminOperation` або окремі `AdminEligibilityGuard`, `AdminElevationGuard`, `AdminCsrfGuard`);
+- транспортні докази (`transport`) мають 4 операції: REST `POST /api/iam/permissions`, GraphQL `updateCommunityPointRule`, `updateForumRankingSettings`, `adminElevationAuditLog`;
+- сервісні докази (`service`) мають 3 елевації: `elevateAdminSession`, `lockAdminSession`, `adminElevationStatus`. Це перевірка правила домену, а не транспортного guard;
+- решта 66 операцій мають лише статичну перевірку наявності guards (`guard-only`). Транспортного тесту для них поки немає. Це відкрита частина пункту 1.
+
+Потенційно незахищені кандидати (запис із permission, без елевації), які потребують рішення власника: створення, зміна і видалення подій і місій, анотації модерації, попередження і санкції модерації (`moderation.*`), створення contentGate. Список у згенерованій матриці.
+
+Записи без permission і без JWT-guard — переважно публічні auth-маршрути і подача апеляції про бан. Це очікувано, але включено до переліку для перевірки.
+
+Відкрите для наступного пакета: параметризована транспортна таблиця відмов (гість, звичайний користувач, без елевації, без CSRF) для 66 операцій `guard-only` з короткою фікстурою. Окремого E2E-файлу на кожну операцію не створювати.
+
+### 18.3 Перевірки цього пакета
+
+- API lint (`eslint "{src,test}/**/*.ts" --max-warnings=0`): пройшов.
+- API typecheck (`tsc --noEmit`): пройшов.
+- Web lint на змінених файлах: пройшов.
+- Політики тестового скрипта (`test:full-policy`): 72/72.
+- Unit API (`jest --coverage`, з `RUN_AUTH_DB_TESTS=1`): 230 suites пройшли, 9 пропущено гейтами, 1964 тести пройшли. Три спеки rate-limit (`redis-*`) падали лише тоді, коли в середовищі був `JWT_REFRESH_SECRET`. Без нього вони проходять (17 тестів пройшли, 11 пропущено гейтами). Причина: `ConfigService` падає на `process.env`, а тест очікує відсутність секрету. Розбіжність з попереднім CI-прогоном перевірить CI на фінальному HEAD.
+- API E2E повний (`jest --config test/jest-e2e.json --runInBand`, чиста БД `dss_test`): 129/129 суїтів, 1310/1310 тестів.
+- Браузерний набір адмін-елевації (12 сценаріїв, `playwright.admin-elevation.config.ts`, ізольовані `dss_test:5434` і Redis 6380): 12/12. Перший запуск падав: API webServer брав `DATABASE_URL` з `apps/api/.env` (БД іншого проєкту). Виправлено в конфігурації: `DATABASE_URL` для API береться з `ADMIN_ELEVATION_E2E_DATABASE_URL`.
+- Цільові тести: лімітер unit 4/4; admin-elevation e2e (реальний Redis) 25/25; матриця авторизації і тегів 37/37; CSRF і config unit 40/40.
+
+### 18.4 Залишкові обмеження
+
+- Транспортні докази є лише для 4 адмін-операцій із 73. Решта — статична перевірка.
+- Маскування IP і User-Agent у сховищі не змінено: рішення власника.
+- Потрібне рішення власника: чи вимагати елевацію для створення і редагування тегів (зараз ні, за погодженим контрактом модераторів розділу).
+- Потрібне рішення власника: елевація для 12 кандидатів без неї (події, місії, санкції модерації).
+- Незалежний Security Review і явний дозвіл власника на злиття PR #393. PR не злито.
+- LOC-04F/G, LOC-05, LOC-06 не розпочато. Production Localization Registry binding залишається default deny.
