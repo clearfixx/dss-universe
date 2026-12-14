@@ -14,7 +14,7 @@ import {
   type ExecutionContext,
 } from '@nestjs/common';
 
-import { denial, requestOf } from './guard-context';
+import { clientOf, denial, requestOf } from './guard-context';
 import { AdminElevationError } from './admin-elevation.errors';
 import { AdminElevationService } from './admin-elevation.service';
 
@@ -47,7 +47,7 @@ export class AdminElevationGuard implements CanActivate {
     } catch (failure) {
       await this.elevation
         .recordDeniedOperation(subject, 'ADMIN_ELEVATION_REQUIRED', {
-          ipAddress: request.ip,
+          ...clientOf(request),
         })
         .catch(() => undefined);
       const code =

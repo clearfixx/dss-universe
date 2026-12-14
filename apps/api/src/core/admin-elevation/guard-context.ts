@@ -67,3 +67,19 @@ export function denial(
     HTTP_STATUS[code] ?? HttpStatus.FORBIDDEN,
   );
 }
+
+/**
+ * Network client of a denied request, as the audit expects it. The raw IP and
+ * User-Agent are passed in memory only; the elevation service masks them before
+ * anything is stored (see admin-audit-privacy.ts).
+ */
+export function clientOf(request: GuardRequest): {
+  ipAddress?: string;
+  userAgent?: string;
+} {
+  const userAgent = request.headers?.['user-agent'];
+  return {
+    ipAddress: request.ip,
+    userAgent: typeof userAgent === 'string' ? userAgent : undefined,
+  };
+}

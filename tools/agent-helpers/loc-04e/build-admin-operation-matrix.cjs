@@ -27,6 +27,9 @@ const ROOT = path.resolve(__dirname, '../../..');
 const API = path.join(ROOT, 'apps/api');
 const SRC = path.join(API, 'src');
 const OUT = path.join(ROOT, 'docs/development/ADMIN_OPERATION_MATRIX.md');
+const INVENTORY = path.join(API, 'test/support/admin-operation-inventory.json');
+const SUITE = path.join(API, 'test/admin-operation-transport.e2e-spec.ts');
+const SUITE_MARKER = 'covers every inventoried administrative operation';
 const REGISTRY = path.join(SRC, 'core/authorization/enums/permission.registry.ts');
 const EVIDENCE = path.join(API, 'test/support/admin-operation-evidence.ts');
 const ts = require(require.resolve('typescript', { paths: [API] }));
@@ -115,7 +118,8 @@ function scan(permMap) {
           const guards = [...classGuards, ...decs.filter((d) => d.name === 'UseGuards').flatMap((d) => guardNames(d.args))];
           const perms = [...classPerms, ...decs.filter((d) => d.name === 'RequirePermissions').flatMap((d) => permissionNames(d.args))];
           const decorated = decs.some((d) => d.name === 'RequireAdminOperation');
-          const admin = decorated || guards.some((g) => ADMIN_GUARDS.includes(g));
+          const conditional = decs.some((d) => d.name === 'RequireAdministrativeElevation') || guards.includes('AdministrativeElevationGuard');
+          const admin = decorated || conditional || guards.some((g) => ADMIN_GUARDS.includes(g));
           const methodName = member.name.getText();
           let identity;
           let kind;
@@ -137,8 +141,9 @@ function scan(permMap) {
             method: methodName,
             guards: [...new Set(guards)],
             permissions: perm,
-            elevation: decorated || guards.includes('AdminElevationGuard'),
-            csrf: decorated || guards.includes('AdminCsrfGuard'),
+            elevation: conditional ? 'administrative' : (decorated || guards.includes('AdminElevationGuard')) ? 'yes' : 'no',
+            csrf: conditional ? 'administrative' : (decorated || guards.includes('AdminCsrfGuard')) ? 'yes' : 'no',
+            rest: rest ? { method: rest.name.toUpperCase(), path: joinPath('api', controllerPath ? literalArg(controllerPath.args) : '', literalArg(rest.args)) } : null,
             eligibility: admin && (decorated || guards.includes('AdminEligibilityGuard')),
             admin,
           });
@@ -162,7 +167,11 @@ function loadEvidence() {
 
 function evidenceStatus(identity, evidence) {
   const entries = evidence.filter((e) => e.identity === identity);
-  if (entries.length === 0) return { status: 'guard-only', detail: '' };
+  if (entries.length === 0) {
+    const suite = fs.existsSync(SUITE) ? fs.readFileSync(SUITE, 'utf8') : '';
+    if (suite.includes(SUITE_MARKER)) return { status: 'transport-suite', detail: 'test/admin-operation-transport.e2e-spec.ts: ' + SUITE_MARKER };
+    return { status: 'guard-only', detail: '' };
+  }
   const levels = new Set(entries.map((e) => e.level));
   for (const e of entries) {
     const file = path.join(API, e.file);
@@ -177,7 +186,7 @@ function evidenceStatus(identity, evidence) {
   return { status, detail: entries.map((e) => `${e.level}: ${e.file}: ${e.test}`).join('; ') };
 }
 
-const ADMIN_GUARDS = ['AdminEligibilityGuard', 'AdminElevationGuard', 'AdminCsrfGuard'];
+const ADMIN_GUARDS = ['AdminEligibilityGuard', 'AdminElevationGuard', 'AdminCsrfGuard', 'AdministrativeElevationGuard'];
 
 const WRITE_NAMES = /manage|moderat|structure|settings|admin|audit|quarantine|rescan|reject|retry|ranking|permissions|tag|localization|appearance|access-groups|create|update|delete|grant|revoke|assign/i;
 
@@ -190,7 +199,7 @@ function render(ops, evidence) {
   const unguarded = ops.filter((o) => !o.admin && o.kind === 'Mutation' && o.permissions.length === 0 && !o.guards.some((g) => /Jwt|Optional/.test(g)));
   const rows = adminOps.map((o) => {
     const ev = evidenceStatus(o.identity, evidence);
-    const yn = (v) => (v ? 'yes' : 'no');
+    const yn = (v) => v;
     const eligibility = o.eligibility ? 'admin/owner + AdminCommandDeckAccess' : o.permissions.join(', ') || '—';
     return `| \`${o.identity}\` | ${o.file} | ${o.permissions.join(', ') || '—'} | ${eligibility} | ${yn(o.elevation)} | ${yn(o.csrf)} | ${ev.status} | ${ev.detail || '—'} |`;
   });
@@ -215,7 +224,19 @@ const perms = permissionKeys();
 const ops = scan(perms);
 const evidence = loadEvidence();
 const markdown = render(ops, evidence);
+const inventory = ops.filter((o) => o.admin).map((o) => ({
+  identity: o.identity,
+  file: o.file,
+  method: o.method,
+  kind: o.identity.startsWith('REST') ? 'REST' : 'GQL',
+  operationKind: o.kind,
+  rest: o.rest,
+  permissions: o.permissions,
+  elevation: o.elevation,
+  csrf: o.csrf,
+}));
 if (process.argv.includes('--write')) {
+  fs.writeFileSync(INVENTORY, JSON.stringify(inventory, null, 2) + '\n', 'utf8');
   fs.writeFileSync(OUT, markdown + '\n', 'utf8');
   process.stdout.write(`wrote ${path.relative(ROOT, OUT)}\n`);
 } else {

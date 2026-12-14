@@ -14,7 +14,7 @@ import {
 
 import { isAdministrativeEligible } from './admin-access.policy';
 import { AdminElevationService } from './admin-elevation.service';
-import { denial, requestOf } from './guard-context';
+import { clientOf, denial, requestOf } from './guard-context';
 
 @Injectable()
 export class AdminEligibilityGuard implements CanActivate {
@@ -36,7 +36,7 @@ export class AdminEligibilityGuard implements CanActivate {
     await this.elevation.recordDeniedOperation(
       { userId: user.id, sessionId: user.sessionId },
       'FORBIDDEN',
-      { ipAddress: request.ip },
+      clientOf(request),
     );
     throw denial(
       context,

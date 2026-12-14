@@ -39,6 +39,7 @@ import {
   type AdminElevationErrorCode,
 } from './admin-elevation.errors';
 import { isAdministrativeEligible } from './admin-access.policy';
+import { maskIpAddress, summarizeUserAgent } from './admin-audit-privacy';
 import {
   AdminElevationAttemptLimiter,
   type AttemptReservation,
@@ -79,9 +80,6 @@ export type AdminElevationSubject = {
 export type AdminElevationRef = AdminElevationSubject & {
   elevationId: string;
 };
-
-const CLIENT_LIMIT = 64;
-const USER_AGENT_LIMIT = 256;
 
 const LOCK_REASON_BY_END: Record<
   AdminElevationEndReason,
@@ -680,8 +678,8 @@ export class AdminElevationService {
     userAgent?: string;
   } {
     return {
-      ipAddress: client.ipAddress?.slice(0, CLIENT_LIMIT),
-      userAgent: client.userAgent?.slice(0, USER_AGENT_LIMIT),
+      ipAddress: maskIpAddress(client.ipAddress) ?? undefined,
+      userAgent: summarizeUserAgent(client.userAgent) ?? undefined,
     };
   }
 

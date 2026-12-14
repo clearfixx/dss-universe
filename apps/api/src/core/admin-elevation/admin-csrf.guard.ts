@@ -16,7 +16,7 @@ import {
 
 import { ADMIN_CSRF_HEADER, verifyAdminCsrfToken } from './admin-csrf';
 import { AdminElevationService } from './admin-elevation.service';
-import { denial, headerOf, requestOf } from './guard-context';
+import { clientOf, denial, headerOf, requestOf } from './guard-context';
 
 @Injectable()
 export class AdminCsrfGuard implements CanActivate {
@@ -48,7 +48,7 @@ export class AdminCsrfGuard implements CanActivate {
     await this.elevation.recordDeniedOperation(
       { userId: user.id, sessionId: user.sessionId },
       'FORBIDDEN',
-      { ipAddress: request.ip },
+      clientOf(request),
     );
     throw denial(context, 'FORBIDDEN', 'Administrative request rejected.');
   }

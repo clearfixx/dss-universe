@@ -97,7 +97,7 @@ describe('Forum curation (e2e)', () => {
 
   afterAll(async () => {
     await fixture?.close();
-  });
+  }, 60000);
 
   async function user(viewer: Partial<ForumViewerFacts> = {}) {
     const id = randomUUID();

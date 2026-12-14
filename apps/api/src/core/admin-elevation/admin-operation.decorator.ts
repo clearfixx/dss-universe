@@ -18,10 +18,23 @@ import { AdminActivityInterceptor } from './admin-activity.interceptor';
 import { AdminCsrfGuard } from './admin-csrf.guard';
 import { AdminEligibilityGuard } from './admin-eligibility.guard';
 import { AdminElevationGuard } from './admin-elevation.guard';
+import { AdministrativeElevationGuard } from './administrative-elevation.guard';
 
 export function RequireAdminOperation() {
   return applyDecorators(
     UseGuards(AdminEligibilityGuard, AdminElevationGuard, AdminCsrfGuard),
+    UseInterceptors(AdminActivityInterceptor),
+  );
+}
+
+/**
+ * Elevation for global management: administrators need an elevated session and
+ * a CSRF token; other roles keep their permission-based path. Use it only where
+ * the operation is global administration and a moderator permission exists.
+ */
+export function RequireAdministrativeElevation() {
+  return applyDecorators(
+    UseGuards(AdministrativeElevationGuard),
     UseInterceptors(AdminActivityInterceptor),
   );
 }

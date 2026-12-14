@@ -115,6 +115,77 @@ describe('Administrative operations authorization matrix (e2e)', () => {
       });
   }
 
+  describe('Own-content gate without elevation (AS-07)', () => {
+    it('lets an ordinary author configure their own content gate without elevation or CSRF', async () => {
+      const author = await plainUser();
+      const permission = await prisma.permission.upsert({
+        where: { key: 'content-gates.configure' },
+        update: {},
+        create: {
+          key: 'content-gates.configure',
+          label: 'Configure Content Gates',
+        },
+      });
+      await prisma.userPermission.upsert({
+        where: {
+          userId_permissionId: {
+            userId: author.id,
+            permissionId: permission.id,
+          },
+        },
+        update: {},
+        create: { userId: author.id, permissionId: permission.id },
+      });
+
+      // Plain bearer token: no elevated session and no CSRF header.
+      const response = await request(app.getHttpServer())
+        .post('/api/graphql')
+        .set('Authorization', 'Bearer ' + author.token)
+        .send({
+          query: `mutation { createContentGate(input: { operator: ANY, requirements: [{kind: REPUTATION, threshold: 0}] }) { id } }`,
+        })
+        .expect(200);
+      const body = response.body as GraphqlBody & {
+        data?: { createContentGate?: { id: string } };
+      };
+      expect(body.errors).toBeUndefined();
+      const gateId = body.data?.createContentGate?.id;
+      expect(gateId).toBeDefined();
+      // Owner relation is Restrict: remove the fixture gate before user cleanup.
+      await prisma.contentGate.delete({ where: { id: gateId as string } });
+    });
+  });
+
+  describe('Stored audit privacy (AS-08)', () => {
+    it('stores a masked IP network and a summarised User-Agent, never the raw values', async () => {
+      const CHROME_WINDOWS =
+        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
+      const admin = await createAdministrativeContext(app, prisma, {
+        permissions: [GRAPHQL_PERMISSION],
+        elevated: false,
+      });
+      userIds.push(admin.userId);
+
+      const response = await graphqlRule({
+        ...admin.headers(),
+        'User-Agent': CHROME_WINDOWS,
+      }).expect(200);
+      expect((response.body as GraphqlBody).errors?.[0]?.extensions?.code).toBe(
+        'ADMIN_ELEVATION_REQUIRED',
+      );
+
+      const record = await prisma.auditRecord.findFirst({
+        where: { actorId: admin.userId, action: 'ADMIN_OPERATION_DENIED' },
+        orderBy: { occurredAt: 'desc' },
+      });
+      expect(record).not.toBeNull();
+      // Supertest connects from the loopback address: only its /24 network may be stored.
+      expect(record?.ipAddress).toMatch(/^\d+\.\d+\.\d+\.0\/24$/);
+      expect(record?.userAgent).toBe('Chrome 120 · Windows 10/11 · desktop');
+      expect(JSON.stringify(record)).not.toContain(CHROME_WINDOWS);
+    });
+  });
+
   describe('Elevation audit read (AS-08)', () => {
     const AUDIT_QUERY = `query AuditLog($pagination: AdminElevationAuditPagination) {
       adminElevationAuditLog(pagination: $pagination) { total items { action metadata } }

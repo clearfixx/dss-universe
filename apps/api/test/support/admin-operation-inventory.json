@@ -1,0 +1,1036 @@
+[
+  {
+    "identity": "GQL Query adminCsrfToken",
+    "file": "src/core/admin-elevation/admin-elevation.resolver.ts",
+    "method": "adminCsrfToken",
+    "kind": "GQL",
+    "operationKind": "Query",
+    "rest": null,
+    "permissions": [],
+    "elevation": "no",
+    "csrf": "no"
+  },
+  {
+    "identity": "GQL Query adminElevationAuditLog",
+    "file": "src/core/admin-elevation/admin-elevation.resolver.ts",
+    "method": "adminElevationAuditLog",
+    "kind": "GQL",
+    "operationKind": "Query",
+    "rest": null,
+    "permissions": [],
+    "elevation": "yes",
+    "csrf": "yes"
+  },
+  {
+    "identity": "GQL Query adminElevationStatus",
+    "file": "src/core/admin-elevation/admin-elevation.resolver.ts",
+    "method": "adminElevationStatus",
+    "kind": "GQL",
+    "operationKind": "Query",
+    "rest": null,
+    "permissions": [],
+    "elevation": "no",
+    "csrf": "no"
+  },
+  {
+    "identity": "GQL Mutation elevateAdminSession",
+    "file": "src/core/admin-elevation/admin-elevation.resolver.ts",
+    "method": "elevateAdminSession",
+    "kind": "GQL",
+    "operationKind": "Mutation",
+    "rest": null,
+    "permissions": [],
+    "elevation": "no",
+    "csrf": "yes"
+  },
+  {
+    "identity": "GQL Mutation lockAdminSession",
+    "file": "src/core/admin-elevation/admin-elevation.resolver.ts",
+    "method": "lockAdminSession",
+    "kind": "GQL",
+    "operationKind": "Mutation",
+    "rest": null,
+    "permissions": [],
+    "elevation": "no",
+    "csrf": "yes"
+  },
+  {
+    "identity": "GQL Mutation saveAchievement",
+    "file": "src/modules/achievements/presentation/graphql/resolvers/achievements.resolver.ts",
+    "method": "saveAchievement",
+    "kind": "GQL",
+    "operationKind": "Mutation",
+    "rest": null,
+    "permissions": [
+      "achievements.manage"
+    ],
+    "elevation": "yes",
+    "csrf": "yes"
+  },
+  {
+    "identity": "GQL Mutation saveAchievementRule",
+    "file": "src/modules/achievements/presentation/graphql/resolvers/achievements.resolver.ts",
+    "method": "saveAchievementRule",
+    "kind": "GQL",
+    "operationKind": "Mutation",
+    "rest": null,
+    "permissions": [
+      "achievements.manage"
+    ],
+    "elevation": "yes",
+    "csrf": "yes"
+  },
+  {
+    "identity": "GQL Mutation awardAchievement",
+    "file": "src/modules/achievements/presentation/graphql/resolvers/achievements.resolver.ts",
+    "method": "awardAchievement",
+    "kind": "GQL",
+    "operationKind": "Mutation",
+    "rest": null,
+    "permissions": [
+      "achievements.manage"
+    ],
+    "elevation": "yes",
+    "csrf": "yes"
+  },
+  {
+    "identity": "GQL Mutation revokeAchievementAward",
+    "file": "src/modules/achievements/presentation/graphql/resolvers/achievements.resolver.ts",
+    "method": "revokeAchievementAward",
+    "kind": "GQL",
+    "operationKind": "Mutation",
+    "rest": null,
+    "permissions": [
+      "achievements.manage"
+    ],
+    "elevation": "yes",
+    "csrf": "yes"
+  },
+  {
+    "identity": "GQL Mutation rollbackAchievementSource",
+    "file": "src/modules/achievements/presentation/graphql/resolvers/achievements.resolver.ts",
+    "method": "rollbackAchievementSource",
+    "kind": "GQL",
+    "operationKind": "Mutation",
+    "rest": null,
+    "permissions": [
+      "achievements.manage"
+    ],
+    "elevation": "yes",
+    "csrf": "yes"
+  },
+  {
+    "identity": "GQL Mutation purgePrivateMessage",
+    "file": "src/modules/communications/presentation/private-communications.resolver.ts",
+    "method": "purgePrivateMessage",
+    "kind": "GQL",
+    "operationKind": "Mutation",
+    "rest": null,
+    "permissions": [
+      "communications.messages.purge"
+    ],
+    "elevation": "yes",
+    "csrf": "yes"
+  },
+  {
+    "identity": "GQL Mutation updateCommunityPointRule",
+    "file": "src/modules/community-points/presentation/graphql/resolvers/community-points.resolver.ts",
+    "method": "updateCommunityPointRule",
+    "kind": "GQL",
+    "operationKind": "Mutation",
+    "rest": null,
+    "permissions": [
+      "community-points.settings.manage"
+    ],
+    "elevation": "yes",
+    "csrf": "yes"
+  },
+  {
+    "identity": "GQL Mutation createCustomTitle",
+    "file": "src/modules/custom-titles/presentation/graphql/resolvers/custom-titles.resolver.ts",
+    "method": "createCustomTitle",
+    "kind": "GQL",
+    "operationKind": "Mutation",
+    "rest": null,
+    "permissions": [
+      "custom-titles.manage"
+    ],
+    "elevation": "yes",
+    "csrf": "yes"
+  },
+  {
+    "identity": "GQL Mutation updateCustomTitle",
+    "file": "src/modules/custom-titles/presentation/graphql/resolvers/custom-titles.resolver.ts",
+    "method": "updateCustomTitle",
+    "kind": "GQL",
+    "operationKind": "Mutation",
+    "rest": null,
+    "permissions": [
+      "custom-titles.manage"
+    ],
+    "elevation": "yes",
+    "csrf": "yes"
+  },
+  {
+    "identity": "GQL Mutation grantCustomTitle",
+    "file": "src/modules/custom-titles/presentation/graphql/resolvers/custom-titles.resolver.ts",
+    "method": "grantCustomTitle",
+    "kind": "GQL",
+    "operationKind": "Mutation",
+    "rest": null,
+    "permissions": [
+      "custom-titles.manage"
+    ],
+    "elevation": "yes",
+    "csrf": "yes"
+  },
+  {
+    "identity": "GQL Mutation revokeCustomTitle",
+    "file": "src/modules/custom-titles/presentation/graphql/resolvers/custom-titles.resolver.ts",
+    "method": "revokeCustomTitle",
+    "kind": "GQL",
+    "operationKind": "Mutation",
+    "rest": null,
+    "permissions": [
+      "custom-titles.manage"
+    ],
+    "elevation": "yes",
+    "csrf": "yes"
+  },
+  {
+    "identity": "GQL Mutation updateCustomTitleSettings",
+    "file": "src/modules/custom-titles/presentation/graphql/resolvers/custom-titles.resolver.ts",
+    "method": "updateCustomTitleSettings",
+    "kind": "GQL",
+    "operationKind": "Mutation",
+    "rest": null,
+    "permissions": [
+      "custom-titles.settings.manage"
+    ],
+    "elevation": "yes",
+    "csrf": "yes"
+  },
+  {
+    "identity": "GQL Mutation createCommunityEvent",
+    "file": "src/modules/events/presentation/events.resolver.ts",
+    "method": "createCommunityEvent",
+    "kind": "GQL",
+    "operationKind": "Mutation",
+    "rest": null,
+    "permissions": [
+      "events.manage"
+    ],
+    "elevation": "administrative",
+    "csrf": "administrative"
+  },
+  {
+    "identity": "GQL Mutation updateCommunityEvent",
+    "file": "src/modules/events/presentation/events.resolver.ts",
+    "method": "updateCommunityEvent",
+    "kind": "GQL",
+    "operationKind": "Mutation",
+    "rest": null,
+    "permissions": [
+      "events.manage"
+    ],
+    "elevation": "administrative",
+    "csrf": "administrative"
+  },
+  {
+    "identity": "GQL Mutation deleteCommunityEvent",
+    "file": "src/modules/events/presentation/events.resolver.ts",
+    "method": "deleteCommunityEvent",
+    "kind": "GQL",
+    "operationKind": "Mutation",
+    "rest": null,
+    "permissions": [
+      "events.manage"
+    ],
+    "elevation": "administrative",
+    "csrf": "administrative"
+  },
+  {
+    "identity": "GQL Mutation deleteForumPostNetwork",
+    "file": "src/modules/forum/presentation/forum-post-network.resolver.ts",
+    "method": "deleteForumPostNetwork",
+    "kind": "GQL",
+    "operationKind": "Mutation",
+    "rest": null,
+    "permissions": [],
+    "elevation": "yes",
+    "csrf": "yes"
+  },
+  {
+    "identity": "GQL Mutation updateForumRankingSettings",
+    "file": "src/modules/forum/presentation/forum-ratings.resolver.ts",
+    "method": "updateForumRankingSettings",
+    "kind": "GQL",
+    "operationKind": "Mutation",
+    "rest": null,
+    "permissions": [],
+    "elevation": "yes",
+    "csrf": "yes"
+  },
+  {
+    "identity": "GQL Mutation createForumCategory",
+    "file": "src/modules/forum/presentation/forum-structure.resolver.ts",
+    "method": "createForumCategory",
+    "kind": "GQL",
+    "operationKind": "Mutation",
+    "rest": null,
+    "permissions": [],
+    "elevation": "yes",
+    "csrf": "yes"
+  },
+  {
+    "identity": "GQL Mutation updateForumCategory",
+    "file": "src/modules/forum/presentation/forum-structure.resolver.ts",
+    "method": "updateForumCategory",
+    "kind": "GQL",
+    "operationKind": "Mutation",
+    "rest": null,
+    "permissions": [],
+    "elevation": "yes",
+    "csrf": "yes"
+  },
+  {
+    "identity": "GQL Mutation createForum",
+    "file": "src/modules/forum/presentation/forum-structure.resolver.ts",
+    "method": "createForum",
+    "kind": "GQL",
+    "operationKind": "Mutation",
+    "rest": null,
+    "permissions": [],
+    "elevation": "yes",
+    "csrf": "yes"
+  },
+  {
+    "identity": "GQL Mutation updateForum",
+    "file": "src/modules/forum/presentation/forum-structure.resolver.ts",
+    "method": "updateForum",
+    "kind": "GQL",
+    "operationKind": "Mutation",
+    "rest": null,
+    "permissions": [],
+    "elevation": "yes",
+    "csrf": "yes"
+  },
+  {
+    "identity": "GQL Mutation assignForumCategoryModerator",
+    "file": "src/modules/forum/presentation/forum-structure.resolver.ts",
+    "method": "assignForumCategoryModerator",
+    "kind": "GQL",
+    "operationKind": "Mutation",
+    "rest": null,
+    "permissions": [],
+    "elevation": "yes",
+    "csrf": "yes"
+  },
+  {
+    "identity": "GQL Mutation assignForumModerator",
+    "file": "src/modules/forum/presentation/forum-structure.resolver.ts",
+    "method": "assignForumModerator",
+    "kind": "GQL",
+    "operationKind": "Mutation",
+    "rest": null,
+    "permissions": [],
+    "elevation": "yes",
+    "csrf": "yes"
+  },
+  {
+    "identity": "GQL Mutation saveForumSettings",
+    "file": "src/modules/forum/presentation/forum-structure.resolver.ts",
+    "method": "saveForumSettings",
+    "kind": "GQL",
+    "operationKind": "Mutation",
+    "rest": null,
+    "permissions": [],
+    "elevation": "yes",
+    "csrf": "yes"
+  },
+  {
+    "identity": "GQL Mutation revokeForumCategoryModerator",
+    "file": "src/modules/forum/presentation/forum-structure.resolver.ts",
+    "method": "revokeForumCategoryModerator",
+    "kind": "GQL",
+    "operationKind": "Mutation",
+    "rest": null,
+    "permissions": [],
+    "elevation": "yes",
+    "csrf": "yes"
+  },
+  {
+    "identity": "GQL Mutation purgeForumTopic",
+    "file": "src/modules/forum/presentation/forum-trash.resolver.ts",
+    "method": "purgeForumTopic",
+    "kind": "GQL",
+    "operationKind": "Mutation",
+    "rest": null,
+    "permissions": [],
+    "elevation": "yes",
+    "csrf": "yes"
+  },
+  {
+    "identity": "GQL Mutation setForumTrashRetention",
+    "file": "src/modules/forum/presentation/forum-trash.resolver.ts",
+    "method": "setForumTrashRetention",
+    "kind": "GQL",
+    "operationKind": "Mutation",
+    "rest": null,
+    "permissions": [],
+    "elevation": "yes",
+    "csrf": "yes"
+  },
+  {
+    "identity": "REST POST /api/iam/access-groups",
+    "file": "src/modules/iam/access-groups/presentation/access-groups.controller.ts",
+    "method": "create",
+    "kind": "REST",
+    "operationKind": "Mutation",
+    "rest": {
+      "method": "POST",
+      "path": "/api/iam/access-groups"
+    },
+    "permissions": [
+      "permissions.manage"
+    ],
+    "elevation": "yes",
+    "csrf": "yes"
+  },
+  {
+    "identity": "REST POST /api/iam/access-groups/memberships/:membershipId/revoke",
+    "file": "src/modules/iam/access-groups/presentation/access-groups.controller.ts",
+    "method": "revoke",
+    "kind": "REST",
+    "operationKind": "Mutation",
+    "rest": {
+      "method": "POST",
+      "path": "/api/iam/access-groups/memberships/:membershipId/revoke"
+    },
+    "permissions": [
+      "permissions.manage"
+    ],
+    "elevation": "yes",
+    "csrf": "yes"
+  },
+  {
+    "identity": "REST POST /api/iam/access-groups/:id/memberships",
+    "file": "src/modules/iam/access-groups/presentation/access-groups.controller.ts",
+    "method": "grant",
+    "kind": "REST",
+    "operationKind": "Mutation",
+    "rest": {
+      "method": "POST",
+      "path": "/api/iam/access-groups/:id/memberships"
+    },
+    "permissions": [
+      "permissions.manage"
+    ],
+    "elevation": "yes",
+    "csrf": "yes"
+  },
+  {
+    "identity": "REST PUT /api/iam/access-groups/:id/capabilities",
+    "file": "src/modules/iam/access-groups/presentation/access-groups.controller.ts",
+    "method": "capabilities",
+    "kind": "REST",
+    "operationKind": "Mutation",
+    "rest": {
+      "method": "PUT",
+      "path": "/api/iam/access-groups/:id/capabilities"
+    },
+    "permissions": [
+      "permissions.manage"
+    ],
+    "elevation": "yes",
+    "csrf": "yes"
+  },
+  {
+    "identity": "REST PATCH /api/iam/access-groups/:id",
+    "file": "src/modules/iam/access-groups/presentation/access-groups.controller.ts",
+    "method": "update",
+    "kind": "REST",
+    "operationKind": "Mutation",
+    "rest": {
+      "method": "PATCH",
+      "path": "/api/iam/access-groups/:id"
+    },
+    "permissions": [
+      "permissions.manage"
+    ],
+    "elevation": "yes",
+    "csrf": "yes"
+  },
+  {
+    "identity": "REST POST /api/iam/permissions",
+    "file": "src/modules/iam/permissions/permissions.controller.ts",
+    "method": "create",
+    "kind": "REST",
+    "operationKind": "Mutation",
+    "rest": {
+      "method": "POST",
+      "path": "/api/iam/permissions"
+    },
+    "permissions": [
+      "permissions.manage"
+    ],
+    "elevation": "yes",
+    "csrf": "yes"
+  },
+  {
+    "identity": "REST PATCH /api/iam/permissions/:id",
+    "file": "src/modules/iam/permissions/permissions.controller.ts",
+    "method": "update",
+    "kind": "REST",
+    "operationKind": "Mutation",
+    "rest": {
+      "method": "PATCH",
+      "path": "/api/iam/permissions/:id"
+    },
+    "permissions": [
+      "permissions.manage"
+    ],
+    "elevation": "yes",
+    "csrf": "yes"
+  },
+  {
+    "identity": "REST DELETE /api/iam/permissions/:id",
+    "file": "src/modules/iam/permissions/permissions.controller.ts",
+    "method": "remove",
+    "kind": "REST",
+    "operationKind": "Mutation",
+    "rest": {
+      "method": "DELETE",
+      "path": "/api/iam/permissions/:id"
+    },
+    "permissions": [
+      "permissions.manage"
+    ],
+    "elevation": "yes",
+    "csrf": "yes"
+  },
+  {
+    "identity": "REST POST /api/iam/roles",
+    "file": "src/modules/iam/roles/roles.controller.ts",
+    "method": "create",
+    "kind": "REST",
+    "operationKind": "Mutation",
+    "rest": {
+      "method": "POST",
+      "path": "/api/iam/roles"
+    },
+    "permissions": [
+      "roles.create"
+    ],
+    "elevation": "yes",
+    "csrf": "yes"
+  },
+  {
+    "identity": "REST PATCH /api/iam/roles/:id",
+    "file": "src/modules/iam/roles/roles.controller.ts",
+    "method": "update",
+    "kind": "REST",
+    "operationKind": "Mutation",
+    "rest": {
+      "method": "PATCH",
+      "path": "/api/iam/roles/:id"
+    },
+    "permissions": [
+      "roles.update"
+    ],
+    "elevation": "yes",
+    "csrf": "yes"
+  },
+  {
+    "identity": "REST DELETE /api/iam/roles/:id",
+    "file": "src/modules/iam/roles/roles.controller.ts",
+    "method": "remove",
+    "kind": "REST",
+    "operationKind": "Mutation",
+    "rest": {
+      "method": "DELETE",
+      "path": "/api/iam/roles/:id"
+    },
+    "permissions": [
+      "roles.delete"
+    ],
+    "elevation": "yes",
+    "csrf": "yes"
+  },
+  {
+    "identity": "REST POST /api/iam/roles/:id/permissions",
+    "file": "src/modules/iam/roles/roles.controller.ts",
+    "method": "assignPermission",
+    "kind": "REST",
+    "operationKind": "Mutation",
+    "rest": {
+      "method": "POST",
+      "path": "/api/iam/roles/:id/permissions"
+    },
+    "permissions": [
+      "permissions.manage"
+    ],
+    "elevation": "yes",
+    "csrf": "yes"
+  },
+  {
+    "identity": "REST DELETE /api/iam/roles/:id/permissions/:permissionId",
+    "file": "src/modules/iam/roles/roles.controller.ts",
+    "method": "revokePermission",
+    "kind": "REST",
+    "operationKind": "Mutation",
+    "rest": {
+      "method": "DELETE",
+      "path": "/api/iam/roles/:id/permissions/:permissionId"
+    },
+    "permissions": [
+      "permissions.manage"
+    ],
+    "elevation": "yes",
+    "csrf": "yes"
+  },
+  {
+    "identity": "REST POST /api/iam/user-access/:userId/roles",
+    "file": "src/modules/iam/user-access/user-access.controller.ts",
+    "method": "grantRole",
+    "kind": "REST",
+    "operationKind": "Mutation",
+    "rest": {
+      "method": "POST",
+      "path": "/api/iam/user-access/:userId/roles"
+    },
+    "permissions": [
+      "roles.update"
+    ],
+    "elevation": "yes",
+    "csrf": "yes"
+  },
+  {
+    "identity": "REST DELETE /api/iam/user-access/:userId/roles/:roleId",
+    "file": "src/modules/iam/user-access/user-access.controller.ts",
+    "method": "revokeRole",
+    "kind": "REST",
+    "operationKind": "Mutation",
+    "rest": {
+      "method": "DELETE",
+      "path": "/api/iam/user-access/:userId/roles/:roleId"
+    },
+    "permissions": [
+      "roles.update"
+    ],
+    "elevation": "yes",
+    "csrf": "yes"
+  },
+  {
+    "identity": "REST POST /api/iam/user-access/:userId/permissions",
+    "file": "src/modules/iam/user-access/user-access.controller.ts",
+    "method": "grantPermission",
+    "kind": "REST",
+    "operationKind": "Mutation",
+    "rest": {
+      "method": "POST",
+      "path": "/api/iam/user-access/:userId/permissions"
+    },
+    "permissions": [
+      "permissions.manage"
+    ],
+    "elevation": "yes",
+    "csrf": "yes"
+  },
+  {
+    "identity": "REST DELETE /api/iam/user-access/:userId/permissions/:permissionId",
+    "file": "src/modules/iam/user-access/user-access.controller.ts",
+    "method": "revokePermission",
+    "kind": "REST",
+    "operationKind": "Mutation",
+    "rest": {
+      "method": "DELETE",
+      "path": "/api/iam/user-access/:userId/permissions/:permissionId"
+    },
+    "permissions": [
+      "permissions.manage"
+    ],
+    "elevation": "yes",
+    "csrf": "yes"
+  },
+  {
+    "identity": "GQL Mutation updateLevelDefinition",
+    "file": "src/modules/levels/presentation/graphql/resolvers/levels.resolver.ts",
+    "method": "updateLevelDefinition",
+    "kind": "GQL",
+    "operationKind": "Mutation",
+    "rest": null,
+    "permissions": [
+      "levels.settings.manage"
+    ],
+    "elevation": "yes",
+    "csrf": "yes"
+  },
+  {
+    "identity": "GQL Mutation createLocalizationLanguage",
+    "file": "src/modules/localization/presentation/localization.resolver.ts",
+    "method": "createLocalizationLanguage",
+    "kind": "GQL",
+    "operationKind": "Mutation",
+    "rest": null,
+    "permissions": [
+      "localization.languages.manage"
+    ],
+    "elevation": "yes",
+    "csrf": "yes"
+  },
+  {
+    "identity": "GQL Mutation updateLocalizationLanguageName",
+    "file": "src/modules/localization/presentation/localization.resolver.ts",
+    "method": "updateLocalizationLanguageName",
+    "kind": "GQL",
+    "operationKind": "Mutation",
+    "rest": null,
+    "permissions": [
+      "localization.languages.manage"
+    ],
+    "elevation": "yes",
+    "csrf": "yes"
+  },
+  {
+    "identity": "GQL Mutation setLocalizationLanguageActive",
+    "file": "src/modules/localization/presentation/localization.resolver.ts",
+    "method": "setLocalizationLanguageActive",
+    "kind": "GQL",
+    "operationKind": "Mutation",
+    "rest": null,
+    "permissions": [
+      "localization.languages.manage"
+    ],
+    "elevation": "yes",
+    "csrf": "yes"
+  },
+  {
+    "identity": "GQL Mutation createLocalizationKey",
+    "file": "src/modules/localization/presentation/localization.resolver.ts",
+    "method": "createLocalizationKey",
+    "kind": "GQL",
+    "operationKind": "Mutation",
+    "rest": null,
+    "permissions": [
+      "localization.keys.manage"
+    ],
+    "elevation": "yes",
+    "csrf": "yes"
+  },
+  {
+    "identity": "GQL Mutation updateLocalizationKeySource",
+    "file": "src/modules/localization/presentation/localization.resolver.ts",
+    "method": "updateLocalizationKeySource",
+    "kind": "GQL",
+    "operationKind": "Mutation",
+    "rest": null,
+    "permissions": [
+      "localization.keys.manage"
+    ],
+    "elevation": "yes",
+    "csrf": "yes"
+  },
+  {
+    "identity": "GQL Mutation updateLocalizationKeyContext",
+    "file": "src/modules/localization/presentation/localization.resolver.ts",
+    "method": "updateLocalizationKeyContext",
+    "kind": "GQL",
+    "operationKind": "Mutation",
+    "rest": null,
+    "permissions": [
+      "localization.keys.manage"
+    ],
+    "elevation": "yes",
+    "csrf": "yes"
+  },
+  {
+    "identity": "GQL Mutation deleteLocalizationKey",
+    "file": "src/modules/localization/presentation/localization.resolver.ts",
+    "method": "deleteLocalizationKey",
+    "kind": "GQL",
+    "operationKind": "Mutation",
+    "rest": null,
+    "permissions": [
+      "localization.keys.manage"
+    ],
+    "elevation": "yes",
+    "csrf": "yes"
+  },
+  {
+    "identity": "GQL Mutation saveLocalizationTranslation",
+    "file": "src/modules/localization/presentation/localization.resolver.ts",
+    "method": "saveLocalizationTranslation",
+    "kind": "GQL",
+    "operationKind": "Mutation",
+    "rest": null,
+    "permissions": [
+      "localization.translations.manage"
+    ],
+    "elevation": "yes",
+    "csrf": "yes"
+  },
+  {
+    "identity": "GQL Mutation removeLocalizationTranslation",
+    "file": "src/modules/localization/presentation/localization.resolver.ts",
+    "method": "removeLocalizationTranslation",
+    "kind": "GQL",
+    "operationKind": "Mutation",
+    "rest": null,
+    "permissions": [
+      "localization.translations.manage"
+    ],
+    "elevation": "yes",
+    "csrf": "yes"
+  },
+  {
+    "identity": "GQL Mutation rescanQuarantinedMedia",
+    "file": "src/modules/media/presentation/graphql/resolvers/media.resolver.ts",
+    "method": "rescanQuarantinedMedia",
+    "kind": "GQL",
+    "operationKind": "Mutation",
+    "rest": null,
+    "permissions": [],
+    "elevation": "yes",
+    "csrf": "yes"
+  },
+  {
+    "identity": "GQL Mutation rejectQuarantinedMedia",
+    "file": "src/modules/media/presentation/graphql/resolvers/media.resolver.ts",
+    "method": "rejectQuarantinedMedia",
+    "kind": "GQL",
+    "operationKind": "Mutation",
+    "rest": null,
+    "permissions": [],
+    "elevation": "yes",
+    "csrf": "yes"
+  },
+  {
+    "identity": "GQL Mutation retryFailedMedia",
+    "file": "src/modules/media/presentation/graphql/resolvers/media.resolver.ts",
+    "method": "retryFailedMedia",
+    "kind": "GQL",
+    "operationKind": "Mutation",
+    "rest": null,
+    "permissions": [],
+    "elevation": "yes",
+    "csrf": "yes"
+  },
+  {
+    "identity": "GQL Mutation createCommunityMission",
+    "file": "src/modules/missions/presentation/missions.resolver.ts",
+    "method": "createCommunityMission",
+    "kind": "GQL",
+    "operationKind": "Mutation",
+    "rest": null,
+    "permissions": [
+      "missions.manage"
+    ],
+    "elevation": "administrative",
+    "csrf": "administrative"
+  },
+  {
+    "identity": "GQL Mutation updateCommunityMission",
+    "file": "src/modules/missions/presentation/missions.resolver.ts",
+    "method": "updateCommunityMission",
+    "kind": "GQL",
+    "operationKind": "Mutation",
+    "rest": null,
+    "permissions": [
+      "missions.manage"
+    ],
+    "elevation": "administrative",
+    "csrf": "administrative"
+  },
+  {
+    "identity": "GQL Mutation deleteCommunityMission",
+    "file": "src/modules/missions/presentation/missions.resolver.ts",
+    "method": "deleteCommunityMission",
+    "kind": "GQL",
+    "operationKind": "Mutation",
+    "rest": null,
+    "permissions": [
+      "missions.manage"
+    ],
+    "elevation": "administrative",
+    "csrf": "administrative"
+  },
+  {
+    "identity": "GQL Mutation issueAccountBan",
+    "file": "src/modules/moderation/presentation/account-bans.resolver.ts",
+    "method": "issueAccountBan",
+    "kind": "GQL",
+    "operationKind": "Mutation",
+    "rest": null,
+    "permissions": [
+      "moderation.bans.manage"
+    ],
+    "elevation": "yes",
+    "csrf": "yes"
+  },
+  {
+    "identity": "GQL Mutation liftAccountBan",
+    "file": "src/modules/moderation/presentation/account-bans.resolver.ts",
+    "method": "liftAccountBan",
+    "kind": "GQL",
+    "operationKind": "Mutation",
+    "rest": null,
+    "permissions": [
+      "moderation.bans.manage"
+    ],
+    "elevation": "yes",
+    "csrf": "yes"
+  },
+  {
+    "identity": "GQL Mutation decideBanAppeal",
+    "file": "src/modules/moderation/presentation/ban-appeals.resolver.ts",
+    "method": "decideBanAppeal",
+    "kind": "GQL",
+    "operationKind": "Mutation",
+    "rest": null,
+    "permissions": [
+      "moderation.bans.manage"
+    ],
+    "elevation": "yes",
+    "csrf": "yes"
+  },
+  {
+    "identity": "GQL Mutation createCommunityRule",
+    "file": "src/modules/moderation/presentation/community-rules.resolver.ts",
+    "method": "createCommunityRule",
+    "kind": "GQL",
+    "operationKind": "Mutation",
+    "rest": null,
+    "permissions": [
+      "moderation.rules.manage"
+    ],
+    "elevation": "yes",
+    "csrf": "yes"
+  },
+  {
+    "identity": "GQL Mutation updateCommunityRule",
+    "file": "src/modules/moderation/presentation/community-rules.resolver.ts",
+    "method": "updateCommunityRule",
+    "kind": "GQL",
+    "operationKind": "Mutation",
+    "rest": null,
+    "permissions": [
+      "moderation.rules.manage"
+    ],
+    "elevation": "yes",
+    "csrf": "yes"
+  },
+  {
+    "identity": "GQL Mutation updateModerationSanctionPolicy",
+    "file": "src/modules/moderation/presentation/moderation-sanctions.resolver.ts",
+    "method": "updateModerationSanctionPolicy",
+    "kind": "GQL",
+    "operationKind": "Mutation",
+    "rest": null,
+    "permissions": [
+      "moderation.policy.manage"
+    ],
+    "elevation": "yes",
+    "csrf": "yes"
+  },
+  {
+    "identity": "GQL Mutation updateReputationPolicy",
+    "file": "src/modules/reputation/presentation/graphql/resolvers/reputation.resolver.ts",
+    "method": "updateReputationPolicy",
+    "kind": "GQL",
+    "operationKind": "Mutation",
+    "rest": null,
+    "permissions": [
+      "reputation.settings.manage"
+    ],
+    "elevation": "yes",
+    "csrf": "yes"
+  },
+  {
+    "identity": "GQL Mutation createResearchCategory",
+    "file": "src/modules/research-lab/research-category-command.resolver.ts",
+    "method": "createResearchCategory",
+    "kind": "GQL",
+    "operationKind": "Mutation",
+    "rest": null,
+    "permissions": [],
+    "elevation": "yes",
+    "csrf": "yes"
+  },
+  {
+    "identity": "GQL Mutation updateResearchCategory",
+    "file": "src/modules/research-lab/research-category-command.resolver.ts",
+    "method": "updateResearchCategory",
+    "kind": "GQL",
+    "operationKind": "Mutation",
+    "rest": null,
+    "permissions": [],
+    "elevation": "yes",
+    "csrf": "yes"
+  },
+  {
+    "identity": "GQL Mutation createStaticPage",
+    "file": "src/modules/static-pages/presentation/static-pages.resolver.ts",
+    "method": "createStaticPage",
+    "kind": "GQL",
+    "operationKind": "Mutation",
+    "rest": null,
+    "permissions": [
+      "cms.pages.manage"
+    ],
+    "elevation": "yes",
+    "csrf": "yes"
+  },
+  {
+    "identity": "GQL Mutation saveStaticPage",
+    "file": "src/modules/static-pages/presentation/static-pages.resolver.ts",
+    "method": "saveStaticPage",
+    "kind": "GQL",
+    "operationKind": "Mutation",
+    "rest": null,
+    "permissions": [
+      "cms.pages.manage"
+    ],
+    "elevation": "yes",
+    "csrf": "yes"
+  },
+  {
+    "identity": "GQL Mutation publishStaticPage",
+    "file": "src/modules/static-pages/presentation/static-pages.resolver.ts",
+    "method": "publishStaticPage",
+    "kind": "GQL",
+    "operationKind": "Mutation",
+    "rest": null,
+    "permissions": [
+      "cms.pages.manage"
+    ],
+    "elevation": "yes",
+    "csrf": "yes"
+  },
+  {
+    "identity": "GQL Mutation unpublishStaticPage",
+    "file": "src/modules/static-pages/presentation/static-pages.resolver.ts",
+    "method": "unpublishStaticPage",
+    "kind": "GQL",
+    "operationKind": "Mutation",
+    "rest": null,
+    "permissions": [
+      "cms.pages.manage"
+    ],
+    "elevation": "yes",
+    "csrf": "yes"
+  },
+  {
+    "identity": "GQL Mutation updateAdminUser",
+    "file": "src/modules/users/presentation/graphql/resolvers/admin-users.resolver.ts",
+    "method": "updateAdminUser",
+    "kind": "GQL",
+    "operationKind": "Mutation",
+    "rest": null,
+    "permissions": [
+      "users.accounts.manage"
+    ],
+    "elevation": "yes",
+    "csrf": "yes"
+  }
+]

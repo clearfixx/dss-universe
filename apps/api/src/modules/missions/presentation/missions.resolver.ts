@@ -15,6 +15,7 @@
  * 🚀 Build. Share. Grow.
  * ===============================================================
  */
+import { RequireAdministrativeElevation } from '@api/core/admin-elevation/admin-operation.decorator';
 import { UseGuards } from '@nestjs/common';
 import {
   Args,
@@ -133,6 +134,7 @@ export class MissionsResolver {
     return this.missions.all();
   }
 
+  @RequireAdministrativeElevation()
   @Mutation(() => CommunityMissionModel)
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermissions(Permission.MissionsManage)
@@ -143,6 +145,7 @@ export class MissionsResolver {
     return this.missions.create(actor.id, this.toInput(input));
   }
 
+  @RequireAdministrativeElevation()
   @Mutation(() => CommunityMissionModel)
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermissions(Permission.MissionsManage)
@@ -154,6 +157,7 @@ export class MissionsResolver {
     return this.missions.update(actor.id, id, this.toInput(input));
   }
 
+  @RequireAdministrativeElevation()
   @Mutation(() => Boolean)
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermissions(Permission.MissionsManage)
