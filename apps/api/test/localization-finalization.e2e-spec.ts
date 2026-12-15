@@ -20,6 +20,11 @@
  * 🚀 Build. Share. Grow.
  * ===============================================================
  */
+import {
+  saveTranslationLatest,
+  updateCustomKeySourceLatest,
+  updateLanguageNameLatest,
+} from './support/localization-latest';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { SYSTEM_MESSAGES_UK } from '@dss/localization';
@@ -172,7 +177,7 @@ describe('Localization finalization (e2e)', () => {
 
     it('refuses to rename Ukrainian through the service', async () => {
       await expectError(
-        registry.updateLanguageName(ACTOR, 'uk', 'Інша'),
+        updateLanguageNameLatest(registry, prisma, ACTOR, 'uk', 'Інша'),
         'CONFLICT',
       );
     });
@@ -277,14 +282,14 @@ describe('Localization finalization (e2e)', () => {
       // The override differs from the source on purpose: a stale override and the
       // registry source must be distinguishable by value.
       await registry.createCustomKey(ACTOR, { key: KEY, sourceUk: 'Початок' });
-      await registry.saveTranslation(ACTOR, {
+      await saveTranslationLatest(registry, prisma, ACTOR, {
         key: KEY,
         locale: 'uk',
         value: 'Початок (редакція)',
       });
       expect(await ukValue()).toBe('Початок (редакція)');
 
-      await registry.updateCustomKeySource(ACTOR, {
+      await updateCustomKeySourceLatest(registry, prisma, ACTOR, {
         key: KEY,
         sourceUk: 'Кінець',
       });
@@ -293,7 +298,7 @@ describe('Localization finalization (e2e)', () => {
 
       // Back to the original text: the fingerprint matches again, but the
       // source revision moved twice, so the old translation is not fresh.
-      await registry.updateCustomKeySource(ACTOR, {
+      await updateCustomKeySourceLatest(registry, prisma, ACTOR, {
         key: KEY,
         sourceUk: 'Початок',
       });
@@ -304,7 +309,7 @@ describe('Localization finalization (e2e)', () => {
       expect(uk?.status).toBe('STALE');
       expect(view.sourceVersion).toBe(3);
 
-      await registry.saveTranslation(ACTOR, {
+      await saveTranslationLatest(registry, prisma, ACTOR, {
         key: KEY,
         locale: 'uk',
         value: 'Початок (редакція)',

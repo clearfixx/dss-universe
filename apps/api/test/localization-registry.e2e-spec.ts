@@ -1,4 +1,13 @@
 import type { INestApplication } from '@nestjs/common';
+import {
+  deleteCustomKeyLatest,
+  removeTranslationLatest,
+  saveTranslationLatest,
+  setLanguageActiveLatest,
+  updateCustomKeySourceLatest,
+  updateKeyContextLatest,
+  updateLanguageNameLatest,
+} from './support/localization-latest';
 import { Test } from '@nestjs/testing';
 import { SYSTEM_MESSAGES_UK } from '@dss/localization';
 import { AppModule } from '../src/app.module';
@@ -71,7 +80,7 @@ describe('Localization registry (e2e)', () => {
     });
     expect(uk).toMatchObject({ isActive: true, isPrimary: true });
     await expectError(
-      registry.setLanguageActive(ACTOR, 'uk', false),
+      setLanguageActiveLatest(registry, prisma, ACTOR, 'uk', false),
       'INVALID_INPUT',
     );
   });
@@ -93,7 +102,7 @@ describe('Localization registry (e2e)', () => {
   });
 
   it('keeps an editorial Ukrainian value on a system key through re-sync', async () => {
-    await registry.saveTranslation(ACTOR, {
+    await saveTranslationLatest(registry, prisma, ACTOR, {
       key: BADGE,
       locale: 'uk',
       value: 'Основна мова',
@@ -139,7 +148,7 @@ describe('Localization registry (e2e)', () => {
 
   it('accepts and reads translations of a disabled language, but does not publish them', async () => {
     await registry.createLanguage(ACTOR, { code: 'en', name: 'English' });
-    await registry.saveTranslation(ACTOR, {
+    await saveTranslationLatest(registry, prisma, ACTOR, {
       key: BADGE,
       locale: 'en',
       value: 'Default',
@@ -163,7 +172,7 @@ describe('Localization registry (e2e)', () => {
 
   it('still blocks activating a non-Ukrainian language on the server', async () => {
     await expectError(
-      registry.setLanguageActive(ACTOR, 'en', true),
+      setLanguageActiveLatest(registry, prisma, ACTOR, 'en', true),
       'CONFLICT',
     );
   });
@@ -205,7 +214,7 @@ describe('Localization registry (e2e)', () => {
       key: `${RUN}.feed.empty`,
       sourceUk: 'Порожньо',
     });
-    await registry.saveTranslation(ACTOR, {
+    await saveTranslationLatest(registry, prisma, ACTOR, {
       key: custom,
       locale: 'en',
       value: 'News feed',
@@ -249,32 +258,41 @@ describe('Localization registry (e2e)', () => {
   });
 
   it('edits context on any key but never changes a system source', async () => {
-    const updated = await registry.updateKeyContext(ACTOR, {
+    const updated = await updateKeyContextLatest(registry, prisma, ACTOR, {
       key: BADGE,
       context: 'Бейдж мови',
     });
     expect(updated.context).toBe('Бейдж мови');
     await expectError(
-      registry.updateCustomKeySource(ACTOR, { key: BADGE, sourceUk: 'Інше' }),
+      updateCustomKeySourceLatest(registry, prisma, ACTOR, {
+        key: BADGE,
+        sourceUk: 'Інше',
+      }),
       'CONFLICT',
     );
-    await expectError(registry.deleteCustomKey(ACTOR, BADGE), 'CONFLICT');
+    await expectError(
+      deleteCustomKeyLatest(registry, prisma, ACTOR, BADGE),
+      'CONFLICT',
+    );
   });
 
   it('records every translation change in restricted history with previous and new values', async () => {
     const key = `${RUN}.history.value`;
     await registry.createCustomKey(ACTOR, { key, sourceUk: 'Перше' });
-    await registry.saveTranslation(ACTOR, {
+    await saveTranslationLatest(registry, prisma, ACTOR, {
       key,
       locale: 'en',
       value: 'First',
     });
-    await registry.saveTranslation(ACTOR, {
+    await saveTranslationLatest(registry, prisma, ACTOR, {
       key,
       locale: 'en',
       value: 'Second',
     });
-    await registry.removeTranslation(ACTOR, { key, locale: 'en' });
+    await removeTranslationLatest(registry, prisma, ACTOR, {
+      key,
+      locale: 'en',
+    });
     const history = await registry.translationHistory(ACTOR, {
       key,
       locale: 'en',
@@ -335,12 +353,12 @@ describe('Localization registry (e2e)', () => {
   it('deletes a custom key with its translations, recording history, and refuses system keys', async () => {
     const key = `${RUN}.delete.me`;
     await registry.createCustomKey(ACTOR, { key, sourceUk: 'Видалити' });
-    await registry.saveTranslation(ACTOR, {
+    await saveTranslationLatest(registry, prisma, ACTOR, {
       key,
       locale: 'en',
       value: 'Delete me',
     });
-    const result = await registry.deleteCustomKey(ACTOR, key);
+    const result = await deleteCustomKeyLatest(registry, prisma, ACTOR, key);
     expect(result.translationsRemoved).toBe(1);
     expect(
       await prisma.localizationKey.findUnique({ where: { key } }),
@@ -354,7 +372,7 @@ describe('Localization registry (e2e)', () => {
       'CREATED',
     ]);
     await expectError(
-      registry.deleteCustomKey(ACTOR, 'locale.switcher.label'),
+      deleteCustomKeyLatest(registry, prisma, ACTOR, 'locale.switcher.label'),
       'CONFLICT',
     );
   });
@@ -371,7 +389,9 @@ describe('Localization registry (e2e)', () => {
   });
 
   it('renames a language without changing its code', async () => {
-    const renamed = await registry.updateLanguageName(
+    const renamed = await updateLanguageNameLatest(
+      registry,
+      prisma,
       ACTOR,
       'en',
       'English language',

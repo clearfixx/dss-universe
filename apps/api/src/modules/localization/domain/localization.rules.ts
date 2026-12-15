@@ -27,10 +27,35 @@ export type LocalizationErrorCode =
   | 'INVALID_INPUT'
   | 'CONFLICT';
 
+/**
+ * Optimistic concurrency token of one existing record (LOC-04F). `version` is
+ * the row revision the editor read; `generationId` is the immutable row id, so
+ * a deleted and recreated record never matches an old token (ABA).
+ */
+export type ExpectedRevision = {
+  version: number;
+  generationId: string;
+};
+
+export type RevisionConflictReason =
+  | 'STALE_VERSION'
+  | 'GENERATION_CHANGED'
+  | 'RECORD_DELETED'
+  | 'ALREADY_EXISTS';
+
+/** Safe to show a permitted administrator: no values, only versions and identities. */
+export type RevisionConflictDetails = {
+  reason: RevisionConflictReason;
+  expectedVersion: number | null;
+  currentVersion: number | null;
+  currentGenerationId: string | null;
+};
+
 export class LocalizationError extends Error {
   constructor(
     readonly code: LocalizationErrorCode,
     message: string,
+    readonly details?: RevisionConflictDetails,
   ) {
     super(message);
     this.name = 'LocalizationError';

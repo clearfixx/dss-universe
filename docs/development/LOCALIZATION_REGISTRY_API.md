@@ -176,3 +176,7 @@ Earlier migration `20261210100000_localization_remediation`:
 - Language deletion: blocked (see above).
 - Command Deck UI, navbar switcher, bulk operations, CSV and AI translation,
   personal time zones, production catalog-source integration.
+
+## Optimistic concurrency (LOC-04F)
+
+Зміна існуючого запису вимагає `expectedVersion` (row revision) і `expectedGenerationId` (незмінний `id` рядка): `updateLocalizationLanguageName`, `setLocalizationLanguageActive`, `updateLocalizationKeySource`, `updateLocalizationKeyContext`, `deleteLocalizationKey`, `removeLocalizationTranslation`. `saveLocalizationTranslation` приймає токен необов'язково: без токена лише створення, оновлення вимагає токен. Невідповідність повертає `CONFLICT` з `reason`. Повний контракт, межі, ABA і тести: `LOCALIZATION_OPTIMISTIC_CONCURRENCY.md`.

@@ -262,6 +262,7 @@ type AdminLocalizationHistoryEntry {
 
 type AdminLocalizationKey {
   context: String
+  generationId: ID!
   id: ID!
   key: String!
   namespace: String!
@@ -272,6 +273,7 @@ type AdminLocalizationKey {
   sourceVersion: Int!
   translations: [AdminLocalizationTranslation!]!
   updatedAt: DateTime!
+  version: Int!
 }
 
 type AdminLocalizationKeyDeletion {
@@ -288,14 +290,17 @@ type AdminLocalizationKeyPage {
 type AdminLocalizationLanguage {
   code: String!
   coverage: AdminLocalizationCoverage!
+  generationId: ID!
   id: ID!
   isActive: Boolean!
   isPrimary: Boolean!
   name: String!
   updatedAt: DateTime!
+  version: Int!
 }
 
 type AdminLocalizationTranslation {
+  generationId: ID!
   invalid: Boolean!
   locale: String!
   sourceVersion: Int!
@@ -303,6 +308,7 @@ type AdminLocalizationTranslation {
   updatedAt: DateTime!
   updatedById: String
   value: String!
+  version: Int!
 }
 
 type AdminStaticPage {
@@ -2572,7 +2578,7 @@ type Mutation {
   Erases the stored IP address and User-Agent of a post (forum.network.delete; reason required; audited).
   """
   deleteForumPostNetwork(postId: ID!, reason: String!): Boolean!
-  deleteLocalizationKey(key: String!): AdminLocalizationKeyDeletion!
+  deleteLocalizationKey(expectedGenerationId: ID!, expectedVersion: Int!, key: String!): AdminLocalizationKeyDeletion!
 
   """Author deletes their own reply where the section grants "delete own"."""
   deleteOwnForumPost(postId: ID!): ForumPostModerationResult!
@@ -2655,7 +2661,7 @@ type Mutation {
   removeBookmark(interactionTargetId: ID!): BookmarkMutationPayload!
   removeComment(commentId: ID!, reason: String): Comment!
   removeForumStaffNote(noteId: ID!): Boolean!
-  removeLocalizationTranslation(key: String!, locale: String!): Boolean!
+  removeLocalizationTranslation(expectedGenerationId: ID!, expectedVersion: Int!, key: String!, locale: String!): Boolean!
   removeNewsPin(articleId: ID!): RemoveNewsPinResult!
   removeProfileWallPost(postId: ID!, reason: String): ProfileWallPost!
   removeResearchNavigationNode(input: ResearchRemoveNavigationInput!): Boolean!
@@ -2726,7 +2732,7 @@ type Mutation {
   setForumTopicPinned(pinned: Boolean!, topicId: ID!): ForumTopic!
   setForumTopicTags(tagIds: [ID!]!, topicId: ID!): ForumTopic!
   setForumTrashRetention(days: Int!): ForumTrashRetention!
-  setLocalizationLanguageActive(active: Boolean!, code: String!): AdminLocalizationLanguage!
+  setLocalizationLanguageActive(active: Boolean!, code: String!, expectedGenerationId: ID!, expectedVersion: Int!): AdminLocalizationLanguage!
   setNewsArticleAuthor(articleId: ID!, authorId: ID!): NewsEditorialArticle!
   setNewsPin(input: SetNewsPinInput!): ManagedNewsPin!
   setPrivateConversationMuted(conversationId: ID!, muted: Boolean!): Boolean!
@@ -2776,9 +2782,9 @@ type Mutation {
   updateForumSignature(text: String!): ForumOwnSignature!
   updateForumTag(input: ForumTagInput!, tagId: ID!): ForumTag!
   updateLevelDefinition(input: UpdateLevelDefinitionInput!): LevelDefinition!
-  updateLocalizationKeyContext(context: String, key: String!): AdminLocalizationKey!
-  updateLocalizationKeySource(key: String!, sourceUk: String!): AdminLocalizationKey!
-  updateLocalizationLanguageName(code: String!, name: String!): AdminLocalizationLanguage!
+  updateLocalizationKeyContext(context: String, expectedGenerationId: ID!, expectedVersion: Int!, key: String!): AdminLocalizationKey!
+  updateLocalizationKeySource(expectedGenerationId: ID!, expectedVersion: Int!, key: String!, sourceUk: String!): AdminLocalizationKey!
+  updateLocalizationLanguageName(code: String!, expectedGenerationId: ID!, expectedVersion: Int!, name: String!): AdminLocalizationLanguage!
   updateModerationSanctionPolicy(input: ModerationSanctionPolicyInput!): ModerationSanctionPolicy!
   updateNewsCategory(id: ID!, input: NewsCategoryInput!): ManagedNewsCategory!
   updateNewsSettings(input: UpdateNewsSettingsInput!): NewsSettings!
@@ -4368,6 +4374,8 @@ input SaveNewsDraftInput {
 }
 
 input SaveTranslationInput {
+  expectedGenerationId: ID
+  expectedVersion: Int
   key: String!
   locale: String!
   value: String!

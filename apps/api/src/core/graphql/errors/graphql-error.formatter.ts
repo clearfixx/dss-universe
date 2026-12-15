@@ -21,6 +21,24 @@ type OriginalError = {
   banTicket?: unknown;
 };
 
+/**
+ * Revision conflict (LOC-04F): the only extra fields a CONFLICT may carry.
+ * Allowlisted, so nothing else from an error ever reaches a client.
+ */
+function revisionConflictFields(
+  code: string,
+  value: unknown,
+): Record<string, unknown> {
+  if (code !== 'CONFLICT' || !value || typeof value !== 'object') return {};
+  const source = value as Record<string, unknown>;
+  return {
+    reason: source.reason,
+    expectedVersion: source.expectedVersion,
+    currentVersion: source.currentVersion,
+    currentGenerationId: source.currentGenerationId,
+  };
+}
+
 const STATUS_CODES: Record<number, string> = {
   400: 'BAD_USER_INPUT',
   401: 'UNAUTHENTICATED',
@@ -55,6 +73,7 @@ export function formatGraphqlError(
       ...(typeof original?.banTicket === 'string'
         ? { banTicket: original.banTicket }
         : {}),
+      ...revisionConflictFields(code, error.extensions?.revisionConflict),
     },
   };
 }
