@@ -37,7 +37,15 @@ import {
   Query,
   Resolver,
 } from '@nestjs/graphql';
-import { IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
+import {
+  IsIn,
+  IsInt,
+  IsOptional,
+  IsString,
+  MaxLength,
+  Min,
+} from 'class-validator';
+import { GraphQLError } from 'graphql';
 import { AuthUser, JwtAuthGuard, type AuthenticatedUser } from '@api/core/auth';
 import {
   Permission,
@@ -46,7 +54,9 @@ import {
 } from '@api/core/authorization';
 import {
   LocalizationError,
+  type ExpectedRevision,
   type LocalizationActor,
+  type RevisionConflictDetails,
 } from '../domain/localization.rules';
 import { LocalizationCatalogService } from '../infrastructure/localization-catalog.service';
 import {
@@ -56,6 +66,27 @@ import {
 } from '../infrastructure/localization-registry.service';
 
 const ORIGINS = ['SYSTEM', 'CUSTOM'] as const;
+
+/** Token of an existing record: both fields are required together. */
+function expectedRevision(
+  version: number,
+  generationId: string,
+): ExpectedRevision {
+  return { version, generationId };
+}
+
+/** Create-only (both absent) or update (both present); one field alone is invalid. */
+function optionalRevision(
+  version: number | null | undefined,
+  generationId: string | null | undefined,
+): ExpectedRevision | null {
+  if (version == null && generationId == null) return null;
+  if (version == null || generationId == null)
+    throw new BadRequestException(
+      'expectedVersion and expectedGenerationId must be sent together.',
+    );
+  return expectedRevision(version, generationId);
+}
 const STATUSES = ['FRESH', 'STALE', 'MISSING'] as const;
 
 @InputType()
@@ -109,6 +140,20 @@ class SaveTranslationInput {
   @Field() @IsString() @MaxLength(200) key!: string;
   @Field() @IsString() @MaxLength(16) locale!: string;
   @Field() @IsString() @MaxLength(2000) value!: string;
+  /** Identity of the key row the editor saw: a recreated key has another id. */
+  @Field(() => ID) @IsString() expectedKeyGenerationId!: string;
+  /** Source text version the editor saw (sourceVersion, not the key revision). */
+  @Field(() => Int) @IsInt() @Min(1) expectedSourceVersion!: number;
+  /** Omit both token fields to create; send both to change an existing translation. */
+  @Field(() => Int, { nullable: true })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  expectedVersion?: number;
+  @Field(() => ID, { nullable: true })
+  @IsOptional()
+  @IsString()
+  expectedGenerationId?: string;
 }
 
 @ObjectType('LocalizationMessage')
@@ -145,6 +190,8 @@ class CoverageModel {
 @ObjectType('AdminLocalizationLanguage')
 class AdminLanguageModel {
   @Field(() => ID) id!: string;
+  @Field(() => Int) version!: number;
+  @Field(() => ID) generationId!: string;
   @Field() code!: string;
   @Field() name!: string;
   @Field() isActive!: boolean;
@@ -176,6 +223,8 @@ class DeletionPreviewModel {
 
 @ObjectType('AdminLocalizationTranslation')
 class TranslationModel {
+  @Field(() => Int) version!: number;
+  @Field(() => ID) generationId!: string;
   @Field() locale!: string;
   @Field() value!: string;
   @Field() status!: string;
@@ -188,6 +237,8 @@ class TranslationModel {
 @ObjectType('AdminLocalizationKey')
 class AdminKeyModel {
   @Field(() => ID) id!: string;
+  @Field(() => Int) version!: number;
+  @Field(() => ID) generationId!: string;
   @Field() key!: string;
   @Field() namespace!: string;
   @Field() origin!: string;
@@ -227,6 +278,16 @@ class HistoryEntryModel {
   @Field() actorId!: string;
   @Field(() => String, { nullable: true }) auditRecordId!: string | null;
   @Field() createdAt!: Date;
+}
+
+/** Stable CONFLICT for the client: the reason and versions, never administrative values. */
+function conflictError(
+  message: string,
+  details: RevisionConflictDetails,
+): GraphQLError {
+  return new GraphQLError(message, {
+    extensions: { code: 'CONFLICT', revisionConflict: details },
+  });
 }
 
 @Resolver()
@@ -269,41 +330,60 @@ export class LocalizationResolver {
   @Mutation(() => AdminLanguageModel)
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermissions(Permission.LocalizationLanguagesManage)
-  createLocalizationLanguage(
+  async createLocalizationLanguage(
     @AuthUser() actor: AuthenticatedUser,
     @Args('input') input: CreateLanguageInput,
   ) {
-    return this.execute(
+    const created = await this.execute(
       this.registry.createLanguage(this.toActor(actor), { ...input }),
     );
+    return this.languageByCode(actor, created.code);
   }
 
   @RequireAdminOperation()
   @Mutation(() => AdminLanguageModel)
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermissions(Permission.LocalizationLanguagesManage)
-  updateLocalizationLanguageName(
+  async updateLocalizationLanguageName(
     @AuthUser() actor: AuthenticatedUser,
     @Args('code') code: string,
     @Args('name') name: string,
+    @Args('expectedVersion', { type: () => Int }) expectedVersion: number,
+    @Args('expectedGenerationId', { type: () => ID })
+    expectedGenerationId: string,
   ) {
-    return this.execute(
-      this.registry.updateLanguageName(this.toActor(actor), code, name),
+    await this.execute(
+      this.registry.updateLanguageName(
+        this.toActor(actor),
+        code,
+        name,
+        expectedRevision(expectedVersion, expectedGenerationId),
+      ),
     );
+    return this.languageByCode(actor, code);
   }
 
   @RequireAdminOperation()
   @Mutation(() => AdminLanguageModel)
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermissions(Permission.LocalizationLanguagesManage)
-  setLocalizationLanguageActive(
+  async setLocalizationLanguageActive(
     @AuthUser() actor: AuthenticatedUser,
     @Args('code') code: string,
     @Args('active') active: boolean,
+    @Args('expectedVersion', { type: () => Int }) expectedVersion: number,
+    @Args('expectedGenerationId', { type: () => ID })
+    expectedGenerationId: string,
   ) {
-    return this.execute(
-      this.registry.setLanguageActive(this.toActor(actor), code, active),
+    await this.execute(
+      this.registry.setLanguageActive(
+        this.toActor(actor),
+        code,
+        active,
+        expectedRevision(expectedVersion, expectedGenerationId),
+      ),
     );
+    return this.languageByCode(actor, code);
   }
 
   @Query(() => KeyPageModel)
@@ -349,11 +429,15 @@ export class LocalizationResolver {
     @AuthUser() actor: AuthenticatedUser,
     @Args('key') key: string,
     @Args('sourceUk') sourceUk: string,
+    @Args('expectedVersion', { type: () => Int }) expectedVersion: number,
+    @Args('expectedGenerationId', { type: () => ID })
+    expectedGenerationId: string,
   ) {
     await this.execute(
       this.registry.updateCustomKeySource(this.toActor(actor), {
         key,
         sourceUk,
+        expected: expectedRevision(expectedVersion, expectedGenerationId),
       }),
     );
     return this.keyModel(
@@ -368,12 +452,16 @@ export class LocalizationResolver {
   async updateLocalizationKeyContext(
     @AuthUser() actor: AuthenticatedUser,
     @Args('key') key: string,
+    @Args('expectedVersion', { type: () => Int }) expectedVersion: number,
+    @Args('expectedGenerationId', { type: () => ID })
+    expectedGenerationId: string,
     @Args('context', { nullable: true }) context?: string,
   ) {
     await this.execute(
       this.registry.updateKeyContext(this.toActor(actor), {
         key,
         context: context ?? null,
+        expected: expectedRevision(expectedVersion, expectedGenerationId),
       }),
     );
     return this.keyModel(
@@ -388,24 +476,46 @@ export class LocalizationResolver {
   deleteLocalizationKey(
     @AuthUser() actor: AuthenticatedUser,
     @Args('key') key: string,
+    @Args('expectedVersion', { type: () => Int }) expectedVersion: number,
+    @Args('expectedGenerationId', { type: () => ID })
+    expectedGenerationId: string,
   ) {
     return this.execute(
-      this.registry.deleteCustomKey(this.toActor(actor), key),
+      this.registry.deleteCustomKey(this.toActor(actor), {
+        key,
+        expected: expectedRevision(expectedVersion, expectedGenerationId),
+      }),
     );
   }
 
+  /**
+   * Creates (both token fields omitted) or updates (both fields required) one
+   * translation. Changing an existing translation without a token is refused.
+   */
+  /** Returns the refreshed translation read model with its new version and generation. */
   @RequireAdminOperation()
-  @Mutation(() => Boolean)
+  @Mutation(() => TranslationModel)
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermissions(Permission.LocalizationTranslationsManage)
   async saveLocalizationTranslation(
     @AuthUser() actor: AuthenticatedUser,
     @Args('input') input: SaveTranslationInput,
   ) {
-    await this.execute(
-      this.registry.saveTranslation(this.toActor(actor), { ...input }),
+    const {
+      expectedVersion,
+      expectedGenerationId,
+      expectedKeyGenerationId,
+      expectedSourceVersion,
+      ...rest
+    } = input;
+    return this.execute(
+      this.registry.saveTranslation(this.toActor(actor), {
+        ...rest,
+        keyGenerationId: expectedKeyGenerationId,
+        sourceVersion: expectedSourceVersion,
+        expected: optionalRevision(expectedVersion, expectedGenerationId),
+      }),
     );
-    return true;
   }
 
   @RequireAdminOperation()
@@ -416,9 +526,16 @@ export class LocalizationResolver {
     @AuthUser() actor: AuthenticatedUser,
     @Args('key') key: string,
     @Args('locale') locale: string,
+    @Args('expectedVersion', { type: () => Int }) expectedVersion: number,
+    @Args('expectedGenerationId', { type: () => ID })
+    expectedGenerationId: string,
   ) {
     return this.execute(
-      this.registry.removeTranslation(this.toActor(actor), { key, locale }),
+      this.registry.removeTranslation(this.toActor(actor), {
+        key,
+        locale,
+        expected: expectedRevision(expectedVersion, expectedGenerationId),
+      }),
     );
   }
 
@@ -433,6 +550,21 @@ export class LocalizationResolver {
     return this.execute(
       this.registry.translationHistory(this.toActor(actor), { key, locale }),
     );
+  }
+
+  /** Re-reads a language through the admin list, so the coverage fields are present. */
+  private async languageByCode(
+    actor: AuthenticatedUser,
+    code: string,
+  ): Promise<AdminLanguageModel> {
+    const languages = await this.execute(
+      this.registry.listLanguages(this.toActor(actor)),
+    );
+    const found = languages.find(
+      (language) => language.code.toLowerCase() === code.toLowerCase(),
+    );
+    if (!found) throw new NotFoundException('Language not found.');
+    return Object.assign(new AdminLanguageModel(), found);
   }
 
   private keyModel(view: KeyView): AdminKeyModel {
@@ -464,6 +596,7 @@ export class LocalizationResolver {
         case 'INVALID_INPUT':
           throw new BadRequestException(error.message);
         case 'CONFLICT':
+          if (error.details) throw conflictError(error.message, error.details);
           throw new ConflictException(error.message);
       }
     }

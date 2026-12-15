@@ -342,3 +342,7 @@ LOC-05 (масові операції), LOC-06 (міграція інтерфе�
 - Жодного production-змінення адміністрування localization. Default deny лишається.
 - Production-активація не-uk мов лишається заблокованою.
 - LOC-05 і LOC-06 не почато.
+
+## 9. Конкурентність редагування (LOC-04F → контракт для LOC-04G)
+
+Бекенд реалізує optimistic concurrency: кожна зміна існуючого запису передає токен (`expectedVersion`, `expectedGenerationId`), збереження перекладу додатково передає передумови джерела (`expectedKeyGenerationId`, `expectedSourceVersion`), а конфлікт повертає `CONFLICT` з `reason` (`STALE_VERSION`, `GENERATION_CHANGED`, `RECORD_DELETED`, `ALREADY_EXISTS`, `SOURCE_CHANGED`). UI-контракт для LOC-04G (чернетка не втрачається, показ актуального стану, завантаження актуальної версії, повторне збереження з новим токеном, окрема обробка видаленого запису) описано в `LOCALIZATION_OPTIMISTIC_CONCURRENCY.md`, розділ 10. Revision 04 лишається візуальним еталоном; production UI не підключається.

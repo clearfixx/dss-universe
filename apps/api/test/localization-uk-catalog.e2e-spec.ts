@@ -20,6 +20,11 @@
  * 🚀 Build. Share. Grow.
  * ===============================================================
  */
+import {
+  deleteCustomKeyLatest,
+  saveTranslationLatest,
+  updateCustomKeySourceLatest,
+} from './support/localization-latest';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { AppModule } from '../src/app.module';
@@ -100,7 +105,7 @@ describe('Effective Ukrainian catalog (e2e)', () => {
   it('uses a fresh valid override instead of sourceUk', async () => {
     const key = `${RUN}.override`;
     await registry.createCustomKey(ACTOR, { key, sourceUk: 'Джерело' });
-    await registry.saveTranslation(ACTOR, {
+    await saveTranslationLatest(registry, prisma, ACTOR, {
       key,
       locale: 'uk',
       value: 'Редакторський',
@@ -111,12 +116,12 @@ describe('Effective Ukrainian catalog (e2e)', () => {
   it('falls back to sourceUk when the override is stale after a source change', async () => {
     const key = `${RUN}.stale`;
     await registry.createCustomKey(ACTOR, { key, sourceUk: 'Версія один' });
-    await registry.saveTranslation(ACTOR, {
+    await saveTranslationLatest(registry, prisma, ACTOR, {
       key,
       locale: 'uk',
       value: 'Редагування один',
     });
-    await registry.updateCustomKeySource(ACTOR, {
+    await updateCustomKeySourceLatest(registry, prisma, ACTOR, {
       key,
       sourceUk: 'Версія два',
     });
@@ -174,7 +179,7 @@ describe('Effective Ukrainian catalog (e2e)', () => {
     const key = `${RUN}.deleted`;
     await registry.createCustomKey(ACTOR, { key, sourceUk: 'Тимчасовий' });
     expect((await ukMessages()).has(key)).toBe(true);
-    await registry.deleteCustomKey(ACTOR, key);
+    await deleteCustomKeyLatest(registry, prisma, ACTOR, key);
     expect((await ukMessages()).has(key)).toBe(false);
   });
 
@@ -185,17 +190,20 @@ describe('Effective Ukrainian catalog (e2e)', () => {
     const v1 = await version();
     expect(v1).toBeGreaterThan(v0);
     expect(await version()).toBe(v1); // a read does not bump
-    await registry.saveTranslation(ACTOR, {
+    await saveTranslationLatest(registry, prisma, ACTOR, {
       key,
       locale: 'uk',
       value: 'Редакція',
     });
     const v2 = await version();
     expect(v2).toBeGreaterThan(v1);
-    await registry.updateCustomKeySource(ACTOR, { key, sourceUk: 'Два' });
+    await updateCustomKeySourceLatest(registry, prisma, ACTOR, {
+      key,
+      sourceUk: 'Два',
+    });
     const v3 = await version();
     expect(v3).toBeGreaterThan(v2);
-    await registry.deleteCustomKey(ACTOR, key);
+    await deleteCustomKeyLatest(registry, prisma, ACTOR, key);
     expect(await version()).toBeGreaterThan(v3);
   });
 

@@ -130,6 +130,8 @@ export async function syncSystemKeys(
         systemSourceHash: entry.fingerprint,
         namespace: namespaceOf(entry.key),
         retiredAt: null,
+        // A real change of the system key invalidates editor tokens issued before it.
+        revision: { increment: 1 },
       },
     });
     if (row.retiredAt) result.restored += 1;
@@ -142,7 +144,7 @@ export async function syncSystemKeys(
       continue;
     await tx.localizationKey.update({
       where: { id: row.id },
-      data: { retiredAt: new Date() },
+      data: { retiredAt: new Date(), revision: { increment: 1 } },
     });
     result.retired += 1;
   }

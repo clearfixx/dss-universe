@@ -3996,7 +3996,9 @@ model LocalizationLanguage {
   name           String
   isActive       Boolean  @default(false)
   isPrimary      Boolean  @default(false)
-  createdById    String?
+  /// Row revision for optimistic concurrency. Increments on every change of this row.
+  revision       Int      @default(1)
+    createdById    String?
   updatedById    String?
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
@@ -4024,7 +4026,10 @@ model LocalizationKey {
   systemSourceHash String?
   /// Set when a system key is no longer in the bundled catalog. Never deleted automatically.
   retiredAt        DateTime?
-  createdById      String?
+  /// Row revision for optimistic concurrency (source, context, retirement, sync).
+  /// Independent of sourceVersion, which governs translation freshness.
+  revision         Int                   @default(1)
+    createdById      String?
   updatedById      String?
   createdAt        DateTime              @default(now())
   updatedAt        DateTime              @updatedAt
@@ -4044,7 +4049,9 @@ model LocalizationTranslation {
   /// Fingerprint of the source text the value was validated against.
   sourceHash    String
   sourceVersion Int
-  updatedById   String?
+  /// Row revision for optimistic concurrency. Freshness stays on sourceVersion/sourceHash.
+  revision      Int      @default(1)
+    updatedById   String?
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 

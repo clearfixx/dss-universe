@@ -12,7 +12,7 @@
 | LOC-04B: матриця UI → GraphQL → доступність               | Done                                    | §2.2 архітектури                                                                                       |
 | LOC-04B: gaps API зафіксовано                             | Done                                    | §2.3 архітектури                                                                                       |
 | LOC-04B: пропозиція optimistic concurrency                | Done (пропозиція)                       | §3 архітектури                                                                                         |
-| Optimistic concurrency реалізовано                        | **Не робилось (за вимогою)**            | —                                                                                                      |
+| Optimistic concurrency реалізовано                        | Done (LOC-04F)                          | `LOCALIZATION_OPTIMISTIC_CONCURRENCY.md`, міграція `20261215100000`, тест `localization-optimistic-concurrency.e2e-spec.ts`
 | LOC-04C: інформаційна архітектура і альтернатива          | Done                                    | §4 архітектури                                                                                         |
 | LOC-04D: прототип у Design Studio, Revision 01            | **Visual acceptance rejected**          | Власник: UI/UX не відповідає мокапу; функціональна і архітектурна частини не відхилені. Специфікація, розділ 0 |
 | 23 сценарії прототипу                                     | Done (Revision 01 і 02)                 | `model.ts` (`SCENARIO_SETUPS`), `metadata.ts`                                                          |
@@ -75,3 +75,27 @@
 | Зауваження Security Review | Частково: відкрито лімітер на Redis, читання аудиту Owner, PII-політика; див. §17.3 | `ADMIN_SESSION_BOUNDARY.md` §17.3 |
 | Прив’язка `AdminSessionBoundaryImpl` до Localization Registry | Не реалізовано (потребує `sessionId` в `LocalizationActor`) | §15.4 |
 | Production binding | Не змінено: `UnavailableAdminSessionBoundary` | — |
+
+
+## LOC-04F: Optimistic concurrency
+
+| Вимога | Статус | Доказ |
+| --- | --- | --- |
+| Row revision у мовах, ключах і перекладах; backfill і монотонність | Done | Міграція `20261215100000_localization_optimistic_concurrency`, CHECK `revision >= 1`, без дрейфу схеми |
+| ABA: generation identity | Done | Незмінний UUID рядка як `generationId`; тести 8, 9, 29 |
+| Атомарна перевірка expectedVersion у БД | Done | Умовні `UPDATE/DELETE` і `FOR UPDATE`; тести 3, 4, 7 |
+| Create і upsert з явною семантикою | Done | Тести 5, 6; `saveTranslation` без silent upsert |
+| CONFLICT з reason і версіями; allowlist у GraphQL | Done | Тести 2, 19; `graphql-error.formatter.ts` |
+| Без побічних змін при CONFLICT | Done | Тести 11, 23, 21 |
+| History, audit, freshness, catalog version | Done | Тести 12, 13, 14, 28 |
+| Синхронізація: реальна зміна vs ідемпотентна | Done | Тест 10 |
+| Permissions, елевація, default deny, коди помилок | Done | Тести 15, 16, 17, 18 |
+| Паралельне видалення ключа і записи перекладів (P1, remediation) | Done | Порядок блокувань: ключ FOR SHARE у записі/видаленні перекладу; тести 20, 21, 22 (детерміновано і без deadlock) |
+| Source precondition для збереження перекладу (P1, remediation) | Done | `expectedKeyGenerationId`, `expectedSourceVersion`, `SOURCE_CHANGED`; тести 23, 24, 25, 26, 27, 28 |
+| Freshness A→B→A без помилкового FRESH (P1, remediation) | Done | Тест 28 |
+| Відповідь saveLocalizationTranslation з оновленим токеном (P2, remediation) | Done | `AdminLocalizationTranslation!`; тест 19 |
+| removeLocalizationTranslation лишається Boolean | Done, за рішенням | Перечитування ключа після видалення |
+| schema.gql штатною генерацією | Done | `apps/api/src/schema.gql` оновлено збіркою |
+| UI-контракт LOC-04G (включно з SOURCE_CHANGED) | Описано, не реалізовано | `LOCALIZATION_OPTIMISTIC_CONCURRENCY.md` §10 |
+| Production binding | Default deny, не змінено | `UnavailableAdminSessionBoundary` |
+| Залишок: 500 замість 400 для відсутнього поля у variables | Відкрито, поза LOC-04F | `LOCALIZATION_OPTIMISTIC_CONCURRENCY.md` §11 |
