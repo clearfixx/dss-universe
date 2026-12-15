@@ -140,6 +140,10 @@ class SaveTranslationInput {
   @Field() @IsString() @MaxLength(200) key!: string;
   @Field() @IsString() @MaxLength(16) locale!: string;
   @Field() @IsString() @MaxLength(2000) value!: string;
+  /** Identity of the key row the editor saw: a recreated key has another id. */
+  @Field(() => ID) @IsString() expectedKeyGenerationId!: string;
+  /** Source text version the editor saw (sourceVersion, not the key revision). */
+  @Field(() => Int) @IsInt() @Min(1) expectedSourceVersion!: number;
   /** Omit both token fields to create; send both to change an existing translation. */
   @Field(() => Int, { nullable: true })
   @IsOptional()
@@ -488,22 +492,30 @@ export class LocalizationResolver {
    * Creates (both token fields omitted) or updates (both fields required) one
    * translation. Changing an existing translation without a token is refused.
    */
+  /** Returns the refreshed translation read model with its new version and generation. */
   @RequireAdminOperation()
-  @Mutation(() => Boolean)
+  @Mutation(() => TranslationModel)
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermissions(Permission.LocalizationTranslationsManage)
   async saveLocalizationTranslation(
     @AuthUser() actor: AuthenticatedUser,
     @Args('input') input: SaveTranslationInput,
   ) {
-    const { expectedVersion, expectedGenerationId, ...rest } = input;
-    await this.execute(
+    const {
+      expectedVersion,
+      expectedGenerationId,
+      expectedKeyGenerationId,
+      expectedSourceVersion,
+      ...rest
+    } = input;
+    return this.execute(
       this.registry.saveTranslation(this.toActor(actor), {
         ...rest,
+        keyGenerationId: expectedKeyGenerationId,
+        sourceVersion: expectedSourceVersion,
         expected: optionalRevision(expectedVersion, expectedGenerationId),
       }),
     );
-    return true;
   }
 
   @RequireAdminOperation()

@@ -2709,7 +2709,7 @@ type Mutation {
   Command Deck "Зберегти зміни": updates categories and forums (fields, order, switches, role matrices) in one transaction.
   """
   saveForumSettings(input: SaveForumSettingsInput!): [ForumCategory!]!
-  saveLocalizationTranslation(input: SaveTranslationInput!): Boolean!
+  saveLocalizationTranslation(input: SaveTranslationInput!): AdminLocalizationTranslation!
   saveNewsDraft(input: SaveNewsDraftInput!): NewsEditorialArticle!
   saveResearchDraft(input: ResearchSaveDraftInput!): ResearchDraftReceipt!
   saveStaticPage(expectedRevision: Int!, id: ID!, input: StaticPageInput!): AdminStaticPage!
@@ -4375,6 +4375,8 @@ input SaveNewsDraftInput {
 
 input SaveTranslationInput {
   expectedGenerationId: ID
+  expectedKeyGenerationId: ID!
+  expectedSourceVersion: Int!
   expectedVersion: Int
   key: String!
   locale: String!

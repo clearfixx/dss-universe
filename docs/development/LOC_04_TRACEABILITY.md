@@ -82,14 +82,20 @@
 | Вимога | Статус | Доказ |
 | --- | --- | --- |
 | Row revision у мовах, ключах і перекладах; backfill і монотонність | Done | Міграція `20261215100000_localization_optimistic_concurrency`, CHECK `revision >= 1`, без дрейфу схеми |
-| ABA: generation identity | Done | Незмінний UUID рядка як `generationId`; тести 8, 9 |
+| ABA: generation identity | Done | Незмінний UUID рядка як `generationId`; тести 8, 9, 29 |
 | Атомарна перевірка expectedVersion у БД | Done | Умовні `UPDATE/DELETE` і `FOR UPDATE`; тести 3, 4, 7 |
-| Create і upsert з явною семантикою | Done | Тест 5, 6; `saveTranslation` без silent upsert |
-| CONFLICT з reason і версіями; allowlist у GraphQL | Done | Тест 2, 19; `graphql-error.formatter.ts` |
-| Без побічних змін при CONFLICT | Done | Тест 11 |
-| History, audit, freshness, catalog version | Done | Тести 12, 13, 14 |
+| Create і upsert з явною семантикою | Done | Тести 5, 6; `saveTranslation` без silent upsert |
+| CONFLICT з reason і версіями; allowlist у GraphQL | Done | Тести 2, 19; `graphql-error.formatter.ts` |
+| Без побічних змін при CONFLICT | Done | Тести 11, 23, 21 |
+| History, audit, freshness, catalog version | Done | Тести 12, 13, 14, 28 |
 | Синхронізація: реальна зміна vs ідемпотентна | Done | Тест 10 |
 | Permissions, елевація, default deny, коди помилок | Done | Тести 15, 16, 17, 18 |
+| Паралельне видалення ключа і записи перекладів (P1, remediation) | Done | Порядок блокувань: ключ FOR SHARE у записі/видаленні перекладу; тести 20, 21, 22 (детерміновано і без deadlock) |
+| Source precondition для збереження перекладу (P1, remediation) | Done | `expectedKeyGenerationId`, `expectedSourceVersion`, `SOURCE_CHANGED`; тести 23, 24, 25, 26, 27, 28 |
+| Freshness A→B→A без помилкового FRESH (P1, remediation) | Done | Тест 28 |
+| Відповідь saveLocalizationTranslation з оновленим токеном (P2, remediation) | Done | `AdminLocalizationTranslation!`; тест 19 |
+| removeLocalizationTranslation лишається Boolean | Done, за рішенням | Перечитування ключа після видалення |
 | schema.gql штатною генерацією | Done | `apps/api/src/schema.gql` оновлено збіркою |
-| UI-контракт LOC-04G | Описано, не реалізовано | `LOCALIZATION_OPTIMISTIC_CONCURRENCY.md` §10 |
+| UI-контракт LOC-04G (включно з SOURCE_CHANGED) | Описано, не реалізовано | `LOCALIZATION_OPTIMISTIC_CONCURRENCY.md` §10 |
 | Production binding | Default deny, не змінено | `UnavailableAdminSessionBoundary` |
+| Залишок: 500 замість 400 для відсутнього поля у variables | Відкрито, поза LOC-04F | `LOCALIZATION_OPTIMISTIC_CONCURRENCY.md` §11 |

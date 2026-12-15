@@ -41,7 +41,8 @@ export type RevisionConflictReason =
   | 'STALE_VERSION'
   | 'GENERATION_CHANGED'
   | 'RECORD_DELETED'
-  | 'ALREADY_EXISTS';
+  | 'ALREADY_EXISTS'
+  | 'SOURCE_CHANGED';
 
 /** Safe to show a permitted administrator: no values, only versions and identities. */
 export type RevisionConflictDetails = {
@@ -49,6 +50,9 @@ export type RevisionConflictDetails = {
   expectedVersion: number | null;
   currentVersion: number | null;
   currentGenerationId: string | null;
+  /** Source precondition of a translation save (SOURCE_CHANGED only). */
+  expectedSourceVersion?: number | null;
+  currentSourceVersion?: number | null;
 };
 
 export class LocalizationError extends Error {

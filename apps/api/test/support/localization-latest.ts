@@ -111,15 +111,23 @@ export async function deleteCustomKeyLatest(
   });
 }
 
-/** Creates when the translation is absent, otherwise updates with its current token. */
+/**
+ * Creates when the translation is absent, otherwise updates with its current
+ * token. The key generation and source version are read at call time too.
+ */
 export async function saveTranslationLatest(
   registry: LocalizationRegistryService,
   prisma: Prisma,
   actor: LocalizationActor,
   input: { key: string; locale: string; value: string },
 ) {
+  const key = await prisma.localizationKey.findUniqueOrThrow({
+    where: { key: input.key },
+  });
   return registry.saveTranslation(actor, {
     ...input,
+    keyGenerationId: key.id,
+    sourceVersion: key.sourceVersion,
     expected: await translationToken(prisma, input.key, input.locale),
   });
 }

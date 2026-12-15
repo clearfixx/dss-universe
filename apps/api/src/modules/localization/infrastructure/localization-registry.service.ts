@@ -50,10 +50,23 @@ import {
 } from '../domain/localization.rules';
 import {
   assertRevision,
+  keyGenerationConflict,
   revisionOf,
+  sourceConflict,
   staleConflict,
   type RevisionState,
 } from '../domain/localization-revision';
+
+/** The locked key row as read by lockKeyShared. */
+type KeyLockRow = {
+  id: string;
+  key: string;
+  revision: number;
+  sourceUk: string;
+  sourceHash: string;
+  sourceVersion: number;
+  retiredAt: Date | null;
+};
 import { bumpCatalogVersion } from './catalog-version';
 import { lockKeyRegistry } from './system-key-sync';
 
@@ -579,8 +592,9 @@ export class LocalizationRegistryService {
 
   /**
    * Deletes a custom key with its translations. System keys are never deleted.
-   * The key row is locked by the conditional SELECT ... FOR UPDATE, so no
-   * translation can be inserted between the history read and the cascade.
+   * The key row is locked by the conditional SELECT ... FOR UPDATE. Translation
+   * writers take the key FOR SHARE first (see saveTranslation), so none can
+   * change or insert a translation between the history read and the cascade.
    */
   async deleteCustomKey(
     actor: LocalizationActor,
@@ -641,8 +655,14 @@ export class LocalizationRegistryService {
   // ---- translations -------------------------------------------------------
 
   /**
-   * Creates or updates one translation. `expected` is required to change an
-   * existing translation; `null` means "create only". Never a silent upsert.
+   * Creates or updates one translation (LOC-04F). Lock order everywhere:
+   * key row (shared), then translation row, then the catalog state. The
+   * shared key lock makes deleteCustomKey (FOR UPDATE) and a concurrent
+   * source change wait, so the checks below cannot go stale before the write.
+   * `keyGenerationId` and `sourceVersion` are the editor's preconditions;
+   * `expected` is required to change an existing translation. No silent upsert.
+   * Checks run in this order: key exists, key generation, retirement, language,
+   * source version, then the translation token.
    */
   async saveTranslation(
     actor: LocalizationActor,
@@ -650,9 +670,11 @@ export class LocalizationRegistryService {
       key: string;
       locale: string;
       value: string;
+      keyGenerationId: string;
+      sourceVersion: number;
       expected: ExpectedRevision | null;
     },
-  ) {
+  ): Promise<TranslationView> {
     await this.authorize(
       actor,
       Permission.LocalizationTranslationsManage,
@@ -665,16 +687,15 @@ export class LocalizationRegistryService {
         'Use removeTranslation to delete a translation.',
       );
     return this.write(async (tx) => {
-      const key = await tx.localizationKey.findUnique({
-        where: { key: input.key },
-      });
-      if (!key) {
-        if (input.expected) throw staleConflict(null, input.expected);
-        throw new LocalizationError('NOT_FOUND', 'Key not found.');
-      }
+      const key = await this.lockKeyShared(tx, input.key);
+      if (!key) throw keyGenerationConflict(null, input.keyGenerationId);
+      if (key.id !== input.keyGenerationId)
+        throw keyGenerationConflict(key, input.keyGenerationId);
       if (key.retiredAt)
         throw new LocalizationError('CONFLICT', 'Key is retired.');
       const language = await this.languageOrThrow(tx, input.locale);
+      if (key.sourceVersion !== input.sourceVersion)
+        throw sourceConflict(key, input.sourceVersion);
       const check = validateTranslation(key.sourceUk, value);
       if (!check.ok) throw new LocalizationError('INVALID_INPUT', check.reason);
       const existing = await tx.localizationTranslation.findUnique({
@@ -742,7 +763,7 @@ export class LocalizationRegistryService {
         key.sourceVersion,
         auditId,
       );
-      return row;
+      return this.translationView(row, key, language.code);
     });
   }
 
@@ -756,9 +777,7 @@ export class LocalizationRegistryService {
       'translation_remove',
     );
     return this.write(async (tx) => {
-      const key = await tx.localizationKey.findUnique({
-        where: { key: input.key },
-      });
+      const key = await this.lockKeyShared(tx, input.key);
       if (!key) throw staleConflict(null, input.expected);
       const language = await this.languageOrThrow(tx, input.locale);
       const existing = await tx.localizationTranslation.findUnique({
@@ -968,17 +987,8 @@ export class LocalizationRegistryService {
   ): KeyView {
     const translations = row.translations
       .map(
-        (translation): TranslationView => ({
-          locale: translation.language.code,
-          value: translation.value,
-          status: isTranslationFresh(translation, row) ? 'FRESH' : 'STALE',
-          invalid: !validateTranslation(row.sourceUk, translation.value).ok,
-          sourceVersion: translation.sourceVersion,
-          version: translation.revision,
-          generationId: translation.id,
-          updatedAt: translation.updatedAt,
-          updatedById: translation.updatedById,
-        }),
+        (translation): TranslationView =>
+          this.translationView(translation, row, translation.language.code),
       )
       .sort((a, b) => a.locale.localeCompare(b.locale));
     const selected = locale
@@ -1067,6 +1077,49 @@ export class LocalizationRegistryService {
       where: { key },
       select: { id: true, revision: true },
     });
+  }
+
+  /**
+   * The key row, shared-locked until the transaction ends. Translation writers
+   * use it so they serialise with deleteCustomKey (FOR UPDATE) and with every
+   * source, context or retirement change. Reads the latest committed values.
+   */
+  private async lockKeyShared(
+    tx: TransactionClient,
+    key: string,
+  ): Promise<KeyLockRow | null> {
+    const rows = await tx.$queryRaw<KeyLockRow[]>`
+      SELECT "id", "key", "revision", "sourceUk", "sourceHash", "sourceVersion", "retiredAt"
+      FROM "localization_keys"
+      WHERE "key" = ${key}
+      FOR SHARE`;
+    return rows[0] ?? null;
+  }
+
+  private translationView(
+    translation: {
+      id: string;
+      revision: number;
+      value: string;
+      sourceHash: string;
+      sourceVersion: number;
+      updatedAt: Date;
+      updatedById: string | null;
+    },
+    key: { sourceUk: string; sourceHash: string; sourceVersion: number },
+    locale: string,
+  ): TranslationView {
+    return {
+      version: translation.revision,
+      generationId: translation.id,
+      locale,
+      value: translation.value,
+      status: isTranslationFresh(translation, key) ? 'FRESH' : 'STALE',
+      invalid: !validateTranslation(key.sourceUk, translation.value).ok,
+      sourceVersion: translation.sourceVersion,
+      updatedAt: translation.updatedAt,
+      updatedById: translation.updatedById,
+    };
   }
 
   private async keyOrThrow(tx: TransactionClient, key: string) {

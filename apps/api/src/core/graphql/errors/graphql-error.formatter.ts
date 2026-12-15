@@ -36,6 +36,8 @@ function revisionConflictFields(
     expectedVersion: source.expectedVersion,
     currentVersion: source.currentVersion,
     currentGenerationId: source.currentGenerationId,
+    expectedSourceVersion: source.expectedSourceVersion,
+    currentSourceVersion: source.currentSourceVersion,
   };
 }
 

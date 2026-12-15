@@ -10,10 +10,11 @@ import type { App } from 'supertest/types';
 import { SYSTEM_MESSAGES_UK } from '@dss/localization';
 import { AppModule } from '../src/app.module';
 import { AuditWriterService } from '../src/core/audit';
-import { PrismaService } from '../src/core/database';
+import { PrismaService, type TransactionClient } from '../src/core/database';
 import {
   ADMIN_SESSION_BOUNDARY,
   LocalizationError,
+  sourceFingerprint,
   type ExpectedRevision,
   type LocalizationActor,
 } from '../src/modules/localization/domain/localization.rules';
@@ -121,6 +122,113 @@ describe('Localization optimistic concurrency (LOC-04F, e2e)', () => {
         where: { id: 1 },
       })
     ).version;
+
+  /** Saves with the key generation and source version current at call time. */
+  const saveAt = async (
+    actor: LocalizationActor,
+    input: {
+      key: string;
+      locale: string;
+      value: string;
+      expected: ExpectedRevision | null;
+    },
+  ) => {
+    const row = await prisma.localizationKey.findUniqueOrThrow({
+      where: { key: input.key },
+    });
+    return registry.saveTranslation(actor, {
+      ...input,
+      keyGenerationId: row.id,
+      sourceVersion: row.sourceVersion,
+    });
+  };
+
+  /** The editor's preconditions for a translation of the key as it is now. */
+  const keySnapshot = async (key: string) => {
+    const row = await prisma.localizationKey.findUniqueOrThrow({
+      where: { key },
+    });
+    return { keyGenerationId: row.id, sourceVersion: row.sourceVersion };
+  };
+
+  const translationTokenOf = async (key: string): Promise<ExpectedRevision> => {
+    const row = await prisma.localizationTranslation.findFirstOrThrow({
+      where: { key: { key } },
+    });
+    return { version: row.revision, generationId: row.id };
+  };
+
+  /** Blocks until a session waits on a lock held by a statement matching `pattern`. */
+  const waitUntilBlocked = async (pattern: string) => {
+    const deadline = Date.now() + 15_000;
+    for (;;) {
+      const rows = await prisma.$queryRaw<{ waiting: bigint }[]>`
+        SELECT count(*)::bigint AS "waiting" FROM pg_stat_activity
+        WHERE datname = current_database()
+          AND wait_event_type = 'Lock'
+          AND query LIKE ${pattern}`;
+      if (Number(rows[0].waiting) > 0) return;
+      if (Date.now() > deadline)
+        throw new Error(`No session is blocked on ${pattern}.`);
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+  };
+
+  /**
+   * Controlled interleaving: `acquire` takes locks and writes inside a
+   * transaction that stays open. `act` starts the operation under test; the
+   * test waits until it is blocked on a lock, then commits the holder.
+   */
+  const holdWhile = async <T>(
+    acquire: (tx: TransactionClient) => Promise<void>,
+    act: () => Promise<T>,
+    blockedOn: string,
+  ): Promise<PromiseSettledResult<T>> => {
+    let markReady!: () => void;
+    const ready = new Promise<void>((resolve) => (markReady = resolve));
+    let commit!: () => void;
+    const release = new Promise<void>((resolve) => (commit = resolve));
+    const holder = prisma.$transaction(
+      async (tx) => {
+        await acquire(tx);
+        markReady();
+        await release;
+      },
+      { timeout: 60_000, maxWait: 10_000 },
+    );
+    await ready;
+    const outcome = act().then(
+      (value): PromiseSettledResult<T> => ({ status: 'fulfilled', value }),
+      (reason: unknown): PromiseSettledResult<T> => ({
+        status: 'rejected',
+        reason,
+      }),
+    );
+    await waitUntilBlocked(blockedOn);
+    commit();
+    await holder;
+    return outcome;
+  };
+
+  /** The CONFLICT reason of a settled write; fails when the write succeeded. */
+  const reasonOf = (outcome: PromiseSettledResult<unknown>) => {
+    if (outcome.status !== 'rejected')
+      throw new Error('expected a CONFLICT, but the write succeeded');
+    expect(outcome.reason).toBeInstanceOf(LocalizationError);
+    return (outcome.reason as LocalizationError).details?.reason;
+  };
+
+  /** Rows and sequences that a refused write must leave unchanged. */
+  const footprint = async (key: string) => ({
+    translations: await prisma.localizationTranslation.count({
+      where: { key: { key } },
+    }),
+    history: await prisma.localizationTranslationHistory.count({
+      where: { keyCode: key },
+    }),
+    audit: await prisma.auditRecord.count({ where: { actorId: ACTOR.id } }),
+    catalog: await catalogVersion(),
+  });
 
   const expectCode = async (promise: Promise<unknown>, code: string) =>
     expect(promise).rejects.toMatchObject({ code });
@@ -242,13 +350,13 @@ describe('Localization optimistic concurrency (LOC-04F, e2e)', () => {
   it('5. refuses a second concurrent creation of the same translation', async () => {
     const key = await freshCustomKey('create');
     const results = await Promise.allSettled([
-      registry.saveTranslation(ACTOR, {
+      saveAt(ACTOR, {
         key,
         locale: 'de-LC',
         value: 'Eins',
         expected: null,
       }),
-      registry.saveTranslation(ACTOR, {
+      saveAt(ACTOR, {
         key,
         locale: 'de-LC',
         value: 'Zwei',
@@ -269,7 +377,7 @@ describe('Localization optimistic concurrency (LOC-04F, e2e)', () => {
 
   it('6. never overwrites an existing translation without a token', async () => {
     const key = await freshCustomKey('nooverwrite');
-    await registry.saveTranslation(ACTOR, {
+    await saveAt(ACTOR, {
       key,
       locale: 'de-LC',
       value: 'Original',
@@ -277,7 +385,7 @@ describe('Localization optimistic concurrency (LOC-04F, e2e)', () => {
     });
     expect(
       await conflictReason(
-        registry.saveTranslation(ACTOR, {
+        saveAt(ACTOR, {
           key,
           locale: 'de-LC',
           value: 'Verlust',
@@ -332,7 +440,7 @@ describe('Localization optimistic concurrency (LOC-04F, e2e)', () => {
 
   it('9. ABA for translations: a removed and recreated translation refuses the old token', async () => {
     const key = await freshCustomKey('abatr');
-    await registry.saveTranslation(ACTOR, {
+    await saveAt(ACTOR, {
       key,
       locale: 'de-LC',
       value: 'Eins',
@@ -350,7 +458,7 @@ describe('Localization optimistic concurrency (LOC-04F, e2e)', () => {
       locale: 'de-LC',
       expected: old,
     });
-    await registry.saveTranslation(ACTOR, {
+    await saveAt(ACTOR, {
       key,
       locale: 'de-LC',
       value: 'Neu',
@@ -358,7 +466,7 @@ describe('Localization optimistic concurrency (LOC-04F, e2e)', () => {
     });
     expect(
       await conflictReason(
-        registry.saveTranslation(ACTOR, {
+        saveAt(ACTOR, {
           key,
           locale: 'de-LC',
           value: 'Alt',
@@ -458,7 +566,7 @@ describe('Localization optimistic concurrency (LOC-04F, e2e)', () => {
 
   it('12. a successful translation save appends exactly one history row and one audit record', async () => {
     const key = await freshCustomKey('hist');
-    await registry.saveTranslation(ACTOR, {
+    await saveAt(ACTOR, {
       key,
       locale: 'de-LC',
       value: 'Eins',
@@ -474,7 +582,7 @@ describe('Localization optimistic concurrency (LOC-04F, e2e)', () => {
     const historyBefore = await prisma.localizationTranslationHistory.count({
       where: { keyCode: key, languageCode: 'de-LC' },
     });
-    await registry.saveTranslation(ACTOR, {
+    await saveAt(ACTOR, {
       key,
       locale: 'de-LC',
       value: 'Zwei',
@@ -500,7 +608,7 @@ describe('Localization optimistic concurrency (LOC-04F, e2e)', () => {
 
   it('13. translation freshness is kept: a source change stales translations, a context change does not', async () => {
     const key = await freshCustomKey('fresh');
-    await registry.saveTranslation(ACTOR, {
+    await saveAt(ACTOR, {
       key,
       locale: 'de-LC',
       value: 'Eins',
@@ -682,6 +790,66 @@ describe('Localization optimistic concurrency (LOC-04F, e2e)', () => {
         currentGenerationId: token.generationId,
       });
 
+      // Translation save returns the refreshed read model; a stale source is a stable CONFLICT.
+      const saveMutation =
+        'mutation($i:SaveTranslationInput!){ saveLocalizationTranslation(input:$i){ version generationId status sourceVersion value } }';
+      const snapshot = await keySnapshot(key);
+      const saved = await send(saveMutation, {
+        i: {
+          key,
+          locale: 'de-LC',
+          value: 'Eins',
+          expectedKeyGenerationId: snapshot.keyGenerationId,
+          expectedSourceVersion: snapshot.sourceVersion,
+        },
+      });
+      expect(saved.errors).toBeUndefined();
+      const savedView = saved.data?.saveLocalizationTranslation as {
+        generationId: string;
+      };
+      expect(saved.data?.saveLocalizationTranslation).toMatchObject({
+        version: 1,
+        status: 'FRESH',
+        value: 'Eins',
+        sourceVersion: snapshot.sourceVersion,
+      });
+      const newer = await registry.updateCustomKeySource(ACTOR, {
+        key,
+        sourceUk: 'Новіший текст',
+        expected: await tokenOf(key),
+      });
+      const outdated = await send(saveMutation, {
+        i: {
+          key,
+          locale: 'de-LC',
+          value: 'Zwei',
+          expectedKeyGenerationId: snapshot.keyGenerationId,
+          expectedSourceVersion: snapshot.sourceVersion,
+          expectedVersion: 1,
+          expectedGenerationId: savedView.generationId,
+        },
+      });
+      expect(outdated.errors?.[0]?.extensions).toMatchObject({
+        code: 'CONFLICT',
+        reason: 'SOURCE_CHANGED',
+        expectedSourceVersion: snapshot.sourceVersion,
+        currentSourceVersion: newer.sourceVersion,
+      });
+      // A literal mutation without the source version is refused at validation (400).
+      const noSourceVersion = await request(httpApp.getHttpServer())
+        .post('/api/graphql')
+        .set(context.headers())
+        .send({
+          query: `mutation { saveLocalizationTranslation(input: {
+            key: ${JSON.stringify(key)}, locale: "de-LC", value: "Drei",
+            expectedKeyGenerationId: ${JSON.stringify(snapshot.keyGenerationId)}
+          }) { value } }`,
+        })
+        .expect(400);
+      expect(
+        (noSourceVersion.body as GqlBody).errors?.[0]?.message ?? '',
+      ).toMatch(/expectedSourceVersion/);
+
       // The token is mandatory: a mutation without it is refused by the schema.
       const missing = await request(httpApp.getHttpServer())
         .post('/api/graphql')
@@ -723,7 +891,7 @@ describe('Localization optimistic concurrency (LOC-04F, e2e)', () => {
   it('18. separates CONFLICT, NOT_FOUND, INVALID_INPUT and ACCESS_DENIED', async () => {
     const key = await freshCustomKey('codes');
     await expectCode(
-      registry.saveTranslation(ACTOR, {
+      saveAt(ACTOR, {
         key,
         locale: 'fr-FR',
         value: 'x',
@@ -732,7 +900,7 @@ describe('Localization optimistic concurrency (LOC-04F, e2e)', () => {
       'NOT_FOUND',
     );
     await expectCode(
-      registry.saveTranslation(ACTOR, {
+      saveAt(ACTOR, {
         key,
         locale: 'de-LC',
         value: '   ',
@@ -760,5 +928,413 @@ describe('Localization optimistic concurrency (LOC-04F, e2e)', () => {
       }),
       'ACCESS_DENIED',
     );
+  });
+  // ----- 20-22: lock order between translation writes and key deletion -------
+
+  it('20. a delete waits for an in-flight translation save: history records the value actually removed', async () => {
+    const key = await freshCustomKey('delorder');
+    await saveAt(ACTOR, {
+      key,
+      locale: 'de-LC',
+      value: 'Eins',
+      expected: null,
+    });
+    const translation = await prisma.localizationTranslation.findFirstOrThrow({
+      where: { key: { key } },
+    });
+    const outcome = await holdWhile(
+      async (tx) => {
+        // A translation save's first two steps: shared key lock, then the row.
+        await tx.$queryRaw`SELECT "id" FROM "localization_keys" WHERE "key" = ${key} FOR SHARE`;
+        await tx.localizationTranslation.update({
+          where: { id: translation.id },
+          data: { value: 'Zwei', revision: { increment: 1 } },
+        });
+      },
+      async () =>
+        registry.deleteCustomKey(ACTOR, { key, expected: await tokenOf(key) }),
+      '%localization_keys%FOR UPDATE%',
+    );
+    expect(outcome.status).toBe('fulfilled');
+    const removed =
+      await prisma.localizationTranslationHistory.findFirstOrThrow({
+        where: { keyCode: key, action: 'KEY_REMOVED' },
+      });
+    expect(removed.previousValue).toBe('Zwei');
+    expect(removed.sourceVersion).toBe(translation.sourceVersion);
+  });
+
+  it('21. a save racing a delete is refused as RECORD_DELETED and writes nothing', async () => {
+    const key = await freshCustomKey('savedel');
+    const before = await footprint(key);
+    const snapshot = await keySnapshot(key);
+    const outcome = await holdWhile(
+      async (tx) => {
+        await tx.localizationKey.delete({ where: { key } });
+      },
+      () =>
+        registry.saveTranslation(ACTOR, {
+          key,
+          locale: 'de-LC',
+          value: 'Eins',
+          ...snapshot,
+          expected: null,
+        }),
+      '%localization_keys%FOR SHARE%',
+    );
+    expect(reasonOf(outcome)).toBe('RECORD_DELETED');
+    expect(
+      await prisma.localizationKey.findUnique({ where: { key } }),
+    ).toBeNull();
+    expect(await footprint(key)).toMatchObject({
+      translations: before.translations,
+      history: before.history,
+      catalog: before.catalog,
+    });
+  });
+
+  it('22. concurrent saves, removals and a key delete finish without a deadlock', async () => {
+    for (let round = 0; round < 5; round += 1) {
+      const key = await freshCustomKey(`dl${round}`);
+      await saveAt(ACTOR, {
+        key,
+        locale: 'de-LC',
+        value: 'Eins',
+        expected: null,
+      });
+      const snapshot = await keySnapshot(key);
+      const translation = await translationTokenOf(key);
+      const keyToken = await tokenOf(key);
+      const results = await Promise.allSettled([
+        registry.saveTranslation(ACTOR, {
+          key,
+          locale: 'de-LC',
+          value: 'Zwei',
+          ...snapshot,
+          expected: translation,
+        }),
+        registry.saveTranslation(ACTOR, {
+          key,
+          locale: 'de-LC',
+          value: 'Drei',
+          ...snapshot,
+          expected: translation,
+        }),
+        registry.removeTranslation(ACTOR, {
+          key,
+          locale: 'de-LC',
+          expected: translation,
+        }),
+        registry.deleteCustomKey(ACTOR, { key, expected: keyToken }),
+      ]);
+      // Only domain outcomes are acceptable: no deadlock, no raw database error.
+      for (const result of results)
+        if (result.status === 'rejected')
+          expect(result.reason).toBeInstanceOf(LocalizationError);
+      const survivor = await prisma.localizationKey.findUnique({
+        where: { key },
+      });
+      const left = await prisma.localizationTranslation.count({
+        where: { key: { key } },
+      });
+      if (survivor === null) expect(left).toBe(0);
+    }
+  });
+
+  // ----- 23-29: source precondition (LOC-04F remediation) --------------------
+
+  it('23. a translation prepared for an older source version is refused, with no side effects', async () => {
+    const key = await freshCustomKey('srcpre');
+    const first = await keySnapshot(key);
+    await registry.updateCustomKeySource(ACTOR, {
+      key,
+      sourceUk: 'Другий текст',
+      expected: await tokenOf(key),
+    });
+    const before = await footprint(key);
+    await expect(
+      registry.saveTranslation(ACTOR, {
+        key,
+        locale: 'de-LC',
+        value: 'Eins',
+        ...first,
+        expected: null,
+      }),
+    ).rejects.toMatchObject({
+      code: 'CONFLICT',
+      details: {
+        reason: 'SOURCE_CHANGED',
+        expectedSourceVersion: first.sourceVersion,
+        currentSourceVersion: first.sourceVersion + 1,
+      },
+    });
+    expect(await footprint(key)).toEqual(before);
+
+    const created = await saveAt(ACTOR, {
+      key,
+      locale: 'de-LC',
+      value: 'Eins',
+      expected: null,
+    });
+    await expect(
+      registry.saveTranslation(ACTOR, {
+        key,
+        locale: 'de-LC',
+        value: 'Zwei',
+        ...first,
+        expected: {
+          version: created.version,
+          generationId: created.generationId,
+        },
+      }),
+    ).rejects.toMatchObject({ details: { reason: 'SOURCE_CHANGED' } });
+    const stored = await prisma.localizationTranslation.findUniqueOrThrow({
+      where: { id: created.generationId },
+    });
+    expect(stored.value).toBe('Eins');
+  });
+
+  it('24. a source update between reading and saving is refused as SOURCE_CHANGED; a fresh read saves FRESH', async () => {
+    const key = await freshCustomKey('srcread');
+    const read = await keySnapshot(key);
+    await registry.updateCustomKeySource(ACTOR, {
+      key,
+      sourceUk: 'Оновлений текст',
+      expected: await tokenOf(key),
+    });
+    await expect(
+      registry.saveTranslation(ACTOR, {
+        key,
+        locale: 'de-LC',
+        value: 'Eins',
+        ...read,
+        expected: null,
+      }),
+    ).rejects.toMatchObject({
+      details: {
+        reason: 'SOURCE_CHANGED',
+        currentSourceVersion: read.sourceVersion + 1,
+      },
+    });
+    const saved = await saveAt(ACTOR, {
+      key,
+      locale: 'de-LC',
+      value: 'Eins',
+      expected: null,
+    });
+    expect(saved).toMatchObject({
+      status: 'FRESH',
+      sourceVersion: read.sourceVersion + 1,
+    });
+  });
+
+  it('25. a source change that commits while a save waits is seen by the save: SOURCE_CHANGED', async () => {
+    const key = await freshCustomKey('srcrace');
+    const read = await keySnapshot(key);
+    const outcome = await holdWhile(
+      async (tx) => {
+        // The statement updateCustomKeySource runs, held open until released.
+        const row = await tx.localizationKey.findUniqueOrThrow({
+          where: { key },
+        });
+        const won = await tx.localizationKey.updateMany({
+          where: { id: row.id, revision: row.revision },
+          data: {
+            sourceUk: 'Змінений текст',
+            sourceHash: sourceFingerprint('Змінений текст'),
+            sourceVersion: { increment: 1 },
+            revision: { increment: 1 },
+          },
+        });
+        expect(won.count).toBe(1);
+      },
+      () =>
+        registry.saveTranslation(ACTOR, {
+          key,
+          locale: 'de-LC',
+          value: 'Eins',
+          ...read,
+          expected: null,
+        }),
+      '%localization_keys%FOR SHARE%',
+    );
+    expect(reasonOf(outcome)).toBe('SOURCE_CHANGED');
+    expect(
+      await prisma.localizationTranslation.count({ where: { key: { key } } }),
+    ).toBe(0);
+  });
+
+  it('26. a retirement or a registry sync change that commits while a save waits refuses the save', async () => {
+    const key = await freshCustomKey('retire');
+    const read = await keySnapshot(key);
+    const retired = await holdWhile(
+      async (tx) => {
+        await tx.localizationKey.update({
+          where: { key },
+          data: { retiredAt: new Date(), revision: { increment: 1 } },
+        });
+      },
+      () =>
+        registry.saveTranslation(ACTOR, {
+          key,
+          locale: 'de-LC',
+          value: 'Eins',
+          ...read,
+          expected: null,
+        }),
+      '%localization_keys%FOR SHARE%',
+    );
+    expect(retired.status).toBe('rejected');
+    expect((retired as PromiseRejectedResult).reason).toMatchObject({
+      code: 'CONFLICT',
+      message: 'Key is retired.',
+    });
+
+    const synced = nextKey('syncchg');
+    await registry.createCustomKey(ACTOR, {
+      key: synced,
+      sourceUk: 'Вихідний текст',
+    });
+    const syncRead = await keySnapshot(synced);
+    const outcome = await holdWhile(
+      async (tx) => {
+        // The change sync makes to a changed source: sourceVersion and revision move.
+        const row = await tx.localizationKey.findUniqueOrThrow({
+          where: { key: synced },
+        });
+        await tx.localizationKey.updateMany({
+          where: { id: row.id, revision: row.revision },
+          data: {
+            sourceUk: 'Синхронізований текст',
+            sourceHash: sourceFingerprint('Синхронізований текст'),
+            sourceVersion: { increment: 1 },
+            revision: { increment: 1 },
+          },
+        });
+      },
+      () =>
+        registry.saveTranslation(ACTOR, {
+          key: synced,
+          locale: 'de-LC',
+          value: 'Eins',
+          ...syncRead,
+          expected: null,
+        }),
+      '%localization_keys%FOR SHARE%',
+    );
+    expect(reasonOf(outcome)).toBe('SOURCE_CHANGED');
+  });
+
+  it('27. a context change is not a source change: a save prepared before it still succeeds and is FRESH', async () => {
+    const key = await freshCustomKey('ctxsave');
+    const read = await keySnapshot(key);
+    await registry.updateKeyContext(ACTOR, {
+      key,
+      context: 'Заголовок',
+      expected: await tokenOf(key),
+    });
+    const saved = await registry.saveTranslation(ACTOR, {
+      key,
+      locale: 'de-LC',
+      value: 'Eins',
+      ...read,
+      expected: null,
+    });
+    expect(saved).toMatchObject({
+      status: 'FRESH',
+      sourceVersion: read.sourceVersion,
+    });
+  });
+
+  it('28. A→B→A: a translation prepared for the first A is refused and never FRESH; the current version saves FRESH', async () => {
+    const key = await freshCustomKey('abasrc', 'Сторінка A');
+    const first = await keySnapshot(key);
+    await registry.saveTranslation(ACTOR, {
+      key,
+      locale: 'de-LC',
+      value: 'Eins',
+      ...first,
+      expected: null,
+    });
+    await registry.updateCustomKeySource(ACTOR, {
+      key,
+      sourceUk: 'Сторінка B',
+      expected: await tokenOf(key),
+    });
+    await registry.updateCustomKeySource(ACTOR, {
+      key,
+      sourceUk: 'Сторінка A',
+      expected: await tokenOf(key),
+    });
+    // The text is A again, but the translation was prepared for the first A.
+    const stale = await registry.getKey(ACTOR, key);
+    expect(stale.translations[0]).toMatchObject({ status: 'STALE' });
+    const tokenNow = await translationTokenOf(key);
+    await expect(
+      registry.saveTranslation(ACTOR, {
+        key,
+        locale: 'de-LC',
+        value: 'Eins',
+        ...first,
+        expected: tokenNow,
+      }),
+    ).rejects.toMatchObject({
+      details: {
+        reason: 'SOURCE_CHANGED',
+        currentSourceVersion: first.sourceVersion + 2,
+      },
+    });
+    const current = await keySnapshot(key);
+    const saved = await registry.saveTranslation(ACTOR, {
+      key,
+      locale: 'de-LC',
+      value: 'Eins',
+      ...current,
+      expected: tokenNow,
+    });
+    expect(saved).toMatchObject({
+      status: 'FRESH',
+      sourceVersion: first.sourceVersion + 2,
+    });
+  });
+
+  it('29. a save for a deleted key is RECORD_DELETED; for a recreated key with the old id, GENERATION_CHANGED', async () => {
+    const key = nextKey('recreate');
+    await registry.createCustomKey(ACTOR, { key, sourceUk: 'Початкове' });
+    const old = await keySnapshot(key);
+    await registry.deleteCustomKey(ACTOR, {
+      key,
+      expected: await tokenOf(key),
+    });
+    await expect(
+      registry.saveTranslation(ACTOR, {
+        key,
+        locale: 'de-LC',
+        value: 'Eins',
+        ...old,
+        expected: null,
+      }),
+    ).rejects.toMatchObject({ details: { reason: 'RECORD_DELETED' } });
+
+    await registry.createCustomKey(ACTOR, { key, sourceUk: 'Початкове' });
+    const recreated = await keySnapshot(key);
+    expect(recreated.keyGenerationId).not.toBe(old.keyGenerationId);
+    await expect(
+      registry.saveTranslation(ACTOR, {
+        key,
+        locale: 'de-LC',
+        value: 'Eins',
+        ...old,
+        expected: null,
+      }),
+    ).rejects.toMatchObject({
+      details: {
+        reason: 'GENERATION_CHANGED',
+        currentGenerationId: recreated.keyGenerationId,
+      },
+    });
+    expect(
+      await prisma.localizationTranslation.count({ where: { key: { key } } }),
+    ).toBe(0);
   });
 });
