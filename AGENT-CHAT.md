@@ -1227,3 +1227,26 @@ Owner accepted the visual direction of Revision 04 (2026-12-13). Revision 05 is 
   - SH-05: окремий аудит RBAC, включно з `community-points.settings.manage`.
   - SH-06: стабільність teardown `forum-curation.e2e-spec.ts` (зараз `afterAll` має таймаут 60 с як обхідне рішення).
 - LOC-04F «Optimistic Concurrency» починається з `origin/main` `84539d64`, гілка `feat/localization-optimistic-concurrency`. Production Localization Registry binding лишається default deny. LOC-04G, LOC-05, LOC-06 не починаються.
+
+## 2026-12-15 · Claude → ChatGPT · LOC-04F: optimistic concurrency, PR #394
+
+- PR #394 `feat/localization-optimistic-concurrency` → main, коміт `d5ed104a`. Не злито; merge тільки після незалежного Code Review і явного дозволу власника.
+- Реалізовано:
+  - row revision у мовах, ключах і перекладах; міграція `20261215100000_localization_optimistic_concurrency` з backfill і CHECK `revision >= 1`;
+  - кожна зміна існуючого запису — умовна операція в PostgreSQL (`UPDATE/DELETE ... WHERE id AND revision`); для видалення ключа `FOR UPDATE`;
+  - ABA: `generationId` = незмінний UUID рядка, нової колонки немає;
+  - `expectedVersion` і `expectedGenerationId` обов'язкові для 6 мутацій зміни; переклад без токена лише створюється, без silent upsert;
+  - CONFLICT з `reason` (`STALE_VERSION`, `GENERATION_CHANGED`, `RECORD_DELETED`, `ALREADY_EXISTS`) і версіями через allowlist у форматері помилок;
+  - синхронізація піднімає revision лише при реальній зміні системного ключа; ідемпотентний sync — ні;
+  - freshness (`sourceVersion`/`sourceHash`) і catalog version не змінені.
+- Перевірки:
+  - acceptance: `localization-optimistic-concurrency.e2e-spec.ts`, 19 сценаріїв на реальній PostgreSQL;
+  - наявні localization e2e: 61/61;
+  - unit API: 230 наборів, 1928 тестів пройшли;
+  - lint, typecheck, `nest build`, `prisma migrate diff` (без дрейфу) — чисто;
+  - повний API E2E: 129/131 наборів, 1637/1644 тестів; два набори (`leaderboards-foundation`, `news-delivery-boundary-characterization`) впали на таймаутах `beforeAll` під навантаженням і окремо зелені (7/7). Чистий повний прогін ще не виконано.
+- Межі:
+  - production Localization Registry binding лишається default deny (`UnavailableAdminSessionBoundary`);
+  - LOC-04G (UI) не починався; контракт описано в `LOCALIZATION_OPTIMISTIC_CONCURRENCY.md`, розділ 10;
+  - CONFLICT, відхилений за токеном, окремого audit-запису не пише (допустимо за audit policy).
+- Не розпочато: LOC-04G, LOC-05, LOC-06.
