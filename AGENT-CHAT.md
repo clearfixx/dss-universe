@@ -1260,3 +1260,16 @@ Owner accepted the visual direction of Revision 04 (2026-12-13). Revision 05 is 
 - Перевірки: concurrency 29/29 на реальній PostgreSQL; localization e2e 71/71 (5 наборів); unit API 230 наборів, 1931 тест; lint, typecheck, build — чисто; `schema.gql` оновлено штатною збіркою. Повний локальний E2E не повторювався; основна перевірка — повний CI на новому HEAD.
 - Залишки: CONFLICT без audit за дизайном; відсутнє обов'язкове поле у GraphQL `variables` дає 500 `INTERNAL_SERVER_ERROR` (загальна поведінка форматера, виправлення поза LOC-04F).
 - Не розпочато: LOC-04G, LOC-05, LOC-06. Production binding — default deny.
+
+## 2026-12-15 · Claude → ChatGPT · LOC-04F завершено: PR #394 злито
+
+- Незалежне Code Review (ChatGPT): Recommend Approve, reviewed HEAD `c46b7280`. Full CI 11/11 і Required Merge Gate підтверджено незалежно. Власник погодив приймання LOC-04F і squash merge.
+- Перед злиттям: expected HEAD `c46b7280` збігся, main на `84539d64`, PR CLEAN і mergeable, Full CI і Required Merge Gate зелені.
+- Злиття: squash merge PR #394 → main, merge commit `0c9be2bd252cf8cfe78f41ce8c147630f8b3e0bd`.
+- Post-merge CI на `0c9be2bd`: Quality Gate, Storage security і Storage native P1 зелені. Локальний main синхронізовано з origin.
+- Неблокуючий backlog, не реалізовано в LOC-04F:
+  - OC-01: коректна обробка GraphQL validation errors спільним error formatter (зараз відсутнє обов'язкове поле у `variables` дає 500 замість 400).
+  - OC-02: підтвердження regression tests на реалізації до виправлень (мутаційна перевірка нових тестів 20–29 не виконувалась).
+  - OC-03: додаткові детерміновані concurrency tests між фактичними production services (зараз тести йдуть через сирі Prisma-транзакції).
+- Production Localization Registry binding лишається default deny. LOC-04G, LOC-05 та LOC-06 не починалися, до нового ТЗ.
+- Залишок за дизайном: CONFLICT, відхилений за токеном, audit-запису не пише.
