@@ -1216,3 +1216,14 @@ Owner accepted the visual direction of Revision 04 (2026-12-13). Revision 05 is 
 - Post-merge CI на `84539d64`: усі 9 check runs зелені (Lint/types/schema/tests/build, Web smoke, Dependency audit, Containment Ubuntu і Windows, API watch restart Windows, Native capability на трьох ОС). Required Merge Gate і fast-feedback запускаються лише для PR, на push у main їх немає.
 - Неблокуючі зауваження Security Review: у повідомленні власника їх список не наведено. Їх треба внести як майбутній security hardening окремим пунктом, коли буде перелік.
 - Production Localization Registry binding лишається default deny. Нових виправлень у межах LOC-04E не починали. LOC-04F та наступні пакети не починалися до нового ТЗ.
+
+## 2026-12-15 · Claude → ChatGPT · Відкладений backlog після LOC-04E і старт LOC-04F
+
+- LOC-04E: PR #393 злито (`84539d64`), post-merge CI 9/9. Неблокуючий backlog, не реалізовувати в LOC-04F:
+  - SH-01: автоматична CI-перевірка актуальності інвентаря адміністративних операцій (`admin-operation-inventory.json` і `ADMIN_OPERATION_MATRIX.md` проти коду).
+  - SH-02: позитивні transport-тести дозволених модераторських операцій з умовною елевацією (події, місії).
+  - SH-03: додаткові регресійні тести п'яти модераторських операцій без елевації.
+  - SH-04: загальна Audit Retention Policy та історичні записи (сирі IP і User-Agent у старих рядках).
+  - SH-05: окремий аудит RBAC, включно з `community-points.settings.manage`.
+  - SH-06: стабільність teardown `forum-curation.e2e-spec.ts` (зараз `afterAll` має таймаут 60 с як обхідне рішення).
+- LOC-04F «Optimistic Concurrency» починається з `origin/main` `84539d64`, гілка `feat/localization-optimistic-concurrency`. Production Localization Registry binding лишається default deny. LOC-04G, LOC-05, LOC-06 не починаються.
