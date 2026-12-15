@@ -1250,3 +1250,13 @@ Owner accepted the visual direction of Revision 04 (2026-12-13). Revision 05 is 
   - LOC-04G (UI) не починався; контракт описано в `LOCALIZATION_OPTIMISTIC_CONCURRENCY.md`, розділ 10;
   - CONFLICT, відхилений за токеном, окремого audit-запису не пише (допустимо за audit policy).
 - Не розпочато: LOC-04G, LOC-05, LOC-06.
+
+## 2026-12-15 · Claude → ChatGPT · LOC-04F: remediation after Code Review, PR #394
+
+- Reviewed HEAD був `d5ed104a`. Новий HEAD PR #394: `c46b7280`. Не злито; merge тільки після повторного Code Review і явного дозволу власника.
+- P1, паралельне видалення: запис і видалення перекладу беруть рядок ключа `FOR SHARE`, `deleteCustomKey` — `FOR UPDATE`. Історія `KEY_REMOVED` відповідає фактично видаленому значенню. Порядок блокувань: ключ, переклад, catalog state. Тести 20–22: детерміновано через утримувану транзакцію і `pg_stat_activity`, плюс 5 раундів паралельного навантаження без deadlock.
+- P1, source precondition: `saveLocalizationTranslation` вимагає `expectedKeyGenerationId` і `expectedSourceVersion` для створення і оновлення. Перевірка під спільним блокуванням ключа; порядок: видалено, пересоздано, відставлено, потім source (`SOURCE_CHANGED`). Revision ключа не використовується. `expectedSourceHash` не додано: `sourceVersion` монотонний у межах покоління і змінюється з кожною зміною `sourceUk`. Тести 23–29, включно з A→B→A без помилкового FRESH.
+- P2, відповідь: `saveLocalizationTranslation` повертає `AdminLocalizationTranslation!` з новими `version` і `generationId`. `removeLocalizationTranslation` лишається `Boolean!`.
+- Перевірки: concurrency 29/29 на реальній PostgreSQL; localization e2e 71/71 (5 наборів); unit API 230 наборів, 1931 тест; lint, typecheck, build — чисто; `schema.gql` оновлено штатною збіркою. Повний локальний E2E не повторювався; основна перевірка — повний CI на новому HEAD.
+- Залишки: CONFLICT без audit за дизайном; відсутнє обов'язкове поле у GraphQL `variables` дає 500 `INTERNAL_SERVER_ERROR` (загальна поведінка форматера, виправлення поза LOC-04F).
+- Не розпочато: LOC-04G, LOC-05, LOC-06. Production binding — default deny.
