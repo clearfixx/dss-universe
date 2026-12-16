@@ -1188,6 +1188,7 @@ describe('Localization optimistic concurrency (LOC-04F, e2e)', () => {
     expect((retired as PromiseRejectedResult).reason).toMatchObject({
       code: 'CONFLICT',
       message: 'Key is retired.',
+      details: { reason: 'KEY_RETIRED' },
     });
 
     const synced = nextKey('syncchg');

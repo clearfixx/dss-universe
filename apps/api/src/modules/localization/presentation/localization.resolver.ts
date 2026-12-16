@@ -120,6 +120,8 @@ class KeyFilterInput {
   @IsOptional()
   @IsIn(STATUSES)
   status?: string;
+  @Field(() => Boolean, { nullable: true })
+  includeRetired?: boolean;
   @Field(() => Int, { nullable: true }) page?: number;
   @Field(() => Int, { nullable: true }) pageSize?: number;
 }
@@ -154,6 +156,56 @@ class SaveTranslationInput {
   @IsOptional()
   @IsString()
   expectedGenerationId?: string;
+}
+
+@ObjectType('AdminLocalizationOverview', {
+  description:
+    'Aggregate counts for the Localization Center overview (read-only).',
+})
+class AdminLocalizationOverviewModel {
+  @Field(() => Int) languageTotal!: number;
+  @Field(() => Int) activeLanguageTotal!: number;
+  @Field(() => Int) liveKeyTotal!: number;
+  @Field(() => Int) retiredKeyTotal!: number;
+  @Field(() => Int) systemKeyTotal!: number;
+  @Field(() => Int) customKeyTotal!: number;
+}
+
+@ObjectType('AdminLocalizationHistoryPage', {
+  description: 'Append-only translation history, one page (read-only).',
+})
+class AdminLocalizationHistoryPageModel {
+  @Field(() => [HistoryEntryModel]) items!: HistoryEntryModel[];
+  @Field(() => Int) total!: number;
+  @Field(() => Int) page!: number;
+  @Field(() => Int) pageSize!: number;
+}
+
+const HISTORY_ACTIONS = [
+  'CREATED',
+  'UPDATED',
+  'REMOVED',
+  'KEY_REMOVED',
+] as const;
+
+@InputType()
+class HistoryFilterInput {
+  @Field(() => String, { nullable: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  keyCode?: string;
+  @Field(() => String, { nullable: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(16)
+  languageCode?: string;
+  @Field(() => String, { nullable: true })
+  @IsOptional()
+  @IsIn(HISTORY_ACTIONS)
+  action?: string;
+  @Field(() => Int, { nullable: true }) page?: number;
+  @Field(() => Int, { nullable: true }) pageSize?: number;
 }
 
 @ObjectType('LocalizationMessage')
@@ -307,6 +359,15 @@ export class LocalizationResolver {
     return this.execute(this.catalog.activeLocales());
   }
 
+  @RequireAdminOperation()
+  @Query(() => AdminLocalizationOverviewModel)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions(Permission.LocalizationLanguagesManage)
+  adminLocalizationOverview(@AuthUser() actor: AuthenticatedUser) {
+    return this.execute(this.registry.overview(this.toActor(actor)));
+  }
+
+  @RequireAdminOperation()
   @Query(() => [AdminLanguageModel])
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermissions(Permission.LocalizationLanguagesManage)
@@ -314,6 +375,7 @@ export class LocalizationResolver {
     return this.execute(this.registry.listLanguages(this.toActor(actor)));
   }
 
+  @RequireAdminOperation()
   @Query(() => DeletionPreviewModel)
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermissions(Permission.LocalizationLanguagesManage)
@@ -386,6 +448,7 @@ export class LocalizationResolver {
     return this.languageByCode(actor, code);
   }
 
+  @RequireAdminOperation()
   @Query(() => KeyPageModel)
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermissions(Permission.LocalizationKeysManage)
@@ -535,6 +598,26 @@ export class LocalizationResolver {
         key,
         locale,
         expected: expectedRevision(expectedVersion, expectedGenerationId),
+      }),
+    );
+  }
+
+  @RequireAdminOperation()
+  @RequireAdminOperation()
+  @Query(() => AdminLocalizationHistoryPageModel)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions(Permission.LocalizationHistoryRead)
+  adminLocalizationHistory(
+    @AuthUser() actor: AuthenticatedUser,
+    @Args('filter', { nullable: true }) filter?: HistoryFilterInput,
+  ) {
+    return this.execute(
+      this.registry.historyPage(this.toActor(actor), {
+        keyCode: filter?.keyCode,
+        languageCode: filter?.languageCode,
+        action: filter?.action,
+        page: filter?.page,
+        pageSize: filter?.pageSize,
       }),
     );
   }

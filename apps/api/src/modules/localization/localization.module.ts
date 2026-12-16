@@ -21,7 +21,7 @@ import { AuthorizationModule } from '@api/core/authorization';
 import { ADMIN_SESSION_BOUNDARY } from './domain/localization.rules';
 import { LocalizationCatalogService } from './infrastructure/localization-catalog.service';
 import { LocalizationRegistryService } from './infrastructure/localization-registry.service';
-import { UnavailableAdminSessionBoundary } from './infrastructure/unavailable-admin-session-boundary';
+import { AdminSessionBoundaryImpl } from './infrastructure/admin-session-boundary.impl';
 import { LocalizationResolver } from './presentation/localization.resolver';
 
 @Module({
@@ -29,10 +29,10 @@ import { LocalizationResolver } from './presentation/localization.resolver';
   providers: [
     LocalizationRegistryService,
     LocalizationCatalogService,
-    UnavailableAdminSessionBoundary,
+    AdminSessionBoundaryImpl,
     {
       provide: ADMIN_SESSION_BOUNDARY,
-      useExisting: UnavailableAdminSessionBoundary,
+      useExisting: AdminSessionBoundaryImpl,
     },
     LocalizationResolver,
   ],

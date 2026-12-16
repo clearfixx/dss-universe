@@ -184,3 +184,10 @@ Earlier migration `20261210100000_localization_remediation`:
 `saveLocalizationTranslation` вимагає передумови джерела для створення і оновлення: `expectedKeyGenerationId` (id ключа, який бачив редактор) і `expectedSourceVersion` (sourceVersion ключа). Токен самого перекладу (`expectedVersion` і `expectedGenerationId`) необов'язковий: без нього лише створення, оновлення потребує токен. Мутація повертає `AdminLocalizationTranslation!` з новим `version` і `generationId`. `removeLocalizationTranslation` повертає `Boolean!`; після видалення ключ перечитується через `adminLocalizationKeys`.
 
 Невідповідність повертає `CONFLICT` з `reason`: `STALE_VERSION`, `GENERATION_CHANGED`, `RECORD_DELETED`, `ALREADY_EXISTS`, `SOURCE_CHANGED`. Повний контракт, порядок блокувань, ABA, тести і контракт UI: `LOCALIZATION_OPTIMISTIC_CONCURRENCY.md`.
+
+## LOC-04G additions
+
+- `adminLocalizationKeys(filter)`: `includeRetired` (default `false`). Retired keys are hidden unless requested. Paging and the total are computed in the database when no `status` filter is given.
+- `adminLocalizationHistory(filter)`: append-only translation history, paged (`page`, `pageSize` up to 100), filtered by `keyCode`, `languageCode`, `action`. Requires `localization.history.read` and elevation. Returns `total`, `page`, `pageSize`, `items`.
+- `adminLocalizationOverview`: aggregate counts for the Overview tab. Requires language and key permissions and elevation.
+- Translation save on a retired key returns `CONFLICT` with `reason: KEY_RETIRED`.

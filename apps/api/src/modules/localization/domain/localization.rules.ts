@@ -42,7 +42,8 @@ export type RevisionConflictReason =
   | 'GENERATION_CHANGED'
   | 'RECORD_DELETED'
   | 'ALREADY_EXISTS'
-  | 'SOURCE_CHANGED';
+  | 'SOURCE_CHANGED'
+  | 'KEY_RETIRED';
 
 /** Safe to show a permitted administrator: no values, only versions and identities. */
 export type RevisionConflictDetails = {
