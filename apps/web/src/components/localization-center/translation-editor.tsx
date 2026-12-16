@@ -142,11 +142,11 @@ export function TranslationEditor({
           <p>{conflictMessage(conflict.reason)}</p>
           <div className="grid gap-2 md:grid-cols-2">
             <div>
-              <p className="text-xs text-muted-foreground">Ваш чернетка (не збережено)</p>
+              <p className="text-xs text-muted-foreground">Ваша чернетка (не збережено)</p>
               <p className="mt-1 whitespace-pre-wrap rounded-md bg-muted px-2 py-1">{conflict.localDraft}</p>
             </div>
             <div>
-              <p className="text-xs text-muted-foreground">Актуальний на сервері</p>
+              <p className="text-xs text-muted-foreground">Значення, завантажене на цій сторінці (може бути застарілим)</p>
               <p className="mt-1 whitespace-pre-wrap rounded-md bg-muted px-2 py-1">
                 {existing?.value ?? "(перекладу ще немає)"}
               </p>

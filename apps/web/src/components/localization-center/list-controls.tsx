@@ -36,7 +36,7 @@ export function RegistryControls({
   const params: Record<string, string> = { tab: "registry", ...(filters.search ? { search: filters.search } : {}), ...(filters.namespace ? { namespace: filters.namespace } : {}), ...(filters.origin ? { origin: filters.origin } : {}), ...(filters.retired ? { retired: "1" } : {}) };
   return (
     <div className="space-y-4">
-      <form method="get" className="grid gap-2 rounded-card border border-border bg-card p-4 md:grid-cols-5">
+      <form method="get" className="grid gap-2 rounded-card border border-border bg-card p-4 md:grid-cols-3 xl:grid-cols-5">
         <input type="hidden" name="tab" value="registry" />
         <label className="flex flex-col gap-1 text-xs md:col-span-2">Пошук<input name="search" defaultValue={filters.search} maxLength={200} className="rounded-md border border-border bg-background px-2 py-1.5 text-sm" /></label>
         <label className="flex flex-col gap-1 text-xs">Простір імен<input name="namespace" defaultValue={filters.namespace} maxLength={80} className="rounded-md border border-border bg-background px-2 py-1.5 text-sm" /></label>

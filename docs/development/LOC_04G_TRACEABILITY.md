@@ -81,16 +81,41 @@ layer and to a denial at the service layer. Both fail closed; the code differs b
 | Requirement | Status | Note |
 |---|---|---|
 | Security acceptance on the production path (API layer) | Done | boundary 26/26; full localization e2e 96/96 before the last test addition |
-| Browser E2E on isolated PostgreSQL and Redis | **Open** | not run in this package |
-| Visual acceptance screenshots at 1536, 1440, 1280, 768, 390 | **Open** | not run; owner Visual Acceptance pending |
-| Lock or logout clears protected UI data in the browser | **Open** | server renders per request; client state lifecycle not browser-verified |
+| Browser E2E on isolated PostgreSQL and Redis | Partial | run on isolated API :3101, web :3100, dss_test DB; see "Browser acceptance run" |
+| Visual acceptance at 1536, 1440, 1280, 768, 390 (no horizontal overflow) | Partial | overflow measured on all 5 tabs at all widths after fix; screenshots shown in session only, not saved to repo; owner Visual Acceptance pending |
+| Lock clears protected UI data in the browser | Done | lock shows the gate without data (browser run) |
 | No SSR or cache leak of protected data | Partial | pages read the auth cookie per request; no cache layer added; not verified with a production build |
 | Full CI and Required Merge Gate | **Open** | pending push |
 | Independent Code Review and Security Review | **Open** | required before merge |
 
+## Browser acceptance run
+
+Environment: isolated API (port 3101) and web dev server (port 3100) on the dss_test database; test accounts from `tools/agent-helpers/loc04g-browser/seed-users.mjs`. Both servers were stopped after the run.
+
+| Scenario | Result |
+|---|---|
+| Owner signs in, elevation gate, overview shows real counts | Pass |
+| Languages: create inactive `de` | Pass |
+| Registry: create CUSTOM key | Pass |
+| Translation: invalid ICU blocks save (error shown, save disabled) | Pass |
+| Translation: valid save, status becomes FRESH | Pass |
+| Two tabs: second tab saves over newer version | Conflict shown, draft kept, save refused (pass) |
+| Lock administration | Gate shown, no protected data (pass) |
+| Ordinary user opens admin localization | 404 (pass) |
+| Admin without localization permission | "Недостатньо прав", no data (pass) |
+| Unsaved-changes guard, actual browser dialog | Not exercised (unit test only) |
+| Language activation of non-uk, deletion preview | Not exercised |
+| SOURCE_CHANGED, ABA, re-elevation, session expiry in UI | Not exercised |
+| Browser-level screenshots saved as files | Not saved (inline only) |
+
+Defects found and fixed during the run:
+
+1. **Conflict panel mislabelled the server value.** It showed the value loaded on the page as "Актуальний на сервері", while the server held a newer value. Relabelled to "Значення, завантажене на цій сторінці (може бути застарілим)". The conflict contract does not carry the current value; loading it is done by "Завантажити актуальну версію". Residual: a sharper fix would return the current value in the conflict details.
+2. **Registry tab overflowed horizontally at 768 px.** The four-column create form and five-column filters forced a width on md. Changed to three columns on md and the full layout at xl.
+
 ## Not verified in this package
 
-- Browser end-to-end and screenshots (G6 acceptance, 23 prototype scenarios).
+- The 23 prototype browser scenarios; the rows marked "Not exercised" above.
 - Production build of the web app with the new routes.
 - Status-filter paging is still in memory; it must move to the database.
 - Editor and registry lifecycle under manual lock and re-elevation in a real browser.

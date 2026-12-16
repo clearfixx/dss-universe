@@ -43,7 +43,7 @@ export function KeyRegistry({ keys }: { keys: KeyView[] }) {
     <div className="space-y-6">
       <form
         aria-label="Новий ключ"
-        className="grid gap-3 rounded-card border border-border bg-card p-5 md:grid-cols-[1fr_1fr_1fr_auto]"
+        className="grid gap-3 rounded-card border border-border bg-card p-5 md:grid-cols-3 xl:grid-cols-[1fr_1fr_1fr_auto]"
         onSubmit={(event) => {
           event.preventDefault();
           run(
