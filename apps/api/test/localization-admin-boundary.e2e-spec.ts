@@ -229,6 +229,35 @@ describe('Localization administrative boundary, production wiring (LOC-04G G1, e
     await expectDenied(body, code, 'ADMIN_ELEVATION_REQUIRED');
   });
 
+  it('denies a key-creation mutation without elevation and writes nothing', async () => {
+    const suffix = randomUUID().slice(0, 8);
+    const identity = await app.get(AuthenticationPresentationService).register({
+      email: `keydeny-${suffix}@dss.test`,
+      username: `keydeny-${suffix}`,
+      password: ADMIN_FIXTURE_PASSWORD,
+      displayName: 'Key deny G6',
+    });
+    await grantAdministrativeAccess(prisma, identity.user.id, {
+      permissions: ['localization.keys.manage'],
+    });
+    const session = unelevatedAdministrativeSession(
+      identity.tokens.accessToken,
+    );
+    const key = `g6.denied.k${suffix}`;
+    const response = await request(app.getHttpServer())
+      .post('/api/graphql')
+      .set(session.headers())
+      .send({
+        query:
+          'mutation D($input: CreateKeyInput!) { createLocalizationKey(input: $input) { key } }',
+        variables: { input: { key, sourceUk: 'Заборонено' } },
+      });
+    const body = response.body as Body;
+    expect(body.data?.createLocalizationKey ?? null).toBeNull();
+    expect(body.errors?.[0]?.extensions?.code).toBe('ADMIN_ELEVATION_REQUIRED');
+    expect(await prisma.localizationKey.count({ where: { key } })).toBe(0);
+  });
+
   it('allows an elevated, eligible administrator with the required permission', async () => {
     const admin = await createAdministrativeContext(app, prisma, {
       permissions: ['localization.languages.manage'],
@@ -490,7 +519,7 @@ describe('Localization administrative boundary, production wiring (LOC-04G G1, e
     const admin = await createAdministrativeContext(app, prisma, {
       permissions: ['localization.keys.manage'],
     });
-    const key = `g5.retired.${randomUUID().slice(0, 8)}`;
+    const key = `g5.retired.k${randomUUID().slice(0, 8)}`;
     const created = await runQuery(admin.headers(), CREATE_KEY, {
       input: { key, sourceUk: 'Текст' },
     });

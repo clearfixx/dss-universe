@@ -149,3 +149,7 @@ Sync бере advisory lock `localization.key-registry` і потім зміню
 - `removeTranslation` для відсутнього перекладу повертає `CONFLICT` (раніше `false`).
 - Legacy-набори використовують хелпери `*Latest` (`test/support/localization-latest.ts`), які читають токени з БД неатомарно. Вони перевіряють поведінку без конкуренції; конкуренцію покриває окремий набір.
 - Відсутнє обов'язкове поле у **variables** GraphQL-запиту повертає `500 INTERNAL_SERVER_ERROR`, а не 400. Це загальна поведінка форматера помилок застосунку, не специфічна для LOC-04F; виправлення винесено окремо, у цьому пакеті форматер не змінювався для цього.
+
+## LOC-04G addition: KEY_RETIRED
+
+A translation save against a retired key returns `CONFLICT` with `details.reason = "KEY_RETIRED"`, `currentVersion`, and `currentGenerationId`. The web layer maps it to a read-only message and does not offer a save. It is covered by `localization-optimistic-concurrency.e2e-spec.ts`.
