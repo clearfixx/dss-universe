@@ -299,6 +299,16 @@ type AdminLocalizationLanguage {
   version: Int!
 }
 
+"""Aggregate counts for the Localization Center overview (read-only)."""
+type AdminLocalizationOverview {
+  activeLanguageTotal: Int!
+  customKeyTotal: Int!
+  languageTotal: Int!
+  liveKeyTotal: Int!
+  retiredKeyTotal: Int!
+  systemKeyTotal: Int!
+}
+
 type AdminLocalizationTranslation {
   generationId: ID!
   invalid: Boolean!
@@ -3394,6 +3404,7 @@ type Query {
   adminLocalizationKeys(filter: KeyFilterInput): AdminLocalizationKeyPage!
   adminLocalizationLanguageDeletionPreview(code: String!): AdminLocalizationDeletionPreview!
   adminLocalizationLanguages: [AdminLocalizationLanguage!]!
+  adminLocalizationOverview: AdminLocalizationOverview!
   adminPlatformAppearance: PlatformAppearance!
   adminStaticPage(id: ID!): AdminStaticPage!
   adminStaticPages: [AdminStaticPage!]!

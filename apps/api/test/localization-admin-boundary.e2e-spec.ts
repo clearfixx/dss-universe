@@ -396,4 +396,74 @@ describe('Localization administrative boundary, production wiring (LOC-04G G1, e
     expect(body.errors).toBeUndefined();
     expect(Array.isArray(body.data?.adminLocalizationLanguages)).toBe(true);
   });
+
+  const OVERVIEW =
+    'query { adminLocalizationOverview { languageTotal activeLanguageTotal liveKeyTotal retiredKeyTotal systemKeyTotal customKeyTotal } }';
+
+  it('denies the overview without elevation', async () => {
+    const suffix = randomUUID();
+    const identity = await app.get(AuthenticationPresentationService).register({
+      email: `overview-${suffix}@dss.test`,
+      username: `overview-${suffix}`,
+      password: ADMIN_FIXTURE_PASSWORD,
+      displayName: 'Overview G3',
+    });
+    await grantAdministrativeAccess(prisma, identity.user.id, {
+      permissions: [
+        'localization.languages.manage',
+        'localization.keys.manage',
+      ],
+    });
+    const session = unelevatedAdministrativeSession(
+      identity.tokens.accessToken,
+    );
+    const response = await request(app.getHttpServer())
+      .post('/api/graphql')
+      .set(session.headers())
+      .send({ query: OVERVIEW });
+    const body = response.body as Body;
+    expect(body.data?.adminLocalizationOverview ?? null).toBeNull();
+    expect(body.errors?.[0]?.extensions?.code).toBe('ADMIN_ELEVATION_REQUIRED');
+  });
+
+  it('returns counts that match the database for an authorised administrator', async () => {
+    const admin = await createAdministrativeContext(app, prisma, {
+      permissions: [
+        'localization.languages.manage',
+        'localization.keys.manage',
+      ],
+    });
+    const response = await request(app.getHttpServer())
+      .post('/api/graphql')
+      .set(admin.headers())
+      .send({ query: OVERVIEW });
+    const body = response.body as Body;
+    expect(body.errors).toBeUndefined();
+    const overview = body.data?.adminLocalizationOverview as Record<
+      string,
+      number
+    >;
+    const [languages, active, live, retired, system, custom] =
+      await Promise.all([
+        prisma.localizationLanguage.count(),
+        prisma.localizationLanguage.count({ where: { isActive: true } }),
+        prisma.localizationKey.count({ where: { retiredAt: null } }),
+        prisma.localizationKey.count({ where: { retiredAt: { not: null } } }),
+        prisma.localizationKey.count({
+          where: { retiredAt: null, origin: 'SYSTEM' },
+        }),
+        prisma.localizationKey.count({
+          where: { retiredAt: null, origin: 'CUSTOM' },
+        }),
+      ]);
+    expect(overview).toEqual({
+      languageTotal: languages,
+      activeLanguageTotal: active,
+      liveKeyTotal: live,
+      retiredKeyTotal: retired,
+      systemKeyTotal: system,
+      customKeyTotal: custom,
+    });
+    expect(system + custom).toBe(live);
+  });
 });

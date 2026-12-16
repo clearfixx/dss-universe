@@ -72,6 +72,16 @@ import { lockKeyRegistry } from './system-key-sync';
 
 export type TranslationStatus = 'FRESH' | 'STALE' | 'MISSING';
 
+/** Aggregate overview counts (LOC-04G G3). */
+export type AdminOverviewView = {
+  languageTotal: number;
+  activeLanguageTotal: number;
+  liveKeyTotal: number;
+  retiredKeyTotal: number;
+  systemKeyTotal: number;
+  customKeyTotal: number;
+};
+
 export type KeyFilter = {
   search?: string;
   namespace?: string;
@@ -393,6 +403,53 @@ export class LocalizationRegistryService {
   }
 
   // ---- keys ---------------------------------------------------------------
+
+  /**
+   * Read-only counts for the Localization Center overview (LOC-04G G3). Only
+   * aggregate numbers leave the database; the registry is never loaded into
+   * memory for statistics. Requires both languages and keys permissions.
+   */
+  async overview(actor: LocalizationActor): Promise<AdminOverviewView> {
+    await this.authorize(
+      actor,
+      Permission.LocalizationLanguagesManage,
+      'overview_read',
+    );
+    await this.authorize(
+      actor,
+      Permission.LocalizationKeysManage,
+      'overview_read',
+    );
+    const [
+      languageTotal,
+      activeLanguageTotal,
+      liveKeyTotal,
+      retiredKeyTotal,
+      systemKeyTotal,
+      customKeyTotal,
+    ] = await Promise.all([
+      this.prisma.localizationLanguage.count(),
+      this.prisma.localizationLanguage.count({ where: { isActive: true } }),
+      this.prisma.localizationKey.count({ where: { retiredAt: null } }),
+      this.prisma.localizationKey.count({
+        where: { retiredAt: { not: null } },
+      }),
+      this.prisma.localizationKey.count({
+        where: { retiredAt: null, origin: 'SYSTEM' },
+      }),
+      this.prisma.localizationKey.count({
+        where: { retiredAt: null, origin: 'CUSTOM' },
+      }),
+    ]);
+    return {
+      languageTotal,
+      activeLanguageTotal,
+      liveKeyTotal,
+      retiredKeyTotal,
+      systemKeyTotal,
+      customKeyTotal,
+    };
+  }
 
   async listKeys(actor: LocalizationActor, filter: KeyFilter) {
     await this.authorize(actor, Permission.LocalizationKeysManage, 'key_list');

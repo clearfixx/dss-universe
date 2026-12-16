@@ -156,6 +156,19 @@ class SaveTranslationInput {
   expectedGenerationId?: string;
 }
 
+@ObjectType('AdminLocalizationOverview', {
+  description:
+    'Aggregate counts for the Localization Center overview (read-only).',
+})
+class AdminLocalizationOverviewModel {
+  @Field(() => Int) languageTotal!: number;
+  @Field(() => Int) activeLanguageTotal!: number;
+  @Field(() => Int) liveKeyTotal!: number;
+  @Field(() => Int) retiredKeyTotal!: number;
+  @Field(() => Int) systemKeyTotal!: number;
+  @Field(() => Int) customKeyTotal!: number;
+}
+
 @ObjectType('LocalizationMessage')
 class LocalizationMessageModel {
   @Field() key!: string;
@@ -305,6 +318,14 @@ export class LocalizationResolver {
   @Query(() => [ActiveLocaleModel])
   async localizationActiveLocales() {
     return this.execute(this.catalog.activeLocales());
+  }
+
+  @RequireAdminOperation()
+  @Query(() => AdminLocalizationOverviewModel)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions(Permission.LocalizationLanguagesManage)
+  adminLocalizationOverview(@AuthUser() actor: AuthenticatedUser) {
+    return this.execute(this.registry.overview(this.toActor(actor)));
   }
 
   @RequireAdminOperation()
