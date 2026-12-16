@@ -8,7 +8,9 @@ import {
   HISTORY_QUERY,
   KEYS_QUERY,
   LANGUAGES_QUERY,
+  OVERVIEW_QUERY,
 } from "./localization-center-operations";
+import type { OverviewCounts } from "./localization-overview-model";
 import type {
   DeletionPreviewView,
   HistoryEntryView,
@@ -73,5 +75,15 @@ export const loadTranslationHistory = cache(
     }>(HISTORY_QUERY, { key, locale });
     if (!result.ok) return result;
     return { ok: true, data: result.data.localizationTranslationHistory };
+  },
+);
+
+export const loadLocalizationOverview = cache(
+  async (): Promise<LocalizationOutcome<OverviewCounts>> => {
+    const result = await callLocalizationAdmin<{
+      adminLocalizationOverview: OverviewCounts;
+    }>(OVERVIEW_QUERY);
+    if (!result.ok) return result;
+    return { ok: true, data: result.data.adminLocalizationOverview };
   },
 );

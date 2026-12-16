@@ -103,3 +103,9 @@ export const REMOVE_TRANSLATION_MUTATION = `mutation LocalizationCenterRemoveTra
     expectedGenerationId: $expectedGenerationId, expectedVersion: $expectedVersion
   )
 }`;
+
+export const OVERVIEW_QUERY = `query LocalizationCenterOverview {
+  adminLocalizationOverview {
+    languageTotal activeLanguageTotal liveKeyTotal retiredKeyTotal systemKeyTotal customKeyTotal
+  }
+}`;

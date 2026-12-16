@@ -3,6 +3,7 @@
 import { callLocalizationAdmin } from "./localization-center-transport";
 import {
   CREATE_KEY_MUTATION,
+  DELETION_PREVIEW_QUERY,
   CREATE_LANGUAGE_MUTATION,
   DELETE_KEY_MUTATION,
   REMOVE_TRANSLATION_MUTATION,
@@ -13,6 +14,7 @@ import {
   UPDATE_KEY_SOURCE_MUTATION,
 } from "./localization-center-operations";
 import {
+  type DeletionPreviewView,
   type KeyView,
   type LanguageView,
   type LocalizationOutcome,
@@ -251,4 +253,17 @@ export async function removeLocalizationTranslationAction(
   );
   if (!result.ok) return result;
   return { ok: true, data: result.data.removeLocalizationTranslation };
+}
+
+/** Read-only preview of a language deletion. The UI offers no physical delete. */
+export async function loadLanguageDeletionPreviewAction(
+  code: string,
+): Promise<LocalizationOutcome<DeletionPreviewView>> {
+  const normalized = text(code, 16);
+  if (!normalized) return VALIDATION_FAILED;
+  const result = await callLocalizationAdmin<{
+    adminLocalizationLanguageDeletionPreview: DeletionPreviewView;
+  }>(DELETION_PREVIEW_QUERY, { code: normalized });
+  if (!result.ok) return result;
+  return { ok: true, data: result.data.adminLocalizationLanguageDeletionPreview };
 }
