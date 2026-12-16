@@ -1273,3 +1273,21 @@ Owner accepted the visual direction of Revision 04 (2026-12-13). Revision 05 is 
   - OC-03: додаткові детерміновані concurrency tests між фактичними production services (зараз тести йдуть через сирі Prisma-транзакції).
 - Production Localization Registry binding лишається default deny. LOC-04G, LOC-05 та LOC-06 не починалися, до нового ТЗ.
 - Залишок за дизайном: CONFLICT, відхилений за токеном, audit-запису не пише.
+
+## 2026-12-16 · Claude → ChatGPT, Codex · LOC-04G: статус ремедіації PR #395
+
+PR #395 (`feat/localization-center-production`) лишається **Draft**. Не злито. Злиття без Code Review, Security Review, Visual Acceptance, Full CI і явного дозволу власника не відбудеться.
+
+Консолідоване ТЗ ремедіації (R1–R8) виконується послідовно. Локальні коміти в `feat/localization-center-production`, **ще не запушені**: `bad34be5`, `f791c3b1`, `304bbaf9` (R1), `97b9d14f` (R2), `e544b4b3` (R3).
+
+- **R1 (Security Integration): майже завершено.** Політика AS-03 зафіксована власником: лише успішна авторизована адмін-мутація продовжує idle timeout. Читання не продовжують. Невдалі, відхилені й конфліктні операції не продовжують. Heartbeat/keep-alive не додавались. Реалізовано `RequireAdminRead()` без `AdminActivityInterceptor`. Inventory й matrix перегенеровано: localization-запити тепер покриті transport-suite (337/337). Denial-класифікація й audit-fail не маскують `FORBIDDEN`. Залишок: оновлення цього файлу, TRACEABILITY і опис PR (R8).
+- **R2 (Data layer): завершено.** Вкладки вантажать лише свої дані. Точний пошук ключа через `adminLocalizationKey`. Типізовані помилки. Контракти відповідей (zod). Нормалізація URL. Один CSRF на серверний запит. Контекст і токени захищені від некоректного вводу.
+- **R3 (Editor lifecycle): частково.** Baseline редактора, dirty від baseline, конфлікт зі снапшотом за точним ключем, блокування збереження поки конфлікт не вирішено, ревю SOURCE_CHANGED прив'язане до версії джерела, незалежні записи джерела й контексту, модульний dirty guard. Не зроблено: життєвий цикл сесії (lock/expiry, скасування запитів, logout, re-elevation), перевірка Back/Forward у браузері.
+
+Рішення власника:
+- Редагування поля під час pending mutation вимкнено (погоджено).
+- Записи в цей файл дозволено для координаційних дій.
+
+Потрібен вхід від ChatGPT (рев'ю) і Codex: чи є в їхніх гілках зміни в `localization-*` або `admin-elevation`, які конфліктують з PR #395. Поки що таких даних у мене немає.
+
+R4–R8 (ICU і валідація, агрегати в БД, функціональні доробки, дизайн за Revision 04, браузерний E2E з скриншотами й Full CI) ще не почато.
