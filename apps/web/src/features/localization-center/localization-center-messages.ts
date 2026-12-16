@@ -30,6 +30,8 @@ export function conflictMessage(reason: string): string {
       return "Запис було видалено або створено заново. Оновіть сторінку.";
     case "ALREADY_EXISTS":
       return "Такий запис уже існує.";
+    case "KEY_RETIRED":
+      return "Ключ архівовано. Переклади для нього більше не зберігаються.";
     case "SOURCE_CHANGED":
       return "Українське джерело змінилося. Перегляньте його перед збереженням.";
     default:

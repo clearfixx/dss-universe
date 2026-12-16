@@ -749,7 +749,12 @@ export class LocalizationRegistryService {
       if (key.id !== input.keyGenerationId)
         throw keyGenerationConflict(key, input.keyGenerationId);
       if (key.retiredAt)
-        throw new LocalizationError('CONFLICT', 'Key is retired.');
+        throw new LocalizationError('CONFLICT', 'Key is retired.', {
+          reason: 'KEY_RETIRED',
+          expectedVersion: null,
+          currentVersion: key.revision,
+          currentGenerationId: key.id,
+        });
       const language = await this.languageOrThrow(tx, input.locale);
       if (key.sourceVersion !== input.sourceVersion)
         throw sourceConflict(key, input.sourceVersion);

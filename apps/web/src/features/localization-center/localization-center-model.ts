@@ -91,6 +91,7 @@ export type ConflictReason =
   | "RECORD_DELETED"
   | "ALREADY_EXISTS"
   | "SOURCE_CHANGED"
+  | "KEY_RETIRED"
   | "UNKNOWN";
 
 /** Typed failure of a Localization Center read or write. */
@@ -117,6 +118,7 @@ const CONFLICT_REASONS: readonly ConflictReason[] = [
   "RECORD_DELETED",
   "ALREADY_EXISTS",
   "SOURCE_CHANGED",
+  "KEY_RETIRED",
 ];
 
 const VALIDATION_CODES = new Set(["BAD_USER_INPUT", "INVALID_INPUT", "BAD_REQUEST"]);

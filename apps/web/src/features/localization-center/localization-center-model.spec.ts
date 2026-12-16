@@ -81,6 +81,10 @@ describe("conflict follow-up action", () => {
     expect(conflictAction("STALE_VERSION")).toBe("COMPARE_WITH_SERVER");
   });
 
+  it("does not offer a save action for a retired key", () => {
+    expect(conflictAction("KEY_RETIRED")).toBe("NONE");
+  });
+
   it("does not invent an action for an unknown or already-exists conflict", () => {
     expect(conflictAction("UNKNOWN")).toBe("NONE");
     expect(conflictAction("ALREADY_EXISTS")).toBe("NONE");
