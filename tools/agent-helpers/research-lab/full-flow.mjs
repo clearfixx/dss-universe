@@ -11,14 +11,17 @@ const api = "http://127.0.0.1:3111/api/graphql";
 const site = "http://127.0.0.1:3100";
 const suffix = randomUUID().slice(0, 8);
 const database = new URL(process.env.DATABASE_URL ?? "postgresql://invalid/");
+const expectedPort = process.env.DSS_RESEARCH_TEST_DB_PORT;
 if (
   database.hostname !== "127.0.0.1" ||
-  database.port !== "15434" ||
+  !expectedPort ||
+  database.port !== expectedPort ||
+  !/^\d{1,5}$/.test(expectedPort) ||
   database.username !== "dss_test" ||
   !database.pathname.startsWith("/dss_rl_ui_")
 ) {
   throw new Error(
-    "Expected a dedicated disposable dss_rl_ui_* database on 127.0.0.1:15434.",
+    "Expected a dedicated disposable dss_rl_ui_* database on the configured loopback port.",
   );
 }
 
@@ -125,7 +128,7 @@ async function main() {
     });
     console.log("PASS author creates draft through browser");
     await authorPage.getByRole("button", { name: "Прикріпити файл" }).click();
-    await authorPage.locator('input[type="file"]').setInputFiles({
+    await authorPage.locator('input[type="file"][multiple]').setInputFiles({
       name: `research-${suffix}.txt`,
       mimeType: "text/plain",
       buffer: Buffer.from(`Research Lab ${suffix}\n`),
@@ -153,7 +156,7 @@ async function main() {
     const guardianPage = await guardianContext.newPage();
     await guardianPage.goto(`${site}/research/review`);
     await guardianPage
-      .getByRole("link", { name: /Ревізія №1/ })
+      .getByRole("link", { name: /ревізія №1/i })
       .first()
       .click();
     await guardianPage
@@ -234,6 +237,7 @@ async function main() {
       .getByRole("textbox", { name: "Причина відкату" })
       .first()
       .fill("Перевірка відкату");
+    guardianPage.once("dialog", (dialog) => dialog.accept());
     await guardianPage
       .getByRole("button", { name: "Повернути цю ревізію" })
       .first()
