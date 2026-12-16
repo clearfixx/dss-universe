@@ -190,3 +190,10 @@ export function conflictAction(reason: ConflictReason): ConflictAction {
       return "NONE";
   }
 }
+
+export type HistoryPageView = {
+  items: HistoryEntryView[];
+  total: number;
+  page: number;
+  pageSize: number;
+};

@@ -109,3 +109,13 @@ export const OVERVIEW_QUERY = `query LocalizationCenterOverview {
     languageTotal activeLanguageTotal liveKeyTotal retiredKeyTotal systemKeyTotal customKeyTotal
   }
 }`;
+
+export const HISTORY_PAGE_QUERY = `query LocalizationCenterHistoryPage($filter: HistoryFilterInput) {
+  adminLocalizationHistory(filter: $filter) {
+    total page pageSize
+    items {
+      id keyCode languageCode action actorId createdAt previousValue newValue
+      sourceVersion auditRecordId
+    }
+  }
+}`;

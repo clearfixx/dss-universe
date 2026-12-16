@@ -466,4 +466,102 @@ describe('Localization administrative boundary, production wiring (LOC-04G G1, e
     });
     expect(system + custom).toBe(live);
   });
+
+  const KEY_LIST =
+    'query L($filter: KeyFilterInput) { adminLocalizationKeys(filter: $filter) { total page pageSize items { key } } }';
+  const CREATE_KEY =
+    'mutation C($input: CreateKeyInput!) { createLocalizationKey(input: $input) { key } }';
+  const HISTORY =
+    'query H($filter: HistoryFilterInput) { adminLocalizationHistory(filter: $filter) { total page pageSize items { id action } } }';
+
+  const runQuery = async (
+    headers: Record<string, string>,
+    query: string,
+    variables: Record<string, unknown>,
+  ): Promise<Body> => {
+    const response = await request(app.getHttpServer())
+      .post('/api/graphql')
+      .set(headers)
+      .send({ query, variables });
+    return response.body as Body;
+  };
+
+  it('hides retired keys by default and shows them only when asked', async () => {
+    const admin = await createAdministrativeContext(app, prisma, {
+      permissions: ['localization.keys.manage'],
+    });
+    const key = `g5.retired.${randomUUID().slice(0, 8)}`;
+    const created = await runQuery(admin.headers(), CREATE_KEY, {
+      input: { key, sourceUk: 'Текст' },
+    });
+    expect(created.errors).toBeUndefined();
+    await prisma.localizationKey.update({
+      where: { key },
+      data: { retiredAt: new Date() },
+    });
+
+    const hidden = await runQuery(admin.headers(), KEY_LIST, {
+      filter: { search: key },
+    });
+    expect(hidden.data?.adminLocalizationKeys).toMatchObject({ total: 0 });
+
+    const shown = await runQuery(admin.headers(), KEY_LIST, {
+      filter: { search: key, includeRetired: true },
+    });
+    expect(shown.data?.adminLocalizationKeys).toMatchObject({
+      total: 1,
+      items: [{ key }],
+    });
+    await prisma.localizationKey.deleteMany({ where: { key } });
+  });
+
+  it('pages the key list in the database with a correct total', async () => {
+    const admin = await createAdministrativeContext(app, prisma, {
+      permissions: ['localization.keys.manage'],
+    });
+    const body = await runQuery(admin.headers(), KEY_LIST, {
+      filter: { pageSize: 1, page: 1 },
+    });
+    const total = await prisma.localizationKey.count({
+      where: { retiredAt: null },
+    });
+    expect(body.errors).toBeUndefined();
+    expect(body.data?.adminLocalizationKeys).toMatchObject({
+      total,
+      page: 1,
+      pageSize: 1,
+    });
+    expect(
+      (body.data?.adminLocalizationKeys as { items: unknown[] }).items.length,
+    ).toBeLessThanOrEqual(1);
+  });
+
+  it('denies the history page without the history permission', async () => {
+    const admin = await createAdministrativeContext(app, prisma, {
+      permissions: ['localization.keys.manage'],
+    });
+    const body = await runQuery(admin.headers(), HISTORY, { filter: {} });
+    expect(body.data?.adminLocalizationHistory ?? null).toBeNull();
+    expect(body.errors?.[0]?.extensions?.code).toBe('FORBIDDEN');
+  });
+
+  it('returns a bounded history page for an authorised administrator', async () => {
+    const admin = await createAdministrativeContext(app, prisma, {
+      permissions: ['localization.history.read'],
+    });
+    const body = await runQuery(admin.headers(), HISTORY, {
+      filter: { pageSize: 1, page: 1 },
+    });
+    expect(body.errors).toBeUndefined();
+    const page = body.data?.adminLocalizationHistory as {
+      total: number;
+      items: unknown[];
+      pageSize: number;
+    };
+    expect(page.pageSize).toBe(1);
+    expect(page.items.length).toBeLessThanOrEqual(1);
+    expect(page.total).toBe(
+      await prisma.localizationTranslationHistory.count(),
+    );
+  });
 });

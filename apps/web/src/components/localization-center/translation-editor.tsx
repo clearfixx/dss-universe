@@ -7,6 +7,7 @@ import { saveLocalizationTranslationAction } from "@/features/localization-cente
 import type { KeyView, TranslationView } from "@/features/localization-center/localization-center-model";
 import { failureMessage, conflictMessage } from "@/features/localization-center/localization-center-messages";
 import { previewIcu, sampleValuesFor } from "@/features/localization-center/icu-preview";
+import { useReportDirty } from "./dirty-guard";
 import {
   acceptServerState,
   buildSaveInput,
@@ -52,6 +53,7 @@ export function TranslationEditor({
   const values = sampleValuesFor(keyRecord.sourceUk);
   const preview = previewIcu(locale, draft, values);
   const dirty = draft !== (existing?.value ?? "");
+  useReportDirty(dirty);
 
   function save() {
     const requestId = guard.current.begin();

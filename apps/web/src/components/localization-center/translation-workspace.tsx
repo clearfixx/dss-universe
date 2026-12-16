@@ -1,7 +1,6 @@
-import Link from "next/link";
-
 import type { KeyPageView, KeyView, LanguageView } from "@/features/localization-center/localization-center-model";
 
+import { GuardedForm, GuardedLink } from "./dirty-guard";
 import { TranslationEditor } from "./translation-editor";
 
 export type WorkspaceFilters = {
@@ -55,7 +54,7 @@ export function TranslationWorkspace({
   return (
     <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_420px]">
       <div className="min-w-0 space-y-4">
-        <form method="get" className="grid gap-2 rounded-card border border-border bg-card p-4 md:grid-cols-6">
+        <GuardedForm method="get" className="grid gap-2 rounded-card border border-border bg-card p-4 md:grid-cols-6">
           <input type="hidden" name="tab" value="translations" />
           <label className="flex flex-col gap-1 text-xs">
             Мова
@@ -100,7 +99,7 @@ export function TranslationWorkspace({
               </select>
             </label>
           </div>
-        </form>
+        </GuardedForm>
 
         <div className="overflow-x-auto rounded-card border border-border bg-card">
           <table className="w-full text-left text-sm">
@@ -123,9 +122,9 @@ export function TranslationWorkspace({
                   return (
                     <tr key={item.key} className={active ? "bg-secondary" : "border-t border-border"}>
                       <td className="px-3 py-2">
-                        <Link href={href(filters, { key: item.key })} className="font-mono text-xs underline-offset-2 hover:underline" aria-current={active ? "true" : undefined}>
+                        <GuardedLink href={href(filters, { key: item.key })} className="font-mono text-xs underline-offset-2 hover:underline" aria-current={active ? "true" : undefined}>
                           {item.key}
-                        </Link>
+                        </GuardedLink>
                       </td>
                       <td className="max-w-[240px] truncate px-3 py-2">{item.sourceUk}</td>
                       <td className="max-w-[240px] truncate px-3 py-2">{translation?.value ?? "—"}</td>
@@ -143,8 +142,8 @@ export function TranslationWorkspace({
             Сторінка {page.page} з {totalPages} · всього {page.total}
           </span>
           <span className="flex gap-2">
-            {page.page > 1 ? <Link className="rounded-md border border-border px-3 py-1" href={href(filters, { page: page.page - 1, key: null })}>Назад</Link> : null}
-            {page.page < totalPages ? <Link className="rounded-md border border-border px-3 py-1" href={href(filters, { page: page.page + 1, key: null })}>Далі</Link> : null}
+            {page.page > 1 ? <GuardedLink className="rounded-md border border-border px-3 py-1" href={href(filters, { page: page.page - 1, key: null })}>Назад</GuardedLink> : null}
+            {page.page < totalPages ? <GuardedLink className="rounded-md border border-border px-3 py-1" href={href(filters, { page: page.page + 1, key: null })}>Далі</GuardedLink> : null}
           </span>
         </nav>
         <p className="text-xs text-muted-foreground">

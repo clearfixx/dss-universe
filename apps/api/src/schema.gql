@@ -260,6 +260,14 @@ type AdminLocalizationHistoryEntry {
   sourceVersion: Int!
 }
 
+"""Append-only translation history, one page (read-only)."""
+type AdminLocalizationHistoryPage {
+  items: [AdminLocalizationHistoryEntry!]!
+  page: Int!
+  pageSize: Int!
+  total: Int!
+}
+
 type AdminLocalizationKey {
   context: String
   generationId: ID!
@@ -2053,6 +2061,14 @@ input GrantCustomTitleInput {
   userId: ID!
 }
 
+input HistoryFilterInput {
+  action: String
+  keyCode: String
+  languageCode: String
+  page: Int
+  pageSize: Int
+}
+
 input InitiateMediaUploadInput {
   checksum: String
   declaredMimeType: String!
@@ -2107,6 +2123,7 @@ input IssueModerationWarningInput {
 }
 
 input KeyFilterInput {
+  includeRetired: Boolean
   locale: String
   namespace: String
   origin: String
@@ -3401,6 +3418,7 @@ type Query {
   adminCsrfToken: AdminCsrfToken!
   adminElevationAuditLog(pagination: AdminElevationAuditPagination): AdminElevationAuditPage!
   adminElevationStatus: AdminElevationStatus!
+  adminLocalizationHistory(filter: HistoryFilterInput): AdminLocalizationHistoryPage!
   adminLocalizationKeys(filter: KeyFilterInput): AdminLocalizationKeyPage!
   adminLocalizationLanguageDeletionPreview(code: String!): AdminLocalizationDeletionPreview!
   adminLocalizationLanguages: [AdminLocalizationLanguage!]!

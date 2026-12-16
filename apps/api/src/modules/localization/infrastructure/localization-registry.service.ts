@@ -83,6 +83,7 @@ export type AdminOverviewView = {
 };
 
 export type KeyFilter = {
+  includeRetired?: boolean;
   search?: string;
   namespace?: string;
   origin?: 'SYSTEM' | 'CUSTOM';
@@ -460,6 +461,7 @@ export class LocalizationRegistryService {
     const page = Math.max(filter.page ?? 1, 1);
     const locale = filter.locale ? this.canonicalCode(filter.locale) : null;
     const where: Prisma.LocalizationKeyWhereInput = {};
+    if (!filter.includeRetired) where.retiredAt = null;
     if (filter.namespace) where.namespace = filter.namespace;
     if (filter.origin) where.origin = filter.origin;
     if (filter.search) {
@@ -473,6 +475,27 @@ export class LocalizationRegistryService {
           },
         },
       ];
+    }
+    // Without a status filter, paging and counting run in the database: only the
+    // requested page is read. A status filter depends on per-locale freshness, so
+    // it is evaluated over the filtered set (residual, see LOC-04G notes).
+    if (!filter.status) {
+      const [total, rows] = await Promise.all([
+        this.prisma.localizationKey.count({ where }),
+        this.prisma.localizationKey.findMany({
+          where,
+          orderBy: { key: 'asc' },
+          skip: (page - 1) * pageSize,
+          take: pageSize,
+          include: { translations: { include: { language: true } } },
+        }),
+      ]);
+      return {
+        items: rows.map((row) => this.keyView(row, locale)),
+        total,
+        page,
+        pageSize,
+      };
     }
     const rows = await this.prisma.localizationKey.findMany({
       where,
@@ -886,6 +909,44 @@ export class LocalizationRegistryService {
   }
 
   /** Restricted: previous and new values of one translation, newest first. */
+  /** Append-only history across keys, paged and filtered in the database (LOC-04G G5). */
+  async historyPage(
+    actor: LocalizationActor,
+    filter: {
+      keyCode?: string;
+      languageCode?: string;
+      action?: string;
+      page?: number;
+      pageSize?: number;
+    },
+  ) {
+    await this.authorize(
+      actor,
+      Permission.LocalizationHistoryRead,
+      'history_read',
+    );
+    const pageSize = Math.min(
+      Math.max(filter.pageSize ?? 50, 1),
+      MAX_PAGE_SIZE,
+    );
+    const page = Math.max(filter.page ?? 1, 1);
+    const where: Prisma.LocalizationTranslationHistoryWhereInput = {};
+    if (filter.keyCode) where.keyCode = filter.keyCode;
+    if (filter.languageCode)
+      where.languageCode = this.canonicalCode(filter.languageCode);
+    if (filter.action) where.action = filter.action;
+    const [total, items] = await Promise.all([
+      this.prisma.localizationTranslationHistory.count({ where }),
+      this.prisma.localizationTranslationHistory.findMany({
+        where,
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+      }),
+    ]);
+    return { items, total, page, pageSize };
+  }
+
   async translationHistory(
     actor: LocalizationActor,
     input: { key: string; locale: string },

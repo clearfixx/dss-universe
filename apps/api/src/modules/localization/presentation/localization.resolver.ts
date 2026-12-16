@@ -120,6 +120,8 @@ class KeyFilterInput {
   @IsOptional()
   @IsIn(STATUSES)
   status?: string;
+  @Field(() => Boolean, { nullable: true })
+  includeRetired?: boolean;
   @Field(() => Int, { nullable: true }) page?: number;
   @Field(() => Int, { nullable: true }) pageSize?: number;
 }
@@ -167,6 +169,43 @@ class AdminLocalizationOverviewModel {
   @Field(() => Int) retiredKeyTotal!: number;
   @Field(() => Int) systemKeyTotal!: number;
   @Field(() => Int) customKeyTotal!: number;
+}
+
+@ObjectType('AdminLocalizationHistoryPage', {
+  description: 'Append-only translation history, one page (read-only).',
+})
+class AdminLocalizationHistoryPageModel {
+  @Field(() => [HistoryEntryModel]) items!: HistoryEntryModel[];
+  @Field(() => Int) total!: number;
+  @Field(() => Int) page!: number;
+  @Field(() => Int) pageSize!: number;
+}
+
+const HISTORY_ACTIONS = [
+  'CREATED',
+  'UPDATED',
+  'REMOVED',
+  'KEY_REMOVED',
+] as const;
+
+@InputType()
+class HistoryFilterInput {
+  @Field(() => String, { nullable: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  keyCode?: string;
+  @Field(() => String, { nullable: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(16)
+  languageCode?: string;
+  @Field(() => String, { nullable: true })
+  @IsOptional()
+  @IsIn(HISTORY_ACTIONS)
+  action?: string;
+  @Field(() => Int, { nullable: true }) page?: number;
+  @Field(() => Int, { nullable: true }) pageSize?: number;
 }
 
 @ObjectType('LocalizationMessage')
@@ -564,6 +603,25 @@ export class LocalizationResolver {
   }
 
   @RequireAdminOperation()
+  @RequireAdminOperation()
+  @Query(() => AdminLocalizationHistoryPageModel)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions(Permission.LocalizationHistoryRead)
+  adminLocalizationHistory(
+    @AuthUser() actor: AuthenticatedUser,
+    @Args('filter', { nullable: true }) filter?: HistoryFilterInput,
+  ) {
+    return this.execute(
+      this.registry.historyPage(this.toActor(actor), {
+        keyCode: filter?.keyCode,
+        languageCode: filter?.languageCode,
+        action: filter?.action,
+        page: filter?.page,
+        pageSize: filter?.pageSize,
+      }),
+    );
+  }
+
   @Query(() => [HistoryEntryModel])
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermissions(Permission.LocalizationHistoryRead)

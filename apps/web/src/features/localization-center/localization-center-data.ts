@@ -5,6 +5,7 @@ import { cache } from "react";
 import { callLocalizationAdmin } from "./localization-center-transport";
 import {
   DELETION_PREVIEW_QUERY,
+  HISTORY_PAGE_QUERY,
   HISTORY_QUERY,
   KEYS_QUERY,
   LANGUAGES_QUERY,
@@ -14,6 +15,7 @@ import type { OverviewCounts } from "./localization-overview-model";
 import type {
   DeletionPreviewView,
   HistoryEntryView,
+  HistoryPageView,
   KeyPageView,
   LanguageView,
   LocalizationOutcome,
@@ -21,6 +23,7 @@ import type {
 
 /** Filters the key list sends to the API; paging is server-side only. */
 export type KeyListFilter = {
+  includeRetired?: boolean;
   locale?: string;
   namespace?: string;
   origin?: string;
@@ -85,5 +88,21 @@ export const loadLocalizationOverview = cache(
     }>(OVERVIEW_QUERY);
     if (!result.ok) return result;
     return { ok: true, data: result.data.adminLocalizationOverview };
+  },
+);
+
+export const loadHistoryPage = cache(
+  async (filter: {
+    keyCode?: string;
+    languageCode?: string;
+    action?: string;
+    page?: number;
+    pageSize?: number;
+  }): Promise<LocalizationOutcome<HistoryPageView>> => {
+    const result = await callLocalizationAdmin<{
+      adminLocalizationHistory: HistoryPageView;
+    }>(HISTORY_PAGE_QUERY, { filter });
+    if (!result.ok) return result;
+    return { ok: true, data: result.data.adminLocalizationHistory };
   },
 );
