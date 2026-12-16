@@ -307,6 +307,7 @@ export class LocalizationResolver {
     return this.execute(this.catalog.activeLocales());
   }
 
+  @RequireAdminOperation()
   @Query(() => [AdminLanguageModel])
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermissions(Permission.LocalizationLanguagesManage)
@@ -314,6 +315,7 @@ export class LocalizationResolver {
     return this.execute(this.registry.listLanguages(this.toActor(actor)));
   }
 
+  @RequireAdminOperation()
   @Query(() => DeletionPreviewModel)
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermissions(Permission.LocalizationLanguagesManage)
@@ -386,6 +388,7 @@ export class LocalizationResolver {
     return this.languageByCode(actor, code);
   }
 
+  @RequireAdminOperation()
   @Query(() => KeyPageModel)
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermissions(Permission.LocalizationKeysManage)
@@ -539,6 +542,7 @@ export class LocalizationResolver {
     );
   }
 
+  @RequireAdminOperation()
   @Query(() => [HistoryEntryModel])
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermissions(Permission.LocalizationHistoryRead)

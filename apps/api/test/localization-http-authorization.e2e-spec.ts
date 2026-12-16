@@ -144,9 +144,9 @@ describe('Localization HTTP authorization (e2e)', () => {
     const token = await tokenFor(owner.email, owner.password);
     const response = await graphql(ADMIN_LANGUAGES, token);
     expect(response.body.data?.adminLocalizationLanguages ?? null).toBeNull();
-    expect(response.body.errors?.[0]?.message).toMatch(
-      /administrative session/,
-    );
+    // The transport eligibility guard denies before the service runs (LOC-04G):
+    // the owner lacks the administrative role, so the denial is FORBIDDEN.
+    expect(response.body.errors?.[0]?.extensions?.code).toBe('FORBIDDEN');
     const denied = await prisma.auditRecord.count({
       where: { actorId: owner.user.id, result: 'DENIED' },
     });
