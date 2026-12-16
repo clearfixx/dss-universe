@@ -18,6 +18,8 @@ import { AppModule } from '../src/app.module';
 import { AuthenticationPresentationService } from '../src/composition/identity/application/authentication-presentation.service';
 import { ADMIN_CSRF_HEADER } from '../src/core/admin-elevation/admin-csrf';
 import { PrismaService } from '../src/core/database';
+import { AdminElevationError } from '../src/core/admin-elevation/admin-elevation.errors';
+import { AdminElevationService } from '../src/core/admin-elevation/admin-elevation.service';
 import { AdminSessionBoundaryImpl } from '../src/modules/localization/infrastructure/admin-session-boundary.impl';
 import { ADMIN_SESSION_BOUNDARY } from '../src/modules/localization/domain/localization.rules';
 import {
@@ -46,6 +48,14 @@ const CANDIDATE_CODES = [
   'cs',
   'sk',
   'bg',
+  'pt',
+  'it',
+  'nl',
+  'pl',
+  'tr',
+  'lt',
+  'lv',
+  'et',
 ];
 const codes: string[] = [];
 let nextCandidate = 0;
@@ -110,17 +120,17 @@ describe('Localization administrative boundary, production wiring (LOC-04G G1, e
     (await prisma.localizationLanguage.count({ where: { code } })) > 0;
 
   /** Asserts denial: a GraphQL error, no payload, and no write. */
-  const expectDenied = async (body: Body, code: string) => {
+  const expectDenied = async (body: Body, code: string, expected: string) => {
     expect(body.errors?.length ?? 0).toBeGreaterThan(0);
     expect(body.data?.createLocalizationLanguage ?? null).toBeNull();
     expect(await exists(code)).toBe(false);
-    return body.errors?.[0]?.extensions?.code;
+    expect(body.errors?.[0]?.extensions?.code).toBe(expected);
   };
 
   it('denies a guest without a token', async () => {
     const code = newCode();
     const body = await send(null, { Origin: 'http://localhost:3000' }, code);
-    await expectDenied(body, code);
+    await expectDenied(body, code, 'UNAUTHENTICATED');
   });
 
   it('denies an ordinary signed-in user without administrative eligibility', async () => {
@@ -140,7 +150,7 @@ describe('Localization administrative boundary, production wiring (LOC-04G G1, e
       },
       code,
     );
-    await expectDenied(body, code);
+    await expectDenied(body, code, 'FORBIDDEN');
   });
 
   it('denies an eligible administrator who lacks the localization permission', async () => {
@@ -149,7 +159,7 @@ describe('Localization administrative boundary, production wiring (LOC-04G G1, e
     });
     const code = newCode();
     const body = await send(null, admin.headers(), code);
-    await expectDenied(body, code);
+    await expectDenied(body, code, 'FORBIDDEN');
   });
 
   it('denies an owner-level administrator without elevation', async () => {
@@ -168,7 +178,7 @@ describe('Localization administrative boundary, production wiring (LOC-04G G1, e
     );
     const code = newCode();
     const body = await send(null, session.headers(), code);
-    await expectDenied(body, code);
+    await expectDenied(body, code, 'ADMIN_ELEVATION_REQUIRED');
   });
 
   it('denies once the elevation has expired', async () => {
@@ -178,7 +188,7 @@ describe('Localization administrative boundary, production wiring (LOC-04G G1, e
     await expireAdminElevation(prisma, admin.userId);
     const code = newCode();
     const body = await send(null, admin.headers(), code);
-    await expectDenied(body, code);
+    await expectDenied(body, code, 'ADMIN_ELEVATION_REQUIRED');
   });
 
   it('denies a request without the CSRF token', async () => {
@@ -189,7 +199,7 @@ describe('Localization administrative boundary, production wiring (LOC-04G G1, e
     const headers = admin.headers();
     delete headers[ADMIN_CSRF_HEADER];
     const body = await send(null, headers, code);
-    await expectDenied(body, code);
+    await expectDenied(body, code, 'FORBIDDEN');
   });
 
   it('denies a request with an incorrect CSRF token', async () => {
@@ -202,7 +212,7 @@ describe('Localization administrative boundary, production wiring (LOC-04G G1, e
       admin.headers({ [ADMIN_CSRF_HEADER]: 'forged-token' }),
       code,
     );
-    await expectDenied(body, code);
+    await expectDenied(body, code, 'FORBIDDEN');
   });
 
   it('denies after a manual lock', async () => {
@@ -216,7 +226,7 @@ describe('Localization administrative boundary, production wiring (LOC-04G G1, e
     expect(lock.status).toBe(200);
     const code = newCode();
     const body = await send(null, admin.headers(), code);
-    await expectDenied(body, code);
+    await expectDenied(body, code, 'ADMIN_ELEVATION_REQUIRED');
   });
 
   it('allows an elevated, eligible administrator with the required permission', async () => {
@@ -230,5 +240,111 @@ describe('Localization administrative boundary, production wiring (LOC-04G G1, e
       expect.objectContaining({ code, isActive: false }),
     );
     expect(await exists(code)).toBe(true);
+  });
+
+  const latestSession = async (userId: string) =>
+    prisma.session.findFirstOrThrow({
+      where: { userId },
+      orderBy: { createdAt: 'desc' },
+    });
+
+  it('denies after the main session is revoked (logout)', async () => {
+    const admin = await createAdministrativeContext(app, prisma, {
+      permissions: ['localization.languages.manage'],
+    });
+    const session = await latestSession(admin.userId);
+    await prisma.session.update({
+      where: { id: session.id },
+      data: { revokedAt: new Date() },
+    });
+    const code = newCode();
+    const body = await send(null, admin.headers(), code);
+    await expectDenied(body, code, 'UNAUTHENTICATED');
+  });
+
+  it('denies after the authority version changes', async () => {
+    const admin = await createAdministrativeContext(app, prisma, {
+      permissions: ['localization.languages.manage'],
+    });
+    await prisma.user.update({
+      where: { id: admin.userId },
+      data: { authVersion: { increment: 1 } },
+    });
+    const code = newCode();
+    const body = await send(null, admin.headers(), code);
+    await expectDenied(body, code, 'UNAUTHENTICATED');
+  });
+
+  it('denies on idle expiry alone', async () => {
+    const admin = await createAdministrativeContext(app, prisma, {
+      permissions: ['localization.languages.manage'],
+    });
+    await prisma.adminElevation.updateMany({
+      where: { userId: admin.userId, endedAt: null },
+      data: {
+        elevatedAt: new Date(Date.now() - 180_000),
+        lastActivityAt: new Date(Date.now() - 120_000),
+        idleExpiresAt: new Date(Date.now() - 60_000),
+      },
+    });
+    const code = newCode();
+    const body = await send(null, admin.headers(), code);
+    await expectDenied(body, code, 'ADMIN_ELEVATION_REQUIRED');
+  });
+
+  it('denies on absolute expiry alone', async () => {
+    const admin = await createAdministrativeContext(app, prisma, {
+      permissions: ['localization.languages.manage'],
+    });
+    await prisma.adminElevation.updateMany({
+      where: { userId: admin.userId, endedAt: null },
+      // The schema orders elevatedAt <= lastActivityAt <= idleExpiresAt <=
+      // absoluteExpiresAt, so idle must also be past for absolute to be past.
+      data: {
+        elevatedAt: new Date(Date.now() - 180_000),
+        lastActivityAt: new Date(Date.now() - 120_000),
+        idleExpiresAt: new Date(Date.now() - 90_000),
+        absoluteExpiresAt: new Date(Date.now() - 60_000),
+      },
+    });
+    const code = newCode();
+    const body = await send(null, admin.headers(), code);
+    await expectDenied(body, code, 'ADMIN_ELEVATION_REQUIRED');
+  });
+
+  it('fails closed when the elevation check itself fails', async () => {
+    const admin = await createAdministrativeContext(app, prisma, {
+      permissions: ['localization.languages.manage'],
+    });
+    const elevation = app.get(AdminElevationService);
+    const spy = jest
+      .spyOn(elevation, 'assertElevated')
+      .mockRejectedValueOnce(new Error('simulated storage outage'));
+    try {
+      const code = newCode();
+      const body = await send(null, admin.headers(), code);
+      expect(body.data?.createLocalizationLanguage ?? null).toBeNull();
+      expect(body.errors?.length ?? 0).toBeGreaterThan(0);
+      expect(await exists(code)).toBe(false);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('fails closed with a denial when the elevation store reports unavailable', async () => {
+    const admin = await createAdministrativeContext(app, prisma, {
+      permissions: ['localization.languages.manage'],
+    });
+    const elevation = app.get(AdminElevationService);
+    const spy = jest
+      .spyOn(elevation, 'assertElevated')
+      .mockRejectedValueOnce(new AdminElevationError('SERVICE_UNAVAILABLE'));
+    try {
+      const code = newCode();
+      const body = await send(null, admin.headers(), code);
+      await expectDenied(body, code, 'SERVICE_UNAVAILABLE');
+    } finally {
+      spy.mockRestore();
+    }
   });
 });
