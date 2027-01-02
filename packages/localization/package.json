@@ -17,7 +17,7 @@
     "test:cov": "vitest run --coverage --maxWorkers=2"
   },
   "dependencies": {
-    "@formatjs/icu-messageformat-parser": "3.5.23"
+    "@formatjs/icu-messageformat-parser": "3.5.24"
   },
   "devDependencies": {
     "@dss/eslint-config": "workspace:*",
